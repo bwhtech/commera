@@ -1,0 +1,44 @@
+name: Backport
+
+on:
+  pull_request_target:
+    types: [closed, labeled]
+    branches: [develop]
+
+concurrency:
+  group: backport-${{ github.event.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backport:
+    name: Backport to version-16
+    if: >-
+      github.repository == 'bwhtech/commera' && github.event.pull_request.merged &&
+      (github.event.label.name == 'backport version-16' ||
+      (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'backport version-16')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.COMMERA_RELEASE_TOKEN }}
+    steps:
+      - name: Require the release token
+        run: |
+          [[ -n "$GH_TOKEN" ]] && exit 0
+          echo "::error::Add a COMMERA_RELEASE_TOKEN secret: a fine-grained PAT on bwhtech/commera with Contents, Pull requests and Workflows read/write."
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0
+          token: ${{ secrets.COMMERA_RELEASE_TOKEN }}
+
+      - name: Open the backport PR
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          cp .github/scripts/backport-pr.sh "$RUNNER_TEMP/"
+          bash "$RUNNER_TEMP/backport-pr.sh"

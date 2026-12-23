@@ -1,0 +1,78 @@
+---
+import Icon from '../Icon.astro';
+import StoreFolder from './StoreFolder.astro';
+import { LINKS } from '../../data/landing';
+import { policy } from '../../data/shopify';
+---
+
+<section class="section ownership">
+	<div class="wrap ownership-grid">
+		<div class="copy">
+			<h2>Change hosts. Keep your store.</h2>
+			<p class="lead">If you move to another server, you can take your code, database, and files with you.</p>
+			<p>Your products, customers, orders, and accounts live in one database on your server. You can open it, back it up, and export it.</p>
+			<p>Commera is open source under <span>AGPL-3.0</span>. You can change the code and run it with any host. Every Frappe Hosting plan gives you full access to your own VM.</p>
+			<div class="sources">
+				<a href={LINKS.github}>View the code on GitHub <Icon id="arrow-up-right" size={16} /></a>
+				<a href={policy.hosting}>See Frappe Hosting plans <Icon id="arrow-up-right" size={16} /></a>
+			</div>
+		</div>
+		<div class="picture"><StoreFolder /></div>
+	</div>
+</section>
+
+<style>
+	.ownership {
+		padding-block: clamp(56px, 5.5vw, 84px);
+		border-top: 1px solid var(--border);
+	}
+	.ownership-grid {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		align-items: center;
+		gap: clamp(40px, 6vw, 96px);
+	}
+	.copy { max-width: 33rem; }
+	h2 { max-width: 8em; }
+	.copy span { white-space: nowrap; }
+	p {
+		margin-top: 16px;
+		color: var(--quiet);
+		font-size: 17px;
+		line-height: 1.5;
+		text-wrap: pretty;
+	}
+	.lead {
+		margin-top: 22px;
+		color: var(--ink);
+		font-size: clamp(20px, 1.6vw, 24px);
+		line-height: 1.35;
+		letter-spacing: -.03em;
+	}
+	.sources { display: flex; flex-wrap: wrap; gap: 0 26px; margin-top: 12px; }
+	a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		gap: 5px;
+		font-weight: 550;
+		text-decoration: underline;
+		text-underline-offset: 4px;
+		text-decoration-color: var(--control-edge);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		a:hover { text-decoration-color: currentColor; }
+	}
+	.picture {
+		grid-area: 1 / 1;
+		width: min(100%, 520px);
+		justify-self: center;
+	}
+	@media (max-width: 870px) {
+		.ownership-grid { grid-template-columns: 1fr; gap: 28px; justify-items: center; }
+		.picture { grid-area: auto; width: min(100%, 400px); }
+	}
+	@media (max-width: 540px) {
+		p { font-size: 16px; }
+	}
+</style>

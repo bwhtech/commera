@@ -210,6 +210,7 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		return_note.flags.ignore_permissions = True
 		return_note.insert()
 		return_note.submit()
+		return return_note.name
 
 	def returns_announced(self, sales_order):
 		return [
@@ -223,10 +224,10 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		delivery_note = self.submit_delivery_note(sales_order)
 		update_sales_order_ecommerce_status(sales_order)
 
-		self.submit_delivery_return(delivery_note, 1)
+		first = self.submit_delivery_return(delivery_note, 1)
 		update_sales_order_ecommerce_status(sales_order)
 		update_sales_order_ecommerce_status(sales_order)
-		self.submit_delivery_return(delivery_note, 1)
+		second = self.submit_delivery_return(delivery_note, 1)
 		update_sales_order_ecommerce_status(sales_order)
 		update_sales_order_ecommerce_status(sales_order)
 
@@ -236,8 +237,8 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		self.assertEqual(
 			self.returns_announced(sales_order),
 			[
-				(f"{sales_order}-order_returned-partially_returned", "Partially Returned", True),
-				(f"{sales_order}-order_returned-returned", "Returned", False),
+				(f"{sales_order}-order_returned-{first}", "Partially Returned", True),
+				(f"{sales_order}-order_returned-{second}", "Returned", False),
 			],
 		)
 		self.assertEqual(
@@ -251,6 +252,39 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 				"order_returned",
 			],
 		)
+
+	def test_successive_partial_returns_keep_their_own_items_even_if_the_worker_runs_later(self):
+		from commera.notifications import add_returned_context, get_order_context
+
+		patch_app_hooks(self, {"commera_events": {"order_returned": []}})
+		order = make_test_sales_order(order_type="Shopping Cart", submit=False)
+		order.items[0].qty = 4
+		order.save()
+		order.submit()
+		shipment = self.submit_delivery_note(order.name)
+		first = self.submit_delivery_return(shipment, 1)
+		second = self.submit_delivery_return(shipment, 2)
+		update_sales_order_ecommerce_status(order.name)
+		events = self.commera_events(order.name, "order_returned")
+		self.assertEqual(len(events), 2)
+		for event, (name, qty) in zip(events, [(first, "1"), (second, "2")], strict=True):
+			data = frappe.parse_json(event.data)
+			self.assertTrue(data.partial)
+			context = get_order_context(order)
+			add_returned_context(context, order, data)
+			self.assertEqual(context["returned"]["name"], name)
+			self.assertEqual([item["qty"] for item in context["returned"]["items"]], [qty])
+
+	def test_restocking_a_carrier_return_does_not_repeat_the_return_event(self):
+		patch_app_hooks(self, {"commera_events": {"order_returned": []}})
+		order = self.submitted_cod_order()
+		note = self.submit_delivery_note(order)
+		insert_shipment_record(order, "RTO", note)
+		update_sales_order_ecommerce_status(order)
+		self.assertEqual(len(self.returns_announced(order)), 1)
+		self.submit_delivery_return(note, 2)
+		update_sales_order_ecommerce_status(order)
+		self.assertEqual(len(self.returns_announced(order)), 1)
 
 	def test_a_parcel_returned_to_origin_is_announced_fulfilled_then_returned(self):
 		patch_app_hooks(

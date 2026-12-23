@@ -8,20 +8,32 @@ from frappe.integrations.frappe_providers.cloud_settings import PilotClient, is_
 from frappe.utils import get_sites, get_url, now_datetime
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-# Frappe Cloud puts the Commera Cloud URL in common_site_config.json for sites that should auto-link.
+DEFAULT_SERVER_URL = "https://cloud.commera.app"
+# Set this in the site config to link to another Commera Cloud, or to "" to link to none.
 SERVER_URL_CONFIG_KEY = "commera_cloud_url"
+# Frappe Cloud writes the team to common_site_config.json on every server it creates.
+FRAPPE_CLOUD_TEAM_CONFIG_KEY = "fc_team"
 ATTEMPTED_CACHE_KEY = "commera_cloud_link_attempted"
 ATTEMPT_INTERVAL_SECONDS = 60 * 60
-EXCHANGE_METHOD = "commera_cloud.api.frappe_cloud.exchange_frappe_cloud_token"
+EXCHANGE_PATH = "/v1/auth/frappe-cloud/exchange"
 
 
 def get_server_url() -> str:
-	return (frappe.conf.get(SERVER_URL_CONFIG_KEY) or "").rstrip("/")
+	"""The Commera Cloud this site links to, or "" for none."""
+	configured_url = frappe.conf.get(SERVER_URL_CONFIG_KEY)
+	if configured_url is None and is_frappe_cloud_server():
+		return DEFAULT_SERVER_URL
+	return (configured_url or "").rstrip("/")
+
+
+def is_frappe_cloud_server() -> bool:
+	"""Self-hosted Pilot benches also give their sites Pilot credentials, so is_v2_site() is not enough."""
+	return bool(is_v2_site() and frappe.conf.get(FRAPPE_CLOUD_TEAM_CONFIG_KEY))
 
 
 def is_on_frappe_cloud(settings=None) -> bool:
-	"""Frappe Cloud gave this site a Commera Cloud URL, Pilot can request a team identity token, and the
-	owner did not turn Commera Cloud off."""
+	"""This site has a Commera Cloud URL, Pilot can request a team identity token, and the owner did not
+	turn Commera Cloud off."""
 	if not get_server_url() or not is_v2_site():
 		return False
 	settings = settings or frappe.get_single("Commera Cloud Settings")
@@ -126,7 +138,7 @@ def exchange_identity_token(server_url: str, site_name: str) -> dict:
 		client.site_path("central/central.api.pilot.get_team_identity_token"), {"audience": server_url}
 	)
 	response = requests.post(
-		f"{server_url}/api/method/{EXCHANGE_METHOD}",
+		f"{server_url}{EXCHANGE_PATH}",
 		json={
 			"token": identity["token"],
 			"site_name": get_registration_site_name(identity["token"], site_name),
@@ -135,7 +147,7 @@ def exchange_identity_token(server_url: str, site_name: str) -> dict:
 		allow_redirects=False,
 	)
 	response.raise_for_status()
-	return response.json()["message"]
+	return response.json()
 
 
 def get_registration_site_name(token: str, site_name: str) -> str:

@@ -101,10 +101,10 @@ jobs:
             if (skipped.length) return pass(`skipped via the \`${skipped[0]}\` label`);
 
             // Its UI changes already passed this check in their own pull requests.
-            const isVersionSync = pr.head.repo?.full_name === pr.base.repo.full_name
+            const isVersionPull = pr.head.repo?.full_name === pr.base.repo.full_name
               && pr.base.ref === 'version-16'
-              && (pr.head.ref === 'develop' || pr.head.ref.startsWith('release/'));
-            if (isVersionSync) return pass('develop is being merged into version-16');
+              && (pr.head.ref === 'develop' || /^(release|backport)\//.test(pr.head.ref));
+            if (isVersionPull) return pass('merged changes are moving to version-16');
 
             const uiFiles = await changedUiFiles();
             if (!uiFiles.length) return pass('no UI changes');

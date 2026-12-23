@@ -65,9 +65,11 @@
                     window.location.reload();
                 } catch (error) {}
             },
+            get no_payment_due() {
+                return this.charge_summary.total === 0;
+            },
             calculate_checkout_total() {
-
-                const summary = this.payment_mode === COD_PAYMENT_MODE
+                const summary = !this.no_payment_due && this.payment_mode === COD_PAYMENT_MODE
                     ? this.charge_summary.cash_on_delivery
                     : this.charge_summary;
                 this.checkout_total = summary.total;
@@ -87,8 +89,8 @@
             },
             async pay() {
                 if (this.payment_status !== 'idle') return;
-                const selected_mode = get_available_payment_modes().find(payment_mode => payment_mode.key === this.payment_mode);
-                if (!selected_mode || !selected_mode.enabled) {
+                const selected_mode = !this.no_payment_due && get_available_payment_modes().find(payment_mode => payment_mode.key === this.payment_mode);
+                if (!this.no_payment_due && (!selected_mode || !selected_mode.enabled)) {
                     toast({{ _("This payment method is not available.") | tojson }}, { type: "danger" })
                     return
                 }
@@ -97,7 +99,7 @@
                 try {
                     response = await frappe_call(
                         "/api/v2/method/commera.api.payments.initiate_checkout_with_mode",
-                        { payment_mode: this.payment_mode }
+                        { payment_mode: this.no_payment_due ? "" : this.payment_mode, expected_total: this.checkout_total }
                     )
                 } catch (error) {
                     // frappe_call has shown the error; the button is ready for another try.
@@ -389,8 +391,9 @@
             </form>
             <template x-if="billing_address_filled">
                 <div class="space-y-10">
-                    <h2 class="text-lg font-semibold text-secondary-accent border-b border-gray-200 pb-4 my-5">{{ _("Payment method") }}</h2>
-                    <div class="space-y-3">
+                    <p x-show="no_payment_due" role="status">{{ _("No payment required.") }}</p>
+                    <h2 x-show="!no_payment_due" class="text-lg font-semibold text-secondary-accent border-b border-gray-200 pb-4 my-5">{{ _("Payment method") }}</h2>
+                    <div x-show="!no_payment_due" class="space-y-3">
                         {% for gateway_name in payment_gateways %}
                         <label
                             class="flex items-start flex-col p-3 space-x-3 bg-white border rounded-lg hover:bg-gray-50 border-gray-200/70 cursor-pointer">
@@ -436,7 +439,8 @@
                     <button @click="pay()" :disabled="payment_status !== 'idle'"
                         class="w-full items-center justify-center rounded-md bg-accent px-6 py-3 font-normal text-white opacity-90 hover:opacity-100 focus:ring-2 focus:ring-focus focus:outline-none cursor-pointer text-center mb-5 flex disabled:opacity-75" id="render_payment_gateway_btn">
                        
-                        {{ _("Proceed to pay") }}
+                        <span x-show="no_payment_due">{{ _("Place order") }}</span>
+                        <span x-show="!no_payment_due">{{ _("Proceed to pay") }}</span>
                          <div class="animate-spin  size-5 border-3 border-current border-t-transparent rounded-full ms-2"
 								role="status" aria-label="loading" x-show="payment_status !== 'idle'" x-cloak>
 							</div>

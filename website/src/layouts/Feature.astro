@@ -16,7 +16,7 @@ interface Props {
 const { name, social, target = '#example' } = Astro.props;
 const feature: FeaturePage = FEATURES[name];
 const [first, second, accent] = feature.headline;
-const socialSrc = social ?? ogImagePath(feature.href);
+const socialSrc = social ?? `${ogImagePath(feature.href)}?v=2`;
 ---
 
 <Layout
@@ -24,7 +24,7 @@ const socialSrc = social ?? ogImagePath(feature.href);
 	description={feature.intro}
 	markdownPath={feature.href.slice(0, -1) + '.md'}
 	closingCta={feature.closingCta}
-	socialImage={{ src: socialSrc, alt: first + ' ' + second + accent + ' ' + feature.art }}
+	socialImage={{ src: socialSrc, alt: first + ' ' + second + accent + ' ' + feature.og.alt }}
 >
 	<section class="hero wrap">
 		<div>

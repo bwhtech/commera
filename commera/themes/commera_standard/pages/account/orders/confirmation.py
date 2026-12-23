@@ -3,8 +3,7 @@ from urllib.parse import urlencode
 import frappe
 from frappe import _
 
-from commera import seo
-from commera.order_access import OWNER_ACCESS, get_order_access
+from commera import order_access, seo
 from commera.sdk import account
 from commera.sdk.format import url
 
@@ -30,7 +29,7 @@ def get_context(context):
 
 
 def get_owned_order_summary(order_id):
-	if not order_id or get_order_access(order_id) != OWNER_ACCESS:
+	if not order_id or order_access.get_order_access(order_id) != order_access.OWNER_ACCESS:
 		return None, None
 	raw = account.get_order(order_id)
 	order = {
@@ -59,6 +58,9 @@ def get_owned_order_summary(order_id):
 		"cod_charge": raw["cod_charge"],
 		"rounding_adjustment": raw["rounding_adjustment"],
 		"payment_mode": raw["payment_mode"],
+		"payment_state": raw.get("payment_state"),
+		"payment_receipt": raw.get("payment_receipt"),
+		"payment_receipt_label": raw.get("payment_receipt_label"),
 		"rounded_total": raw["rounded_total"],
 		"grand_total": raw["grand_total"],
 		"currency": raw["currency"],

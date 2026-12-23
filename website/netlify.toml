@@ -33,6 +33,30 @@
   function = "markdown-negotiation"
   path = "/features/ai-agents/"
 
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/accounting"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/accounting/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/inventory-management"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/inventory-management/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/vs-shopify"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/vs-shopify/"
+
 [[headers]]
   for = "/"
   [headers.values]
@@ -76,6 +100,42 @@
     Vary = "Accept"
 
 [[headers]]
+  for = "/features/accounting"
+  [headers.values]
+    Link = "</features/accounting.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/accounting/"
+  [headers.values]
+    Link = "</features/accounting.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/inventory-management"
+  [headers.values]
+    Link = "</features/inventory-management.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/inventory-management/"
+  [headers.values]
+    Link = "</features/inventory-management.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/vs-shopify"
+  [headers.values]
+    Link = "</vs-shopify.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/vs-shopify/"
+  [headers.values]
+    Link = "</vs-shopify.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
   for = "/*.md"
   [headers.values]
     Content-Type = "text/markdown; charset=utf-8"
@@ -105,3 +165,14 @@
   to = "/changelog/:splat"
   status = 301
   force = true
+
+# Keep previously shared image URLs working.
+[[redirects]]
+  from = "/assets/commera-social.png"
+  to = "/og/home.png"
+  status = 301
+
+[[redirects]]
+  from = "/assets/releases/social.png"
+  to = "/og/changelog.png"
+  status = 301

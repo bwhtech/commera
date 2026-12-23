@@ -6,7 +6,7 @@ on:
   workflow_call:
     outputs:
       app:
-        description: "'false' when a pull request changes only website/, else 'true'"
+        description: "'false' when a pull request changes only website/ and root docs, else 'true'"
         value: ${{ jobs.decide.outputs.app }}
 
 permissions:
@@ -34,8 +34,11 @@ jobs:
               { ...context.repo, pull_number: pr.number });
             // listFiles stops at 3000 files; run everything if the list is short.
             const complete = files.length === pr.changed_files;
-            const websiteOnly = complete && files.every((file) =>
-              file.filename.startsWith('website/') &&
-              (!file.previous_filename || file.previous_filename.startsWith('website/')));
-            core.info(`${files.length} changed file(s), website only: ${websiteOnly}`);
-            core.setOutput('app', String(!websiteOnly));
+            // Only edits count: pyproject.toml needs README.md, so removing it can break the install.
+            const rootDocs = ['AGENTS.md', 'CLAUDE.md', 'README.md'];
+            const isWebsite = (file) => file.filename.startsWith('website/') &&
+              (!file.previous_filename || file.previous_filename.startsWith('website/'));
+            const isDocEdit = (file) => file.status === 'modified' && rootDocs.includes(file.filename);
+            const skipApp = complete && files.every((file) => isWebsite(file) || isDocEdit(file));
+            core.info(`${files.length} changed file(s), app jobs skipped: ${skipApp}`);
+            core.setOutput('app', String(!skipApp));

@@ -1,11 +1,11 @@
 ---
 import '../styles/base.css';
 import '../styles/landing.css';
-import Appearance from '../components/Appearance.astro';
 import FeatureMenu from '../components/FeatureMenu.astro';
 import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 import { LINKS, NAV_LINKS } from '../data/landing';
+import { ogImagePath } from '../data/og';
 
 interface Props {
 	title?: string;
@@ -25,11 +25,11 @@ const {
 	showClosingCta = true,
 	closingCta,
 	socialImage = {
-		src: '/assets/commera-social.png',
-		alt: 'Commera. Ecommerce that adds up. A miniature shop with an orange awning and parcels ready to ship.',
+		src: ogImagePath('home'),
+		alt: 'Commera. Ecommerce that adds up. A shop with a striped orange awning, an orange tree, and parcels by the door.',
 	},
 	title = 'Commera | All-in-one ecommerce Platform',
-	description = 'Launch your online store with Commera. Take payments, ship orders and keep inventory and accounting up to date with every sale.',
+	description = 'Launch your online store with Commera. Take payments, ship orders, and keep inventory and accounting up to date with every sale.',
 } = Astro.props;
 
 const canonical = new URL(canonicalPath, Astro.site);
@@ -96,8 +96,8 @@ const structuredData = {
 						input.checked = input.value === choice;
 					}
 				};
-				// The header button and the mobile menu open as popovers, so show the controls only where those work.
-				if ('popover' in HTMLElement.prototype) root.setAttribute('data-theme-control', '');
+				// Reveal the footer appearance control, which needs JavaScript.
+				root.setAttribute('data-theme-control', '');
 				// Pause scroll/load-triggered demos before first paint so floating cards wait for their artwork.
 				if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
 					root.setAttribute('data-demos-armed', '');
@@ -161,7 +161,6 @@ const structuredData = {
 					))}
 				</nav>
 				<div class="actions">
-					<Appearance />
 					<a class="button header-cta" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Get Started" data-s-event-props="location=header">
 						Get started <Icon id="arrow-up-right" size={16} />
 					</a>
@@ -175,7 +174,6 @@ const structuredData = {
 				{NAV_LINKS.map((link) => (
 					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
 				))}
-				<Appearance variant="inline" />
 			</nav>
 		</header>
 		<main>
