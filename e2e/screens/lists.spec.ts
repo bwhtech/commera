@@ -90,44 +90,6 @@ test.describe('ops', () => {
 		expect(missing, 'search boxes without their icon').toEqual([]);
 	});
 
-	test('revenue by-month table fills its card', async ({ page }) => {
-		await page.setViewportSize({ width: 1440, height: 900 });
-		await page.goto('/commera/analytics/revenue');
-		await expect(
-			page.locator('h2').filter({ hasText: /^\s*By month\s*$/ }),
-			'no By month table on the revenue report',
-		).toBeVisible();
-		const gap = await page.evaluate(() => {
-			const heading = [...document.querySelectorAll('h2')].find(
-				(node) => node.innerText.trim() === 'By month',
-			);
-			const section = heading?.closest('section');
-			const lastColumn = [...(section?.querySelectorAll('*') ?? [])].find(
-				(node) =>
-					node.children.length === 0 &&
-					(node as HTMLElement).innerText?.trim() === 'Net',
-			);
-			let cell: Element | null | undefined = lastColumn;
-			while (
-				cell?.parentElement &&
-				getComputedStyle(cell.parentElement).display !== 'grid'
-			) {
-				cell = cell.parentElement;
-			}
-			if (!section || !cell?.parentElement) return null;
-			return (
-				section.getBoundingClientRect().right -
-				cell.getBoundingClientRect().right
-			);
-		});
-		if (gap === null)
-			throw new Error('no By month table on the revenue report');
-		expect(
-			gap,
-			`the table stops ${Math.round(gap)}px short of its card's edge`,
-		).toBeLessThan(48);
-	});
-
 	test('inventory and pricing lists render their rows', async ({
 		page,
 		problems,

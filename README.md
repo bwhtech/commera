@@ -35,7 +35,7 @@ A Vue 3 + [Frappe UI](https://github.com/frappe/frappe-ui) app served at `/comme
 - **Orders** — Filter by unfulfilled, unpaid, open or closed; drill into payment and fulfilment state per order.
 - **Products** — Templates, variants, pricing and inventory, including bulk publishing and bulk image upload.
 - **Customers, Collections and Attributes** — The catalogue structure, editable without touching the desk.
-- **Analytics** — Revenue, inventory and first-party storefront funnels.
+- **Analytics** — Sales, storefront, inventory, and customer dashboards. They need [Frappe Insights](https://github.com/frappe/insights) on the site.
 - **Storefront** — Switch theme, build the navigation menu, and edit content pages with live preview.
 
 ### Payments, Shipping and Analytics

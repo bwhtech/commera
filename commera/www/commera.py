@@ -80,6 +80,7 @@ def get_boot():
 			"is_admin": is_commera_admin(),
 			"is_system_manager": "System Manager" in frappe.get_roles(),
 			"can_use_flow": can_use_flow(),
+			"insights_installed": "insights" in frappe.get_installed_apps(),
 			"onboarding_pending": is_onboarding_pending(),
 			"cloud_settings": get_cloud_settings(),
 			"mcp_settings_available": is_mcp_settings_available(),

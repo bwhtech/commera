@@ -1,12 +1,13 @@
 import { __ } from '../data/translation.js'
 import { moduleIcon } from './moduleIcons.js'
 
-// The three reports. Home carries a live store's headline numbers, so none of
-// them repeats them: each answers a question Home deliberately does not.
+// Each report is an Insights dashboard (data/analytics.js) that answers one question:
+// what sells, who visits, what to restock, and who comes back.
 export const REPORTS = [
-  { label: __('Revenue'), icon: moduleIcon('revenue'), to: '/analytics/revenue', keywords: ['report', 'sales', 'refunds'] },
+  { label: __('Sales'), icon: moduleIcon('revenue'), to: '/analytics/sales', keywords: ['report', 'revenue', 'orders', 'discounts'] },
   { label: __('Inventory report'), icon: moduleIcon('inventory'), to: '/analytics/inventory', keywords: ['report', 'stock', 'dead stock', 'cover'] },
   { label: __('Storefront'), icon: moduleIcon('storefront'), to: '/analytics/storefront', keywords: ['report', 'sessions', 'funnel', 'traffic', 'visitors'] },
+  { label: __('Customer report'), icon: moduleIcon('returning'), to: '/analytics/customers', keywords: ['report', 'returning', 'repeat', 'win back'] },
 ]
 
 export const NAV_ITEMS = {

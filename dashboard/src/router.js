@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { INSIGHTS_DASHBOARDS } from './data/analytics'
 import { isAdmin } from './data/boot'
 import { firstPageRoute, firstPluginRoute } from './ia/plugins'
 import { ia } from './ia/store'
@@ -42,10 +43,14 @@ const routes = [
   { path: '/reviews/:id', name: 'ReviewDetail', component: () => import('./pages/ReviewDetail.vue') },
   // Overview is the dashboard, so /analytics itself holds nothing: it opens
   // the first report.
-  { path: '/analytics', redirect: '/analytics/revenue' },
-  { path: '/analytics/revenue', name: 'RevenueReport', component: () => import('./pages/analytics/Revenue.vue') },
-  { path: '/analytics/inventory', name: 'InventoryReport', component: () => import('./pages/analytics/Inventory.vue') },
-  { path: '/analytics/storefront', name: 'StorefrontReport', component: () => import('./pages/analytics/Storefront.vue') },
+  { path: '/analytics', redirect: '/analytics/sales' },
+  { path: '/analytics/revenue', redirect: '/analytics/sales' },
+  {
+    path: `/analytics/:report(${Object.keys(INSIGHTS_DASHBOARDS).join('|')})`,
+    name: 'Report',
+    component: () => import('./pages/analytics/InsightsDashboard.vue'),
+    props: true,
+  },
   { path: '/storefront/theme', name: 'StorefrontTheme', component: () => import('./pages/storefront/Themes.vue') },
   {
     path: '/storefront/theme/:theme/editor',

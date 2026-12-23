@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { INSIGHTS_DASHBOARDS, toMenuOptions } from '../../src/data/analytics.js'
+import { REPORTS } from '../../src/ia/navItems.js'
+
+const WORKBOOK = new URL('../../../commera/commera_ecommerce/insights_workbook/commera/commera.json', import.meta.url)
+
+test('every report opens a dashboard the workbook ships, and every shipped dashboard has a report', () => {
+  const shipped = Object.keys(JSON.parse(readFileSync(WORKBOOK, 'utf8')).dashboards)
+  assert.deepEqual(Object.values(INSIGHTS_DASHBOARDS).sort(), shipped.sort())
+})
+
+test('every report has a sidebar link', () => {
+  const links = REPORTS.map(({ to }) => to.replace('/analytics/', ''))
+  assert.deepEqual(links.sort(), Object.keys(INSIGHTS_DASHBOARDS).sort())
+})
+
+test('a dashboard action keeps its handler and gets a lucide icon', () => {
+  const refresh = () => {}
+  assert.deepEqual(toMenuOptions([{ label: 'Refresh', icon: 'refresh-ccw', onClick: refresh }]), [
+    { label: 'Refresh', icon: 'lucide-refresh-ccw', onClick: refresh },
+  ])
+})
+
+test('a dashboard link opens in a new tab', (t) => {
+  const open = t.mock.fn()
+  globalThis.window = { open }
+  t.after(() => delete globalThis.window)
+  toMenuOptions([{ label: 'Open in Insights', icon: 'pencil', href: '/insights' }])[0].onClick()
+  assert.deepEqual(open.mock.calls[0].arguments, ['/insights', '_blank', 'noopener'])
+})
