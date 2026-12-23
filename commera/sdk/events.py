@@ -33,6 +33,13 @@ NOTIFICATION_EVENTS: tuple[str, ...] = (
 	"order_returned",
 )
 
+PUSH_EVENTS: tuple[str, ...] = (
+	"order_placed",
+	"order_cancelled",
+	"order_returned",
+	"stock_low",
+)
+
 HANDLER_HOOKS = {
 	"commera_events": (*WEBHOOK_EVENTS, *INTERNAL_EVENTS),
 	"commera_hooks": (
@@ -51,11 +58,16 @@ HANDLER_HOOKS = {
 def build_commera_events_hook(
 	webhook_handler: str = "commera.webhooks.deliver",
 	notification_handler: str = "commera.notifications.send",
+	push_handler: str = "commera.push.send",
 ) -> dict[str, list[str]]:
-	notification_set = set(NOTIFICATION_EVENTS)
+	handler_events = (
+		(webhook_handler, WEBHOOK_EVENTS),
+		(notification_handler, NOTIFICATION_EVENTS),
+		(push_handler, PUSH_EVENTS),
+	)
 	return {
-		event: [webhook_handler, *([notification_handler] if event in notification_set else [])]
-		for event in WEBHOOK_EVENTS
+		event: [handler for handler, events in handler_events if event in events]
+		for event in dict.fromkeys((*WEBHOOK_EVENTS, *PUSH_EVENTS))
 	}
 
 

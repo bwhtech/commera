@@ -79,7 +79,7 @@ Choose one physical object that explains the page at a glance. The shop introduc
 - Art direct a miniature in three-quarter view with rounded edges, tactile paper or painted surfaces, warm ivory, kraft brown, and a single tangerine accent. Use soft studio light, a faint contact shadow, and generous white space. Keep lettering and interface text in HTML.
 - For the dotted halo, follow `.shop::before` or `.release-art::before`. Space warm 1px dots 18–19px apart and fade them at both edges with a radial mask. Keep the texture behind the object and away from copy.
 - Anchor any floating UI to the illustration container. Scale it with the art and check that it leaves the subject visible. Remove a decorative overlay if it obscures the product on mobile.
-- For a [social card](public/assets/releases/social.png), use a 1200 × 630 PNG with the Commera mark, a short dark headline on the left, and the page’s object on the right. Check readability at thumbnail size.
+- For a [social card](#rendering-the-social-cards), use a 1200 × 630 PNG with the Commera mark, a short dark headline on the left, and the page’s object on the right. Check readability at thumbnail size.
 
 ### Rendering the homepage shop
 
@@ -105,11 +105,11 @@ For the [animated truck](src/components/FulfilmentTruck.astro), keep the same fr
 
 The [AI agents scene](artwork/ai-agents.blend) uses the Idle and Done expressions from [Frappe Flow Moods](https://frappe.io/moods). Keep the gap at the upper left of the mark. Use the saved orthographic camera with Cycles, transparent film, and a 1280 × 1024 canvas.
 
-Export the objects by their `pass` property. Keep the key seat with `Flow`. Render `Shadow` separately, soften it with an 8px Gaussian blur, and composite it under `Flow`. Hide both eye sets for the body pass. Render `Idle`, `Done`, `Key`, and `Stars` separately for the [hero](src/components/ai-agents/AiAgentsHeroArt.astro). Keep all five layers registered at 640 and 1280px wide in [motion](src/assets/ai-agents/motion/), with lowercase names and `glints` for `Stars`. The social image uses the Done eyes.
+Export the objects by their `pass` property. Keep the key seat with `Flow`. Render `Shadow` separately, soften it with an 8px Gaussian blur, and composite it under `Flow`. Hide both eye sets for the body pass. Render `Idle`, `Done`, `Key`, and `Stars` separately for the [hero](src/components/ai-agents/AiAgentsHeroArt.astro). Keep all five layers registered at 640 and 1280px wide in [motion](src/assets/ai-agents/motion/), with lowercase names and `glints` for `Stars`.
 
 ### Rendering the inventory illustration
 
-Open [inventory-management.blend](artwork/inventory-management.blend) in Blender 4.5. Render the saved 5:4 orthographic camera at 1280 × 1024 with Cycles and film transparency. Export the full settled rack as `rack-1280.webp` under [inventory](src/assets/inventory/) for the build-time OG card.
+Open [inventory-management.blend](artwork/inventory-management.blend) in Blender 4.5. Render the saved 5:4 orthographic camera at 1280 × 1024 with Cycles and film transparency.
 
 For the [animated station](src/components/inventory/InventoryHeroArt.astro), export registered 640 and 1280px transparent layers under [motion](src/assets/inventory/motion/): `rack-back`, `bin-shadow`, `stock-bin`, `rack-front` (including the two lower-left cartons so they sit in front of the sliding bin, with both side hoops as holdouts), `counter-7` and `counter-8`, plus `scan-light` from the lit-minus-unlit scanner pass. Project the barcode quad, lower-shelf shadow clip, bin slide vector, and third digit slot at 1280 × 1024 resolution.
 
@@ -119,19 +119,11 @@ The [shared layout](src/layouts/Feature.astro) uses the entries in [features.ts]
 
 ### Rendering the social cards
 
-Feature pages and new landing pages generate their 1200 × 630 PNG social cards at build time through [the OG endpoint](src/pages/og/[...slug].png.ts), using the shared layout in [src/lib/og/](src/lib/og/layout.ts) and the registry in [og.ts](src/data/og.ts). Do not commit hand-rendered `social.png` files for new pages; add `og` metadata (subtitle and optional transparent art layers from `src/assets/`) and let `astro build` emit `/og/<slug>.png`.
+The [OG endpoint](src/pages/og/[...slug].png.ts) renders 1200 × 630 PNGs at build time using the [shared layout](src/lib/og/layout.ts) and [card registry](src/data/og.ts). The homepage and changelog use larger headlines. Feature pages supply their subtitle, illustration filename, and image description in [features.ts](src/data/features.ts).
 
 The Shopify comparison uses its own layout: two brand names over [shops.svg](src/assets/comparison/shops.svg). Change its slug in `og.ts` when the picture changes, so apps that saved the old preview fetch the new one.
 
-The homepage and changelog cards remain pre-rendered PNGs from Blender 4.5, and the shared OG template matches their warm backdrop, dot matrix, lockup, and typography:
-
-| Card | Source | Width and height | Left | Top |
-| --- | --- | --- | --- | --- |
-| [Homepage](public/assets/commera-social.png) | [Shop](artwork/shop.blend) with lights on and all parcels visible | 574 × 574px | 612px | 27px |
-| `/og/features/order-fulfilment.png` | `src/assets/fulfilment/motion/*-1280.webp` (built at build time) | 614 × 491px | 576px | 72px |
-| `/og/features/ai-agents.png` | `src/assets/ai-agents/motion/{flow,done,key,glints}-1280.webp` (built at build time) | 632 × 506px | 610px | 56px |
-| `/og/features/inventory-management.png` | `src/assets/inventory/rack-1280.webp` (built at build time) | 572 × 458px | 626px | 72px |
-| [Changelog](public/assets/releases/social.png) | [Megaphone and parcel](artwork/parcel.blend) | 606 × 606px | 585px | 10px |
+Draw each [social illustration](src/assets/og/) on a transparent 500 × 460 SVG canvas. Use flat fills, dark brown outlines (`#452616`), rounded joins, and orange accents (`#ff771e`). Keep text and the brand lockup in the shared layout. The 3D illustrations and their animation layers belong to the pages themselves.
 
 ## Product media
 

@@ -6,6 +6,7 @@ import Release from '../../components/releases/Release.astro';
 import Viewer from '../../components/releases/Viewer.astro';
 import '../../styles/releases.css';
 import { LINKS } from '../../data/landing';
+import { ogImagePath } from '../../data/og';
 
 export function getStaticPaths() {
 	return [undefined, 'spotlight', 'archive'].map((view) => ({ params: { view } }));
@@ -28,7 +29,7 @@ const variants = [
 	canonicalPath="/changelog/"
 	markdownPath="/changelog.md"
 	socialImage={{
-		src: '/assets/releases/social.png',
+		src: ogImagePath('changelog'),
 		alt: 'What’s new in Commera. Changelog. An orange megaphone pops out of a shipping box.',
 	}}
 >
