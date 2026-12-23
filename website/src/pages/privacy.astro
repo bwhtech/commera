@@ -77,8 +77,8 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 	highlight="policy"
 	lead="What data Commera collects on commera.app, in the Commera mobile app and in Commera Cloud, why we use it, and how we plan to handle WhatsApp messages."
 	action={{ href: '#delete-your-data', label: 'Delete your data' }}
-	updated="2026-12-22"
-	version={2}
+	updated="2026-12-23"
+	version={3}
 	sections={SECTIONS}
 	parts={{ whatsapp: WHATSAPP_PARTS, hosting: HOSTING_PARTS, 'delete-your-data': DELETE_PARTS }}
 >
@@ -155,7 +155,7 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 		</p>
 		<h3>Linking a store</h3>
 		<p>
-			When Frappe Cloud turns on Commera Cloud for a site, the site links to Commera Cloud automatically. The site sends its hostname and a signed token from Frappe Cloud that identifies its Frappe Cloud team. Commera Cloud keeps the team name and ID, the site hostname, the type of hosting, when the site linked and was last seen, and a hash of the site key. It returns the site key, which the site stores in Commera Cloud Settings. The store owner can turn this off with <strong>Disable Commera Cloud</strong>.
+			When you install Commera on a Frappe Cloud site, or update it to a version that includes Commera Cloud, the site links to Commera Cloud automatically. The site sends its hostname and a signed token from Frappe Cloud that identifies its Frappe Cloud team. Commera Cloud keeps the team name and ID, the site hostname, the type of hosting, when the site linked and was last seen, and a hash of the site key. It returns the site key, which the site stores in Commera Cloud Settings. The store owner can turn this off with <strong>Disable Commera Cloud</strong>.
 		</p>
 		<h3>Account and billing data</h3>
 		<p>
@@ -285,7 +285,7 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 		<h2 data-short="Hosting">{SECTIONS.hosting}</h2>
 		<h3 id="self-hosted">{HOSTING_PARTS['self-hosted']}</h3>
 		<p>
-			Commera is open source under the AGPL-3.0 licence, and you can run it on your own server. By default, a self-hosted Commera site sends no data to us. It links to Commera Cloud only if its configuration has a Commera Cloud address and Frappe Cloud site credentials. Commera does not set either of these.
+			Commera is open source under the AGPL-3.0 licence, and you can run it on your own server. By default, a self-hosted Commera site sends no data to us. It links to Commera Cloud only if its configuration has Frappe Cloud site credentials and either the Frappe Cloud team or a Commera Cloud address. Commera does not set any of these.
 		</p>
 		<p>The Commera app connects to other companies’ services as follows. When the owner sets them up:</p>
 		<ul>
