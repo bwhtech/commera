@@ -38,7 +38,7 @@ ORDER_DETAIL_ITEM_FIELDS = ("item_code", "item_name", "qty", "rate", "amount", "
 
 
 # Guests read an order only with its private link key; validate_document_access compares it.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=120, seconds=60 * 60)
 def get_order_detail(order_name: str, key: str | None = None):
 	sales_order = validate_document_access("Sales Order", order_name, key)
@@ -65,7 +65,7 @@ def get_whitelist_transaction_list(
 
 
 # Catalogue search is public and rate limited; it returns only published products.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=120, seconds=60)
 def get_search_results(search: str):
 	"""The product cards of `commera.api.search.typeahead`, kept for themes that call this endpoint."""

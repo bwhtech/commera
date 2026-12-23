@@ -367,7 +367,7 @@ Cotton oversized tee,تيشيرت قطني واسع
 New,جديد
 Option,الخيار
 What this product varies by. Sizes are added below and apply to every option.,ما يختلف به هذا المنتج. تُضاف المقاسات أدناه وتنطبق على كل خيار.
-Pick or type a {0},اختر {0} أو اكتبه
+Pick or type to create new,اختر أو اكتب لإنشاء خيار جديد
 "Type a new {0} to add it, or leave empty if this product has none",اكتب {0} جديدًا لإضافته، أو اتركه فارغًا إن لم يكن لهذا المنتج أي منه
 Sizes,المقاسات
 Pick or type a size,اختر مقاسًا أو اكتبه
@@ -545,7 +545,6 @@ Enter your PO number.,أدخل رقم أمر الشراء.
 Wholesale prices,أسعار الجملة
 Wholesale price,سعر الجملة
 Bulk edit prices,تعديل الأسعار بالجملة
-Revenue report,تقرير الإيرادات
 Inventory report,تقرير المخزون
 Storefront report,تقرير واجهة المتجر
 Storefront theme,قالب واجهة المتجر
@@ -1883,29 +1882,9 @@ Add qty,الكمية المضافة
 No sizes yet,لا توجد مقاسات بعد
 Add a size so this variant can be stocked and sold.,أضف مقاسًا ليتمكن هذا المتغيّر من التخزين والبيع.
 Stock value,قيمة المخزون
-Units on hand,الوحدات المتوفرة فعليًا
-Days of cover,أيام التغطية
-Capital in dead stock,رأس المال في المخزون الراكد
-No movement yet,لا توجد حركة بعد
-Stock movement appears once products start selling.,تظهر حركة المخزون بمجرد أن تبدأ المنتجات بالبيع.
-No sales pace yet,لا يوجد معدل مبيعات بعد
-Days of cover needs recent sales to project from.,تحتاج أيام التغطية إلى مبيعات حديثة للتقدير بناءً عليها.
 "How much capital the shelves are holding, and how fast it turns. {0}.",كم من رأس المال تحتفظ به الرفوف، ومدى سرعة دورانه. {0}.
 Stock value over time,قيمة المخزون عبر الزمن
-No stock history yet,لا يوجد سجل للمخزون بعد
-Stock value appears once stock is added or sold.,تظهر قيمة المخزون بمجرد إضافة المخزون أو بيعه.
-Sell-through rate,معدل تصريف المخزون
-Units sold in the last 30 days against what's on the shelf.,الوحدات المباعة في آخر 30 يومًا مقارنة بما على الرف.
-How long today's stock lasts at the last 30 days' pace.,المدة التي يكفيها مخزون اليوم بوتيرة آخر 30 يومًا.
 Dead stock,المخزون الراكد
-Products with no sales in the last 30 days.,منتجات بلا مبيعات في آخر 30 يومًا.
-Open inventory,فتح المخزون
-Last sold,آخر بيع
-Tied-up value,القيمة المجمّدة
-{0} days ago,قبل {0} أيام
-Never sold,لم يُبع قط
-Nothing is sitting still,لا شيء راكد
-Every product has sold in this period.,بِيع كل منتج في هذه الفترة.
 Gross revenue,إجمالي الإيرادات
 Avg. order value,متوسط قيمة الطلب
 No revenue in this period,لا توجد إيرادات في هذه الفترة
@@ -1923,6 +1902,8 @@ Orders that use a code or an automatic discount show up here.,تظهر هنا ا
 By month,حسب الشهر
 Month,الشهر
 Refunds,المبالغ المستردة
+{0}% of sales,{0}% من المبيعات
+"Counted on the day of the order, not the day of the refund.",تُحتسب في يوم الطلب، لا في يوم الاسترداد.
 Net,الصافي
 Viewed,المشاهدة
 Bought,الشراء
@@ -1940,7 +1921,6 @@ Checkout funnel,مسار إتمام الطلب
 No checkout activity yet,لا يوجد نشاط في إتمام الطلب بعد
 The funnel fills in once shoppers start browsing.,يمتلئ المسار بمجرد أن يبدأ المتسوقون بالتصفح.
 Top pages,أبرز الصفحات
-Landing sessions per page. The storefront doesn't record a separate page-view count.,جلسات الدخول لكل صفحة. لا تسجّل واجهة المتجر عدد مشاهدات منفصلًا للصفحات.
 Views,المشاهدات
 No page views yet,لا توجد مشاهدات للصفحات بعد
 Views appear once shoppers browse the storefront.,تظهر المشاهدات بمجرد أن يتصفح المتسوقون واجهة المتجر.
@@ -4410,12 +4390,12 @@ Awaiting confirmation,بانتظار التأكيد
 "Published, except {0}. {1}.",تم النشر باستثناء {0}. {1}.
 Published · Store private,منشور · المتجر خاص
 Published · Sold out,منشور · نفد المخزون
-Stock today · Sales over 30 days · Stock chart {0},مخزون اليوم · المبيعات خلال 30 يومًا · مخطط المخزون {0}
 Gross order value,إجمالي قيمة الطلبات
 {0} · Order value includes unconfirmed orders. Refunds follow the order date.,{0} · تشمل قيمة الطلبات الطلبات غير المؤكدة. تُحتسب المبالغ المستردة حسب تاريخ الطلب.
 View orders in this period,عرض طلبات هذه الفترة
 By day,حسب اليوم
 Landing sessions,جلسات الوصول
+Landing sessions per page. The storefront doesn't record a separate page-view count.,جلسات الدخول لكل صفحة. لا تسجّل واجهة المتجر عدد مشاهدات منفصلًا للصفحات.
 Sessions appear once shoppers browse the storefront.,تظهر الجلسات عندما يتصفح المتسوقون واجهة المتجر.
 Publish theme changes?,هل تريد نشر تغييرات القالب؟
 This theme will stay inactive until you switch to it.,سيظل هذا القالب غير نشط إلى أن تختاره.
@@ -4961,3 +4941,9 @@ Return window,مدة الإرجاع
 "Each package can be returned for this many days after its delivery date, in your store time zone. The last day is included. 0 turns off online returns.",يمكن إرجاع كل طرد خلال هذا العدد من الأيام بعد تاريخ تسليمه، وفق المنطقة الزمنية لمتجرك. اليوم الأخير محسوب. القيمة 0 توقف الإرجاع عبر الإنترنت.
 Return Period (Days) After Delivery,مدة الإرجاع (بالأيام) بعد التسليم
 "Each parcel has its own return window. It starts on the day the parcel is delivered, in the site's time zone, and includes the last day. A parcel delivered before delivery times were recorded uses the carrier's delivery scan, or its dispatch date if there is no scan. Set 0 to turn off online returns.",لكل طرد مدة إرجاع خاصة به. تبدأ يوم تسليم الطرد وفق المنطقة الزمنية للموقع، وتشمل اليوم الأخير. الطرد الذي سُلّم قبل بدء تسجيل أوقات التسليم يعتمد على مسح التسليم لدى شركة الشحن، أو على تاريخ إرساله إن لم يوجد مسح. اضبط القيمة على 0 لإيقاف الإرجاع عبر الإنترنت.
+Sales report,تقرير المبيعات
+Customer report,تقرير العملاء
+This report needs Frappe Insights,يحتاج هذا التقرير إلى Frappe Insights
+"Install or update the Insights app on this site. Your sales, storefront, inventory, and customer dashboards then show here.",ثبّت تطبيق Insights على هذا الموقع أو حدّثه، لتظهر هنا لوحات المبيعات وواجهة المتجر والمخزون والعملاء.
+Ask your site administrator to install or update the Insights app. Your dashboards then show here.,اطلب من مسؤول الموقع تثبيت تطبيق Insights أو تحديثه، لتظهر لوحاتك هنا.
+This dashboard did not load,لم يتم تحميل لوحة المعلومات هذه

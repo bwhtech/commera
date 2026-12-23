@@ -14,6 +14,7 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 ## Domain pointers (read only when touching that area)
 
 - **Dashboard (`dashboard/src/`)**: read `dashboard/CLAUDE.md`. Key helpers: `useAdminRead`/`useAdminAction` (`dashboard/src/data/api.js`), `createAdminCaller` (`dashboard/src/data/adminCaller.js`), `errorMessage` (`dashboard/src/data/errors.js`), `useSettingsAutosave`.
+- **Analytics dashboards (`commera/commera_ecommerce/insights_workbook/`)**: a standard Frappe Insights workbook, optional at runtime. Edit it in Insights on a developer-mode site (each save rewrites the JSON), or edit the JSON and migrate. Charts read with the reader's permissions, so a new table needs a read right in `ADMIN_PERMISSIONS` plus a patch.
 - **PR review rules & method**: `.github/review/rules.md` and `.github/review/method.md`.
 - **Storefront localization & RTL themes**: `docs/themes/localization.md` (`_()`, `url()`, `switch_url()`, `commera.format.*`, logical CSS).
 - **Playwright e2e devbox runbook**: `e2e/README.md`.

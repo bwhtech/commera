@@ -6,6 +6,7 @@ from frappe.utils import add_to_date, now_datetime
 
 from commera.abandoned_checkout.tracker import ABANDONED_CHECKOUT_DOCTYPE
 from commera.api.admin import automations
+from commera.automation.compat import FRAPPE_CHECKS_FLOW_AUTHORS
 from commera.automation.reference_flows import (
 	EVENT_MATCHED_CONDITION,
 	LEGACY_TIMED_OUT_CONDITION,
@@ -185,7 +186,9 @@ class TestAdminAutomations(IntegrationTestCase):
 		self.assertEqual(self.abandoned_checkout_email_enabled(), 0)
 
 	def test_direct_flow_save_syncs_abandoned_checkout_email_for_commera_admin(self):
-		admin_email = self.make_user("automation-admin@example.com", [COMMERA_ADMIN])
+		# On Frappe 16 only a System Manager may save a flow directly, see check_flow_author.
+		roles = [COMMERA_ADMIN] if FRAPPE_CHECKS_FLOW_AUTHORS else [COMMERA_ADMIN, "System Manager"]
+		admin_email = self.make_user("automation-admin@example.com", roles)
 		flow_name = find_abandoned_checkout_flow_name()
 		frappe.set_user(admin_email)
 

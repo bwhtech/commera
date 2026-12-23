@@ -368,7 +368,7 @@ def check_python_rules(root: Path) -> list[str]:
 			if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
 				decs = [ast.unparse(d) for d in node.decorator_list]
 				is_guest = any("whitelist" in d and "allow_guest=True" in d for d in decs)
-				has_rl = any("rate_limit" in d for d in decs)
+				has_rl = any("rate_limit(" in d for d in decs)
 				if is_guest and not has_rl:
 					guest_rl_counts[rel] += 1
 					guest_rl_lines.setdefault(rel, []).append(node.lineno)

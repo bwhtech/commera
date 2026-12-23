@@ -126,7 +126,9 @@ def update_review(name: str, rating: int, review_title: str | None = None, comme
 
 # Guest read is deliberate: a product page must show its reviews to signed-out shoppers, and only
 # is_published rows and their aggregates ever leave here.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: security.guest-whitelisted-method
+@frappe.whitelist(  # nosemgrep: security.guest-whitelisted-method
+	allow_guest=True, methods=["GET", "POST"], rate_limit=None
+)
 def get_reviews(variant: str, start: int = 0, page_length: int = PAGE_LENGTH):
 	"""Published reviews for the storefront, plus the summary, histogram and the session's own
 	review/write state."""
