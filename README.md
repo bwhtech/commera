@@ -3,119 +3,110 @@
 <img src="commera/public/images/commera.svg" alt="Commera logo" width="80" />
 <h1>Commera</h1>
 
-**Open source storefront and merchant dashboard for ERPNext**
+**Open-source ecommerce with inventory and accounting built in**
 
-<a href="https://buildwithhussain.com"><img src=".github/built-at-bwh.svg" alt="Built at BWH" height="28" /></a>
+<a href="https://bwh.tech"><img src=".github/built-at-bwh.svg" alt="Built at BWH" height="28" /></a>
 
-<div>
-	<img width="1402" alt="Commera storefront" src=".github/screenshots/storefront.png">
+[Website](https://commera.app) · [Demo store](https://demo.commera.app) · [Demo dashboard](https://demo.commera.app/demo) · [Docs](https://docs.bwh.tech/commera) · [Changelog](https://commera.app/changelog/)
+
+<img width="1402" alt="The Commera theme editor with the Commera Standard theme open on a product listing" src="website/public/assets/landing/shots/editor.webp">
+
 </div>
 
-</div>
+Launch your online store with Commera. Take payments, ship orders, and keep inventory and accounting up to date with every sale. It runs on [ERPNext](https://github.com/frappe/erpnext), so your stock and books are always in step with your store.
 
-## Commera
+Commera is free to self-host, with no per-user fees. If you don't want to manage a server, [start on managed hosting](https://dashboard.frappe.io/r/b97f2b75c8?product=commera&utm_source=github).
 
-Commera turns an ERPNext site into a complete online shop. Shoppers get a fast, bilingual, themeable storefront rendered server-side; the people running the shop get a modern dashboard built with Vue 3 and Frappe UI. ERPNext stays the system of record underneath, so stock, pricing, tax and accounting are never a second copy that drifts.
+### Storefront and themes
 
-### Motivation
+- Add photos, prices, and sizes to one listing instead of creating one for every colour
+- Edit every page in the theme editor and preview it on desktop and mobile
+- Start with the built-in Commera Standard theme, or [build your own](https://docs.bwh.tech/commera/build-a-theme/overview)
+- Describe the store you want and get a first draft to edit in [Frappe Builder](https://github.com/frappe/builder)
 
-Most ERPNext storefronts make you choose. Either you take a server-rendered portal that is quick and SEO-friendly but painful to administer, or you bolt on a separate storefront platform and spend the rest of the project reconciling two catalogues, two stock counts and two sets of orders.
+<img width="1402" alt="A product page in the Commera Standard theme with colour and size options" src="website/public/assets/landing/shots/product-page.webp">
 
-Commera refuses that trade. The storefront is Jinja, Tailwind and Alpine — no SPA payload between a shopper and a product page — while the merchant side is a proper single-page app that feels like the commerce tools people already use. Both read and write the same ERPNext documents.
+### Orders and shipping
 
-### The Merchant Dashboard
+- See what's paid, what's packed, and what still needs to ship
+- Split an order into several packages and track each one
+- Show live carrier rates at checkout and print labels with **Shiprocket** and **AfterShip**
+- Let shoppers collect orders from a warehouse or shop
 
-<div>
-	<img width="1402" alt="Commera merchant dashboard" src=".github/screenshots/dashboard.png">
-</div>
+[More about order fulfilment](https://commera.app/features/order-fulfilment/)
 
-A Vue 3 + [Frappe UI](https://github.com/frappe/frappe-ui) app served at `/commera`, and registered on the desk apps screen so it sits alongside ERPNext.
+<img width="1402" alt="An order split into three packages, with tracking and payment details" src="website/public/assets/landing/shots/orders.webp">
 
-- **Overview** — Revenue, order counts and what needs fulfilling, against the previous period.
-- **Orders** — Filter by unfulfilled, unpaid, open or closed; drill into payment and fulfilment state per order.
-- **Products** — Templates, variants, pricing and inventory, including bulk publishing and bulk image upload.
-- **Customers, Collections and Attributes** — The catalogue structure, editable without touching the desk.
-- **Analytics** — Revenue, inventory and first-party storefront funnels.
-- **Storefront** — Switch theme, build the navigation menu, and edit content pages with live preview.
+### Payments
 
-### Payments, Shipping and Analytics
+- **Stripe**: cards and wallets, worldwide
+- **Razorpay**: cards, UPI, netbanking, and wallets in India
+- **Telr**: cards and local methods across the GCC
+- **Tabby**: pay in four instalments in the Middle East
+- **M-Pesa**: mobile money
+- **Cash on delivery**: with an optional fee
 
-> Payments and shipping are part of Commera. Payment gateways come from the [**bwh_payments_core**](https://github.com/bwhtech/bwh_payments_core) library, which installs with Commera.
+To connect a local bank or courier, [build a plugin](https://docs.bwh.tech/commera/build-a-plugin/overview).
 
-Providers are configured from the dashboard rather than the desk. Each keeps its own credentials, and each can be switched on independently.
+### Merchant dashboard
 
-#### Payments
+- Compare sales with last month and see how many orders are waiting
+- Check stock by variant, including what's already reserved
+- Follow shoppers from first visit to purchase, or connect Google Analytics 4 and Meta Pixel
+- Manage products, collections, customers, menus, and reviews in one place
 
-- **Razorpay** — Cards, UPI, netbanking and wallets. India.
-- **Stripe** — Cards and wallets, worldwide.
-- **Telr** — Cards and local methods across the GCC.
-- **Tabby** — Buy now, pay later in four instalments. MENA.
-- **Cash on delivery** — With its own fee, a threshold above which the fee is waived, and the account it books to.
+<img width="1402" alt="The Commera dashboard showing revenue and recent orders" src="website/public/assets/landing/shots/dashboard.webp">
 
-Gateway callbacks are idempotent, so a replayed webhook racing a shopper's return cannot bill twice.
+### AI agents
 
-<div>
-	<img width="1402" alt="Payment providers and cash on delivery settings" src=".github/screenshots/payments.png">
-</div>
+- Ask Flow, the agent in your dashboard, about stock, orders, and sales. It asks before it changes anything.
+- Connect Claude, ChatGPT, or another MCP client to your store
+- Let a shopper's AI assistant find a product and add it to the cart with WebMCP
 
-#### Shipping
+[More about AI agents](https://commera.app/features/ai-agents/)
 
-- **Shiprocket** — Courier aggregator for domestic India, with pincode serviceability.
-- **AfterShip** — Global labels and tracking across hundreds of carriers.
+### Included with every store
 
-Each carrier quotes its own rates at checkout, and delivery options control what shoppers actually pick from. An app can add a carrier through the `shipping_providers` hook (`ShippingProviderBase` in [commera/shipping/base_class.py](commera/shipping/base_class.py)).
+- Discount codes, automatic discounts, Buy X Get Y, and free shipping
+- Prices per country, translated pages, and right-to-left layouts
+- Guest checkout, wishlists, search, and filters
+- Returns and partial refunds
+- Product reviews and back-in-stock emails
+- Sitemaps, social cards, `llms.txt`, and a Google Merchant feed
+- Signed webhooks with retries and delivery logs
 
-<div>
-	<img width="1402" alt="Shipping carriers and delivery options settings" src=".github/screenshots/shipping.png">
-</div>
+<img width="1402" alt="Discount codes and automatic offers with their usage and status" src="website/public/assets/landing/shots/discounts.webp">
 
-#### Analytics
+### Accounting and inventory
 
-- **Storefront tracking** — First-party, powers the Storefront report, and nothing leaves the site.
-- **Google Analytics 4** — The storefront reports `page_view`, `view_item`, `add_to_cart`, `begin_checkout` and `purchase`. Add a service account alongside the measurement ID and the dashboard reads the numbers back through the GA4 Data API.
-- **Meta** — The pixel reports `PageView`, `ViewContent`, `AddToCart`, `InitiateCheckout` and `Purchase`, and an access token lets the dashboard read those counts back from the Graph API.
+ERPNext does the back-office work. Trace each invoice, tax amount, and payment in your [accounts](https://commera.app/features/accounting/), and each delivery, return, and transfer in your [stock ledger](https://commera.app/features/inventory-management/). Add manufacturing or [Helpdesk](https://frappe.io/helpdesk) when you need them.
 
-Both connections are optional and off until their keys are filled in. Because the dashboard reads the counts back rather than only sending them, the funnel sits next to your own revenue figures instead of living in another tab.
+### Installation
 
-<div>
-	<img width="1402" alt="Analytics and marketing connections" src=".github/screenshots/analytics.png">
-</div>
+You need a bench on Frappe 16.65 or later.
 
-### Key Features
+```bash
+bench get-app erpnext --branch version-16
+bench get-app builder
+bench get-app https://github.com/bwhtech/commera --branch version-16
+bench --site your.site install-app erpnext builder commera
+bench --site your.site migrate
+```
 
-- **Bilingual, RTL-ready storefront.** URL-based language switching (`/en/`, `/ar/`) on Frappe's native translation system, with right-to-left layout handled throughout rather than patched on.
+The last step adds the storefront themes. Then open `/commera` on your site and follow the [setup guide](https://docs.bwh.tech/commera/set-up-your-store/welcome).
 
-- **Themeable without forking.** Themes are data: a `Shop Theme` record plus a template directory. A theme declares its own routes, may require auth per route, and can override any page the app ships — so a shop can restyle checkout without maintaining a fork.
+#### Moving from Frappe Webshop
 
-- **Style Attribute Configurator.** Model a garment once as a template with colour and size attributes, then generate and publish its variants in bulk instead of hand-creating each SKU.
+Installing Commera on a site that runs [Webshop](https://github.com/frappe/webshop) switches off Webshop and its Payments app right away, so the shop is offline until you publish your Commera store. Your data stays. Bring it across from Products → Import → Webshop. To avoid the downtime, set Commera up on a copy of the site first.
 
-- **Returns and refunds.** Return reasons, return delivery notes and partial refunds booked back through ERPNext.
+### Support
 
-- **Search.** A configurable index over the catalogue with per-field content and result mapping, rebuilt nightly.
-
-- **SEO and AI discoverability.** Per-page metadata, generated `sitemap.xml`, `llms.txt`, and Open Graph images rendered from templates at request time.
-
-- **Merchandising.** Landing page hero banners, promo banners, recommended variants, size charts and back-in-stock notifications.
-
-### Under the Hood
-
-- [Frappe Framework](https://github.com/frappe/frappe) — Full-stack Python web framework.
-- [ERPNext](https://github.com/frappe/erpnext) — Stock, pricing, tax and accounting.
-- [Frappe UI](https://github.com/frappe/frappe-ui) — Vue 3 component library for the dashboard.
-- Jinja, [Tailwind CSS](https://tailwindcss.com) and [Alpine.js](https://alpinejs.dev) for the storefront.
-
-### Moving from Frappe Webshop
-
-Installing Commera on a site that runs [Webshop](https://github.com/frappe/webshop) switches Webshop and its Payments app off right away, so the shop is offline until you publish your Commera store. Their data stays: bring it across from Products → Import → Webshop. To avoid the downtime, set Commera up on a copy of the site first.
+Found a bug or have a question? [Open an issue](https://github.com/bwhtech/commera/issues). For help setting up or moving your store, [book a call](https://cal.com/rl0007/commera-onboarding).
 
 ## About BWH Tech
 
 Commera is developed and maintained by BWH Tech, a tech company based in Jagdalpur, Chhattisgarh, specializing in Frappe customizations and consulting.
 
----
+#### License
 
-<div align="center">
-
-Let's make it the best open source eCommerce platform ✌️
-
-</div>
+[AGPL-3.0](license.txt)
