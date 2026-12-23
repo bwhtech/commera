@@ -1,12 +1,15 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.api import v1, v2
 from frappe.tests import IntegrationTestCase
 
 from commera.abandoned_checkout.recovery import AUDIENCE_ANYONE
 from commera.api.admin import automations
 from commera.automation.compat import FRAPPE_CHECKS_FLOW_AUTHORS, has_role_permission
 from commera.automation.reference_flows import (
+	EVENT_MATCHED_CONDITION,
+	LEGACY_TIMED_OUT_CONDITION,
 	ensure_abandoned_checkout_flow,
 	get_send_step,
 	update_abandoned_checkout_flow_config,
@@ -77,6 +80,46 @@ class TestFlowAuthorsOnFrappe16(IntegrationTestCase):
 				with self.assertRaises(frappe.PermissionError):
 					flow.save()
 
+	def test_a_commera_admin_cannot_change_a_step_on_its_own(self):
+		"""The REST API saves the step first and its flow second, so the flow looks unchanged."""
+		step = get_send_step(frappe.get_doc("Automation Flow", self.flow_name))
+		change = {"params": '{"audience": "Anyone"}'}
+		new_step = {
+			"parent": self.flow_name,
+			"parenttype": "Automation Flow",
+			"parentfield": "actions",
+			"step_key": "more",
+			"step_type": "Wait",
+			"params": '{"value": 1, "unit": "Hours"}',
+		}
+		saved_step = frappe.parse_json(frappe.as_json({**step.as_dict(), **change}))
+		requests = {
+			"v1 update": ({"data": frappe.as_json(change)}, lambda: v1.update_doc("Automation Action", step.name)),
+			"v2 update": (change, lambda: v2.update_doc("Automation Action", step.name)),
+			"v1 create": ({"data": frappe.as_json(new_step)}, lambda: v1.create_doc("Automation Action")),
+			"v2 create": (new_step, lambda: v2.create_doc("Automation Action")),
+			"v1 delete": ({}, lambda: v1.delete_doc("Automation Action", step.name)),
+			"v2 delete": ({}, lambda: v2.delete_doc("Automation Action", step.name)),
+			"client save": ({}, lambda: frappe.client.save(saved_step)),
+		}
+		before = self.get_steps()
+		self.addCleanup(setattr, frappe.local, "form_dict", frappe.local.form_dict)
+		frappe.set_user(self.commera_admin)
+		for name, (data, send) in requests.items():
+			with self.subTest(name):
+				frappe.local.form_dict = frappe._dict(data)
+				with self.assertRaises(frappe.PermissionError):
+					send()
+				self.assertEqual(self.get_steps(), before)
+
+	def get_steps(self) -> list[dict]:
+		return frappe.get_all(
+			"Automation Action",
+			filters={"parent": self.flow_name},
+			fields=["name", "step_key", "step_type", "action_type", "params"],
+			order_by="idx",
+		)
+
 	def test_a_request_cannot_claim_that_commera_wrote_the_flow(self):
 		frappe.set_user(self.commera_admin)
 		flow = self.build_flow("Forged").as_dict()
@@ -98,6 +141,34 @@ class TestFlowAuthorsOnFrappe16(IntegrationTestCase):
 		# The permission from Commera's code ends with that save.
 		with self.assertRaises(frappe.PermissionError):
 			self.build_flow("After a template").insert()
+
+	def test_a_commera_admin_can_restore_a_deleted_recovery_flow(self):
+		frappe.delete_doc("Automation Flow", self.flow_name)
+		frappe.set_user(self.commera_admin)
+		config = update_abandoned_checkout_flow_config(delay_hours=24)
+		self.assertEqual(config["delay_hours"], 24)
+
+	def test_a_commera_admin_can_open_settings_of_a_legacy_recovery_flow(self):
+		flow = frappe.get_doc("Automation Flow", self.flow_name)
+		_wait, if_row, send_row = flow.actions
+		if_row.step_condition = LEGACY_TIMED_OUT_CONDITION
+		send_row.branch = "If"
+		flow.save()
+
+		frappe.set_user(self.commera_admin)
+		ensure_abandoned_checkout_flow()
+		self.assertEqual(
+			frappe.db.get_value("Automation Action", if_row.name, "step_condition"), EVENT_MATCHED_CONDITION
+		)
+
+	def test_a_commera_admin_can_switch_a_scheduled_flow_without_a_next_run(self):
+		flow = self.build_flow("Scheduled")
+		flow.update({"trigger_type": "Scheduled", "cron_expression": "0 0 * * *"})
+		flow.insert()
+		flow.db_set("next_run", None)
+
+		frappe.set_user(self.commera_admin)
+		self.assertTrue(automations.set_automation_enabled(flow.name, 1)["enabled"])
 
 	def test_a_system_manager_can_write_a_flow(self):
 		frappe.set_user(self.make_user("flow-manager@example.com", COMMERA_ADMIN, "System Manager"))

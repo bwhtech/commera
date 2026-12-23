@@ -112,7 +112,8 @@ def ensure_abandoned_checkout_flow() -> str | None:
 		normalize_legacy_outcome_branch(existing)
 		return existing
 	# Seeded on install/migrate before any merchant user interacts with Automation Flow.
-	return frappe.get_doc(build_abandoned_checkout_flow()).insert(ignore_permissions=True).name
+	with flow_written_by_commera():
+		return frappe.get_doc(build_abandoned_checkout_flow()).insert(ignore_permissions=True).name
 
 
 def normalize_legacy_outcome_branch(flow_name: str) -> None:
@@ -125,7 +126,8 @@ def normalize_legacy_outcome_branch(flow_name: str) -> None:
 		return
 	if_row.step_condition = EVENT_MATCHED_CONDITION
 	send_row.branch = "Else"
-	flow.save(ignore_permissions=True)
+	with flow_written_by_commera():
+		flow.save(ignore_permissions=True)
 
 
 def get_abandoned_checkout_flow_config() -> dict:
