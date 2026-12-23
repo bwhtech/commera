@@ -17,6 +17,7 @@ from commera.core import COD_PAYMENT_MODE
 from commera.customizations import create_customizations
 from commera.indexes import ensure_performance_indexes
 from commera.localization import StorefrontLanguages
+from commera.mobile_oauth import ensure_oauth_client
 from commera.naming import add_naming_series
 from commera.notifications import seed_customer_emails
 from commera.plugin_events import add_plugin_user, validate_plugins
@@ -78,6 +79,7 @@ def after_install():
 	ensure_storefront_search_index()
 	seed_default_storefront_language()
 	setup_robots_txt()
+	ensure_oauth_client()
 	seed_default_routes()
 	set_live_theme(DEFAULT_THEME)
 	seed_menu_when_empty()
@@ -116,6 +118,7 @@ def after_migrate():
 	populate_search_settings()
 	ensure_storefront_search_index()
 	setup_robots_txt()
+	ensure_oauth_client()
 	seed_default_routes()
 	validate_plugins()
 	print_plugin_problems()
