@@ -1,3 +1,21 @@
+## v16.0.0-rc.4
+
+### What's Changed
+* feat(analytics): replace the reports with Frappe Insights dashboards by @NagariaHussain in https://github.com/bwhtech/commera/pull/923
+* feat(push): notify phones about orders and low stock by @vishwajeet-13 in https://github.com/bwhtech/commera/pull/903
+* fix(api): declare methods and rate limits on guest endpoints by @Rl0007 in https://github.com/bwhtech/commera/pull/928
+* feat(cloud): link Frappe Cloud sites to Commera Cloud by default by @NagariaHussain in https://github.com/bwhtech/commera/pull/929
+* docs(website): name who hosts Commera Cloud in the privacy policy by @NagariaHussain in https://github.com/bwhtech/commera/pull/930
+* fix(dashboard): hint that option values can be created by @mainshivam in https://github.com/bwhtech/commera/pull/927
+* fix: run on Frappe 16 again by @NagariaHussain in https://github.com/bwhtech/commera/pull/933
+* fix(deps): require ERPNext 16.55.0 or newer by @bivo-dev in https://github.com/bwhtech/commera/pull/921
+
+### New Contributors
+* @mainshivam made their first contribution in https://github.com/bwhtech/commera/pull/927
+* @bivo-dev made their first contribution in https://github.com/bwhtech/commera/pull/921
+
+**Full Changelog**: https://github.com/bwhtech/commera/compare/v16.0.0-rc.3...v16.0.0-rc.4
+
 ## v16.0.0-rc.3
 
 ### What's Changed
