@@ -41,7 +41,7 @@ watch(dashboard, () => {
     <EmptyState
       v-if="!hasInsights"
       icon="lucide-chart-line"
-      :title="__('Analytics needs Frappe Insights')"
+      :title="__('This report needs Frappe Insights')"
       :description="
         isSystemManager
           ? __('Install or update the Insights app on this site. Your sales, storefront, inventory, and customer dashboards then show here.')

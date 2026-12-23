@@ -12,11 +12,11 @@ const ROUTES = [
 	['/discounts', 'Create discount'],
 	['/customers', 'Newest customers'],
 	['/reviews', 'Unpublished'],
-	// The e2e bench has no Insights app, so each report asks for it.
-	['/analytics/sales', 'Analytics needs Frappe Insights'],
-	['/analytics/storefront', 'Analytics needs Frappe Insights'],
-	['/analytics/inventory', 'Analytics needs Frappe Insights'],
-	['/analytics/customers', 'Analytics needs Frappe Insights'],
+	// The e2e bench has no Insights app: Commera draws two reports itself, and the others ask for it.
+	['/analytics/sales', 'Order value includes unconfirmed orders'],
+	['/analytics/storefront', 'Who reaches the store'],
+	['/analytics/inventory', 'This report needs Frappe Insights'],
+	['/analytics/customers', 'This report needs Frappe Insights'],
 	['/storefront/theme', 'Built with sections'],
 	['/storefront/menus', 'Create menu'],
 	['/storefront/translations', 'Add language'],

@@ -6,6 +6,20 @@ export const INSIGHTS_DASHBOARDS = {
   customers: 'commera-customers',
 }
 
+// The reports Commera also draws itself, for a store without Insights. The rest need the app.
+export const BUILT_IN_REPORTS = ['sales', 'storefront']
+
+export const REPORT_RANGES = {
+  'Last 7 days': { days: 7 },
+  'Last 30 days': { days: 30 },
+  'Last 12 months': { months: 12 },
+  'Last 36 months': { months: 36 },
+}
+
+export function reportParams(range) {
+  return Object.hasOwn(REPORT_RANGES, range) ? REPORT_RANGES[range] : REPORT_RANGES['Last 12 months']
+}
+
 // The island reports its actions (refresh, open in Insights) for the host to draw. An `href` one leaves Commera.
 export function toMenuOptions(actions) {
   return actions.map(({ label, icon, href, onClick }) => ({

@@ -1,3 +1,5 @@
+import { BUILT_IN_REPORTS } from '../data/analytics.js'
+import { hasInsights } from '../data/boot.js'
 import { __ } from '../data/translation.js'
 import { moduleIcon } from './moduleIcons.js'
 
@@ -9,6 +11,11 @@ export const REPORTS = [
   { label: __('Storefront'), icon: moduleIcon('storefront'), to: '/analytics/storefront', keywords: ['report', 'sessions', 'funnel', 'traffic', 'visitors'] },
   { label: __('Customer report'), icon: moduleIcon('returning'), to: '/analytics/customers', keywords: ['report', 'returning', 'repeat', 'win back'] },
 ]
+
+// A store without Insights sees only the reports Commera draws itself.
+export function getAvailableReports(insightsInstalled) {
+  return insightsInstalled ? REPORTS : REPORTS.filter(({ to }) => BUILT_IN_REPORTS.includes(to.split('/').pop()))
+}
 
 export const NAV_ITEMS = {
   home: { label: __('Home'), icon: moduleIcon('home'), to: '/', keywords: ['overview', 'dashboard'] },
@@ -29,7 +36,7 @@ export const NAV_ITEMS = {
   },
   // A parent with children is a disclosure, not a destination: /analytics
   // itself holds nothing, so opening it lands on the first report.
-  analytics: { label: __('Analytics'), icon: moduleIcon('analytics'), to: '/analytics', children: REPORTS },
+  analytics: { label: __('Analytics'), icon: moduleIcon('analytics'), to: '/analytics', children: getAvailableReports(hasInsights) },
   products: { label: __('Products'), icon: moduleIcon('products'), to: '/products', keywords: ['catalogue', 'catalog', 'items'] },
   stock: { label: __('Stock'), icon: moduleIcon('stock'), to: '/inventory', keywords: ['inventory', 'warehouse'] },
   collections: { label: __('Collections'), icon: moduleIcon('collections'), to: '/collections', keywords: ['category', 'categories', 'group'] },

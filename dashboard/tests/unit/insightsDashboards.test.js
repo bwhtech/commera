@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { INSIGHTS_DASHBOARDS, toMenuOptions } from '../../src/data/analytics.js'
-import { REPORTS } from '../../src/ia/navItems.js'
+import { getAvailableReports, REPORTS } from '../../src/ia/navItems.js'
 
 const WORKBOOK = new URL('../../../commera/commera_ecommerce/insights_workbook/commera/commera.json', import.meta.url)
 
@@ -14,6 +14,12 @@ test('every report opens a dashboard the workbook ships, and every shipped dashb
 test('every report has a sidebar link', () => {
   const links = REPORTS.map(({ to }) => to.replace('/analytics/', ''))
   assert.deepEqual(links.sort(), Object.keys(INSIGHTS_DASHBOARDS).sort())
+})
+
+test('a store without Insights sees only the reports Commera draws itself', () => {
+  const paths = (insightsInstalled) => getAvailableReports(insightsInstalled).map(({ to }) => to)
+  assert.deepEqual(paths(false), ['/analytics/sales', '/analytics/storefront'])
+  assert.equal(paths(true).length, 4)
 })
 
 test('a dashboard action keeps its handler and gets a lucide icon', () => {

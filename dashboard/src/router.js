@@ -1,10 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { INSIGHTS_DASHBOARDS } from './data/analytics'
-import { isAdmin } from './data/boot'
+import { hasInsights, isAdmin } from './data/boot'
 import { firstPageRoute, firstPluginRoute } from './ia/plugins'
 import { ia } from './ia/store'
 import { SETTINGS_TABS } from './ia/settings'
 import { attachSettingsRouter, DEFAULT_SETTINGS_TAB, failArrival, SETTINGS_ROUTE_NAME } from './ia/settingsRoute'
+
+// Without Insights, these take the place of the dashboards on the same paths (BUILT_IN_REPORTS).
+const builtInReportRoutes = [
+  { path: '/analytics/sales', name: 'SalesReport', component: () => import('./pages/analytics/Revenue.vue') },
+  { path: '/analytics/storefront', name: 'StorefrontReport', component: () => import('./pages/analytics/Storefront.vue') },
+]
 
 const routes = [
   { path: '/', name: 'Home', component: () => import('./pages/Home.vue') },
@@ -45,6 +51,7 @@ const routes = [
   // the first report.
   { path: '/analytics', redirect: '/analytics/sales' },
   { path: '/analytics/revenue', redirect: '/analytics/sales' },
+  ...(hasInsights ? [] : builtInReportRoutes),
   {
     path: `/analytics/:report(${Object.keys(INSIGHTS_DASHBOARDS).join('|')})`,
     name: 'Report',

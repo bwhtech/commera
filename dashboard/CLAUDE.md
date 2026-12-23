@@ -9,7 +9,7 @@ Mechanical rules (API door `useAdminRead`/`useAdminAction`, no raw `fetch`/`useC
 Preference order: **frappe-ui (`https://ui.frappe.io/llms.txt`, `frappe-ui/list`) -> existing shared component -> new shared component -> local markup.**
 
 Shared components and helpers already in `dashboard/src/`:
-`AppPageHeader`, `PageBody` (`full`/`wide`/`narrow`/`form`), `ListPagination`, `EmptyState`, `StatusBadge`, `ResponsiveButton`, `BulkBar`, `Thumb`, `ReportStats`, `SettingsFieldRows` + `SettingsFieldControl`, `IntegrationCard` / `IntegrationConfig`, `SwatchDot`, `money` / `shortDate` (`data/format.js`), `createAdminCaller` (`data/adminCaller.js`), `useSettingsAutosave` (`data/useSettingsAutosave.js`).
+`AppPageHeader`, `PageBody` (`full`/`wide`/`narrow`/`form`), `ListPagination`, `EmptyState`, `StatusBadge`, `ResponsiveButton`, `BulkBar`, `Thumb`, `ReportHeader` + `ReportStats`, `SettingsFieldRows` + `SettingsFieldControl`, `IntegrationCard` / `IntegrationConfig`, `SwatchDot`, `money` / `shortDate` (`data/format.js`), `createAdminCaller` (`data/adminCaller.js`), `useSettingsAutosave` (`data/useSettingsAutosave.js`).
 
 ## Non-obvious traps
 

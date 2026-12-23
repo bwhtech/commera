@@ -121,7 +121,7 @@ def can_use_flow() -> bool:
 
 
 def has_insights_dashboards() -> bool:
-	"""Insights 3 is the same app without the embeddable dashboard, so look for the island it builds."""
+	"""Insights before 3.50 has no embeddable dashboard, so look for the island a newer one builds."""
 	return "insights" in frappe.get_installed_apps() and "insights.dashboard.island.js" in get_assets_json()
 
 

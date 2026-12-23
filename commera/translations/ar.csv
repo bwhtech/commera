@@ -464,6 +464,7 @@ Refund this order,استرداد مبلغ هذا الطلب
 The goods are already fully refunded. Only shipping and other charges are left.,تم استرداد مبلغ المنتجات بالكامل. لم يتبقَّ إلا الشحن والرسوم الأخرى.
 Keep the payment,الاحتفاظ بالمبلغ
 Refund {0},استرداد {0}
+Last 7 days,آخر 7 أيام
 Last 30 days,آخر 30 يومًا
 Last 12 months,آخر 12 شهرًا
 All time,كل الفترات
@@ -1885,8 +1886,20 @@ Stock value,قيمة المخزون
 Stock value over time,قيمة المخزون عبر الزمن
 Dead stock,المخزون الراكد
 Gross revenue,إجمالي الإيرادات
+Avg. order value,متوسط قيمة الطلب
+No revenue in this period,لا توجد إيرادات في هذه الفترة
+Try a wider date range.,جرّب نطاقًا زمنيًا أوسع.
 "What the store earned, and what came back off the top. {0}.",ما حققه المتجر، وما خُصم منه. {0}.
+Revenue over time,الإيرادات عبر الزمن
+Discounts given,الخصومات الممنوحة
+{0} on 1 order,{0} على طلب واحد
+{0} on {1} orders,{0} على {1} طلبات
+Average order value,متوسط قيمة الطلب
+Top discounts,أبرز الخصومات
 Given,الممنوح
+No discounts in this period,لا توجد خصومات في هذه الفترة
+Orders that use a code or an automatic discount show up here.,تظهر هنا الطلبات التي تستخدم رمزًا أو خصمًا تلقائيًا.
+By month,حسب الشهر
 Month,الشهر
 Refunds,المبالغ المستردة
 Net,الصافي
@@ -1895,7 +1908,19 @@ Bought,الشراء
 The storefront doesn't record search terms.,لا تسجّل واجهة المتجر كلمات البحث.
 Sessions,الجلسات
 Conversion,التحويل
+Checkout completion,معدل إتمام الطلب
+"Who reaches the store, what they look at, where they drop out. {0}.",من يصل إلى المتجر، وما يشاهده، وأين يتوقف. {0}.
+Sessions over time,الجلسات عبر الزمن
+No sessions in this period,لا توجد جلسات في هذه الفترة
+Where they come from,من أين يأتون
+No traffic sources yet,لا توجد مصادر زيارات بعد
+Channels appear once shoppers reach the storefront.,تظهر القنوات بمجرد وصول المتسوقين إلى واجهة المتجر.
+Checkout funnel,مسار إتمام الطلب
+No checkout activity yet,لا يوجد نشاط في إتمام الطلب بعد
+The funnel fills in once shoppers start browsing.,يمتلئ المسار بمجرد أن يبدأ المتسوقون بالتصفح.
+Top pages,أبرز الصفحات
 Views,المشاهدات
+No page views yet,لا توجد مشاهدات للصفحات بعد
 Views appear once shoppers browse the storefront.,تظهر المشاهدات بمجرد أن يتصفح المتسوقون واجهة المتجر.
 Search terms,كلمات البحث
 Term,الكلمة
@@ -4306,6 +4331,7 @@ Draft saved on this device.,حُفظت المسودة على هذا الجهاز
 updated prices,حدّث الأسعار
 Record {0} returned to the customer for {1}. Return the money separately. Stock will stay unchanged.,سجّل ردّ {0} إلى العميل مقابل {1}. أعد المال بشكل منفصل. لن يتغيّر المخزون.
 Record refund,تسجيل استرداد
+Last 36 months,آخر 36 شهرًا
 From order {0},من الطلب {0}
 {0} partly paid,{0} مدفوع جزئيًا
 Choose a replacement,اختر بديلًا
@@ -4362,6 +4388,13 @@ Awaiting confirmation,بانتظار التأكيد
 "Published, except {0}. {1}.",تم النشر باستثناء {0}. {1}.
 Published · Store private,منشور · المتجر خاص
 Published · Sold out,منشور · نفد المخزون
+Gross order value,إجمالي قيمة الطلبات
+{0} · Order value includes unconfirmed orders. Refunds follow the order date.,{0} · تشمل قيمة الطلبات الطلبات غير المؤكدة. تُحتسب المبالغ المستردة حسب تاريخ الطلب.
+View orders in this period,عرض طلبات هذه الفترة
+By day,حسب اليوم
+Landing sessions,جلسات الوصول
+Landing sessions per page. The storefront doesn't record a separate page-view count.,جلسات الدخول لكل صفحة. لا تسجّل واجهة المتجر عدد مشاهدات منفصلًا للصفحات.
+Sessions appear once shoppers browse the storefront.,تظهر الجلسات عندما يتصفح المتسوقون واجهة المتجر.
 Publish theme changes?,هل تريد نشر تغييرات القالب؟
 This theme will stay inactive until you switch to it.,سيظل هذا القالب غير نشط إلى أن تختاره.
 Shoppers will see the new layout immediately.,سيرى المتسوقون التصميم الجديد فورًا.
@@ -4908,7 +4941,7 @@ Return Period (Days) After Delivery,مدة الإرجاع (بالأيام) بع�
 "Each parcel has its own return window. It starts on the day the parcel is delivered, in the site's time zone, and includes the last day. A parcel delivered before delivery times were recorded uses the carrier's delivery scan, or its dispatch date if there is no scan. Set 0 to turn off online returns.",لكل طرد مدة إرجاع خاصة به. تبدأ يوم تسليم الطرد وفق المنطقة الزمنية للموقع، وتشمل اليوم الأخير. الطرد الذي سُلّم قبل بدء تسجيل أوقات التسليم يعتمد على مسح التسليم لدى شركة الشحن، أو على تاريخ إرساله إن لم يوجد مسح. اضبط القيمة على 0 لإيقاف الإرجاع عبر الإنترنت.
 Sales report,تقرير المبيعات
 Customer report,تقرير العملاء
-Analytics needs Frappe Insights,تحتاج التحليلات إلى Frappe Insights
+This report needs Frappe Insights,يحتاج هذا التقرير إلى Frappe Insights
 "Install or update the Insights app on this site. Your sales, storefront, inventory, and customer dashboards then show here.",ثبّت تطبيق Insights على هذا الموقع أو حدّثه، لتظهر هنا لوحات المبيعات وواجهة المتجر والمخزون والعملاء.
 Ask your site administrator to install or update the Insights app. Your dashboards then show here.,اطلب من مسؤول الموقع تثبيت تطبيق Insights أو تحديثه، لتظهر لوحاتك هنا.
 This dashboard did not load,لم يتم تحميل لوحة المعلومات هذه
