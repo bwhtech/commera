@@ -94,7 +94,10 @@ class TestFlowAuthorsOnFrappe16(IntegrationTestCase):
 		}
 		saved_step = frappe.parse_json(frappe.as_json({**step.as_dict(), **change}))
 		requests = {
-			"v1 update": ({"data": frappe.as_json(change)}, lambda: v1.update_doc("Automation Action", step.name)),
+			"v1 update": (
+				{"data": frappe.as_json(change)},
+				lambda: v1.update_doc("Automation Action", step.name),
+			),
 			"v2 update": (change, lambda: v2.update_doc("Automation Action", step.name)),
 			"v1 create": ({"data": frappe.as_json(new_step)}, lambda: v1.create_doc("Automation Action")),
 			"v2 create": (new_step, lambda: v2.create_doc("Automation Action")),
