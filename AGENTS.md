@@ -13,6 +13,7 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 
 ## Domain pointers (read only when touching that area)
 
+- **Domain terms**: `GLOSSARY.md`. Use its words in code, UI text, and docs.
 - **Dashboard (`dashboard/src/`)**: read `dashboard/CLAUDE.md`. Key helpers: `useAdminRead`/`useAdminAction` (`dashboard/src/data/api.js`), `createAdminCaller` (`dashboard/src/data/adminCaller.js`), `errorMessage` (`dashboard/src/data/errors.js`), `useSettingsAutosave`.
 - **PR review rules & method**: `.github/review/rules.md` and `.github/review/method.md`.
 - **Storefront localization & RTL themes**: `docs/themes/localization.md` (`_()`, `url()`, `switch_url()`, `commera.format.*`, logical CSS).
@@ -31,6 +32,8 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 
 - **Never commit plans, archives, or PR screenshots**: Track work in GitHub issues and attach screenshots in PR descriptions (`scripts/check_repo_rules.py` blocks `docs/implementation/media/`, `plans/`, `archives/`, `*-plan.md`, root PDFs/images).
 - **Why Commera Discounts are not ERPNext Pricing Rules**: ERPNext's Pricing Rule matcher evaluates coupon rules before checking applied coupons — two coupon rules cause `MultiplePricingRuleConflict`, and a prioritized coupon rule cancels automatic Pricing Rules. Keep discounts in `Commera Discount` (`commera/discounts/pricing.py`).
+- **Why a custom plugin is a record, not discovery**: a `Commera Custom Plugin` links to one Studio app. Listing every Studio app published as an island would leave no place for the icon, access, and hidden pages, and would show apps not meant for the dashboard.
+- **Why custom plugins are a second source, not a manifest**: `commera/plugins/registry.py` reads the `manifest.json` an app's build writes. A Studio app made on the site has neither a Frappe app nor a manifest, so `commera/plugins/custom.py` adds entries of the same shape in the boot. They are read on each boot, because Studio publishes without telling Commera.
 - **Payment gateways (`bwh_payments_core`)**: Connectors live in external repo `bwhtech/bwh_payments_core`, must be released to PyPI and pinned in `pyproject.toml`. Never install legacy `bwh_payments` alongside Commera (duplicate DocTypes), and never rename a gateway `label` after live use.
 - **Demo site rebuild order**: Run `bench --site <site> migrate` *before* `commera.install_store_demo.install_store_demo` (`Shop Theme` records sync on migrate, not `install-app`). `MandatoryError: [Item Group, ...]: custom_displayname` during ERPNext setup wizard is expected noise.
 - **Meta analytics `/stats` external boundary**: Meta Graph `/stats` requires the pixel linked to an ad account assigned to the token's system user; dataset-only assignment reads the pixel node but never `/stats`.

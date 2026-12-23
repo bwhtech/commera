@@ -782,10 +782,10 @@ app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 # permission_query_conditions = {
 # 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
 # }
-#
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
+
+has_permission = {
+	"Commera Custom Plugin": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.has_permission",
+}
 
 # DocType Class
 # ---------------

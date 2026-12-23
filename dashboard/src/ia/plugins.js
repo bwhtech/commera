@@ -56,8 +56,13 @@ export function appLocation(app, to) {
   return `${resolved.pathname.replace(/\/$/, '')}${resolved.search}${resolved.hash}`
 }
 
+// A page of a custom plugin can have any name, and a record name in a segment can hold a slash.
+export function pluginPath(app, segments = []) {
+  return ['/plugins', ...[...app.split('/'), ...segments].map(encodeURIComponent)].join('/')
+}
+
 export function pageRoute(entry) {
-  return `/plugins/${entry.app}/${entry.name}`
+  return pluginPath(entry.app, entry.name.split('/').filter(Boolean))
 }
 
 export function placeEntries(place) {
@@ -75,6 +80,19 @@ export function findPage(app, name) {
 export function firstPageRoute(app) {
   const [first] = appPages(app)
   return first ? pageRoute(first) : null
+}
+
+// commera/plugins/custom.py keys a custom plugin as custom/<name>, a name no installed app can have.
+export function findCustomPlugin(name) {
+  const app = `custom/${name}`
+  return apps[app] ? { ...apps[app], app } : null
+}
+
+// Without a listed page, or when that page is this address, the Studio app picks its own home page.
+export function customPluginHome(name) {
+  const route = firstPageRoute(`custom/${name}`)
+  if (route && route !== pluginPath(`custom/${name}`)) return route
+  return { name: 'CustomPluginPage', params: { plugin: name, path: [] } }
 }
 
 export function firstPluginRoute() {
@@ -104,7 +122,7 @@ export function pluginNavItems() {
         : {
             label: appTitle(app),
             icon: appIcon(app),
-            to: `/plugins/${app}`,
+            to: pluginPath(app),
             children: appRows.map(navItem),
           },
     )
@@ -141,6 +159,7 @@ export function pluginPageCommands() {
     label: entry.label,
     icon: pluginIcon(entry),
     keywords: appKeywords(entry),
+    suffix: entry.label === appTitle(entry.app) ? undefined : appTitle(entry.app),
     to: pageRoute(entry),
   }))
 }

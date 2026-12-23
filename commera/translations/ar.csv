@@ -4961,3 +4961,19 @@ Return window,مدة الإرجاع
 "Each package can be returned for this many days after its delivery date, in your store time zone. The last day is included. 0 turns off online returns.",يمكن إرجاع كل طرد خلال هذا العدد من الأيام بعد تاريخ تسليمه، وفق المنطقة الزمنية لمتجرك. اليوم الأخير محسوب. القيمة 0 توقف الإرجاع عبر الإنترنت.
 Return Period (Days) After Delivery,مدة الإرجاع (بالأيام) بعد التسليم
 "Each parcel has its own return window. It starts on the day the parcel is delivered, in the site's time zone, and includes the last day. A parcel delivered before delivery times were recorded uses the carrier's delivery scan, or its dispatch date if there is no scan. Set 0 to turn off online returns.",لكل طرد مدة إرجاع خاصة به. تبدأ يوم تسليم الطرد وفق المنطقة الزمنية للموقع، وتشمل اليوم الأخير. الطرد الذي سُلّم قبل بدء تسجيل أوقات التسليم يعتمد على مسح التسليم لدى شركة الشحن، أو على تاريخ إرساله إن لم يوجد مسح. اضبط القيمة على 0 لإيقاف الإرجاع عبر الإنترنت.
+Open in Studio,فتح في Studio
+"Publish it again in Studio, then reload this page.",انشرها مرة أخرى في Studio، ثم أعد تحميل هذه الصفحة.
+"Reload this page. If it still fails, ask the person who built it to publish it again.",أعد تحميل هذه الصفحة. إذا استمرت المشكلة، فاطلب ممّن أنشأها أن ينشرها مرة أخرى.
+Icon {0} isn't in Commera's icon set.,الأيقونة {0} ليست ضمن مجموعة أيقونات Commera.
+Hidden Pages must be a list of Studio Page names.,يجب أن تكون الصفحات المخفية قائمة بأسماء صفحات Studio.
+Exported App,تطبيق مُصدَّر
+"{0} is exported to a Frappe app, so Commera can't change it. Turn on Publish as Island where the app is developed, then link it again.",تم تصدير {0} إلى تطبيق Frappe، لذلك لا يمكن لـ Commera تغييره. فعّل Publish as Island حيث يجري تطوير التطبيق، ثم اربطه مرة أخرى.
+Commera Custom Plugin,إضافة Commera مخصّصة
+Studio App,تطبيق Studio
+Dashboard,لوحة التحكم
+Share with Commera Users,مشاركة مع مستخدمي Commera
+Hidden Pages,الصفحات المخفية
+"A Lucide icon name from Commera's plugin icon set, such as repeat or truck.",اسم أيقونة Lucide من مجموعة أيقونات إضافات Commera، مثل repeat أو truck.
+The app whose published pages this plugin shows. Commera turns on Publish as Island for it.,التطبيق الذي تعرض هذه الإضافة صفحاته المنشورة. يفعّل Commera خيار Publish as Island له.
+Commera Admins and System Managers always see the plugin.,يرى مسؤولو Commera ومديرو النظام الإضافة دائمًا.
+A list of Studio Page names to leave out of the sidebar. They still open by address.,قائمة بأسماء صفحات Studio التي لا تظهر في الشريط الجانبي. يمكن فتحها عبر عنوانها.
