@@ -51,6 +51,12 @@ class BulkPublishVariants(Document):
 		style_attribute_variant_list: list[str] | None = None,
 	):
 		frappe.has_permission(PRODUCT_DOCTYPE, "write", throw=True)
+		# The form posts "0" or "false" as text, and a non-empty string is truthy.
+		publish = (
+			int(publish.strip().lower() not in ("0", "false", ""))
+			if isinstance(publish, str)
+			else cint(publish)
+		)
 
 		style_attribute_variant = DocType(PRODUCT_DOCTYPE)
 		color_size_item = DocType("Color Size Item")
@@ -81,7 +87,7 @@ class BulkPublishVariants(Document):
 		if self.brand:
 			query = query.where((style_item.brand == self.brand) | (child_item.brand == self.brand))
 		if self.item_code:
-			query = query.where((style_item.name == self.item_code) | (style_item.name == self.item_code))
+			query = query.where((style_item.name == self.item_code) | (child_item.name == self.item_code))
 		if self.season_code:
 			query = query.where(
 				(item_attr.attribute == "Season") & (item_attr.attribute_value == self.season_code)

@@ -29,7 +29,10 @@
 				session = { id, ts: now };
 			}
 			session.ts = now;
-			localStorage.setItem('ls_sid', JSON.stringify(session));
+			// Strict private browsing throws on write: the cookie still carries the session.
+			try {
+				localStorage.setItem('ls_sid', JSON.stringify(session));
+			} catch (error) {}
 			set_cookie('ls_sid', session.id, 1800);
 			return session.id;
 		}

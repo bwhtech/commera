@@ -17,7 +17,9 @@
 	</a>
 
 	{% if not quote %}
-		{{ empty_state(_("Quote not available"), quote_error or _("This quote could not be found."), _("Back to quotes"), quotes_url) }}
+		{% call empty_state(_("Quote not available"), quote_error or _("This quote could not be found."), "package") %}
+		<a href="{{ quotes_url | e }}" class="button-primary">{{ _("Back to quotes") }}</a>
+		{% endcall %}
 	{% else %}
 		{% set summary = quote.summary or {} %}
 		{% set checkout = quote.checkout or {} %}
@@ -42,7 +44,7 @@
 			<header class="flex flex-wrap items-start justify-between gap-3">
 				<div class="min-w-0">
 					<div class="flex flex-wrap items-center gap-2.5">
-						<h1 class="page-title"><bdi>{{ quote.display_id }}</bdi></h1>
+						<h1 class="page-title"><bdi>{{ quote.display_id | e }}</bdi></h1>
 						{{ quote_status(quote.status) }}
 					</div>
 					<p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink-gray-6 sm:gap-x-2">
@@ -76,7 +78,7 @@
 					<p class="text-base font-medium text-ink-blue-8">{{ _("This quote has been revised") }}</p>
 					<p class="mt-0.5 text-sm text-ink-gray-7">
 						{% if quote.latest_quote and quote.latest_quote.ready %}
-						{{ _("Review {0} for your updated pricing.").format(quote.latest_quote.display_id) }}
+						{{ _("Review {0} for your updated pricing.").format(quote.latest_quote.display_id | e) }}
 						{% else %}
 						{{ _("The seller is preparing an updated quote for you.") }}
 						{% endif %}
@@ -98,7 +100,7 @@
 			<section class="flex flex-col gap-3 rounded-2xl border border-outline-green-3 bg-surface-green-1 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
 				<div class="min-w-0">
 					<p class="text-base font-medium text-ink-green-8">{{ _("Order placed") }}</p>
-					<p class="mt-0.5 text-sm text-ink-gray-7">{{ _("Order {0} was created from this quote.").format(quote.sales_order) }}</p>
+					<p class="mt-0.5 text-sm text-ink-gray-7">{{ _("Order {0} was created from this quote.").format(quote.sales_order | e) }}</p>
 				</div>
 				{% if quote.order_link %}
 				<a href="{{ quote.order_link | e }}" class="button-primary button-small shrink-0">{{ _("View order") }}</a>
@@ -171,7 +173,7 @@
 			{% if quote.merchant_note %}
 			<section class="rounded-2xl border border-outline-gray-2 bg-surface-gray-1 px-4 py-4 sm:px-5">
 				<p class="text-sm font-medium text-ink-gray-6">{{ _("Note from seller") }}</p>
-				<p class="mt-1 whitespace-pre-line text-base text-ink-gray-8">{{ quote.merchant_note }}</p>
+				<p class="mt-1 whitespace-pre-line text-base text-ink-gray-8">{{ quote.merchant_note | e }}</p>
 			</section>
 			{% endif %}
 
@@ -193,7 +195,7 @@
 							{% endif %}
 						</div>
 						<div class="min-w-0 flex-1">
-							<p class="text-base font-medium text-ink-gray-9">{{ item.title }}</p>
+							<p class="text-base font-medium text-ink-gray-9">{{ item.title | e }}</p>
 							<p class="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm text-ink-gray-6">
 								<span class="tabular whitespace-nowrap">{{ item.qty }} × {{ commera.format.money_html(item.rate, quote.currency) }}</span>
 								{% if item.list_rate > item.rate %}
@@ -202,7 +204,7 @@
 							</p>
 							{% if item.attributes %}
 							<p class="mt-0.5 text-xs text-ink-gray-5">
-								{% for key, val in item.attributes.items() %}{{ key }}: {{ val }}{% if not loop.last %} · {% endif %}{% endfor %}
+								{% for key, val in item.attributes.items() %}{{ key | e }}: {{ val | e }}{% if not loop.last %} · {% endif %}{% endfor %}
 							</p>
 							{% endif %}
 						</div>
@@ -231,7 +233,7 @@
 						</div>
 						{% for tax_row in (summary.taxes or []) %}
 						<div class="flex justify-between gap-3">
-							<dt class="text-ink-gray-6">{{ tax_row.description or tax_row.label }}{% if tax_row.included %} <span class="text-ink-gray-5">({{ _("included") }})</span>{% endif %}</dt>
+							<dt class="text-ink-gray-6">{{ (tax_row.description or tax_row.label) | e }}{% if tax_row.included %} <span class="text-ink-gray-5">({{ _("included") }})</span>{% endif %}</dt>
 							<dd class="tabular text-ink-gray-9">{{ commera.format.money_html(tax_row.amount, quote.currency) }}</dd>
 						</div>
 						{% endfor %}
@@ -315,16 +317,16 @@
 						{% if same_address %}
 						<div class="sm:col-span-2">
 							<p class="font-medium text-ink-gray-6">{{ _("Delivery and billing address") }}</p>
-							<p class="mt-0.5 text-ink-gray-9">{{ quote.shipping_address.lines | join(', ') }}</p>
+							<p class="mt-0.5 text-ink-gray-9">{{ quote.shipping_address.lines | join(', ') | e }}</p>
 						</div>
 						{% else %}
 						<div>
 							<p class="font-medium text-ink-gray-6">{{ _("Delivery address") }}</p>
-							<p class="mt-0.5 text-ink-gray-9">{{ quote.shipping_address.lines | join(', ') if quote.shipping_address else _("Not set yet") }}</p>
+							<p class="mt-0.5 text-ink-gray-9">{{ quote.shipping_address.lines | join(', ') | e if quote.shipping_address else _("Not set yet") }}</p>
 						</div>
 						<div>
 							<p class="font-medium text-ink-gray-6">{{ _("Billing address") }}</p>
-							<p class="mt-0.5 text-ink-gray-9">{{ quote.billing_address.lines | join(', ') if quote.billing_address else _("Not set yet") }}</p>
+							<p class="mt-0.5 text-ink-gray-9">{{ quote.billing_address.lines | join(', ') | e if quote.billing_address else _("Not set yet") }}</p>
 						</div>
 						{% endif %}
 					</div>
@@ -471,23 +473,23 @@
 					{% if same_address %}
 					<div class="sm:col-span-2">
 						<p class="text-sm font-medium text-ink-gray-6">{{ _("Delivery and billing address") }}</p>
-						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.shipping_address.lines | join(', ') }}</p>
+						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.shipping_address.lines | join(', ') | e }}</p>
 					</div>
 					{% else %}
 					<div>
 						<p class="text-sm font-medium text-ink-gray-6">{{ _("Delivery address") }}</p>
-						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.shipping_address.lines | join(', ') if quote.shipping_address else _("Not set yet") }}</p>
+						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.shipping_address.lines | join(', ') | e if quote.shipping_address else _("Not set yet") }}</p>
 					</div>
 					<div>
 						<p class="text-sm font-medium text-ink-gray-6">{{ _("Billing address") }}</p>
-						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.billing_address.lines | join(', ') if quote.billing_address else _("Not set yet") }}</p>
+						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.billing_address.lines | join(', ') | e if quote.billing_address else _("Not set yet") }}</p>
 					</div>
 					{% endif %}
 				{% endif %}
 				{% if quote.buyer_note %}
 				<div class="{{ 'border-t border-outline-gray-2 pt-3 ' if not quote.can_pay and (quote.shipping_address or quote.billing_address) else '' }}sm:col-span-2">
 					<p class="text-sm font-medium text-ink-gray-6">{{ _("Your note") }}</p>
-					<p class="mt-1 whitespace-pre-line text-sm text-ink-gray-8">{{ quote.buyer_note }}</p>
+					<p class="mt-1 whitespace-pre-line text-sm text-ink-gray-8">{{ quote.buyer_note | e }}</p>
 				</div>
 				{% endif %}
 			</section>

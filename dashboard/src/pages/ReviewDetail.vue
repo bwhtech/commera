@@ -23,9 +23,8 @@ const reviewRequest = useAdminRead('reviews.get_review', {
 
 const review = computed(() => reviewRequest.data)
 
-// A deleted review, a typo'd id and a permission refusal all settle the same
-// way — a finished request holding no review — so the wording is chosen from
-// whether the request also kept an error, the same split CustomerDetail uses.
+// A deleted review, a typo'd id, and a refusal all end with no review, so the wording comes
+// from whether the request also kept an error, as in CustomerDetail.
 const loadFailure = computed(() =>
   reviewRequest.error
     ? {
@@ -42,9 +41,8 @@ const loadFailure = computed(() =>
 
 const publishAction = useAdminAction('reviews.set_published', { quiet: true })
 
-// `reviewRequest.data` is a computed with no setter, so a fresh read comes
-// from reloading the request rather than assigning the action's response
-// onto it — the same reload-after-write shape Orders.vue's fulfilAction uses.
+// `reviewRequest.data` is a computed with no setter, so a write reloads the request
+// instead of assigning the action's response onto it.
 async function togglePublished() {
   const nextValue = !review.value.is_published
   try {
@@ -64,12 +62,12 @@ const breadcrumbs = computed(() => [
 
 const replyDraft = ref('')
 
-// The draft only ever seeds from a freshly loaded/saved review, never
-// overwrites what the merchant is mid-typing on a background refetch.
+// A refetch of the same review keeps what the merchant is typing; another review
+// replaces it, so a draft for one review never shows on the next.
 watch(
-  () => review.value?.seller_reply,
-  (sellerReply) => {
-    if (!replyDraft.value) replyDraft.value = sellerReply ?? ''
+  () => [review.value?.name, review.value?.seller_reply],
+  ([name, sellerReply], [previousName] = []) => {
+    if (name !== previousName || !replyDraft.value) replyDraft.value = sellerReply ?? ''
   },
   { immediate: true },
 )

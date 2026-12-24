@@ -181,6 +181,45 @@ class TestShippingRuleBandPricing(PricingTestCase):
 		self.assertTrue(row["is_live_rate"])
 
 
+class TestFreeShippingBoundary(PricingTestCase):
+	def test_a_cart_at_the_exact_free_threshold_ships_free(self):
+		standard = make_service("Standard", backup_charge=99)
+		rule = make_shipping_rule([band(standard, 0, 80, 7), band(standard, 80, 0, 0, free_shipping=1)])
+
+		self.assertEqual(self.get_quoted_amounts({"base_net_total": 80}, rule.name)[standard], 0)
+		self.assertEqual(self.get_quoted_amounts({"base_net_total": 79.99}, rule.name)[standard], 7)
+		self.assertEqual(get_charge_amount(standard, {"base_net_total": 80}, shipping_rule=rule.name), 0)
+
+
+class TestShippingRuleCountries(PricingTestCase):
+	def make_saudi_only_rule(self, service: str):
+		rule = make_shipping_rule([band(service, 0, 0, 5)])
+		rule.append("countries", {"country": "Saudi Arabia"})
+		rule.save(ignore_permissions=True)
+		return rule
+
+	def quote(self, country: str, rule) -> dict:
+		rows = quote_services(None, {"country": country}, [], {"base_net_total": 50}, shipping_rule=rule.name)
+		return {row["title"]: row["amount"] for row in rows}
+
+	def test_a_rule_band_prices_only_the_countries_the_rule_lists(self):
+		standard = make_service("Standard", backup_charge=99)
+		rule = self.make_saudi_only_rule(standard)
+
+		self.assertEqual(self.quote("Saudi Arabia", rule)[standard], 5)
+		self.assertEqual(self.quote("India", rule)[standard], 99)
+
+	def test_a_selection_outside_the_rule_countries_is_not_priced_by_its_band(self):
+		standard = make_service("Standard", backup_charge=99)
+		rule = self.make_saudi_only_rule(standard)
+		cart = {"base_net_total": 50}
+
+		self.assertEqual(get_charge_amount(standard, cart, shipping_rule=rule.name, country="India"), 99)
+		self.assertEqual(
+			get_charge_amount(standard, cart, shipping_rule=rule.name, country="Saudi Arabia"), 5
+		)
+
+
 class TestLiveCourierChoice(PricingTestCase):
 	RATES = (
 		{"service_code": "surface", "amount": 52, "transit_days": 5},

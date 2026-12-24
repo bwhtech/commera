@@ -2,7 +2,7 @@ from urllib.parse import quote
 
 import frappe
 from frappe import _
-from frappe.utils.data import cstr
+from frappe.utils.data import cint, cstr
 
 from commera.api.storefront import rate_limited_guest_api
 from commera.localization import url
@@ -91,6 +91,7 @@ def list_pages() -> list[ContentPageLink]:
 
 @rate_limited_guest_api("GET", limit=60, seconds=60)
 def get_sitemap(kind: str | None = None, page: int = 1) -> Sitemap:
+	page = max(cint(page), 1)
 	return cached_guest_api(
 		"shop.get_sitemap",
 		(kind or "", page),
@@ -98,7 +99,13 @@ def get_sitemap(kind: str | None = None, page: int = 1) -> Sitemap:
 		lambda: shop.get_sitemap(kind=kind or None, page=page),
 		endpoint="commera.api.storefront.shop.get_sitemap",
 		ttl=300,
+		# Pages past the end are empty: caching each one would let a caller fill the cache.
+		should_cache=has_sitemap_entries,
 	)
+
+
+def has_sitemap_entries(sitemap: Sitemap) -> bool:
+	return sitemap["page"] == 1 or any(sitemap.get(kind) for kind in sitemap["total"])
 
 
 @rate_limited_guest_api("GET", limit=600, seconds=60)
@@ -116,6 +123,9 @@ def list_countries() -> list[Country]:
 
 @rate_limited_guest_api("GET", limit=600, seconds=60)
 def get_address_format(country: str) -> AddressFormat:
+	# An unknown country gets the default format, uncached: one cache entry per made-up name adds up.
+	if not frappe.db.exists("Country", cstr(country)):
+		return shop.get_address_format(country)
 	return cached_guest_api(
 		"shop.get_address_format",
 		cstr(country),

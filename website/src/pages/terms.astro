@@ -35,7 +35,7 @@ const WHATSAPP_PARTS = {
 	'whatsapp-opt-in': 'Opt-in and opt-out',
 	'whatsapp-messages': 'Messages and templates',
 	'whatsapp-charges': 'Charges for WhatsApp messages',
-	'whatsapp-limits': 'Quality, limits and suspension',
+	'whatsapp-limits': 'Quality, limits, and suspension',
 	'whatsapp-data': 'Your WhatsApp data',
 	'whatsapp-disconnect': 'Disconnecting WhatsApp',
 } as const;
@@ -131,7 +131,7 @@ const OTHERS = {
 		<section id="services">
 			<h2>{SECTIONS.services}</h2>
 			<p>
-				Commera Cloud is for services that need a server, a vendor contract or an approval that your own site cannot get alone. These services are optional. Your store works without them.
+				Commera Cloud is for services that need a server, a vendor contract, or an approval that your own site cannot get alone. These services are optional. Your store works without them.
 			</p>
 			<p>The services that we plan to offer are:</p>
 			<ul>
@@ -172,7 +172,7 @@ const OTHERS = {
 
 			<h3 id="whatsapp-service">{WHATSAPP_PARTS['whatsapp-service']}</h3>
 			<p>
-				Commera Cloud sends WhatsApp messages for your store through the WhatsApp Business Platform from Meta, and receives replies. Planned features include order updates, cash on delivery confirmation, abandoned checkout reminders and a shared inbox. You can use the service in two ways:
+				Commera Cloud sends WhatsApp messages for your store through the WhatsApp Business Platform from Meta, and receives replies. Planned features include order updates, cash on delivery confirmation, abandoned checkout reminders, and a shared inbox. You can use the service in two ways:
 			</p>
 			<ul>
 				<li>
@@ -212,7 +212,7 @@ const OTHERS = {
 			<ul>
 				<li>Do not use the data to track people, or to build or add to profiles of them, except with the content of your own message threads with them, as Meta’s terms allow.</li>
 				<li>Do not sell the data or share it with other parties, except as Meta’s terms allow.</li>
-				<li>Do not use the data to create, train or improve AI models. You can use it to fine-tune a model that only your business uses.</li>
+				<li>Do not use the data to create, train, or improve AI models. You can use it to fine-tune a model that only your business uses.</li>
 			</ul>
 
 			<h3 id="whatsapp-opt-in">{WHATSAPP_PARTS['whatsapp-opt-in']}</h3>
@@ -233,19 +233,19 @@ const OTHERS = {
 				<li>You are responsible for the content of the messages and templates that you send through Commera Cloud.</li>
 				<li>Do not send spam or misleading messages. Do not pretend to be another person or business.</li>
 				<li>
-					Do not use WhatsApp to sell, offer or promote goods or services that the Meta Commerce Policy or the WhatsApp Business Messaging Policy prohibits. Examples are alcohol, tobacco, drugs, and medical and healthcare products. The policy allows some of these only in some countries and with conditions.
+					Do not use WhatsApp to sell, offer, or promote goods or services that the Meta Commerce Policy or the WhatsApp Business Messaging Policy prohibits. Examples are alcohol, tobacco, drugs, and medical and healthcare products. The policy allows some of these only in some countries and with conditions.
 				</li>
-				<li>Do not ask people to send full payment card numbers, bank account numbers or identity card numbers on WhatsApp.</li>
+				<li>Do not ask people to send full payment card numbers, bank account numbers, or identity card numbers on WhatsApp.</li>
 				<li>Keep your WhatsApp Business profile up to date with your customer support contact details.</li>
 				<li>
-					If you use automation to reply to people, also give them a prompt, clear and direct escalation path. Examples are a transfer to a staff member in the chat, a phone number, an email address, web support, a support form or a store visit. Meta requires this.
+					If you use automation to reply to people, also give them a prompt, clear, and direct escalation path. Examples are a transfer to a staff member in the chat, a phone number, an email address, web support, a support form, or a store visit. Meta requires this.
 				</li>
-				<li>You choose the category of a template when you create it. Meta reviews templates and can reject them, pause them or change their category.</li>
+				<li>You choose the category of a template when you create it. Meta reviews templates and can reject them, pause them, or change their category.</li>
 			</ul>
 
 			<h3 id="whatsapp-charges">{WHATSAPP_PARTS['whatsapp-charges']}</h3>
 			<p>
-				Meta charges for WhatsApp messages. The rate depends on the message category, such as marketing, utility or authentication, and on the country of the recipient. Some messages are free, such as a monthly number of service messages for each phone number. Meta’s pricing page gives the current rules. Meta can change its rates only on the first day of a quarter, and it gives notice first. See <a href={META.pricing}>WhatsApp Business Platform pricing</a>.
+				Meta charges for WhatsApp messages. The rate depends on the message category, such as marketing, utility, or authentication, and on the country of the recipient. Some messages are free, such as a monthly number of service messages for each phone number. Meta’s pricing page gives the current rules. Meta can change its rates only on the first day of a quarter, and it gives notice first. See <a href={META.pricing}>WhatsApp Business Platform pricing</a>.
 			</p>
 			<ul>
 				<li>When you connect your own WhatsApp Business account, Meta bills you directly. We do not charge for WhatsApp messaging in this mode.</li>
@@ -261,14 +261,14 @@ const OTHERS = {
 					Meta can ask us to end your use of WhatsApp through Commera Cloud if Meta thinks that you broke its terms or policies or harm its platform. If Meta asks, we will end that use promptly. This does not end your other Commera Cloud services.
 				</li>
 				<li>
-					We can pause your WhatsApp messages to protect your number, our Meta app or other businesses. For example, we can pause them when your quality rating is low or when Meta flags your account. When we can, we will tell you.
+					We can pause your WhatsApp messages to protect your number, our Meta app, or other businesses. For example, we can pause them when your quality rating is low or when Meta flags your account. When we can, we will tell you.
 				</li>
 			</ul>
 
 			<h3 id="whatsapp-data">{WHATSAPP_PARTS['whatsapp-data']}</h3>
 			<ul>
 				<li>
-					We process your WhatsApp data only for you and as you instruct, not for our own purposes or for another business. We can also keep the records that we need for billing, tax, security and the law. We keep the data of each business separate. We share it with your other service providers only when you tell us to.
+					We process your WhatsApp data only for you and as you instruct, not for our own purposes or for another business. We can also keep the records that we need for billing, tax, security, and the law. We keep the data of each business separate. We share it with your other service providers only when you tell us to.
 				</li>
 				<li>We keep a list of our clients and their contact details, and we give it to Meta if Meta asks. We tell you when Meta sends us a request from a person about their data.</li>
 				<li>See <a href={`${LINKS.privacy}#whatsapp`}>WhatsApp messaging in the privacy policy</a> for what Commera Cloud keeps, how long it keeps it, and how to delete it.</li>
@@ -290,7 +290,7 @@ const OTHERS = {
 				<li>Send messages that people did not ask for, or send one-time passwords that nobody requested.</li>
 				<li>Try to avoid the usage limits, metering, payment, or the checks that decide which services you can use.</li>
 				<li>Resell Commera Cloud services as your own service, or try to use <a href="#services">our vendor accounts</a> directly. An agency that manages a client’s store does not resell. See <a href="#accounts">Linked sites and keys</a>.</li>
-				<li>Attack, overload or test the security of Commera Cloud without our written permission.</li>
+				<li>Attack, overload, or test the security of Commera Cloud without our written permission.</li>
 				<li>Use Commera Cloud for content or products that the law or the policies of our vendors prohibit.</li>
 			</ul>
 			<p>To report a security problem, send an email to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
@@ -310,8 +310,8 @@ const OTHERS = {
 		<section id="content">
 			<h2>{SECTIONS.content}</h2>
 			<ul>
-				<li>Between you and us, your content belongs to you. Your content includes your products, images, messages and customer records.</li>
-				<li>You give us permission to store, copy, change and send your content only as we need to operate Commera Cloud for you.</li>
+				<li>Between you and us, your content belongs to you. Your content includes your products, images, messages, and customer records.</li>
+				<li>You give us permission to store, copy, change, and send your content only as we need to operate Commera Cloud for you.</li>
 				<li>{LEGAL.entity} owns Commera Cloud. These terms give you no rights to it other than to use it as these terms allow. The Commera software and its connector plugins stay under their open-source licence.</li>
 				<li>If you send us feedback or ideas, we can use them without any duty to you.</li>
 			</ul>
@@ -320,7 +320,7 @@ const OTHERS = {
 		<section id="third-parties">
 			<h2>{SECTIONS['third-parties']}</h2>
 			<p>
-				Commera Cloud uses services from other companies, such as Meta for WhatsApp, Frappe for Frappe Cloud and Shopify for Connect Shopify. Their own terms also apply when you use them.
+				Commera Cloud uses services from other companies, such as Meta for WhatsApp, Frappe for Frappe Cloud, and Shopify for Connect Shopify. Their own terms also apply when you use them.
 			</p>
 			<p>We can use other companies to operate Commera Cloud for you, for example a Meta partner that sends messages included in a subscription. The <a href={LINKS.privacy}>privacy policy</a> tells you which companies process personal data for us.</p>
 			<p>We are not responsible for a third-party service, or for a change or failure in it that we do not control.</p>
@@ -328,7 +328,7 @@ const OTHERS = {
 
 		<section id="availability">
 			<h2>{SECTIONS.availability}</h2>
-			<p>We try to keep Commera Cloud available, but we do not promise a level of uptime. We can change, add or remove features.</p>
+			<p>We try to keep Commera Cloud available, but we do not promise a level of uptime. We can change, add, or remove features.</p>
 			<p>We will tell you at least 30 days before we stop a service that you pay for, unless the law or a vendor such as Meta makes us stop it sooner.</p>
 			<p>
 				Commera Cloud services are optional, and we design them so that your store can take orders without them. When a service is not available, the features that use it can stop or be late. Examples are a Shopify import or WhatsApp messages.
@@ -365,7 +365,7 @@ const OTHERS = {
 		<section id="liability">
 			<h2>{SECTIONS.liability}</h2>
 			<p>
-				To the extent that the law allows, our total liability to you under these terms is limited to the greater of the fees that you paid us in the 12 months before the claim, or ₹10,000. We are not liable for indirect or consequential loss, or for loss of profit, revenue or data.
+				To the extent that the law allows, our total liability to you under these terms is limited to the greater of the fees that you paid us in the 12 months before the claim, or ₹10,000. We are not liable for indirect or consequential loss, or for loss of profit, revenue, or data.
 			</p>
 			<p>This section does not limit liability for fraud, or any liability that the law does not let us limit.</p>
 		</section>
@@ -401,7 +401,7 @@ const OTHERS = {
 				<li><strong>Entire agreement.</strong> These terms, and any fee terms and data processing addendum that we make available, are the full agreement between you and us about Commera Cloud.</li>
 				<li><strong>Severability.</strong> If a court finds that a part of these terms is not valid, the other parts stay in force.</li>
 				<li><strong>Assignment.</strong> You can transfer your rights under these terms only with our written permission. We can transfer our rights to a business that takes over Commera Cloud.</li>
-				<li><strong>Events outside our control.</strong> We are not responsible for a delay or failure that comes from an event outside our reasonable control, such as a failure of a vendor, a network or a power supply.</li>
+				<li><strong>Events outside our control.</strong> We are not responsible for a delay or failure that comes from an event outside our reasonable control, such as a failure of a vendor, a network, or a power supply.</li>
 				<li><strong>Notices.</strong> Send notices to us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. We send notices to you in the Commera dashboard or to the email address that you give us for notices.</li>
 				<li><strong>Survival.</strong> These parts stay in force after your use ends: <a href="#data">{SECTIONS.data}</a>, the data rules in <a href="#whatsapp">{SECTIONS.whatsapp}</a>, <a href="#content">{SECTIONS.content}</a>, <a href="#disclaimers">{SECTIONS.disclaimers}</a>, <a href="#liability">{SECTIONS.liability}</a>, <a href="#indemnity">{SECTIONS.indemnity}</a>, <a href="#law">{SECTIONS.law}</a>, and any fees that you owe.</li>
 				<li><strong>Waiver.</strong> If we do not enforce a part of these terms, we can still enforce it later.</li>

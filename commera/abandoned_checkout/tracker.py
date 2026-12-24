@@ -321,7 +321,8 @@ def build_checkout_snapshot(cart, quotation) -> dict | None:
 				"attributes": row.get("custom_line_attributes"),
 			}
 			for row in quotation.items
-			if cint(row.qty) > 0
+			# A promotion's free item returns with its paid line, never as a paid line of its own.
+			if cint(row.qty) > 0 and not row.get("is_free_item")
 		]
 		return {
 			"lines": lines,

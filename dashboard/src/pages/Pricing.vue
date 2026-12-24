@@ -119,7 +119,11 @@ async function savePrices(row, fields) {
   } catch (refusal) {
     return errorMessage(refusal)
   }
-  toast.success(__('Price updated for {0} ({1} sizes)', [row.title, row.size_count]))
+  toast.success(
+    row.size_count === 1
+      ? __('Price updated for {0} (1 size)', [row.title])
+      : __('Price updated for {0} ({1} sizes)', [row.title, row.size_count]),
+  )
   list.reload()
   return ''
 }
@@ -148,7 +152,7 @@ function bulkRaisePrice() {
 
   dialog.prompt({
     title: selected.length === 1 ? __('Raise price on 1 item') : __('Raise price on {0} items', [selected.length]),
-    message: __('Raises Price and Discounted price by this percentage, rounded to the nearest paisa.'),
+    message: __('Raises Price and Discounted price by this percentage, rounded to two decimal places.'),
     fields: [{ name: 'value', label: __('Raise by %'), type: 'number', required: true }],
     onConfirm: async ({ values }) => {
       const pct = Number(values.value) || 0
@@ -269,6 +273,7 @@ function bulkSetDiscountedPrice() {
               :model-value="priceFields(item).discountedPrice ?? 0"
               :readonly="list.selecting.value"
               :label="__('Discounted price')"
+              :trigger-label="__('Edit discounted price of {0}', [item.title])"
               :submit="(rate) => saveDiscountedPrice(item, rate)"
             />
           </ListCell>

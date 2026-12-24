@@ -10,7 +10,7 @@ from frappe.model.document import Document
 from frappe.utils import get_request_session
 from frappe.utils.data import cint, cstr, flt, today
 
-from commera.shipping.base_class import RateRequest, ShippingProviderBase
+from commera.shipping.base_class import RateRequest, ShippingProviderBase, get_header
 from commera.shipping.exceptions import PartialBookingError
 from commera.shipping.units import billable_weight, enclosing_dimensions, to_system_datetime
 
@@ -326,7 +326,7 @@ class ShiprocketShippingSettings(Document, ShippingProviderBase):
 		if not webhook_token:
 			frappe.throw(_("Webhook token is not configured in Shiprocket Shipping Settings"))
 
-		supplied_token = headers.get(SHIPROCKET_API_KEY_HEADER)
+		supplied_token = get_header(headers, SHIPROCKET_API_KEY_HEADER)
 		if not supplied_token:
 			frappe.throw(_("Missing {0} header").format(SHIPROCKET_API_KEY_HEADER))
 		if not hmac.compare_digest(webhook_token.encode(), supplied_token.encode()):

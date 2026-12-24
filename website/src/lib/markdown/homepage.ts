@@ -112,7 +112,7 @@ function renderFeatures(): string {
 			`**Promotions:** ${DISCOUNT_TAGS.join(', ')}. Set usage limits on coupons, automatic discounts, and free shipping, and try each offer in the Test Cart before it goes live. ${DISCOUNT_SCREEN.copy}`,
 			'**Global selling:** markets, currencies, and native RTL. Price per country, serve translated URLs, and switch layouts right to left with a built-in translation manager.',
 			'**Analytics:** first-party funnels show where shoppers come from and where they leave checkout. Track AI referrals in Commera or connect GA4 and Meta Pixel.',
-			'**Customer notifications:** customise and test ten built-in emails, including back-in-stock alerts.',
+			'**Customer notifications:** customise and test twelve built-in emails, including back-in-stock alerts.',
 			'**Product reviews:** collect star ratings on every product and approve them in one click.',
 		]),
 		'### Built-in essentials',

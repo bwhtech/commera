@@ -26,10 +26,14 @@ before_request = [
 ]
 after_request = [
 	"commera.search.engine_cache.close_search_engine",
+	"commera.markdown_pages.negotiation.add_alternate_link",
 ]
 before_job = ["commera.item_price_guard.install_guard"]
 # Frappe runs auth_hooks after its API key and OAuth checks, so a storefront API call knows its user.
-auth_hooks = ["commera.localization.routing.localize_api_request"]
+auth_hooks = [
+	"commera.storefront_access.block_private_storefront_api",
+	"commera.localization.routing.localize_api_request",
+]
 
 website_route_rules = [
 	# SPA client-side routing: every /commera deep link resolves to the same shell so a reload does not 404.
@@ -224,9 +228,6 @@ doc_events = {
 	},
 	"System Settings": {
 		"on_update": "commera.storefront_cache.bump_shop",
-	},
-	"User": {
-		"before_insert": "commera.utils.prevent_welcome_email",
 	},
 	"Address": {
 		"validate": "commera.core.validate_address_links",
@@ -877,11 +878,6 @@ override_whitelisted_methods = {
 # -----------------------------------------------------------
 
 # ignore_links_on_delete = ["Communication", "ToDo"]
-
-# Request Events
-# ----------------
-
-after_request = ["commera.markdown_pages.negotiation.add_alternate_link"]
 
 # Job Events
 # ----------

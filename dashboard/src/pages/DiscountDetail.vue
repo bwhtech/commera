@@ -219,7 +219,9 @@ const hasValue = computed(() => ['Amount Off Products', 'Amount Off Order'].incl
       icon="lucide-triangle-alert"
       :title="__('Could not load this discount')"
       :description="errorMessage(loadError)"
-    />
+    >
+      <Button :label="__('Try again')" variant="subtle" theme="gray" :loading="status === 'loading'" @click="load()" />
+    </EmptyState>
     <LoadingText v-else-if="!discount" />
 
     <div v-else class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">

@@ -122,7 +122,7 @@
 			</div>
 			<p x-cloak x-show="missing_option" class="mt-2 text-base text-ink-red-7">{{ _("Choose {0} first.").format(combined_label | e) if combined_picker or variant_options | length == 1 else _("Choose an option first.") }}</p>
 			<p x-cloak x-show="error" x-text="error" class="mt-2 text-base text-ink-red-7" role="alert"></p>
-			<p x-cloak x-show="variant?.available && variant?.quantity_available !== null && (variant?.quantity_available <= 3 || at_stock_limit)" aria-live="polite" data-template="{{ _('Only {0} left') }}" x-text="$el.dataset.template.replace('{0}', variant?.quantity_available)" class="mt-2 text-base text-ink-gray-6"></p>
+			<p x-cloak x-show="variant?.available && variant?.quantity_available !== null && (variant?.quantity_available <= 3 || at_stock_limit)" aria-live="polite" data-template="{{ _('Only {0} left') }}" data-all-in-cart="{{ _('All available stock is already in your cart.') }}" x-text="at_stock_limit && quantity_left === 0 ? $el.dataset.allInCart : $el.dataset.template.replace('{0}', Math.floor(variant?.quantity_available))" class="mt-2 text-base text-ink-gray-6"></p>
 
 			<div x-data='accordion({{ section.id | tojson }})' x-on:commera:block:select="select($event)" class="mt-10 border-t border-outline-gray-2">
 				{% if product.description_html %}

@@ -6,6 +6,7 @@ from frappe.utils.data import flt
 
 from commera.compat import make_delivery_note, make_sales_invoice
 from commera.doc_events.delivery_note import save_credit_note
+from commera.sdk import STORE_ORDER_TYPE
 from commera.tests.test_admin_orders import (
 	ITEM_RATE,
 	get_company_account,
@@ -29,10 +30,13 @@ COD_CHARGE = 25.0
 TAX_RATE = 10.0
 
 
-def make_order(shipping_and_cod=False, tax=False, discount=0.0):
+def make_order(shipping_and_cod=False, tax=False, discount=0.0, order_type=STORE_ORDER_TYPE):
 	shipping_rule = make_shipping_rule(SHIPPING).name if shipping_and_cod else None
 	sales_order = make_test_sales_order(
-		submit=False, shipping_rule=shipping_rule, cod_charge=COD_CHARGE if shipping_and_cod else 0
+		order_type=order_type,
+		submit=False,
+		shipping_rule=shipping_rule,
+		cod_charge=COD_CHARGE if shipping_and_cod else 0,
 	)
 	if tax:
 		sales_order.append(
@@ -221,6 +225,26 @@ class TestReturnCreditNotes(IntegrationTestCase):
 		self.assertFalse(
 			frappe.db.exists("Sales Invoice", {"is_return": 1, "customer": sales_order.customer})
 		)
+
+	def test_only_a_store_order_return_makes_a_credit_note(self):
+		for order_type, credited in ((STORE_ORDER_TYPE, True), ("Sales", False)):
+			with self.subTest(order_type=order_type):
+				sales_order = make_order(order_type=order_type)
+				sales_invoice = invoice(sales_order)
+
+				return_note = return_items(ship(sales_order), 1)
+
+				self.assertEqual(return_note.docstatus, 1)
+				self.assertEqual(bool(get_credit_notes(sales_invoice)), credited)
+
+	def test_an_invoice_with_a_zero_total_still_credits_a_return(self):
+		sales_order = make_order(discount=10)
+		sales_invoice = invoice(sales_order)
+		frappe.db.set_value("Sales Invoice", sales_invoice.name, "total", 0)
+
+		return_items(ship(sales_order), 1)
+
+		self.assertEqual(len(get_credit_notes(sales_invoice)), 1)
 
 
 class TestCodeDiscountCreditNotes(DiscountCodeTestCase):

@@ -100,6 +100,25 @@ class TestServerCart(DiscountCodeTestCase):
 		self.assertEqual([(row.item_code, row.qty) for row in cart.lines], [(self.shirt, 3)])
 		self.assertEqual(frappe.parse_json(cart.lines[0].attributes), {"gift": "yes"})
 
+	def test_a_browser_cannot_sync_an_item_no_published_product_sells(self):
+		frappe.set_user("Administrator")
+		internal = self.create_item(SHIRT_RATE)
+		frappe.set_user(self.shopper)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "is not for sale"):
+			sync_server_cart([{"item_code": internal, "qty": 1}])
+		self.assertIsNone(get_session_cart())
+
+	def test_a_line_unpublished_after_it_was_added_can_still_be_lowered(self):
+		version = sync_server_cart([{"item_code": self.shirt, "qty": 3}])["version"]
+		frappe.db.set_value("Style Attribute Variant", {"item_style": self.shirt}, "is_published", 0)
+
+		version = sync_server_cart([{"item_code": self.shirt, "qty": 1}], version)["version"]
+
+		self.assertEqual([(row.item_code, row.qty) for row in get_session_cart().lines], [(self.shirt, 1)])
+		with self.assertRaisesRegex(frappe.ValidationError, "is not for sale"):
+			sync_server_cart([{"item_code": self.shirt, "qty": 2}], version)
+
 	def test_a_stale_browser_does_not_overwrite_the_server_cart(self):
 		version = sync_server_cart([{"item_code": self.shirt, "qty": 1}])["version"]
 		server_version = cart_sdk.add_lines([{"item_code": self.cap, "qty": 1}])["version"]

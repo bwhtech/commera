@@ -75,6 +75,13 @@ def can_cancel_order(
 	)
 
 
+def validate_shoppers_order(order_id: str) -> None:
+	"""Raise DoesNotExistError unless the session's shopper placed this order, with no locking read."""
+	order = frappe.db.get_value("Sales Order", order_id, ["name", "owner"], as_dict=True)
+	if not order or not is_shoppers_order(order):
+		frappe.throw(_("Order {0} not found").format(order_id), frappe.DoesNotExistError)
+
+
 def validate_can_cancel(order_doc) -> None:
 	"""Raise ValidationError if the order cannot be cancelled, using locking reads."""
 	reason = get_cancel_block_reason(order_doc, for_update=True, check_owner=True)

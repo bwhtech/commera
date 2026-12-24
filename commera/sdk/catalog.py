@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt, sha256_hash
+from frappe.utils.html_utils import sanitize_html
 
 from commera.base_prices import get_sales_units, memoize_public_rates
 from commera.catalog.recommendations import get_recommended_products
@@ -526,7 +527,10 @@ def get_product_card(
 def get_product_content(product_variant, item) -> dict[str, str]:
 	# The product page shows its Item's description, translated as the product's own field.
 	source = {**product_variant.as_dict(), "description": item.description}
-	return translate_products([source], PRODUCT_CONTENT_FIELDS)[0]
+	content = translate_products([source], PRODUCT_CONTENT_FIELDS)[0]
+	# Pages print the description as HTML, so keep its formatting but drop scripts and event handlers.
+	content["description"] = sanitize_html(content["description"], always_sanitize=True)
+	return content
 
 
 def translate_products(

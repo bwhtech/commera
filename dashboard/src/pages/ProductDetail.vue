@@ -145,7 +145,7 @@ const changed = computed(() => (draft.value ? changedFields(draft.value, stored.
 const isDirty = computed(() => changed.value.length > 0)
 
 const titleError = computed(() =>
-  draft.value?.title.trim() ? titleLengthError(draft.value.title) : __('Enter a title.'),
+  (draft.value?.title ?? '').trim() ? titleLengthError(draft.value.title) : __('Enter a title.'),
 )
 const priceError = computed(() =>
   changed.value.includes('price') && !hasPrice(draft.value.price) ? __('Enter a price above zero.') : '',

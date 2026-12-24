@@ -456,7 +456,7 @@ function listing_filters() {
 
 		close() {
 			if (!this.open) return;
-			this.$el.querySelector(`[data-filter="${this.open}"]`).focus();
+			this.$el.querySelector(`[data-filter="${this.open}"]`)?.focus();
 			this.open = '';
 		},
 
@@ -799,17 +799,23 @@ function checkout(config, wholesale = {}) {
 			}
 			this.last_captured_email = email || '__signed_in__';
 			try {
-				await fetch(
+				const response = await fetch(
 					'/api/v2/method/commera.api.checkout.capture_checkout_email',
 					{
 						method: 'POST',
+						credentials: 'same-origin',
 						headers: {
 							'Content-Type': 'application/json',
-							'X-Frappe-CSRF-Token': globalThis.frappe?.csrf_token ?? '',
+							'X-Frappe-CSRF-Token':
+								globalThis.commera_storefront_config?.csrf_token ??
+								globalThis.frappe?.csrf_token ??
+								'',
 						},
 						body: JSON.stringify(this.config.is_guest ? { email } : {}),
 					},
 				);
+				// A refused capture is tried again on the next change.
+				if (!response.ok) this.last_captured_email = '';
 			} catch {
 				this.last_captured_email = '';
 			}
@@ -1187,6 +1193,7 @@ function checkout(config, wholesale = {}) {
 		},
 
 		async save_address() {
+			if (this.busy) return;
 			this.step = 'address';
 			this.market_offer = null;
 			if (this.offer_address_market()) {
@@ -1482,6 +1489,8 @@ function order_confirmation(config = {}) {
 
 		async init() {
 			if (this.order) {
+				// A confirmation the server rendered with its order never polls, so it counts the purchase here.
+				if (this.status === 'paid') track_purchase(this.order, this.details);
 				return;
 			}
 			const params = new URLSearchParams(globalThis.location.search);
@@ -1835,7 +1844,9 @@ document.addEventListener('alpine:init', () => {
 		},
 
 		async send() {
-			await this.submit(async () => {
+			if (this.busy) return;
+			this.saved = false;
+			await save_change_and_leave(this, async () => {
 				const data = await commera.wholesale.request_quote({
 					po_no: this.po_no.trim() || undefined,
 					needed_by: this.needed_by || undefined,
@@ -1887,7 +1898,7 @@ document.addEventListener('alpine:init', () => {
 		close_address() {
 			this.clear_error();
 			this.adding_address = false;
-			this.$nextTick(() => this.$refs.addressPicker.focus());
+			this.$nextTick(() => this.$refs.addressPicker?.focus());
 		},
 
 		async save_address() {
@@ -1986,29 +1997,35 @@ document.addEventListener('alpine:init', () => {
 				this.$nextTick(() => this.$refs.poInput?.focus());
 				return;
 			}
-			await this.submit(async () => {
-				const data = await commera.wholesale.start_quote_payment({
-					quote_name: this.quote_name,
-					payment_mode: this.payment_method,
-					po_no: this.po_no.trim(),
-					expected_total: this.payable_total,
-					payment_phone: this.collects_phone
-						? this.payment_phone.trim()
-						: undefined,
-					billing_address:
-						this.needs_address && !config.has_billing
-							? this.selected_address
+			this.saved = false;
+			await save_change_and_leave(
+				this,
+				async () => {
+					const data = await commera.wholesale.start_quote_payment({
+						quote_name: this.quote_name,
+						payment_mode: this.payment_method,
+						po_no: this.po_no.trim(),
+						expected_total: this.payable_total,
+						payment_phone: this.collects_phone
+							? this.payment_phone.trim()
 							: undefined,
-					shipping_address:
-						this.needs_address && !config.has_shipping
-							? this.selected_address
-							: undefined,
-				});
-				window.location.href = data.order_url;
-			}, 'pay');
+						billing_address:
+							this.needs_address && !config.has_billing
+								? this.selected_address
+								: undefined,
+						shipping_address:
+							this.needs_address && !config.has_shipping
+								? this.selected_address
+								: undefined,
+					});
+					window.location.href = data.order_url;
+				},
+				'pay',
+			);
 		},
 
 		async decline() {
+			if (this.busy) return;
 			await this.submit(async () => {
 				await commera.wholesale.decline_quote({
 					quote_name: this.quote_name,

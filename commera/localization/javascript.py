@@ -6,7 +6,9 @@ from html.parser import HTMLParser
 from babel.messages.jslexer import tokenize, unquote_string
 
 
-def extract_client_t_messages(code: str, markup: bool = False) -> list[tuple[int, str, None]]:
+def extract_client_t_messages(
+	code: str, markup: bool = False, allow_dynamic: bool = False
+) -> list[tuple[int, str, None]]:
 	if markup:
 		parser = JavaScriptRegions()
 		parser.feed(code)
@@ -15,11 +17,11 @@ def extract_client_t_messages(code: str, markup: bool = False) -> list[tuple[int
 		regions = [(code, 1)]
 	messages = []
 	for source, line in regions:
-		messages.extend(extract_region(source, line))
+		messages.extend(extract_region(source, line, allow_dynamic))
 	return messages
 
 
-def extract_region(source, line):
+def extract_region(source, line, allow_dynamic=False):
 	tokens = [
 		token
 		for token in region_tokens(source, line)
@@ -44,6 +46,8 @@ def extract_region(source, line):
 		if argument >= len(tokens) or tokens[argument].value != "(":
 			continue
 		text = static_argument(tokens, argument + 1)
+		if text is None and allow_dynamic:
+			continue
 		if text is None:
 			raise ValueError(f"line {token.lineno}: translation argument must be a static literal")
 		messages.append((token.lineno, text, None))

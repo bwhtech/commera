@@ -41,6 +41,40 @@ class IntegrationTestCommeraStandardCheckout(IntegrationTestCase):
 		self.assertIn("summary?.tax_summary?.added", html)
 		self.assertIn("noindex", html)
 
+	def test_the_checkout_lists_plugin_fees_once_and_the_cart_still_lists_them(self):
+		frappe.set_user("Guest")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		_status, checkout_html = self.render("pages/cart/checkout.html", "/en/cart/checkout")
+		_status, cart_html = self.render("pages/cart/cart.html", "/en/cart")
+
+		self.assertEqual(checkout_html.count("plugin_fees"), 1)
+		self.assertIn("summary?.plugin_fees", checkout_html)
+		self.assertIn("cart?.plugin_fees", cart_html)
+
+	def test_a_guest_signs_in_back_to_the_confirmation_in_their_language(self):
+		from urllib.parse import parse_qs, urlsplit
+
+		from werkzeug.test import EnvironBuilder
+		from werkzeug.wrappers import Request
+
+		from commera.localization.routing import localize_request
+		from commera.themes.commera_standard.pages.account.orders import confirmation
+
+		use_storefront_languages(self, "en", published=("en", "ar"))
+		frappe.set_user("Guest")
+		self.addCleanup(frappe.set_user, "Administrator")
+		query = "reference_id=cs_test_0001&payment_mode=COD"
+		frappe.local.request = Request(
+			EnvironBuilder(path="/ar/account/orders/confirmation", query_string=query).get_environ()
+		)
+		localize_request()
+
+		context = confirmation.get_context(frappe._dict())
+
+		return_to = parse_qs(urlsplit(context.login_url).query)["redirect-to"][0]
+		self.assertEqual(return_to, f"/ar/account/orders/confirmation?{query}")
+
 	def test_a_signed_in_shopper_back_from_the_checkout_handoff_goes_on_to_checkout(self):
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		frappe.set_user(self.create_shopper())

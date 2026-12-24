@@ -557,7 +557,7 @@ Create,إنشاء
 Plugins,الإضافات
 Jump to,انتقال سريع
 Search Commera,ابحث في Commera
-"Search products, orders and customers, or type a command…",ابحث في المنتجات والطلبات والعملاء، أو اكتب أمرًا…
+"Search products, orders, and customers, or type a command…",ابحث في المنتجات والطلبات والعملاء، أو اكتب أمرًا…
 Navigate,تنقّل
 Open,فتح
 Expand {0},توسيع {0}
@@ -978,7 +978,7 @@ Qty,الكمية
 Managed in Desk,تُدار في Desk
 "These are lists rather than single values, so they are still edited on the Commera Settings form.",هذه قوائم وليست قيمًا مفردة، لذا ما زالت تُعدَّل في نموذج إعدادات Commera.
 Demo data,البيانات التجريبية
-"Fills an empty store with a demo catalogue, menu, footer and banners so you can see how the storefront looks before you add your own products.",يملأ متجرًا فارغًا بكتالوج تجريبي وقائمة وتذييل ولافتات لترى شكل واجهة المتجر قبل أن تضيف منتجاتك.
+"Fills an empty store with a demo catalogue, menu, footer, and banners so you can see how the storefront looks before you add your own products.",يملأ متجرًا فارغًا بكتالوج تجريبي وقائمة وتذييل ولافتات لترى شكل واجهة المتجر قبل أن تضيف منتجاتك.
 Commera settings,إعدادات Commera
 General,عام
 Emails,رسائل البريد الإلكتروني
@@ -1785,7 +1785,6 @@ No pages are available to you yet,لا توجد صفحات متاحة لك بع�
 Ask your store admin to give you access to an app.,اطلب من مسؤول المتجر منحك صلاحية الوصول إلى تطبيق.
 There is nothing at this address,لا يوجد شيء على هذا العنوان
 {0} is not a screen in Commera.,{0} ليست شاشة في Commera.
-Go to Overview,الانتقال إلى النظرة العامة
 Print invoice,طباعة الفاتورة
 Refund,استرداد المبلغ
 Fulfilment created,تم إنشاء التجهيز
@@ -1815,7 +1814,7 @@ Try a different filter or search term.,جرّب فلترًا أو كلمة بح�
 All types,كل الأنواع
 Raise price on 1 item,رفع سعر صنف واحد
 Raise price on {0} items,رفع سعر {0} أصناف
-"Raises Price and Discounted price by this percentage, rounded to the nearest paisa.",يرفع السعر والسعر بعد الخصم بهذه النسبة، مقرّبًا إلى أقرب بيسة.
+"Raises Price and Discounted price by this percentage, rounded to two decimal places.",يرفع السعر والسعر بعد الخصم بهذه النسبة، مقرّبًا إلى منزلتين عشريتين.
 Raise by %,الرفع بنسبة %
 1 item repriced,أُعيد تسعير صنف واحد
 {0} items repriced,أُعيد تسعير {0} أصناف
@@ -2444,7 +2443,7 @@ The preview could not be drawn,تعذر عرض المعاينة
 "Check the template it uses, then try again.",تحقق من القالب الذي يستخدمه، ثم حاول مرة أخرى.
 Subject,الموضوع
 Preview of {0},معاينة {0}
-"What your store emails shoppers. Open one to preview it, send yourself a test or pick its template.",ما يرسله متجرك إلى المتسوقين. افتح رسالة لمعاينتها أو إرسال اختبار لنفسك أو اختيار قالبها.
+"What your store emails shoppers. Open one to preview it, send yourself a test, or pick its template.",ما يرسله متجرك إلى المتسوقين. افتح رسالة لمعاينتها أو إرسال اختبار لنفسك أو اختيار قالبها.
 Your emails still go out. This panel just cannot say which ones.,ما زالت رسائلك تُرسل. هذه اللوحة فقط لا تستطيع تحديدها.
 Always on,مفعّل دائمًا
 Custom template,قالب مخصص
@@ -3148,7 +3147,7 @@ Per paid order,لكل طلب مدفوع
 Customer since {0},عميل منذ {0}
 Email customer,راسل العميل
 {0} has not ordered yet,لم يطلب {0} شيئًا بعد
-"Their orders, spending and favourite products will show here.",ستظهر هنا طلباته وإنفاقه ومنتجاته المفضلة.
+"Their orders, spending, and favourite products will show here.",ستظهر هنا طلباته وإنفاقه ومنتجاته المفضلة.
 Spent by month,الإنفاق حسب الشهر
 Most bought,الأكثر شراءً
 No comments or emails yet.,لا توجد تعليقات أو رسائل بعد.
@@ -3169,7 +3168,7 @@ Orders waiting for their payment show up here.,تظهر هنا الطلبات ا
 Nothing on its way,لا شيء في الطريق
 Orders that have left your store show up here.,تظهر هنا الطلبات التي غادرت متجرك.
 No closed orders,لا توجد طلبات مغلقة
-"Delivered, returned and cancelled orders show up here.",تظهر هنا الطلبات المسلَّمة والمرتجعة والملغاة.
+"Delivered, returned, and cancelled orders show up here.",تظهر هنا الطلبات المسلَّمة والمرتجعة والملغاة.
 Payment method,طريقة الدفع
 "No orders match ""{0}""","لا توجد طلبات تطابق ""{0}"""
 No orders match these filters,لا توجد طلبات تطابق عوامل التصفية هذه
@@ -3678,7 +3677,7 @@ Current Theme,القالب الحالي
 Theme Library,مكتبة القوالب
 New option,خيار جديد
 Options are shared across products. Any product can turn one into a variant option.,الخيارات مشتركة بين المنتجات. ويمكن لأي منتج أن يحوّل أحدها إلى خيار للمتغيّرات.
-"Options are the choices a shopper picks, like size, colour or format.","الخيارات هي الاختيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة."
+"Options are the choices a shopper picks, like size, colour, or format.",الخيارات هي الاختيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة.
 Default Products Per Page,العدد الافتراضي للمنتجات في كل صفحة
 No info pages match “{0}”,لا توجد صفحات معلومات تطابق «{0}»
 No published info pages,لا توجد صفحات معلومات منشورة
@@ -4952,3 +4951,319 @@ This dashboard did not load,لم يتم تحميل لوحة المعلومات �
 {0} reads as Low stock at or below this number. Nobody is notified.,يظهر {0} كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
 Every variant of {0} reads as Low stock at or below this number. Nobody is notified.,كل متغيّر من {0} يظهر كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
 Choose variants of this product.,اختر متغيّرات من هذا المنتج.
+"{0} must be a hex color, such as #b91c1c.",يجب أن يكون {0} رمزًا سداسيًا للون، مثل #b91c1c.
+"The payment was already captured, so this order keeps its discount past the limit: {0}",تم تحصيل الدفعة بالفعل، لذا يحتفظ هذا الطلب بخصمه رغم تجاوز الحد: {0}
+{0} couldn't run,تعذّر تشغيل {0}
+Analytics settings could not be loaded,تعذّر تحميل إعدادات التحليلات
+Deliveries could not be loaded,تعذّر تحميل عمليات الإرسال
+Options could not be loaded,تعذّر تحميل الخيارات
+Store details could not be loaded,تعذّر تحميل بيانات المتجر
+Business details could not be loaded,تعذّر تحميل بيانات النشاط التجاري
+Advanced settings could not be loaded,تعذّر تحميل الإعدادات المتقدمة
+Revenue report could not be loaded,تعذّر تحميل تقرير الإيرادات
+Storefront report could not be loaded,تعذّر تحميل تقرير واجهة المتجر
+Price updated for {0} (1 size),تم تحديث سعر {0} (مقاس واحد)
+Edit discounted price of {0},تعديل السعر بعد الخصم لـ {0}
+Enter a quantity above zero.,أدخل كمية أكبر من صفر.
+Adjustment recorded for 1 line,تم تسجيل التسوية لسطر واحد
+Its 1 product stays in your store and keeps its other collections.,يبقى منتجها الوحيد في متجرك ويحتفظ بمجموعاته الأخرى.
+All available stock is already in your cart.,كل الكمية المتوفرة موجودة في سلتك بالفعل.
+This product is not available.,هذا المنتج غير متوفر.
+Could not add this to your cart.,تعذّرت إضافة هذا إلى سلتك.
+Could not open checkout.,تعذّر فتح صفحة الدفع.
+Added to cart,أُضيف إلى السلة
+Added to cart.,أُضيف إلى السلة.
+The profile image must be an uploaded file or an https:// URL.,يجب أن تكون صورة الملف الشخصي ملفًا مرفوعًا أو رابطًا يبدأ بـ https://.
+{0} has no variants with attribute values to import.,لا يحتوي {0} على متغيّرات بقيم سمات لاستيرادها.
+Sent by {0}.,أرسلها {0}.
+{0} is back.,{0} متوفر من جديد.
+"Good news, {0}. It's back.",أخبار سارة يا {0}. المنتج متوفر من جديد.
+Good news. It's back.,أخبار سارة. المنتج متوفر من جديد.
+"The piece you asked about is back. We can't hold it for you, so order soon if you still want it.",المنتج الذي سألت عنه متوفر من جديد. لا يمكننا حجزه لك، فاطلبه قريبًا إن كنت لا تزال تريده.
+Shop now,تسوّق الآن
+You're receiving this because you asked us to email you when this item is back.,تصلك هذه الرسالة لأنك طلبت منا مراسلتك عندما يتوفر هذا المنتج من جديد.
+Order {0} is cancelled.,تم إلغاء الطلب {0}.
+Your order {0} is cancelled.,تم إلغاء طلبك {0}.
+"Nothing will be shipped, and you don't need to do anything.",لن يُشحن أي شيء، ولا تحتاج إلى القيام بأي إجراء.
+Your refund,المبلغ المسترد
+Back to {0}.,يُعاد إلى {0}.
+View your order,عرض طلبك
+You're receiving this because you placed an order at {0}.,تصلك هذه الرسالة لأنك قدّمت طلبًا في {0}.
+Questions about your refund? Reply to this email and we'll help.,لديك أسئلة عن استرداد المبلغ؟ رد على هذه الرسالة وسنساعدك.
+Order {0} confirmed. {1}.,تم تأكيد الطلب {0}. {1}.
+"Thanks, {0}. Your order is in.",شكرًا يا {0}. وصلنا طلبك.
+Thanks. Your order is in.,شكرًا. وصلنا طلبك.
+We've received your order and our team is getting it ready. We'll email you again with tracking details as soon as it ships.,استلمنا طلبك ويعمل فريقنا على تجهيزه. سنراسلك مرة أخرى بتفاصيل التتبع فور شحنه.
+Shipping to,الشحن إلى
+Billing to,الفاتورة باسم
+Same as shipping address,مثل عنوان الشحن
+Questions about your order? Reply to this email and we'll help.,لديك أسئلة عن طلبك؟ رد على هذه الرسالة وسنساعدك.
+Order {0} was delivered.,تم توصيل الطلب {0}.
+"Delivered. Enjoy it, {0}.",تم التوصيل. استمتع به يا {0}.
+Delivered. Enjoy it.,تم التوصيل. استمتع به.
+Your order reached your shipping address. We hope everything fits just right.,وصل طلبك إلى عنوان الشحن. نتمنى أن يكون كل شيء على مقاسك تمامًا.
+What arrived,ما وصلك
+How did it go?,كيف كانت تجربتك؟
+"If something doesn't fit or isn't what you hoped, you can return it until {0}.",إذا لم يناسبك شيء أو لم يكن كما توقعت، يمكنك إرجاعه حتى {0}.
+Start a return,ابدأ الإرجاع
+Didn't get your parcel? Reply to this email and we'll look into it.,لم يصلك الطرد؟ رد على هذه الرسالة وسنتحقق من الأمر.
+"Your link to order {0}, placed on {1}.",رابط طلبك {0} المقدَّم في {1}.
+"Hi {0}, here's the link to your order.",مرحبًا {0}، إليك رابط طلبك.
+Here's the link to your order.,إليك رابط طلبك.
+Use the button below to see where your order is and what's in it.,استخدم الزر أدناه لتعرف أين طلبك وما يحتويه.
+Placed on,تاريخ الطلب
+"This link is private. Anyone who has it can see your order, so please don't forward this email.",هذا الرابط خاص. يستطيع أي شخص يملكه رؤية طلبك، لذا يُرجى عدم إعادة توجيه هذه الرسالة.
+You're receiving this because someone asked for the link to this order at {0}.,تصلك هذه الرسالة لأن أحدهم طلب رابط هذا الطلب في {0}.
+Didn't ask for this link? You can ignore this email.,لم تطلب هذا الرابط؟ يمكنك تجاهل هذه الرسالة.
+{0} refunded for order {1}.,تم استرداد {0} للطلب {1}.
+"{0}, your refund is on its way.",{0}، المبلغ المسترد في طريقه إليك.
+Your refund is on its way.,المبلغ المسترد في طريقه إليك.
+We sent the money back. Banks can take a few days to show it.,أعدنا إليك المبلغ. قد تستغرق البنوك بضعة أيام لإظهاره.
+Refunded on {0},تم الاسترداد في {0}
+Back to {0}. Allow a few days for it to show.,يُعاد إلى {0}. قد يستغرق ظهوره بضعة أيام.
+Allow a few days for it to show.,قد يستغرق ظهوره بضعة أيام.
+Don't see it after a few days? Reply to this email and we'll check with the bank.,لا تراه بعد بضعة أيام؟ رد على هذه الرسالة وسنتحقق مع البنك.
+Return {0} received for order {1}.,تم استلام المرتجع {0} للطلب {1}.
+Your return for order {0} reached us.,وصلنا مرتجعك للطلب {0}.
+Return {0},المرتجع {0}
+"Thanks, {0}. We got your return.",شكرًا يا {0}. وصلنا مرتجعك.
+Thanks. We got your return.,شكرًا. وصلنا مرتجعك.
+Your returned items reached us. We'll email you again when your refund is on its way.,وصلتنا المنتجات التي أرجعتها. سنراسلك مرة أخرى عندما يكون المبلغ المسترد في طريقه إليك.
+Return number,رقم المرتجع
+"Received on {0}, for order {1}.",تم الاستلام في {0}، للطلب {1}.
+Items you returned,المنتجات التي أرجعتها
+You're receiving this because you returned an item to {0}.,تصلك هذه الرسالة لأنك أرجعت منتجًا إلى {0}.
+Order {0} shipped with {1}.,تم شحن الطلب {0} مع {1}.
+Order {0} shipped.,تم شحن الطلب {0}.
+"{0}, part of your order is on its way.",{0}، جزء من طلبك في طريقه إليك.
+Part of your order is on its way.,جزء من طلبك في طريقه إليك.
+Some of your items left our store today. We'll email you again when the rest ships.,غادرت بعض منتجاتك متجرنا اليوم. سنراسلك مرة أخرى عند شحن الباقي.
+"{0}, your order is on its way.",{0}، طلبك في طريقه إليك.
+Your order is on its way.,طلبك في طريقه إليك.
+It left our store today. Use the tracking number below to follow it to your door.,غادر متجرنا اليوم. استخدم رقم التتبع أدناه لمتابعته حتى باب منزلك.
+It left our store today and is on its way to you.,غادر متجرنا اليوم وهو في طريقه إليك.
+Carrier,شركة الشحن
+Tracking number,رقم التتبع
+In this parcel,في هذا الطرد
+Not home on the day? The courier will try again the next working day.,لن تكون في المنزل يوم التوصيل؟ سيحاول المندوب مرة أخرى في يوم العمل التالي.
+Your payment of {0} didn't go through. Your cart is saved.,لم تتم عملية دفع {0}. سلتك محفوظة.
+"{0}, your payment didn't go through.",{0}، لم تتم عملية الدفع.
+Your payment didn't go through.,لم تتم عملية الدفع.
+"Your order isn't lost. Your cart is saved, so you can try again with the same method or a different one.",طلبك لم يضِع. سلتك محفوظة، فيمكنك المحاولة مرة أخرى بالطريقة نفسها أو بطريقة أخرى.
+To pay,المبلغ المستحق
+Last tried with {0}.,آخر محاولة كانت بـ {0}.
+Try payment again,أعد محاولة الدفع
+You're receiving this because you started a checkout at {0}.,تصلك هذه الرسالة لأنك بدأت إتمام طلب في {0}.
+"If money left your account, your bank will return it within 5 to 7 working days.",إذا خُصم مبلغ من حسابك، فسيعيده البنك خلال 5 إلى 7 أيام عمل.
+Your quote {0} is ready to review.,عرض السعر {0} جاهز للمراجعة.
+"{0}, your quote is ready.",{0}، عرض السعر جاهز.
+Your quote is ready.,عرض السعر جاهز.
+Review your custom pricing and complete checkout before {0}.,راجع أسعارك الخاصة وأتمم الطلب قبل {0}.
+Review your custom pricing and complete checkout when you're ready.,راجع أسعارك الخاصة وأتمم الطلب متى كنت مستعدًا.
+Quote total,إجمالي عرض السعر
+You're receiving this because you requested a quote at {0}.,تصلك هذه الرسالة لأنك طلبت عرض سعر في {0}.
+Your {0} sign-in code is {1}. It expires in {2} minutes.,رمز تسجيل الدخول إلى {0} هو {1}. تنتهي صلاحيته خلال {2} دقيقة.
+Your sign-in code,رمز تسجيل الدخول
+Enter this code to sign in to {0}.,أدخل هذا الرمز لتسجيل الدخول إلى {0}.
+The code expires in {0} minutes.,تنتهي صلاحية الرمز خلال {0} دقيقة.
+Didn't ask for a code? You can ignore this email. Your account is safe.,لم تطلب رمزًا؟ يمكنك تجاهل هذه الرسالة. حسابك آمن.
+You're receiving this because someone asked to sign in to {0} with this email address.,تصلك هذه الرسالة لأن أحدهم طلب تسجيل الدخول إلى {0} بعنوان البريد الإلكتروني هذا.
+qty,الكمية
+Sale,تخفيض
+Discount ({0}),خصم ({0})
+Includes {0} {1},يشمل {1} بقيمة {0}
+Credited to,لصالح
+Against invoice,مقابل الفاتورة
+Dated {0},بتاريخ {0}
+Refund to,الاسترداد إلى
+Credit,دائن
+Tax reversed,الضريبة المستردة
+Total credited,إجمالي المبلغ الدائن
+Rate,السعر
+Taxable value,القيمة الخاضعة للضريبة
+IGST,ضريبة IGST
+CGST,ضريبة CGST
+SGST,ضريبة SGST
+Place of supply {0},مكان التوريد {0}
+Amount in words: {0},المبلغ كتابةً: {0}
+Packing slip,قسيمة التعبئة
+Billed to,الفاتورة باسم
+Shipped to,الشحن إلى
+Same as billing address,مثل عنوان الفاتورة
+Tax breakdown,تفاصيل الضريبة
+Add items worth,أضف منتجات بقيمة
+more to get free delivery,إضافية للحصول على توصيل مجاني
+Add items to continue,أضف منتجات للمتابعة
+Your bag,حقيبتك
+items,منتجات
+Updating…,جارٍ التحديث…
+Include {0} in checkout,تضمين {0} عند إتمام الطلب
+order summary,ملخص الطلب
+non-refundable delivery charge,رسوم توصيل غير قابلة للاسترداد
+proceed to checkout,المتابعة لإتمام الطلب
+Your latest changes are not saved yet. We'll keep trying.,لم تُحفظ آخر تغييراتك بعد. سنواصل المحاولة.
+Copy cart link,نسخ رابط السلة
+Loading your bag,جارٍ تحميل حقيبتك
+This payment method is not available.,طريقة الدفع هذه غير متاحة.
+TOTAL,الإجمالي
+select delivery option,اختر طريقة التوصيل
+home delivery,التوصيل إلى المنزل
+pickup from store,الاستلام من المتجر
+billing details,تفاصيل الفاتورة
+Select Pickup Location,اختر موقع الاستلام
+Additional cash on delivery charge of,رسوم إضافية للدفع عند الاستلام بقيمة
+will apply,ستُطبَّق
+Non refundable fee of,رسوم غير قابلة للاسترداد بقيمة
+Proceed to pay,المتابعة للدفع
+your cart,سلتك
+New Arrivals,وصل حديثًا
+Best Picks,أفضل الاختيارات
+review,تقييم
+reviews,تقييمات
+incl. VAT,شامل ضريبة القيمة المضافة
+EU,أوروبي
+Only,فقط
+left in stock,متبقية في المخزون
+Out of stock?,نفد من المخزون؟
+We'll email you when it's back in stock.,سنراسلك عندما يتوفر من جديد.
+Add to shopping bag,أضف إلى حقيبة التسوق
+Continue Shopping,متابعة التسوق
+Go to Cart,الذهاب إلى السلة
+available colors,الألوان المتاحة
+product details,تفاصيل المنتج
+Customer Reviews,تقييمات العملاء
+Verified Purchase,عملية شراء موثّقة
+Response from the seller,رد البائع
+No reviews yet.,لا توجد تقييمات بعد.
+Load more reviews,تحميل المزيد من التقييمات
+Thanks! Your review is waiting for approval.,شكرًا! تقييمك بانتظار الموافقة.
+You've already reviewed this product.,لقد قيّمت هذا المنتج من قبل.
+Edit your review,عدّل تقييمك
+Write a review,اكتب تقييمًا
+Review title (optional),عنوان التقييم (اختياري)
+Share your thoughts about this product,شاركنا رأيك في هذا المنتج
+Submit Review,إرسال التقييم
+You might also be interested in,قد يعجبك أيضًا
+You will be notified when item is available,سنُعلمك عندما يتوفر المنتج
+personal information,المعلومات الشخصية
+PO box,صندوق البريد
+Please enter a valid email,يُرجى إدخال بريد إلكتروني صالح
+Please enter a valid 6-digit OTP,يُرجى إدخال رمز تحقق صالح من 6 أرقام
+Account created successfully,تم إنشاء الحساب بنجاح
+Logged in successfully,تم تسجيل الدخول بنجاح
+"OTP sent successfully, please check your email.",تم إرسال رمز التحقق بنجاح، يُرجى مراجعة بريدك الإلكتروني.
+Order cancelled successfully!,تم إلغاء الطلب بنجاح!
+Are you sure you want to cancel this order?,هل أنت متأكد أنك تريد إلغاء هذا الطلب؟
+Loading,جارٍ التحميل
+available,متوفر
+Reason for Return,سبب الإرجاع
+Return,إرجاع
+Please select at least one item to return.,يُرجى اختيار منتج واحد على الأقل لإرجاعه.
+Return raised successfully!,تم تقديم طلب الإرجاع بنجاح!
+Just now,الآن
+Please select a rating,يُرجى اختيار تقييم
+close,إغلاق
+Searching,جارٍ البحث
+Search is not available right now.,البحث غير متاح حاليًا.
+No products found for,لم يُعثر على منتجات لـ
+Search Results,نتائج البحث
+Please Select,يُرجى الاختيار
+Let's get started,لنبدأ
+Sign In,تسجيل الدخول
+Sign Up,إنشاء حساب
+Verify OTP,تحقق من الرمز
+Didn't receive code,لم يصلك الرمز
+Sending...,جارٍ الإرسال...
+Resend,إعادة الإرسال
+Resend in,إعادة الإرسال خلال
+Go back,رجوع
+First Name,الاسم الأول
+Last Name,اسم العائلة
+Enter your email and we'll send you a code to continue.,أدخل بريدك الإلكتروني وسنرسل إليك رمزًا للمتابعة.
+Enter your email,أدخل بريدك الإلكتروني
+Arriving,يصل
+size,المقاس
+view order,عرض الطلب
+Only {0} left in stock.,تبقّى {0} فقط في المخزون.
+This item is out of stock.,هذا المنتج نفد من المخزون.
+"Your cart was changed in another tab, so it now shows the latest cart.",تغيّرت سلتك في علامة تبويب أخرى، لذا تعرض الآن أحدث نسخة منها.
+Cart link copied,تم نسخ رابط السلة
+Copy this cart link,انسخ رابط السلة هذا
+Newsletter sign up,الاشتراك في النشرة البريدية
+"Get all the latest information on Events, Sales and Offers. Sign up for the newsletter today",احصل على آخر أخبار الفعاليات والتخفيضات والعروض. اشترك في النشرة البريدية اليوم
+{0}. All Rights Reserved,{0}. جميع الحقوق محفوظة
+My Account,حسابي
+Orders history,سجل الطلبات
+Customer Service,خدمة العملاء
+Contact us,اتصل بنا
+FAQ,الأسئلة الشائعة
+phone,الهاتف
+email,البريد الإلكتروني
+working days/hours,أيام/ساعات العمل
+Could not reach the store. Check your connection and try again.,تعذّر الوصول إلى المتجر. تحقق من اتصالك وحاول مرة أخرى.
+Internal Server Error,خطأ داخلي في الخادم
+You can't log out from the preview.,لا يمكنك تسجيل الخروج من المعاينة.
+Billing details,تفاصيل الفاتورة
+Billing Address,عنوان الفاتورة
+use existing address,استخدم عنوانًا محفوظًا
+add new address,أضف عنوانًا جديدًا
+saved addresses,العناوين المحفوظة
+Shipping address same as billing,عنوان الشحن مثل عنوان الفاتورة
+Shipping Address,عنوان الشحن
+billing addresses,عناوين الفواتير
+shipping addresses,عناوين الشحن
+Address deleted successfully,تم حذف العنوان بنجاح
+my profile,ملفي الشخصي
+Phone number,رقم الهاتف
+billing information,معلومات الفوترة
+my wishlist,مفضلتي
+Update,تحديث
+Profile updated successfully,تم تحديث الملف الشخصي بنجاح
+No items in wishlist,لا توجد منتجات في المفضلة
+Checking payment status,جارٍ التحقق من حالة الدفع
+Please do not refresh,يُرجى عدم تحديث الصفحة
+"This is taking longer than usual. We will email you once the payment goes through, and your orders page shows its status.",يستغرق هذا وقتًا أطول من المعتاد. سنراسلك فور إتمام الدفع، وتعرض صفحة طلباتك حالته.
+Your payment did not go through,لم تتم عملية الدفع
+Your orders page shows the current status of every order you have placed.,تعرض صفحة طلباتك الحالة الحالية لكل طلب قدّمته.
+Your order is confirmed,تم تأكيد طلبك
+Taking you to your order,جارٍ نقلك إلى طلبك
+Checked out with an account? Sign in to confirm your order,أتممت الطلب بحساب؟ سجّل الدخول لتأكيد طلبك
+Order Id,رقم الطلب
+payment method,طريقة الدفع
+Order Summary,ملخص الطلب
+Item(s) subtotal,المجموع الفرعي للمنتجات
+Shipping & Handling,الشحن والتجهيز
+rounding adjustment,تعديل التقريب
+grand total,الإجمالي الكلي
+Track Order,تتبع الطلب
+View details,عرض التفاصيل
+partially returned,مُرجع جزئيًا
+No orders found,لم يُعثر على طلبات
+Order {order_number} confirmed,تم تأكيد الطلب {order_number}
+Order {order_number} is cancelled,تم إلغاء الطلب {order_number}
+{item_name} is back in stock,{item_name} متوفر من جديد
+Your link to order {order_number},رابط طلبك {order_number}
+Your {store_name} sign-in code,رمز تسجيل الدخول إلى {store_name}
+Your order {order_number} has shipped,تم شحن طلبك {order_number}
+Your order {order_number} was delivered,تم توصيل طلبك {order_number}
+Your refund for order {order_number} is on its way,المبلغ المسترد للطلب {order_number} في طريقه إليك
+We received your return for order {order_number},استلمنا مرتجعك للطلب {order_number}
+Your payment to {store_name} didn't go through,لم تتم عملية الدفع إلى {store_name}
+Your quote {quote_id} is ready,عرض السعر {quote_id} جاهز
+Sent when a wholesale quote is ready for the buyer to review and pay.,يُرسل عندما يكون عرض سعر الجملة جاهزًا ليراجعه المشتري ويدفعه.
+The {0} email is listed twice.,رسالة {0} مدرجة مرتين.
+The {0} email cannot be turned off: shoppers need it to sign in or open their order.,لا يمكن إيقاف رسالة {0}: يحتاجها المتسوقون لتسجيل الدخول أو فتح طلبهم.
+"Custom {0} email failed, sent the built-in one",فشلت رسالة {0} المخصصة، فأُرسلت الرسالة المدمجة
+Abandoned checkout email is turned off.,رسالة الطلب غير المكتمل متوقفة.
+No outgoing email account is configured.,لم يُضبط أي حساب بريد صادر.
+Tax invoice,فاتورة ضريبية
+Tax invoice number,رقم الفاتورة الضريبية
+Invoice number,رقم الفاتورة
+{0} due,مستحق: {0}
+This invoice was issued electronically and is valid without a signature.,صدرت هذه الفاتورة إلكترونيًا وهي صالحة دون توقيع.
+Credit note,إشعار دائن
+Credit note number,رقم الإشعار الدائن
+The credit is refunded to your original payment method. Questions? Write to us and we'll help.,يُرد المبلغ الدائن إلى طريقة الدفع الأصلية. لديك أسئلة؟ راسلنا وسنساعدك.
+Something missing or wrong in this parcel? Write to us and quote the order number.,هل ينقص شيء من هذا الطرد أو فيه خطأ؟ راسلنا واذكر رقم الطلب.
+We've received your order and our team is getting it ready.,استلمنا طلبك ويعمل فريقنا على تجهيزه.
+Need to change something? Write to us and quote the order number.,تريد تغيير شيء؟ راسلنا واذكر رقم الطلب.

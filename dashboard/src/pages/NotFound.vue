@@ -17,7 +17,7 @@ const route = useRoute()
       :title="__('There is nothing at this address')"
       :description="__('{0} is not a screen in Commera.', [route.fullPath])"
     >
-      <Button :label="__('Go to Overview')" variant="solid" theme="gray" route="/" />
+      <Button :label="__('Go to Home')" variant="solid" theme="gray" route="/" />
     </EmptyState>
   </PageBody>
 </template>

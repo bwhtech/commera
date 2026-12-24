@@ -4,6 +4,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.signup import verify_checkout_otp, verify_signup_otp
+from commera.core import get_otp_key
+from commera.shopper_auth import CHECKOUT, SIGNUP
 
 
 class TestHeadlessOAuthClient(IntegrationTestCase):
@@ -60,12 +62,12 @@ class TestHeadlessOAuthClient(IntegrationTestCase):
 		)
 		self.addCleanup(frappe.set_user, "Administrator")
 
-		for sign_up in (
-			lambda email: verify_signup_otp(email, "Otp", "Shopper", "123456"),
-			lambda email: verify_checkout_otp(email, "123456"),
+		for purpose, sign_up in (
+			(SIGNUP, lambda email: verify_signup_otp(email, "Otp", "Shopper", "123456")),
+			(CHECKOUT, lambda email: verify_checkout_otp(email, "123456")),
 		):
 			email = f"zz-oauth-{frappe.generate_hash(length=8)}@example.com"
-			frappe.cache.set_value(f"otp:{email}", "123456", expires_in_sec=60)
+			frappe.cache.set_value(get_otp_key(email, purpose), "123456", expires_in_sec=60)
 			with self.subTest(email), patch.object(frappe.local, "login_manager", create=True):
 				sign_up(email)
 				frappe.set_user(email)

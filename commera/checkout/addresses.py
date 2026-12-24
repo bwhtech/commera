@@ -157,7 +157,11 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False, i
 			clear_address_taxes(quotation)
 			set_gst_details(quotation, pickup_warehouse=quotation.custom_store)
 		apply_market_taxes(quotation, get_document_market(quotation), switched=False)
-		# Saving fills the market exchange rate before ERPNext calculates pickup totals.
+		if needs_totals_refresh(quotation):
+			fill_missing_totals(quotation)
+		# A delivery cart keeps its shipping rule row, and its plugin fees were priced with shipping.
+		clear_pickup_charges(quotation)
+		apply_plugin_fees(quotation)
 		save_cart_quotation(quotation)
 		quotation.flags.commera_charges_fresh = True
 		record_checkout_activity(email=quotation.contact_email, quotation=quotation)
@@ -194,17 +198,12 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False, i
 
 	has_fee_hooks = bool(get_handlers("commera_hooks", "cart_fees"))
 	needs_pre_calc = bool(
-		quotation.is_new()
-		or not quotation.company_currency
-		or not quotation.conversion_rate
+		needs_totals_refresh(quotation)
 		or has_fee_hooks
 		or frappe.get_cached_value("Commera Settings", "Commera Settings", "shipping_rule")
 	)
 	if needs_pre_calc:
-		with system_user_session(), skip_auto_item_price():
-			quotation.flags.ignore_permissions = True
-			quotation.run_method("set_missing_values")
-			quotation.calculate_taxes_and_totals()
+		fill_missing_totals(quotation)
 	set_charges(quotation, recalculate=has_fee_hooks)
 	save_contact_details(quotation, address)
 	save_cart_quotation(quotation)
@@ -212,6 +211,17 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False, i
 	record_checkout_activity(email=quotation.contact_email, quotation=quotation)
 
 	return get_address_saved_response(quotation) if include_response else None
+
+
+def needs_totals_refresh(quotation) -> bool:
+	return bool(quotation.is_new() or not quotation.company_currency or not quotation.conversion_rate)
+
+
+def fill_missing_totals(quotation):
+	with system_user_session(), skip_auto_item_price():
+		quotation.flags.ignore_permissions = True
+		quotation.run_method("set_missing_values")
+		quotation.calculate_taxes_and_totals()
 
 
 def save_contact_details(quotation, address: dict):
@@ -250,6 +260,17 @@ def validate_guest_address_is_new(quotation, address: dict):
 		"is_saved"
 	):
 		raise frappe.PermissionError
+
+
+def validate_checkout_addresses(quotation):
+	"""A delivery needs the party's own billing and shipping addresses, both still enabled."""
+	if quotation.custom_is_store_pickup:
+		return
+	for address in {quotation.customer_address, quotation.shipping_address_name}:
+		if not is_party_address(quotation.party_name, address) or not frappe.db.exists(
+			"Address", {"name": address, "disabled": 0}
+		):
+			frappe.throw(_("Enter your address first."))
 
 
 def validate_persisted_address_countries(quotation):
