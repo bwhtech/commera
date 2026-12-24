@@ -20,6 +20,7 @@ from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
 from commera.list_query import get_list_order_by, parse_list_conditions
 from commera.notifications import get_invoice_print_format
+from commera.orders.invoicing import build_order_invoices_query
 from commera.orders.lifecycle import (
 	MAX_PAGE_LENGTH,
 	PAGE_LENGTH,
@@ -234,35 +235,6 @@ def get_order_row(order, lifecycle, paid_orders: dict, item_count: float) -> dic
 		"payment_method": describe_payment_method(order.custom_ecommerce_payment_mode),
 		"deliveries": lifecycle.get("printable_delivery_notes") or [],
 	}
-
-
-def build_order_invoices_query():
-	"""Submitted Sales Invoices joined to the Sales Order they were raised against, nothing selected yet.
-	A payment's reference points at the invoice, never the order - so this walks Sales Invoice Item.sales_order."""
-	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
-	sales_invoice = frappe.qb.DocType("Sales Invoice")
-	return (
-		frappe.qb.from_(sales_invoice_item)
-		.join(sales_invoice)
-		.on(sales_invoice_item.parent == sales_invoice.name)
-		.where(sales_invoice.docstatus == 1)
-	)
-
-
-def read_order_invoices(order_name: str | int) -> list:
-	"""Submitted Sales Invoices for one order, newest first; credit notes excluded - the return mapper copies
-	`sales_order` onto them too. `creation` is selected: Postgres rejects a DISTINCT ordered by a column it lacks."""
-	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
-	sales_invoice = frappe.qb.DocType("Sales Invoice")
-	rows = (
-		build_order_invoices_query()
-		.select(sales_invoice.name, sales_invoice.creation)
-		.distinct()
-		.where(sales_invoice_item.sales_order == order_name)
-		.where(sales_invoice.is_return == 0)
-		.orderby(sales_invoice.creation, order=Order.desc)
-	).run(as_dict=True)
-	return [cstr(row.name) for row in rows]
 
 
 def build_order_receipts_query():

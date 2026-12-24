@@ -15,7 +15,11 @@ from commera.discounts.codes import (
 	get_discount_code_refusal,
 	normalize_code,
 )
-from commera.discounts.doctype.commera_discount.commera_discount import SHIPPING, DiscountCodeError
+from commera.discounts.doctype.commera_discount.commera_discount import (
+	SHIPPING,
+	DiscountCodeError,
+	get_company_exchange_rate,
+)
 from commera.discounts.preview import get_preview_quotation
 from commera.discounts.selection import (
 	Selection,
@@ -208,7 +212,7 @@ def get_tab_condition(discount, tab: str):
 		started = discount.starts_on.isnull() | (discount.starts_on <= day)
 		running = discount.ends_on.isnull() | (discount.ends_on >= day)
 		used_up = ((discount.usage_limit > 0) & (discount.times_used >= discount.usage_limit)) | (
-			(discount.budget > 0) & (discount.discount_given >= discount.budget)
+			(discount.budget > 0) & (discount.discount_given >= get_company_budget(discount))
 		)
 		live = (discount.enabled == 1) & started & running
 		return live & used_up if tab == "used_up" else live & used_up.negate()
@@ -219,6 +223,21 @@ def get_tab_condition(discount, tab: str):
 	if tab == "disabled":
 		return discount.enabled == 0
 	return None
+
+
+def get_company_budget(discount):
+	"""The budget in the company currency, as Discount given is kept, at each discount currency's rate."""
+	currencies = frappe.get_all(
+		DOCTYPE, filters={"budget": [">", 0], "currency": ["is", "set"]}, pluck="currency", distinct=True
+	)
+	rates = {currency: get_company_exchange_rate(currency) for currency in currencies}
+	foreign = {currency: rate for currency, rate in rates.items() if rate != 1}
+	if not foreign:
+		return discount.budget
+	budget = Case()
+	for currency, rate in sorted(foreign.items()):
+		budget = budget.when(discount.currency == currency, discount.budget * rate)
+	return budget.else_(discount.budget)
 
 
 def get_status(row) -> str:

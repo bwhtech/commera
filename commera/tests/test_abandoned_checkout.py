@@ -202,6 +202,16 @@ class TestAbandonedCheckout(ProductDetailPriceTestCase):
 		customer_emails.set_email_enabled("abandoned_checkout", False)
 		self.assertFalse(abandoned_checkouts.get_recovery_settings()["enabled"])
 
+	def test_a_search_counts_only_the_checkouts_it_lists(self):
+		marker = frappe.generate_hash(length=8)
+		self.make_abandoned_checkout(f"zz-found-{marker}@example.com")
+		self.make_abandoned_checkout(f"zz-other-{frappe.generate_hash(length=8)}@example.com")
+
+		page = abandoned_checkouts.get_abandoned_checkouts(status="All", search=f"found-{marker}")
+
+		self.assertEqual(len(page["items"]), 1)
+		self.assertEqual(page["total"], 1)
+
 	def test_commera_admin_can_save_the_seeded_automation_flow(self):
 		commera_admin = self.make_user_with_roles(COMMERA_ADMIN)
 		frappe.set_user(commera_admin)

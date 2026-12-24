@@ -4953,3 +4953,4 @@ This dashboard did not load,لم يتم تحميل لوحة المعلومات �
 Every variant of {0} reads as Low stock at or below this number. Nobody is notified.,كل متغيّر من {0} يظهر كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
 Choose variants of this product.,اختر متغيّرات من هذا المنتج.
 "{0} must be a hex color, such as #b91c1c.",يجب أن يكون {0} رمزًا سداسيًا للون، مثل #b91c1c.
+"The payment was already captured, so this order keeps its discount past the limit: {0}",تم تحصيل الدفعة بالفعل، لذا يحتفظ هذا الطلب بخصمه رغم تجاوز الحد: {0}

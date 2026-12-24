@@ -27,6 +27,9 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gatew
 	remove_stripe_gateway,
 )
 from commera.compat import make_sales_invoice
+from commera.core import COD_PAYMENT_MODE
+from commera.discounts.codes import add_code
+from commera.discounts.usage import DiscountLimitError, add_usage
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
 from commera.orders.invoicing import create_payment_entry
@@ -356,6 +359,51 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 			self.payment_request.order_ref,
 		)
 		self.assertEqual(frappe.db.get_value("Payment Entry", payment_entries[0], "mode_of_payment"), GATEWAY)
+
+	def create_cart_with_last_code_use(self):
+		"""A cart priced while its code had one use left, which another order took before the webhook."""
+		discount = frappe.get_doc(
+			{
+				"doctype": "Commera Discount",
+				"title": f"ZZ Last Use {frappe.generate_hash(length=6)}",
+				"discount_type": "Amount Off Order",
+				"applies_to": "All Products",
+				"value_type": "Fixed Amount",
+				"value": 10,
+				"currency": CURRENCY,
+				"usage_limit": 1,
+			}
+		).insert(ignore_permissions=True)
+		code = add_code(discount.name, f"zz{frappe.generate_hash(length=8)}")
+		quotation = self.create_cart_quotation()
+		quotation.custom_discount_codes = code
+		quotation.save(ignore_permissions=True)
+		self.assertEqual(flt(quotation.custom_code_order_discount), 10)
+		add_usage({discount.name: 10}, {code}, 0)
+		return quotation, discount.name
+
+	def test_a_captured_payment_places_its_order_past_a_discount_limit_reached_meanwhile(self):
+		quotation, discount = self.create_cart_with_last_code_use()
+
+		on_payment_request_update(self.create_paid_payment_request(quotation))
+
+		sales_orders = self.submitted_sales_orders(quotation.name)
+		self.assertEqual(len(sales_orders), 1)
+		self.assertEqual(frappe.db.get_value("Commera Discount", discount, "times_used"), 2)
+		self.assertTrue(frappe.db.exists("Commera Discount Use", {"sales_order": sales_orders[0]}))
+		notes = frappe.get_all(
+			"Comment",
+			filters={"reference_doctype": "Sales Order", "reference_name": sales_orders[0]},
+			pluck="content",
+		)
+		self.assertTrue(any("used up by other orders" in note for note in notes), notes)
+
+	def test_an_unpaid_placement_is_still_refused_past_a_discount_limit(self):
+		quotation, discount = self.create_cart_with_last_code_use()
+
+		with self.assertRaisesRegex(DiscountLimitError, "used up by other orders"):
+			checkout_payments.place_order(frappe.get_doc("Quotation", quotation.name), COD_PAYMENT_MODE)
+		self.assertEqual(frappe.db.get_value("Commera Discount", discount, "times_used"), 1)
 
 	def test_paid_wholesale_order_keeps_the_accepted_po_number(self):
 		self.quotation.db_set({"commera_is_wholesale": 1, "commera_b2b_po_no": "PO-800"})

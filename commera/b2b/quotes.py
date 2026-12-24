@@ -1288,6 +1288,7 @@ def place_quote_paid_order(
 		changes = keep_accepted_checkout(quotation)
 		sales_order = map_quote_to_sales_order(quotation, payment_mode)
 		sales_order.flags.ignore_permissions = True
+		sales_order.flags.commera_paid_capture = gateway_request is not None
 		sales_order.insert()
 		set_order_access_key(sales_order)
 		sales_order.submit()

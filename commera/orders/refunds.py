@@ -180,6 +180,8 @@ def get_refund_plan(
 				frappe.throw(_("A refund is pending for this order. Try cancelling again when it settles."))
 			if refund_status["fully_refunded"]:
 				return None
+			if not refund_status["can_refund"] and is_nothing_due(order_id):
+				return None
 			if refund_status["refundable_amount"] < refund_status["remaining_captured"]:
 				frappe.throw(_("This order cannot be fully refunded online. Contact the store to cancel it."))
 		if not refund_status["can_refund"]:
@@ -669,6 +671,13 @@ def receipt_refund_limit(payment, captures, balance, order_currency, order_rate)
 		)
 		mode_remaining = min(mode_remaining - gateway_used, gateway_remaining)
 	return min(cash - used - gateway_used, mode_remaining) / conversion, conversion
+
+
+def is_nothing_due(order_id: str) -> bool:
+	"""A fully discounted order took no payment, so cancelling it refunds nothing."""
+	order = frappe.get_doc("Sales Order", order_id)
+	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
+	return flt(get_charge_amount(order), precision) == 0
 
 
 def get_refund_status(
