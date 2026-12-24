@@ -44,7 +44,7 @@ def find_qualifying_purchase(variant: str) -> dict | None:
 	return rows[0] if rows else None
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=60 * 60)
 def submit_review(variant: str, rating: int, review_title: str | None = None, comment: str | None = None):
 	"""Not buyer-gated on purpose — the Verified Purchase badge distinguishes a reviewer who actually
@@ -91,7 +91,7 @@ def submit_review(variant: str, rating: int, review_title: str | None = None, co
 	return review.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=60 * 60)
 def update_review(name: str, rating: int, review_title: str | None = None, comment: str | None = None):
 	"""Every edit goes back through moderation: an approved review that could be silently rewritten

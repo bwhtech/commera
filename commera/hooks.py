@@ -29,7 +29,10 @@ after_request = [
 ]
 before_job = ["commera.item_price_guard.install_guard"]
 # Frappe runs auth_hooks after its API key and OAuth checks, so a storefront API call knows its user.
-auth_hooks = ["commera.localization.routing.localize_api_request"]
+auth_hooks = [
+	"commera.storefront_access.block_private_storefront_api",
+	"commera.localization.routing.localize_api_request",
+]
 
 website_route_rules = [
 	# SPA client-side routing: every /commera deep link resolves to the same shell so a reload does not 404.

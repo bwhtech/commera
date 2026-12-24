@@ -22,7 +22,7 @@ from commera.doc_events.payment_entry import (
 	read_order_gateway_requests,
 	refund_gateway,
 )
-from commera.orders.cancellation import validate_can_cancel
+from commera.orders.cancellation import validate_can_cancel, validate_shoppers_order
 from commera.orders.payments import (
 	REFUND_ORDER_REMARK_PREFIX,
 	convert_amount,
@@ -42,6 +42,8 @@ from commera.plugin_events import fire_order_refunded
 
 
 def cancel_shopper_order(order_id: str):
+	# Before any lock: another shopper's order would wait on its rows and reveal its status.
+	validate_shoppers_order(order_id)
 	with latest_committed_reads():
 		gateway_requests = lock_receipt_gateway_requests(order_id)
 		quotations = frappe.db.get_values(

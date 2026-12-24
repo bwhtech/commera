@@ -1,4 +1,5 @@
 import frappe
+from frappe.rate_limiter import rate_limit
 
 from commera.orders.returns import (
 	get_return_qty,
@@ -11,7 +12,8 @@ from commera.orders.returns import (
 )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=60 * 60, user_based=True)
 def return_items(sales_order_id: str, items: list | str):
 	return execute_return_items(sales_order_id, items)
 

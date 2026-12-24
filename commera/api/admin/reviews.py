@@ -179,7 +179,7 @@ def get_review(name: str):
 	return build_review_detail(name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def set_published(name: str, published: bool | int):
 	"""The moderation write. Product Review's own on_update already recomputes the
 	variant's average_rating/review_count when is_published flips — nothing to redo here."""
@@ -192,7 +192,7 @@ def set_published(name: str, published: bool | int):
 	return build_review_detail(name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_reply(name: str, reply: str):
 	"""Stamps the reply and who/when. get_reviews (S1-6) already returns seller_reply
 	unconditionally, so the reply is live on the storefront the moment this saves."""

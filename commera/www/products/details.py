@@ -17,6 +17,9 @@ from commera.sdk.catalog import get_listing_collection, get_product_content
 from commera.sdk.lines import LineProducts
 from commera.utils import get_available_stock, get_product_list
 
+# Stock, prices, and the shopper's own review differ per visitor and per minute.
+no_cache = 1
+
 
 def get_context(context):
 	product_route = frappe.form_dict.get("route")
