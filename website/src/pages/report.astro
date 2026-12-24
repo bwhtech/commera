@@ -24,7 +24,7 @@ import '../styles/info-page.css';
 
 		<p id="sent" role="status">Thank you. We got your report.</p>
 
-		<form name="report" method="POST" action={`${LINKS.report}#sent`} data-netlify="true" netlify-honeypot="website">
+		<form name="report" method="POST" action={LINKS.reportApi}>
 			<p hidden><label>Leave this empty <input name="website" /></label></p>
 			<label>Store address <input name="store" required maxlength="200" placeholder="yourstore.com" autocapitalize="none" /></label>
 			<label>
