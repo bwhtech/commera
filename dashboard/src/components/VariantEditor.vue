@@ -334,7 +334,7 @@ function setMenuButton(key, button) {
 
 function lowStockAction({ key, sizes, message }) {
   return {
-    label: __('Set the low-stock level'),
+    label: __('Set low-stock level'),
     icon: 'lucide-bell',
     onClick: () =>
       askLowStockLevel({

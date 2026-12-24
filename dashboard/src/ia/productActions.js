@@ -25,7 +25,7 @@ export async function copyProductLink(url) {
 // `level` is null when the sizes differ; `save(level)` resolves falsy on a refusal, which keeps the dialog open.
 export function askLowStockLevel({ message, level, save, onSaved, returnFocus }) {
   askValue({
-    title: __('Set the low-stock level'),
+    title: __('Set low-stock level'),
     message,
     label: __('Low-stock level'),
     type: 'number',
@@ -74,7 +74,7 @@ export function buildProductActions(product, router, handlers = {}) {
       items: [
         {
           key: 'restock',
-          label: __('Set the low-stock level'),
+          label: __('Set low-stock level'),
           icon: 'lucide-bell',
           onClick: () =>
             askLowStockLevel({
