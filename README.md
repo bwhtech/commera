@@ -48,7 +48,12 @@ Let shoppers see delivery costs at checkout and pay with a card, a wallet, or a 
 	<img src=".github/integrations.png" alt="Built-in payments: Stripe, Razorpay, Telr, Tabby, and M-Pesa. Built-in shipping: Shiprocket for rates and labels, and AfterShip for live tracking." width="100%">
 </picture>
 
-You can also take cash on delivery, set your own delivery options, and offer store pickup. Need your local bank or regional courier? [Build a plugin](https://docs.bwh.tech/commera/build-a-plugin/overview).
+<a href="https://docs.bwh.tech/commera/build-a-plugin/overview"><picture>
+	<source media="(max-width: 600px)" srcset=".github/custom-integrations-mobile.svg">
+	<img src=".github/custom-integrations.svg" alt="Custom integrations: build your own plugin to connect your local bank or regional courier to Commera." width="100%">
+</picture></a>
+
+You can also take cash on delivery, set your own delivery options, and offer store pickup.
 
 ## Know what to ship next
 
