@@ -477,8 +477,6 @@ def add_plugin_user(setup_args=None):
 			}
 		)
 		user.insert(ignore_permissions=True, set_name=PLUGINS_USER)
-		# commera.utils.add_roles hands every new user the shopper role.
-		user.remove_roles("Customer")
 
 	desk_roles = frappe.get_all(
 		"Role",

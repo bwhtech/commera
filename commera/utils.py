@@ -728,20 +728,6 @@ def set_item_group_displayname(doc, method):
 		doc.custom_displayname = doc.item_group_name or doc.name
 
 
-def prevent_welcome_email(doc, method):
-	if hasattr(doc, "send_welcome_email"):
-		doc.send_welcome_email = 0
-	add_roles(doc, method)
-
-
-def add_roles(doc, method):
-	# Todo remove the accounts_user permmission and figure out how to create pe for customer
-	roles_to_add = ["Customer"]
-
-	for role in roles_to_add:
-		doc.append("roles", {"role": role})
-
-
 def get_same_site_path(path: str | None) -> str | None:
 	"""`path` when it stays on this site, else None."""
 	path = cstr(path).strip()
