@@ -78,8 +78,8 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 	highlight="policy"
 	lead="What data Commera collects on commera.app, in the Commera mobile app and in Commera Cloud, why we use it, and how we plan to handle WhatsApp messages."
 	action={{ href: '#delete-your-data', label: 'Delete your data' }}
-	updated="2026-12-23"
-	version={4}
+	updated="2026-12-24"
+	version={5}
 	sections={SECTIONS}
 	parts={{ whatsapp: WHATSAPP_PARTS, hosting: HOSTING_PARTS, 'delete-your-data': DELETE_PARTS }}
 >
@@ -189,6 +189,10 @@ const SECURITY_REPORT_URL = `${LINKS.github}/security/advisories/new`;
 		</p>
 		<p>
 			To stop notifications, turn them off in the app or in your phone’s settings. When you sign out of a store, the app asks the store to delete your token. When you uninstall the app, Firebase Cloud Messaging tells Commera Cloud that the token no longer works, and the store deletes it.
+		</p>
+		<h3>Reports</h3>
+		<p>
+			When you use the <a href={LINKS.report}>report page</a>, we get the store address, the user you name, what you write, and your email address if you give it. We use the report to handle the problem and send it to the merchant who runs the store, without your email address. Netlify collects and stores the form for us. To ask us to delete a report, see <a href="#delete-your-data">{SECTIONS['delete-your-data']}</a>.
 		</p>
 	</section>
 
