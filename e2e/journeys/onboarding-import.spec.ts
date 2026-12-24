@@ -71,6 +71,7 @@ async function openPage(
 	problems: string[],
 ) {
 	const context = await newContext(browser, role);
+	addCleanup(() => context.close());
 	const page = await context.newPage();
 	watchPage(page, problems);
 	return {
@@ -750,11 +751,27 @@ test('a merchant adds a product', async ({ browser }) => {
 		{
 			title: e2eName('Merchant Tee'),
 			category: await getSeededCategory(adminApi),
-			option_sizes: [{ option: 'Red', sizes: ['M'] }],
+			options: [
+				{ attribute: 'Color', values: ['Red'] },
+				{ attribute: 'Size', values: ['M'] },
+			],
 			price: 999,
 			sale_price: 799,
 		},
 	);
 	addCleanup(() => archiveProducts(adminApi, [product.name]));
 	expect(product.name).toBeTruthy();
+
+	const created = await api.get<Product>(
+		'commera.api.admin.catalog.get_product',
+		{ item_template: product.name },
+	);
+	expect(created.options).toEqual([
+		{ attribute: 'Color', values: ['Red'] },
+		{ attribute: 'Size', values: ['M'] },
+	]);
+	const items = created.variants.flatMap((variant) => variant.sizes);
+	expect(items).toHaveLength(1);
+	expect(items[0]).toMatchObject({ default_rate: 999, sale_rate: 799 });
+	expect(withoutAbortedRequests(problems)).toEqual([]);
 });

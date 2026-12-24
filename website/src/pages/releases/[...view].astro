@@ -1,6 +1,7 @@
 ---
 export function getStaticPaths() {
-	return [undefined, 'spotlight', 'archive'].map((view) => ({ params: { view } }));
+	const views = import.meta.env.DEV ? [undefined, 'spotlight', 'archive'] : [undefined];
+	return views.map((view) => ({ params: { view } }));
 }
 
 const destination = Astro.params.view ? `/changelog/${Astro.params.view}/` : '/changelog/';
