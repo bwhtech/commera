@@ -1,3 +1,4 @@
+from html import unescape
 from urllib.parse import urlencode
 
 import frappe
@@ -111,7 +112,9 @@ def add_product_content(context, product_variant, item):
 	context.product_title = content["display_name"] or item.item_name
 	context.product_description = content["description"]
 	# Item saves default a blank description to the Item's code or name.
-	context.show_product_description = bool(content["description"]) and content["description"] not in (
+	context.show_product_description = bool(content["description"]) and unescape(
+		content["description"]
+	) not in (
 		item.name,
 		item.item_name,
 	)

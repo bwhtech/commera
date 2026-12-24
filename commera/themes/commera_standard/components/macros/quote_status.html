@@ -8,9 +8,9 @@
 	"Expired": ("bg-surface-gray-2 text-ink-gray-7", _("Expired")),
 } %}
 {% set pill = styles.get(status, ("bg-surface-gray-2 text-ink-gray-7", status)) %}
-<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ pill[0] }}">{{ pill[1] }}</span>
+<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ pill[0] }}">{{ pill[1] | e }}</span>
 {%- endmacro %}
 
 {% macro format_po(po) -%}
-{% if po.upper().startswith(("PO-", "PO#", "PO ")) %}{{ po }}{% else %}{{ _("PO {0}").format(po) }}{% endif %}
+{% if po.upper().startswith(("PO-", "PO#", "PO ")) %}{{ po | e }}{% else %}{{ _("PO {0}").format(po | e) }}{% endif %}
 {%- endmacro %}

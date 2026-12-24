@@ -1,12 +1,12 @@
 {% macro masthead(brand, kind, when) -%}
 <header class="masthead">
 	<div class="wordmark">
-		{% if brand.logo %}<img src="{{ brand.logo }}" alt="">{% else %}<span class="mark">{{ brand.initial }}</span>{% endif %}
-		{{ brand.name }}
+		{% if brand.logo %}<img src="{{ brand.logo | e }}" alt="">{% else %}<span class="mark">{{ brand.initial | e }}</span>{% endif %}
+		{{ brand.name | e }}
 	</div>
 	<div class="doc-kind">
-		<strong>{{ kind }}</strong>
-		<span class="num">{{ when }}</span>
+		<strong>{{ kind | e }}</strong>
+		<span class="num">{{ when | e }}</span>
 	</div>
 </header>
 {%- endmacro %}
@@ -15,13 +15,13 @@
 <section class="hero">
 	<div class="hero-top">
 		<div>
-			{% if label %}<div class="caption">{{ label }}</div>{% endif %}
-			<h1>{{ heading }}</h1>
-			<p>{% for line in lines | select %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+			{% if label %}<div class="caption">{{ label | e }}</div>{% endif %}
+			<h1>{{ heading | e }}</h1>
+			<p>{% for line in lines | select %}{{ line | e }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
 		</div>
 		<div class="doc-number">
-			<span>{{ number_label }}</span>
-			<b>{{ number }}</b>
+			<span>{{ number_label | e }}</span>
+			<b>{{ number | e }}</b>
 		</div>
 	</div>
 </section>
@@ -34,7 +34,7 @@
 {% macro address_block(label, address=None, empty_text=None, extra_lines=[]) -%}
 {% set extras = extra_lines | select | list %}
 {% if address or empty_text %}
-<div class="caption">{{ label }}</div>
+<div class="caption">{{ label | e }}</div>
 <address>
 	{%- if address %}<b>{{ address.name | e }}</b>{% for line in address.lines %}<br>{{ line | e }}{% endfor %}
 	{%- else %}{{ empty_text | e }}{% endif %}
@@ -48,17 +48,17 @@
 {%- endmacro %}
 
 {% macro thumb(row) -%}
-{% if row.image %}<img class="thumb" src="{{ row.image }}" alt="">{% else %}<div class="thumb empty">{{ row.item_name[:1] }}</div>{% endif %}
+{% if row.image %}<img class="thumb" src="{{ row.image | e }}" alt="">{% else %}<div class="thumb empty">{{ row.item_name[:1] | e }}</div>{% endif %}
 {%- endmacro %}
 
 {% macro product_cell(row, with_thumb=True) -%}
 <div class="product">
 	{% if with_thumb %}{{ thumb(row) }}{% endif %}
 	<div>
-		<div class="name">{{ row.item_name }}</div>
+		<div class="name">{{ row.item_name | e }}</div>
 		<div class="meta">
-			{%- if row.variant %}<span class="sku">{{ row.variant }}</span>{% endif -%}
-			<span class="sku">{{ _("SKU") }} {{ row.item_code }}</span>
+			{%- if row.variant %}<span class="sku">{{ row.variant | e }}</span>{% endif -%}
+			<span class="sku">{{ _("SKU") }} {{ row.item_code | e }}</span>
 		</div>
 	</div>
 </div>
@@ -91,7 +91,7 @@
 {%- endmacro %}
 
 {% macro discount_label(discount) -%}
-{{ _("Discount ({0})").format(discount.label) if discount.label else _("Discount") }}
+{{ _("Discount ({0})").format(discount.label | e) if discount.label else _("Discount") }}
 {%- endmacro %}
 
 {% macro order_totals(totals, money) -%}
@@ -101,7 +101,7 @@
 	<tr class="discount"><td>{{ discount_label(discount) }}</td><td class="num">&minus;{{ money(discount.amount) }}</td></tr>
 	{% endfor %}
 	{% for charge in totals.charges %}
-	<tr><td>{{ charge.label }}</td><td class="num">{{ money(charge.amount) if charge.amount else _("Free") }}</td></tr>
+	<tr><td>{{ charge.label | e }}</td><td class="num">{{ money(charge.amount) if charge.amount else _("Free") }}</td></tr>
 	{% endfor %}
 	<tr class="grand"><td>{{ _("Total") }}</td><td class="num">{{ money(totals.total) }}</td></tr>
 	{% for tax in totals.included_taxes %}
@@ -113,12 +113,12 @@
 {% macro footer(brand, closing) -%}
 <footer class="footer">
 	<div>
-		{% if closing %}{{ closing }}<br>{% endif %}
-		{{ [brand.legal_name, brand.address] | select | join(", ") }}.
-		{% if brand.tax_id %}<span class="nowrap">{{ brand.tax_id_label }} {{ brand.tax_id }}</span>{% endif %}
+		{% if closing %}{{ closing | e }}<br>{% endif %}
+		{{ [brand.legal_name, brand.address] | select | join(", ") | e }}.
+		{% if brand.tax_id %}<span class="nowrap">{{ brand.tax_id_label | e }} {{ brand.tax_id | e }}</span>{% endif %}
 	</div>
 	<div class="links">
-		<a href="{{ brand.url }}">{{ brand.url | replace("https://", "") | replace("http://", "") }}</a>
+		<a href="{{ brand.url | e }}">{{ brand.url | replace("https://", "") | replace("http://", "") | e }}</a>
 	</div>
 </footer>
 {%- endmacro %}
@@ -186,12 +186,12 @@
 		</tbody>
 	</table>
 	{% elif doc.taxes %}
-	<div class="caption">{{ label }}</div>
+	<div class="caption">{{ label | e }}</div>
 	<table class="tax-table">
 		<thead><tr><th>{{ _("Tax") }}</th><th class="r">{{ _("Taxable value") }}</th><th class="r">{{ _("Amount") }}</th></tr></thead>
 		<tbody>
 		{% for tax in doc.taxes %}
-			<tr><td>{{ tax.label }}{% if tax.rate %} <span class="num">{{ tax.rate }}</span>{% endif %}</td><td class="r num">{{ money(tax.taxable_value) }}</td><td class="r num">{{ money(tax.amount) }}</td></tr>
+			<tr><td>{{ tax.label | e }}{% if tax.rate %} <span class="num">{{ tax.rate }}</span>{% endif %}</td><td class="r num">{{ money(tax.taxable_value) }}</td><td class="r num">{{ money(tax.amount) }}</td></tr>
 		{% endfor %}
 		{% if doc.taxes | length > 1 %}
 			<tr class="sum"><td>{{ _("Total tax") }}</td><td></td><td class="r num">{{ money(doc.total_taxes) }}</td></tr>
@@ -199,7 +199,7 @@
 		</tbody>
 	</table>
 	{% endif %}
-	{% if doc.place_of_supply %}<p class="tax-hint">{{ _("Place of supply {0}").format(doc.place_of_supply) }}</p>{% endif %}
+	{% if doc.place_of_supply %}<p class="tax-hint">{{ _("Place of supply {0}").format(doc.place_of_supply | e) }}</p>{% endif %}
 	{% if doc.is_reverse_charge %}<p class="tax-hint">{{ _("Tax payable on reverse charge basis.") }}</p>{% endif %}
 	{% if doc.in_words %}<p class="tax-hint">{{ _("Amount in words: {0}").format(doc.in_words) }}</p>{% endif %}
 </div>
@@ -213,13 +213,13 @@
 	<tr class="{{ 'discount' if highlight_discount }}"><td>{{ discount_label(discount) }}</td><td class="num">&minus;{{ money(discount.amount) }}</td></tr>
 	{% endfor %}
 	{% for charge in doc.charges %}
-	<tr><td>{{ charge.label }}</td><td class="num">{{ money(charge.amount) if charge.amount else _("Free") }}</td></tr>
+	<tr><td>{{ charge.label | e }}</td><td class="num">{{ money(charge.amount) if charge.amount else _("Free") }}</td></tr>
 	{% endfor %}
 	{% if doc.taxes and not doc.taxes_included %}
 	{% if doc.discounts or doc.charges %}
 	<tr><td>{{ _("Taxable value") }}</td><td class="num">{{ money(doc.taxable_value) }}</td></tr>
 	{% endif %}
-	<tr><td>{{ tax_line_label }}</td><td class="num">{{ money(doc.total_taxes) }}</td></tr>
+	<tr><td>{{ tax_line_label | e }}</td><td class="num">{{ money(doc.total_taxes) }}</td></tr>
 	{% endif %}
 	<tr class="grand"><td>{{ total_label }}</td><td class="num">{{ money(doc.grand_total) }}</td></tr>
 	{% if doc.taxes_included %}

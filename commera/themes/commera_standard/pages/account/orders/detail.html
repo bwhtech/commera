@@ -33,9 +33,9 @@
 	<div class="min-w-0 flex-1">
 		<div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 			<div class="min-w-0">
-				<p class="text-md font-medium text-ink-gray-9 [overflow-wrap:anywhere]"><bdi>{{ line.title | replace(" — ", "\u00a0— ") }}</bdi></p>
+				<p class="text-md font-medium text-ink-gray-9 [overflow-wrap:anywhere]"><bdi>{{ line.title | e | replace(" — ", "\u00a0— ") }}</bdi></p>
 				<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-gray-6">
-					{% if line.size %}<span>{{ _("Size") }} <bdi>{{ line.size }}</bdi></span><span aria-hidden="true">·</span>{% endif %}
+					{% if line.size %}<span>{{ _("Size") }} <bdi>{{ line.size | e }}</bdi></span><span aria-hidden="true">·</span>{% endif %}
 					{% if line.qty == 1 %}
 					<span class="tabular">{{ _("Qty 1") }}</span>
 					{% else %}
@@ -71,7 +71,7 @@
 		<div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
 			<div class="min-w-0">
 				<div class="flex flex-wrap items-center gap-3">
-					<h1 class="page-title">{{ _("Order") }} <bdi class="tabular whitespace-nowrap">{{ v.short_id }}</bdi></h1>
+					<h1 class="page-title">{{ _("Order") }} <bdi class="tabular whitespace-nowrap">{{ v.short_id | e }}</bdi></h1>
 					{{ order_status(v.badge) }}
 				</div>
 				<p class="mt-2 text-sm text-ink-gray-6">{{ _("Placed on {0}").format("<bdi>" ~ commera.format.date(order.placed_on) ~ "</bdi>") }}</p>
@@ -108,7 +108,7 @@
 				{% elif v.payment_summary.state_key == "refunded" %}{{ _("Refunded") }}
 				{% elif v.payment_summary.state_key == "not_charged" %}{{ _("Not charged") }}
 				{% elif v.payment_summary.state_key == "partially_paid" %}{{ _("Partly paid") }}
-				{% else %}{{ v.payment_summary.label }}{% endif %}
+				{% else %}{{ v.payment_summary.label | e }}{% endif %}
 			</span>
 			<span class="tabular font-semibold {{ 'text-ink-gray-6' if v.payment_summary.is_not_charged else 'text-ink-gray-9' }}"><bdi>{{ commera.format.money_html(v.total_amount, order.currency) }}</bdi></span>
 		</div>
@@ -133,9 +133,9 @@
 					<div class="flex items-start gap-3">
 						<span class="mt-0.5 shrink-0 text-ink-red-8">{{ icon("alert", "size-5") }}</span>
 						<div class="min-w-0">
-							<h2 class="text-lg font-medium text-ink-red-8">{{ _("Action needed: {0}").format(v.hold_alert.reason) }}</h2>
+							<h2 class="text-lg font-medium text-ink-red-8">{{ _("Action needed: {0}").format(v.hold_alert.reason | e) }}</h2>
 							<p class="mt-1 text-sm text-ink-gray-8">
-								{% if v.hold_alert.note %}{{ v.hold_alert.note }} {% endif %}{{ _("Contact support with your order number to confirm your delivery details and resume dispatch.") }}
+								{% if v.hold_alert.note %}{{ v.hold_alert.note | e }} {% endif %}{{ _("Contact support with your order number to confirm your delivery details and resume dispatch.") }}
 							</p>
 						</div>
 					</div>
@@ -150,7 +150,7 @@
 				<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 					<div>
 						<p class="text-md font-medium text-ink-gray-9">{{ _("Cancel this order?") }}</p>
-						<p class="mt-1 text-sm text-ink-gray-7">{{ v.cancel_notice }}</p>
+						<p class="mt-1 text-sm text-ink-gray-7">{{ v.cancel_notice | e }}</p>
 					</div>
 					<div class="flex flex-wrap gap-2 sm:shrink-0">
 						<button type="button" @click="close_cancel()" class="button-secondary button-small min-h-11 sm:min-h-10">{{ _("Keep order") }}</button>
@@ -254,9 +254,9 @@
 			<section class="rounded-2xl border border-outline-gray-2 bg-surface-base px-5 py-5 sm:px-6 sm:py-6">
 				<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<div class="min-w-0">
-						<h2 class="text-2xl font-medium text-ink-gray-9">{{ v.hero_headline }}</h2>
+						<h2 class="text-2xl font-medium text-ink-gray-9">{{ v.hero_headline | e }}</h2>
 						{% if v.hero_subline %}
-						<p class="mt-1 text-sm text-ink-gray-6">{{ v.hero_subline }}</p>
+						<p class="mt-1 text-sm text-ink-gray-6">{{ v.hero_subline | e }}</p>
 						{% endif %}
 					</div>
 					{% if v.payment_summary.cod_due_amount > 0 %}
@@ -271,7 +271,7 @@
 				<ol class="mt-6 grid {{ 'grid-cols-3' if (v.stepper | length) == 3 else 'grid-cols-4' }}" aria-label="{{ _('Order progress') }}">
 					{% for step in v.stepper %}
 					<li class="relative flex flex-col items-center text-center" {% if step.state in ('current', 'hold') %}aria-current="step"{% endif %}>
-						<span class="sr-only">{{ step.sr_state }}: </span>
+						<span class="sr-only">{{ step.sr_state | e }}: </span>
 						{% if not loop.first %}
 						<span class="absolute start-0 top-3 h-0.5 w-1/2 {{ 'bg-surface-gray-10' if v.stepper[loop.index0 - 1].state in ('done', 'partial') else 'bg-outline-gray-3' }}" aria-hidden="true"></span>
 						{% endif %}
@@ -290,15 +290,15 @@
 							<span class="size-2 rounded-full bg-surface-gray-10"></span>
 							{% endif %}
 						</span>
-						<p class="mt-2.5 px-1 text-xs font-medium {{ 'text-ink-red-8' if step.state == 'hold' else ('text-ink-gray-9' if step.state in ('done', 'partial', 'current') else 'text-ink-gray-6') }}">{{ step.label }}</p>
+						<p class="mt-2.5 px-1 text-xs font-medium {{ 'text-ink-red-8' if step.state == 'hold' else ('text-ink-gray-9' if step.state in ('done', 'partial', 'current') else 'text-ink-gray-6') }}">{{ step.label | e }}</p>
 						{% if step.sublabel and step.date %}
 						<p class="tabular mt-0.5 whitespace-nowrap px-1 text-xs text-ink-gray-6">
-							<span class="hidden sm:inline">{{ step.sublabel }} · </span><time title="{{ step.full_date }}">{{ step.date }}</time>
+							<span class="hidden sm:inline">{{ step.sublabel | e }} · </span><time title="{{ step.full_date | e }}">{{ step.date | e }}</time>
 						</p>
 						{% elif step.sublabel %}
-						<p class="mt-0.5 px-1 text-xs {{ 'font-medium text-ink-red-8' if step.state == 'hold' else 'text-ink-gray-6' }}">{{ step.sublabel }}</p>
+						<p class="mt-0.5 px-1 text-xs {{ 'font-medium text-ink-red-8' if step.state == 'hold' else 'text-ink-gray-6' }}">{{ step.sublabel | e }}</p>
 						{% elif step.date %}
-						<time title="{{ step.full_date }}" class="tabular mt-0.5 whitespace-nowrap px-1 text-xs text-ink-gray-6">{{ step.date }}</time>
+						<time title="{{ step.full_date | e }}" class="tabular mt-0.5 whitespace-nowrap px-1 text-xs text-ink-gray-6">{{ step.date | e }}</time>
 						{% endif %}
 					</li>
 					{% endfor %}
@@ -312,25 +312,25 @@
 				<div class="flex flex-col gap-3 border-b border-outline-gray-2 bg-surface-gray-1 px-5 py-4 dark:bg-surface-gray-2/70 sm:flex-row sm:items-center sm:justify-between sm:px-6">
 					<div class="min-w-0">
 						<div class="flex flex-wrap items-center gap-2.5">
-							<h3 class="text-md font-medium text-ink-gray-9">{{ pkg.title }}</h3>
+							<h3 class="text-md font-medium text-ink-gray-9">{{ pkg.title | e }}</h3>
 							{% if pkg.show_badge %}
 							{{ order_status(pkg.badge) }}
 							{% endif %}
 						</div>
-						<p class="mt-1 text-sm text-ink-gray-6">{{ pkg.subtitle }} · {{ pkg.item_count_label }}</p>
+						<p class="mt-1 text-sm text-ink-gray-6">{{ pkg.subtitle | e }} · {{ pkg.item_count_label | e }}</p>
 					</div>
 
 					{% if pkg.tracking %}
 					<div class="flex w-full items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">
 						<div class="inline-flex min-h-11 min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg border border-outline-gray-2 bg-surface-base py-1.5 ps-3 pe-1 text-xs text-ink-gray-7 dark:bg-surface-gray-2 sm:h-9 sm:min-h-0 sm:flex-initial sm:py-0">
 							<span class="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-1.5">
-								<span class="text-[11px] font-medium leading-tight text-ink-gray-6 sm:shrink-0 sm:text-xs sm:text-ink-gray-9"><bdi>{{ pkg.tracking.courier }}</bdi></span>
+								<span class="text-[11px] font-medium leading-tight text-ink-gray-6 sm:shrink-0 sm:text-xs sm:text-ink-gray-9"><bdi>{{ pkg.tracking.courier | e }}</bdi></span>
 								<span aria-hidden="true" class="hidden text-ink-gray-4 sm:inline">·</span>
-								<bdi class="tabular font-mono text-xs font-medium leading-tight tracking-tight text-ink-gray-9 break-all sm:font-sans sm:font-normal sm:tracking-normal sm:text-ink-gray-7 sm:break-normal">{{ pkg.tracking.number }}</bdi>
+								<bdi class="tabular font-mono text-xs font-medium leading-tight tracking-tight text-ink-gray-9 break-all sm:font-sans sm:font-normal sm:tracking-normal sm:text-ink-gray-7 sm:break-normal">{{ pkg.tracking.number | e }}</bdi>
 							</span>
-							<button type="button" data-copy-value="{{ pkg.tracking.number | e }}" data-copy-label="{{ _('Tracking number copied') | e }}" @click="copy_text('awb-{{ pkg.no }}', $el.dataset.copyValue, $el.dataset.copyLabel)" class="ms-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-9 dark:hover:bg-surface-gray-3" aria-label="{{ _('Copy tracking number {0}').format(pkg.tracking.number) }}">
-								<span x-show="copied_key !== 'awb-{{ pkg.no }}'">{{ icon("copy", "size-3.5") }}</span>
-								<span x-cloak x-show="copied_key === 'awb-{{ pkg.no }}'" class="text-ink-green-8">{{ icon("check", "size-3.5") }}</span>
+							<button type="button" data-copy-value="{{ pkg.tracking.number | e }}" data-copy-label="{{ _('Tracking number copied') | e }}" @click="copy_text('awb-{{ pkg.no | e }}', $el.dataset.copyValue, $el.dataset.copyLabel)" class="ms-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-9 dark:hover:bg-surface-gray-3" aria-label="{{ _('Copy tracking number {0}').format(pkg.tracking.number) | e }}">
+								<span x-show="copied_key !== 'awb-{{ pkg.no | e }}'">{{ icon("copy", "size-3.5") }}</span>
+								<span x-cloak x-show="copied_key === 'awb-{{ pkg.no | e }}'" class="text-ink-green-8">{{ icon("check", "size-3.5") }}</span>
 							</button>
 						</div>
 						{% if pkg.show_track_cta %}
@@ -347,7 +347,7 @@
 				{# Unified continuous tracking timeline with symmetric padding and flush right alignment #}
 				{% if pkg.events %}
 				<div x-data="{ open: false }" class="border-b border-outline-gray-2 px-5 py-4 sm:px-6">
-					<ol id="pkg-timeline-{{ pkg.no }}" class="flex flex-col">
+					<ol id="pkg-timeline-{{ pkg.no | e }}" class="flex flex-col">
 						{% for event in pkg.events %}
 						{% set is_latest = loop.first %}
 						<li {% if not is_latest %}x-cloak x-show="open"{% endif %} class="relative flex gap-3.5 {{ '' if (is_latest or loop.last) else 'pb-4' }}" {% if is_latest and pkg.older_events %}:class="open && 'pb-4'"{% endif %}>
@@ -362,13 +362,13 @@
 							<div class="min-w-0 flex-1">
 								<div class="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 									<div class="min-w-0">
-										<p class="text-sm {{ 'font-medium text-ink-gray-9' if is_latest else 'text-ink-gray-8' }}">{{ event.message }}</p>
+										<p class="text-sm {{ 'font-medium text-ink-gray-9' if is_latest else 'text-ink-gray-8' }}">{{ event.message | e }}</p>
 										<p class="tabular mt-0.5 text-xs text-ink-gray-6">
-											<bdi>{{ event.time_label }}</bdi>{% if event.location %} <span aria-hidden="true">·</span> <bdi>{{ event.location }}</bdi>{% endif %}
+											<bdi>{{ event.time_label | e }}</bdi>{% if event.location %} <span aria-hidden="true">·</span> <bdi>{{ event.location | e }}</bdi>{% endif %}
 										</p>
 									</div>
 									{% if is_latest and pkg.older_events %}
-									<button type="button" @click="open = !open" :aria-expanded="open" aria-controls="pkg-timeline-{{ pkg.no }}" class="-ms-2 inline-flex min-h-9 shrink-0 items-center gap-1 self-start rounded-lg px-2 text-xs font-medium text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9 sm:-me-2 sm:ms-0 sm:-mt-1.5 sm:min-h-8">
+									<button type="button" @click="open = !open" :aria-expanded="open" aria-controls="pkg-timeline-{{ pkg.no | e }}" class="-ms-2 inline-flex min-h-9 shrink-0 items-center gap-1 self-start rounded-lg px-2 text-xs font-medium text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9 sm:-me-2 sm:ms-0 sm:-mt-1.5 sm:min-h-8">
 										<span x-show="!open">{{ _("All {0} updates").format(pkg.events | length) }}</span>
 										<span x-cloak x-show="open">{{ _("Hide updates") }}</span>
 										<span :class="open && 'rotate-180'" class="transition-transform">{{ icon("down", "size-3.5") }}</span>
@@ -395,7 +395,7 @@
 			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
 				<div class="border-b border-outline-gray-2 bg-surface-gray-1 px-5 py-4 dark:bg-surface-gray-2/70 sm:px-6">
 					<h3 class="text-md font-medium text-ink-gray-9">{{ _("Awaiting shipment") if v.packages else _("Items in your order") }}</h3>
-					<p class="mt-1 text-sm text-ink-gray-6">{{ _("Dispatch date not confirmed yet · {0}").format(v.unfulfilled_count_label) }}</p>
+					<p class="mt-1 text-sm text-ink-gray-6">{{ _("Dispatch date not confirmed yet · {0}").format(v.unfulfilled_count_label | e) }}</p>
 				</div>
 				<ul class="divide-y divide-outline-gray-2">
 					{% for line in v.unfulfilled_items %}
@@ -410,7 +410,7 @@
 			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
 				<div class="border-b border-outline-gray-2 bg-surface-gray-1 px-5 py-4 dark:bg-surface-gray-2/70 sm:px-6">
 					<h3 class="text-md font-medium text-ink-gray-9">{{ _("Cancelled items") }}</h3>
-					<p class="mt-1 text-sm text-ink-gray-6">{{ v.cancelled_count_label }}</p>
+					<p class="mt-1 text-sm text-ink-gray-6">{{ v.cancelled_count_label | e }}</p>
 				</div>
 				<ul class="divide-y divide-outline-gray-2">
 					{% for line in v.cancelled_items %}
@@ -462,10 +462,10 @@
 					{% if v.payment_summary.state_key == "refunded" %}
 					<p class="mt-2 flex items-center gap-1.5 text-sm font-medium text-ink-green-8">
 						{{ icon("check", "size-4 shrink-0") }}
-						<span>{% if v.payment_summary.method %}{{ _("Refunded to {0}").format(v.payment_summary.method) }}{% else %}{{ _("Refunded") }}{% endif %}</span>
+						<span>{% if v.payment_summary.method %}{{ _("Refunded to {0}").format(v.payment_summary.method | e) }}{% else %}{{ _("Refunded") }}{% endif %}</span>
 					</p>
 					{% if v.payment_summary.refunded_on_label %}
-					<p class="mt-0.5 text-xs text-ink-gray-6">{{ v.payment_summary.refunded_on_label }}</p>
+					<p class="mt-0.5 text-xs text-ink-gray-6">{{ v.payment_summary.refunded_on_label | e }}</p>
 					{% endif %}
 					{% elif v.payment_summary.state_key == "partially_refunded" %}
 					<p class="mt-2 text-sm font-medium text-ink-gray-9">{{ _("Partly refunded") }} · <bdi class="tabular">{{ commera.format.money_html(v.payment_summary.refunded_amount, order.currency) }}</bdi></p>
@@ -478,13 +478,13 @@
 					{% elif v.payment_summary.state_key == "paid" %}
 					<p class="mt-2 flex items-center gap-1.5 text-sm font-medium text-ink-green-8">
 						{{ icon("check", "size-4 shrink-0") }}
-						<span>{{ _("Paid") }}{% if v.payment_summary.method %} · <bdi class="font-normal text-ink-gray-7">{{ v.payment_summary.method }}</bdi>{% endif %}</span>
+						<span>{{ _("Paid") }}{% if v.payment_summary.method %} · <bdi class="font-normal text-ink-gray-7">{{ v.payment_summary.method | e }}</bdi>{% endif %}</span>
 					</p>
 					{% elif v.payment_summary.state_key == "partially_paid" %}
-					<p class="mt-2 text-sm font-medium text-ink-amber-9">{{ _("Partly paid") }}{% if v.payment_summary.method %} · <bdi class="font-normal text-ink-gray-7">{{ v.payment_summary.method }}</bdi>{% endif %}</p>
+					<p class="mt-2 text-sm font-medium text-ink-amber-9">{{ _("Partly paid") }}{% if v.payment_summary.method %} · <bdi class="font-normal text-ink-gray-7">{{ v.payment_summary.method | e }}</bdi>{% endif %}</p>
 					<p class="mt-0.5 text-xs text-ink-gray-6">{{ _("{0} paid · {1} remaining").format("<bdi class='tabular font-medium text-ink-gray-9'>" ~ commera.format.money_html(v.payment_summary.paid_amount, order.currency) ~ "</bdi>", "<bdi class='tabular font-medium text-ink-gray-9'>" ~ commera.format.money_html([v.total_amount - v.payment_summary.paid_amount, 0] | max, order.currency) ~ "</bdi>") }}</p>
 					{% else %}
-					<p class="mt-2 text-sm font-medium text-ink-amber-9">{{ v.payment_summary.label }}</p>
+					<p class="mt-2 text-sm font-medium text-ink-amber-9">{{ v.payment_summary.label | e }}</p>
 					{% endif %}
 					{% if v.payment_summary.receipt or v.payment_summary.paid_from %}
 					<dl class="mt-2 flex flex-col text-xs text-ink-gray-6">
@@ -511,8 +511,8 @@
 				{# Quiet copyable order reference #}
 				<div class="mt-4 flex items-center justify-between gap-2 border-t border-outline-gray-2 pt-3.5 text-xs text-ink-gray-6">
 					<span>{{ _("Reference") }}</span>
-					<button type="button" data-copy-value="{{ order.name | e }}" data-copy-label="{{ _('Order reference copied') | e }}" @click="copy_text('order_id', $el.dataset.copyValue, $el.dataset.copyLabel)" class="-me-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9" aria-label="{{ _('Copy order reference {0}').format(order.name) }}">
-						<bdi class="tabular">{{ order.name }}</bdi>
+					<button type="button" data-copy-value="{{ order.name | e }}" data-copy-label="{{ _('Order reference copied') | e }}" @click="copy_text('order_id', $el.dataset.copyValue, $el.dataset.copyLabel)" class="-me-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9" aria-label="{{ _('Copy order reference {0}').format(order.name) | e }}">
+						<bdi class="tabular">{{ order.name | e }}</bdi>
 						<span x-show="copied_key !== 'order_id'" class="text-ink-gray-5">{{ icon("copy", "size-3.5") }}</span>
 						<span x-cloak x-show="copied_key === 'order_id'" class="text-ink-green-8">{{ icon("check", "size-3.5") }}</span>
 					</button>
@@ -546,18 +546,18 @@
 						<div>
 							<p class="text-xs font-medium text-ink-gray-6">{{ _("Delivery address") }}</p>
 							<address class="mt-1.5 not-italic text-sm leading-relaxed text-ink-gray-7">
-								{% if v.recipient_name %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.recipient_name }}</bdi></span>{% endif %}
-								<span class="block"><bdi>{{ ", ".join([address.address_line1, address.address_line2] | select) }}</bdi></span>
-								<span class="block"><bdi>{{ ", ".join([address.city, address.state, address.pincode] | select) }}</bdi></span>
-								<span class="block"><bdi>{{ address.country }}</bdi></span>
-								{% if address.phone %}<span class="mt-1 block text-ink-gray-6"><bdi dir="ltr">{{ address.phone }}</bdi></span>{% endif %}
+								{% if v.recipient_name %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.recipient_name | e }}</bdi></span>{% endif %}
+								<span class="block"><bdi>{{ ", ".join([address.address_line1, address.address_line2] | select) | e }}</bdi></span>
+								<span class="block"><bdi>{{ ", ".join([address.city, address.state, address.pincode] | select) | e }}</bdi></span>
+								<span class="block"><bdi>{{ address.country | e }}</bdi></span>
+								{% if address.phone %}<span class="mt-1 block text-ink-gray-6"><bdi dir="ltr">{{ address.phone | e }}</bdi></span>{% endif %}
 							</address>
 						</div>
 						{% endif %}
 						{% if order.email %}
 						<div class="border-t border-outline-gray-2 pt-3.5">
 							<p class="text-xs font-medium text-ink-gray-6">{{ _("Contact") }}</p>
-							<p class="mt-1 text-sm text-ink-gray-8 [overflow-wrap:anywhere]"><bdi>{{ order.email }}</bdi></p>
+							<p class="mt-1 text-sm text-ink-gray-8 [overflow-wrap:anywhere]"><bdi>{{ order.email | e }}</bdi></p>
 						</div>
 						{% endif %}
 					</div>
@@ -588,11 +588,11 @@
 							{% endif %}
 						{% elif address %}
 						<address class="mt-2 not-italic text-sm leading-relaxed text-ink-gray-7">
-							{% if v.recipient_name %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.recipient_name }}</bdi></span>{% endif %}
-							<span class="block"><bdi>{{ ", ".join([address.address_line1, address.address_line2] | select) }}</bdi></span>
-							<span class="block"><bdi>{{ ", ".join([address.city, address.state, address.pincode] | select) }}</bdi></span>
-							<span class="block"><bdi>{{ address.country }}</bdi></span>
-							{% if address.phone %}<span class="mt-1 block text-ink-gray-6"><bdi dir="ltr">{{ address.phone }}</bdi></span>{% endif %}
+							{% if v.recipient_name %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.recipient_name | e }}</bdi></span>{% endif %}
+							<span class="block"><bdi>{{ ", ".join([address.address_line1, address.address_line2] | select) | e }}</bdi></span>
+							<span class="block"><bdi>{{ ", ".join([address.city, address.state, address.pincode] | select) | e }}</bdi></span>
+							<span class="block"><bdi>{{ address.country | e }}</bdi></span>
+							{% if address.phone %}<span class="mt-1 block text-ink-gray-6"><bdi dir="ltr">{{ address.phone | e }}</bdi></span>{% endif %}
 						</address>
 						{% else %}
 						<p class="mt-2 text-sm text-ink-gray-6">—</p>
@@ -602,14 +602,14 @@
 					{% if v.delivery_option %}
 					<div class="border-t border-outline-gray-2 pt-4">
 						<h2 class="eyebrow">{{ _("Delivery method") }}</h2>
-						<p class="mt-2 text-sm text-ink-gray-8"><bdi>{{ v.delivery_option }}</bdi></p>
+						<p class="mt-2 text-sm text-ink-gray-8"><bdi>{{ v.delivery_option | e }}</bdi></p>
 					</div>
 					{% endif %}
 
 					{% if order.email %}
 					<div class="border-t border-outline-gray-2 pt-4">
 						<h2 class="eyebrow">{{ _("Contact") }}</h2>
-						<p class="mt-2 text-sm text-ink-gray-8 [overflow-wrap:anywhere]"><bdi>{{ order.email }}</bdi></p>
+						<p class="mt-2 text-sm text-ink-gray-8 [overflow-wrap:anywhere]"><bdi>{{ order.email | e }}</bdi></p>
 					</div>
 					{% endif %}
 				</section>

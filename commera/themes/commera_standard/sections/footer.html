@@ -7,7 +7,11 @@
 	(_("X"), theme.x_url),
 	(_("Pinterest"), theme.pinterest_url),
 	(_("YouTube"), theme.youtube_url),
-] | selectattr(1) | list %}
+] %}
+{# Only web links render, so a javascript: or data: URL never reaches an href. #}
+{% set safe_links = namespace(items=[]) %}
+{% for label, href in social_links if href and href.strip().lower().startswith(("http://", "https://")) %}{% set safe_links.items = safe_links.items + [(label, href.strip())] %}{% endfor %}
+{% set social_links = safe_links.items %}
 
 <footer x-data="{ mobile: false }" x-init="const query = matchMedia('(width < 48rem)'); mobile = query.matches; query.addEventListener('change', (event) => mobile = event.matches)" class="section-x grid grid-cols-2 gap-x-6 gap-y-10 border-t max-md:gap-y-0 border-outline-gray-2 pb-10 pt-14 text-md md:grid-cols-4 md:gap-x-8 md:pb-14 md:pt-16 md:text-base">
 	<div class="col-span-2 pb-8 md:col-span-1 md:pb-0">
@@ -42,7 +46,7 @@
 			<div class="overflow-hidden">
 				<div class="pb-3 md:pb-0">
 					{% for label, href in social_links %}
-					<a href="{{ href }}" target="_blank" rel="noopener" class="block py-2.5 hover:text-ink-gray-9 md:py-1"><bdi>{{ label | e }}</bdi></a>
+					<a href="{{ href | e }}" target="_blank" rel="noopener" class="block py-2.5 hover:text-ink-gray-9 md:py-1"><bdi>{{ label | e }}</bdi></a>
 					{% endfor %}
 				</div>
 			</div>
