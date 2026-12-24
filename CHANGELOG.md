@@ -1,3 +1,14 @@
+## v16.0.0-rc.5
+
+### What's Changed
+* feat(dashboard): set low-stock level for each variant by @mainshivam in https://github.com/bwhtech/commera/pull/932
+* feat(mobile): set up the app's OAuth client and let the app discover it by @vishwajeet-13 in https://github.com/bwhtech/commera/pull/934
+* fix(deps): write the builder version so frappe cloud can read it by @vishwajeet-13 in https://github.com/bwhtech/commera/pull/938
+* fix(mobile): drop is_dynamic_client filter for Frappe 16 compatibility by @NagariaHussain in https://github.com/bwhtech/commera/pull/939
+
+
+**Full Changelog**: https://github.com/bwhtech/commera/compare/v16.0.0-rc.4...v16.0.0-rc.5
+
 ## v16.0.0-rc.4
 
 ### What's Changed

@@ -23,7 +23,9 @@ const emit = defineEmits(['received'])
 const receiveOpen = ref(false)
 
 const size = computed(() => props.product.variants[0].sizes[0])
-const stockRows = computed(() => [{ id: size.value.item_code, title: props.product.title, onHand: size.value.stock ?? 0 }])
+const stockRows = computed(() => [
+  { id: size.value.item_code, title: props.product.title, onHand: size.value.stock ?? 0, level: size.value.restock_level },
+])
 
 // The page's Add stock (its header, Needs stock) opens this card's dialog.
 defineExpose({ openAddStock: () => (receiveOpen.value = true) })
@@ -49,7 +51,6 @@ defineExpose({ openAddStock: () => (receiveOpen.value = true) })
           class="-ms-1.5"
           :size="size"
           :title="product.title"
-          :level="product.restock_level"
           align="start"
           sentence
           @saved="emit('received')"
@@ -61,6 +62,6 @@ defineExpose({ openAddStock: () => (receiveOpen.value = true) })
       <Button :label="__('Add stock')" icon-left="lucide-package-plus" @click="receiveOpen = true" />
     </div>
 
-    <ReceiveStockDialog v-model:open="receiveOpen" :rows="stockRows" :level="product.restock_level" @received="emit('received')" />
+    <ReceiveStockDialog v-model:open="receiveOpen" :rows="stockRows" @received="emit('received')" />
   </ProductSection>
 </template>

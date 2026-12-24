@@ -10,12 +10,11 @@ function variantLabel(product, variant, size) {
   return parts.join(' · ') || product.title
 }
 
-// Every size at or below the product's low-stock level, emptiest first.
+// Every size at or below its own low-stock level, emptiest first.
 export function lowStockRows(product) {
-  const level = product.restock_level ?? DEFAULT_LOW_STOCK_LEVEL
   return product.variants
     .flatMap((variant) => variant.sizes.map((size) => ({ variant, size })))
-    .filter(({ size }) => (size.stock ?? 0) <= level)
+    .filter(({ size }) => (size.stock ?? 0) <= (size.restock_level ?? DEFAULT_LOW_STOCK_LEVEL))
     .sort((a, b) => (a.size.stock ?? 0) - (b.size.stock ?? 0))
     .map(({ variant, size }) => ({
       id: size.item_code,
