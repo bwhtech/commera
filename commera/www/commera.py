@@ -1,6 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+import erpnext
 import frappe
 from frappe import _
 from frappe.utils import get_assets_json
@@ -92,6 +93,8 @@ def get_boot():
 			"user": frappe.session.user,
 			"user_full_name": frappe.utils.get_fullname(frappe.session.user),
 			"app_version": commera.__version__,
+			"erpnext_version": erpnext.__version__,
+			"frappe_version": frappe.__version__,
 			"store_category": store_category,
 			"category_slices": get_category_slice_urls(store_category),
 			"american_words": get_taxonomy().american_words,

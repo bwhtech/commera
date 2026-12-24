@@ -154,6 +154,13 @@ export const SETTINGS_TABS = [
     icon: 'lucide-sliders-horizontal',
     keywords: ['developer', 'api', 'reset', 'danger', 'cache', 'debug'],
   },
+  {
+    value: 'about',
+    group: 'system',
+    label: __('About'),
+    icon: 'lucide-info',
+    keywords: ['about', 'version', 'changelog', 'release', 'documentation', 'help', 'issue', 'bug', 'erpnext', 'frappe'],
+  },
 ]
 
 export const SETTINGS_NAV_GROUPS = [
