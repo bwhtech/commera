@@ -38,6 +38,16 @@ def get_cart_prices(
 	return result
 
 
+def validate_items_listed(item_codes):
+	"""Refuse items no published product sells, such as an internal ERPNext item."""
+	from commera.cart_prices import describe_items
+	from commera.plugin_events import get_listed_items
+
+	item_codes = {cstr(item_code) for item_code in item_codes if item_code}
+	if unlisted := item_codes - get_listed_items(list(item_codes), sellable_only=True):
+		frappe.throw(_("{0} is not for sale.").format(describe_items(unlisted)))
+
+
 def get_stock_shortfalls(items, *, from_quotation=False) -> list[str]:
 	"""Cart lines the warehouse cannot fulfil, as shopper-facing strings. Empty when the cart is sellable."""
 	warehouse = frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")

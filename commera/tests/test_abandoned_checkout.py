@@ -18,6 +18,7 @@ from commera.abandoned_checkout.recovery import (
 	AUDIENCE_ANYONE,
 	AUDIENCE_SUBSCRIBERS,
 	NEWSLETTER_EMAIL_GROUP,
+	get_live_recovery_items,
 	get_suppression_reason,
 	restore_checkout_cart,
 	sign_unsubscribe_token,
@@ -26,6 +27,7 @@ from commera.abandoned_checkout.recovery import (
 )
 from commera.abandoned_checkout.tracker import (
 	ABANDONED_CHECKOUT_DOCTYPE,
+	build_checkout_snapshot,
 	mark_checkout_recovered,
 	record_checkout_activity,
 	sweep_abandoned_checkouts,
@@ -427,6 +429,39 @@ class TestAbandonedCheckout(ProductDetailPriceTestCase):
 		cart.reload()
 		self.assertEqual(cart.lines[0].qty, 1)
 		self.assertEqual(frappe.db.get_value(ABANDONED_CHECKOUT_DOCTYPE, checkout.name, "recovery_clicks"), 2)
+
+	def test_a_promotions_free_item_is_never_snapshot_as_a_paid_line(self):
+		quotation = frappe.new_doc("Quotation")
+		quotation.currency = "INR"
+		quotation.append("items", {"item_code": self.medium, "qty": 2, "rate": 80, "amount": 160})
+		quotation.append("items", {"item_code": self.medium, "qty": 1, "rate": 0, "is_free_item": 1})
+
+		snapshot = build_checkout_snapshot(None, quotation)
+
+		self.assertEqual([(line["item_code"], line["qty"]) for line in snapshot["lines"]], [(self.medium, 2)])
+
+	def test_recovery_prices_a_checkout_in_its_own_markets_currency(self):
+		from commera.tests.test_localization import use_storefront_languages
+		from commera.tests.test_market_prices import get_other_currency, make_price_list
+		from commera.tests.test_markets import UAE, make_market, use_markets
+		from commera.utils import get_store_currency
+
+		use_storefront_languages(self, "en", published=("en", "ar"))
+		use_markets(self)
+		market_currency = get_other_currency()
+		market_sale = make_price_list("Recovery Gulf Sale", market_currency)
+		make_market("Gulf", [UAE], "ar", ["en"], handle="gulf", sale_price_list=market_sale)
+		self.make_item_price(self.medium, market_sale, 300)
+		checkout = self.make_abandoned_checkout("gulf.shopper@example.com", qty=2)
+
+		checkout.db_set("market", "gulf")
+		_items, total, currency = get_live_recovery_items(checkout)
+		self.assertEqual((total, currency), (600, market_currency))
+
+		# A deleted market falls back to the primary market's prices.
+		checkout.db_set("market", "gone")
+		_items, total, currency = get_live_recovery_items(checkout)
+		self.assertEqual((total, currency), (160, get_store_currency()))
 
 	def test_unsubscribe_token_verifies_and_rejects_tampering(self):
 		email = "shopper@example.com"

@@ -35,6 +35,7 @@ from commera.checkout.addresses import (
 	is_party_address,
 	set_cod_charges,
 	update_delivery_charges,
+	validate_checkout_addresses,
 	validate_persisted_address_countries,
 )
 from commera.checkout_hooks import filter_payment_methods, get_cart_refusal
@@ -143,6 +144,7 @@ def open_checkout(
 	if is_cod(payment_mode):
 		if COD_PAYMENT_MODE not in payment_methods:
 			refuse_payment(_("Cash on delivery is not available."), quotation.name)
+		validate_checkout_addresses(quotation)
 		save_replacement_checkout(quotation, pending_requests, payment_mode)
 		payable_total = get_payable_total(quotation, payment_mode)
 		frappe.cache.set_value(
@@ -167,6 +169,7 @@ def open_checkout(
 			currency=quotation.currency,
 		)
 	validate_invoice_currency(quotation)
+	validate_checkout_addresses(quotation)
 	# Only placement may lock discount counters. A gateway call can take several seconds.
 	check_discount_capacity(quotation, for_update=False)
 	charge_amount = get_charge_amount(quotation)
@@ -202,12 +205,7 @@ def validate_free_checkout(quotation, pending_requests):
 	# A live charge could still settle. Don't query or cancel it to place a free order.
 	if pending_requests:
 		frappe.throw(get_payment_in_progress_message(pending_requests[0]), title=_("Checkout In Progress"))
-	if not quotation.custom_is_store_pickup:
-		for address in {quotation.customer_address, quotation.shipping_address_name}:
-			if not is_party_address(quotation.party_name, address) or not frappe.db.exists(
-				"Address", {"name": address, "disabled": 0}
-			):
-				frappe.throw(_("Enter your address first."))
+	validate_checkout_addresses(quotation)
 	validate_invoice_currency(quotation)
 
 
@@ -698,9 +696,11 @@ def place_cod_order(quotation_name: str):
 	validate_persisted_address_countries(quotation)
 	# A COD confirmation can be posted without opening checkout, after a market switch.
 	validate_cart(quotation)
+	validate_checkout_addresses(quotation)
 	validate_reviewed_checkout(quotation)
 	shopper = get_order_shopper(quotation)
 	quotation.flags.strict_plugin_fees = True
+	drop_refused_codes(quotation)
 	update_delivery_charges(quotation)
 	validate_cart_hooks(quotation)
 	if COD_PAYMENT_MODE not in get_checkout_payment_methods(quotation, strict=True):
@@ -708,6 +708,7 @@ def place_cod_order(quotation_name: str):
 	quotation.flags.commera_payment_kind = "cod"
 	reprice_shipping_discount(quotation)
 	with system_user_session(), skip_auto_item_price():
+		fix_payment_schedule_dates(quotation)
 		set_cod_charges(quotation)
 		validate_cod_total(quotation)
 		quotation.flags.ignore_permissions = True
@@ -719,6 +720,7 @@ def place_cod_order(quotation_name: str):
 		copy_purchase_order(sales_order, quotation)
 		sales_order.custom_ecommerce_payment_mode = COD_PAYMENT_MODE
 		set_delivery_date(sales_order)
+		fix_payment_schedule_dates(sales_order)
 		set_attribution_fields(sales_order)
 		sales_order.flags.ignore_permissions = True
 		sales_order.insert()

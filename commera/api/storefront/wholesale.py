@@ -20,7 +20,7 @@ from commera.checkout_state import (
 	save_cart_quotation,
 	validate_checkout_version,
 )
-from commera.core import get_existing_party_ref, get_party
+from commera.core import get_existing_party_ref, get_party, retry_on_deadlock
 from commera.sdk.cart import get_open_cart_quotation
 
 
@@ -116,6 +116,7 @@ def get_buyer_quote(quote_name: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=60, seconds=3600, user_based=True)
+@retry_on_deadlock
 def start_quote_payment(
 	quote_name: str,
 	payment_mode: str = "",
@@ -139,5 +140,5 @@ def start_quote_payment(
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=3600, user_based=True)
 def decline_quote(quote_name: str, reason: str | None = None) -> dict:
-	quotation, _ = load_buyer_quote(quote_name, for_update=True)
+	quotation, _ = load_buyer_quote(quote_name)
 	return decline_quote_doc(quotation, reason=reason, by_buyer=True)

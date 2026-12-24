@@ -12,6 +12,7 @@ from commera.api.admin import orders as admin_orders
 from commera.api.storefront import checkout as checkout_api
 from commera.api.storefront import wholesale as b2b_api
 from commera.b2b.quotes import effective_quote_status
+from commera.cart_stock import MAX_CART_LINES
 from commera.checkout.payments import resolve_checkout_payment
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
 from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
@@ -588,6 +589,59 @@ class TestB2BQuotes(IntegrationTestCase):
 		declined = admin_b2b.decline_quote(sent["name"], reason="Out of stock")
 		self.assertEqual(declined["status"], "Declined")
 		self.assertEqual(declined["docstatus"], 2)
+
+	def test_a_quote_request_refuses_an_item_no_published_product_sells(self):
+		internal = self.create_item(sale_rate=40.0, stock_qty=10.0)
+		self.set_price(internal, self.wholesale_list, 30.0)
+		self.make_approved_buyer()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "is not for sale"):
+			b2b_api.request_quote(lines=[{"item_code": internal, "qty": 1}])
+		with self.assertRaisesRegex(frappe.ValidationError, "at most"):
+			b2b_api.request_quote(lines=[{"item_code": self.item, "qty": 1000}])
+
+	def test_a_quote_with_more_lines_than_a_cart_can_be_paid(self):
+		buyer, customer = self.make_approved_buyer()
+		frappe.set_user("Administrator")
+		address = self.make_address(customer, "Dock", "2 Dock Road", billing=True, shipping=True)
+		frappe.set_user(buyer)
+		created = b2b_api.request_quote(lines=[{"item_code": self.item, "qty": 1}])
+		frappe.set_user("Administrator")
+		quotation = frappe.get_doc("Quotation", created["name"])
+		for _row in range(MAX_CART_LINES):
+			quotation.append("items", {"item_code": self.second_item, "qty": 1, "warehouse": self.warehouse})
+		quotation.save()
+		sent = admin_b2b.send_quote(created["name"])
+		self.assertGreater(len(sent["items"]), MAX_CART_LINES)
+		frappe.set_user(buyer)
+
+		b2b_api.start_quote_payment(
+			sent["name"],
+			COD_PAYMENT_MODE,
+			expected_total=sent["grand_total"],
+			billing_address=address,
+			shipping_address=address,
+		)
+		result = resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
+
+		order = frappe.get_doc("Sales Order", result["order_name"])
+		self.assertEqual(len(order.items), MAX_CART_LINES + 1)
+
+	def test_declining_a_sent_quote_needs_the_right_to_cancel_it(self):
+		self.make_approved_buyer()
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		created = b2b_api.request_quote()
+		frappe.set_user("Administrator")
+		sent = admin_b2b.send_quote(created["name"])
+
+		def refuse_cancel(quote=None, permission="read"):
+			if permission == "cancel":
+				raise frappe.PermissionError
+
+		with patch("commera.api.admin.b2b.check_quote_access", side_effect=refuse_cancel):
+			with self.assertRaises(frappe.PermissionError):
+				admin_b2b.decline_quote(sent["name"])
+		self.assertEqual(frappe.db.get_value("Quotation", sent["name"], "docstatus"), 1)
 
 
 class TestQuoteDirectParity(test_market_taxes.MarketTaxTestCase):

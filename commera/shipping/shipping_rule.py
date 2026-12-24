@@ -20,7 +20,7 @@ class StoreShippingRule:
 			shipping_amount = self.shipping_amount
 
 		if doc.currency != doc.company_currency:
-			shipping_amount = flt(shipping_amount / doc.conversion_rate, 2)
+			shipping_amount = flt(shipping_amount / (flt(doc.conversion_rate) or 1.0), 2)
 
 		self.add_shipping_rule_to_tax_table(doc, shipping_amount)
 

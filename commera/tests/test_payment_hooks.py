@@ -1251,6 +1251,9 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def place_cod_order_for_cart(self):
 		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
+		# A delivery is placed only to the shopper's own billing and shipping addresses.
+		if not self.quotation.customer_address:
+			self.address_in_checkout(self.quotation)
 		return place_cod_order(self.quotation.name)
 
 	def test_only_saving_a_new_cart_quotation_reports_a_checkout(self):

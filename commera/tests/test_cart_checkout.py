@@ -476,7 +476,11 @@ class TestCartCheckout(IntegrationTestCase):
 			confirm_payment(get_cart_quotation().name, payment_mode=COD_PAYMENT_MODE)
 
 	def test_a_placed_order_clears_the_codes_and_attributes_from_the_cart(self):
+		from commera.tests.test_server_cart import list_item
+
 		ensure_fiscal_year()
+		# The server cart syncs only items of a published product.
+		list_item(self.discounted_item)
 		frappe.set_user(self.shopper)
 		cart_sdk.set_cart_attributes({"gift_message": "Happy birthday"})
 		sync_server_cart([{"item_code": self.discounted_item, "qty": 1}])
