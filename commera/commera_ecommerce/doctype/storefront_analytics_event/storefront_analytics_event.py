@@ -16,6 +16,7 @@ class StorefrontAnalyticsEvent(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		base_value: DF.Currency
 		currency: DF.Data | None
 		device: DF.Literal["", "Desktop", "Mobile", "Tablet"]
 		event: DF.Literal["page_view", "view_item", "add_to_cart", "begin_checkout", "purchase"]
