@@ -4,11 +4,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from commera.orders.payments import (
-	can_record_payment,
-	payment_read_scope,
-	require_payment_permission,
-)
+from commera.orders.payments import can_record_payment, payment_read_scope, require_payment_permission
 from commera.orders.refunds import (
 	cancel_shopper_order,
 	get_refund_status,
@@ -34,10 +30,8 @@ def create_refund_payment_entry(
 	refund_as_gift_card: int | bool = 0,
 	sales_order_items: list[str] | str | None = None,
 ) -> str:
-	"""Refund an order from the Sales Order form. Staff who may record payments only."""
 	# The Desk dialog's bound is browser-side only; refund_order clamps for real.
 	require_payment_permission(order_id)
-
 	return make_refund_payment_entry(
 		order_id,
 		amount,
@@ -59,9 +53,7 @@ def create_order_refund(
 	refund_as_gift_card: int | bool = 0,
 	sales_order_items: list[str] | str | None = None,
 ) -> dict:
-	"""Execute a single-tender, split-tender, or refund-as-new-gift-card order refund."""
 	require_payment_permission(order_id)
-
 	return refund_order(
 		order_id,
 		amount,

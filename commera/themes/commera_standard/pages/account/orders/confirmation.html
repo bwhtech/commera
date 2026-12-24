@@ -83,7 +83,7 @@
 					</div>
 				</template>
 				<div x-show="details?.gift_card_amount > 0 && ((details?.rounded_total || details?.grand_total || 0) - details.gift_card_amount) > 0" class="flex justify-between gap-3 text-base text-ink-gray-7">
-					<span class="min-w-0 [overflow-wrap:anywhere]" x-text="details?.payment_mode || '{{ _('Payment') }}'"></span>
+					<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="details?.payment_mode || '{{ _('Payment') }}'"></bdi></span>
 					<span class="shrink-0 whitespace-nowrap" x-html="money(Math.max((details?.rounded_total || details?.grand_total || 0) - (details?.gift_card_amount || 0), 0))"></span>
 				</div>
 			</div>

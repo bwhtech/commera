@@ -135,13 +135,7 @@
 				{% endif %}
 				<div class="mt-3 {{ 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap' if product.is_gift_card else 'flex flex-wrap gap-2' }}">
 					{% for option_variant in product.variants %}
-					<button type="button" @click="set_variant(variants[{{ loop.index0 }}])" {{ "disabled" if not option_variant.available }} :aria-pressed="variant?.id === variants[{{ loop.index0 }}].id" class="chip">
-						{% if product.is_gift_card and option_variant.price is not none %}
-						<bdi class="tabular">{{ commera.format.money_html(option_variant.price, product.currency, precision=0 if (option_variant.price == (option_variant.price | int)) else none) }}</bdi>
-						{% else %}
-						<bdi>{{ option_variant.title }}</bdi>
-						{% endif %}
-					</button>
+					<button type="button" @click="set_variant(variants[{{ loop.index0 }}])" {{ "disabled" if not option_variant.available }} :aria-pressed="variant?.id === variants[{{ loop.index0 }}].id" class="chip">{%- if product.is_gift_card and option_variant.price is not none -%}<bdi class="tabular">{{ commera.format.money_html(option_variant.price, product.currency, precision=0 if (option_variant.price == (option_variant.price | int)) else none) }}</bdi>{%- else -%}<bdi>{{ option_variant.title }}</bdi>{%- endif -%}</button>
 					{% endfor %}
 				</div>
 			</div>
@@ -161,13 +155,7 @@
 				<div class="mt-3 {{ 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap' if is_denomination else 'flex flex-wrap gap-2' }}">
 					{% for value in option["values"] %}
 					{% set matched_variant = product.variants | selectattr("size", "equalto", value.value) | first if is_denomination else none %}
-					<button type="button" @click="select_option({{ option_index }}, {{ loop.index0 }})" :disabled="!is_available({{ option_index }}, {{ loop.index0 }})" :aria-pressed="is_selected({{ option_index }}, {{ loop.index0 }})" class="chip">
-						{% if is_denomination and matched_variant and matched_variant.price is not none %}
-						<bdi class="tabular">{{ commera.format.money_html(matched_variant.price, product.currency, precision=0 if (matched_variant.price == (matched_variant.price | int)) else none) }}</bdi>
-						{% else %}
-						<bdi>{{ value.name }}</bdi>
-						{% endif %}
-					</button>
+					<button type="button" @click="select_option({{ option_index }}, {{ loop.index0 }})" :disabled="!is_available({{ option_index }}, {{ loop.index0 }})" :aria-pressed="is_selected({{ option_index }}, {{ loop.index0 }})" class="chip">{%- if is_denomination and matched_variant and matched_variant.price is not none -%}<bdi class="tabular">{{ commera.format.money_html(matched_variant.price, product.currency, precision=0 if (matched_variant.price == (matched_variant.price | int)) else none) }}</bdi>{%- else -%}<bdi>{{ value.name }}</bdi>{%- endif -%}</button>
 					{% endfor %}
 				</div>
 			</div>
