@@ -10,7 +10,12 @@
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](license.txt)
 [![Built on ERPNext](https://img.shields.io/badge/built%20on-ERPNext-0089ff)](https://github.com/frappe/erpnext)
 
-[**View demo store**](https://demo.commera.app) · [**Try the dashboard**](https://demo.commera.app/demo) · [Website](https://commera.app) · [Docs](https://docs.bwh.tech/commera) · [Changelog](https://commera.app/changelog/)
+<p align="center">
+  <a href="https://demo.commera.app"><img src=".github/try-demo-store.svg" alt="Try Demo Store" height="36" /></a>
+  <a href="https://dashboard.frappe.io/r/b97f2b75c8?product=commera&amp;utm_source=github"><img src=".github/start-your-store.svg" alt="Start Your Store" height="36" /></a>
+</p>
+
+[**Try the dashboard**](https://demo.commera.app/demo) · [Website](https://commera.app) · [Docs](https://docs.bwh.tech/commera) · [Changelog](https://commera.app/changelog/)
 
 </div>
 
