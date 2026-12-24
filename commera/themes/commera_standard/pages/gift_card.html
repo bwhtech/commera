@@ -49,9 +49,9 @@
 		</div>
 		{% endif %}
 
-		<article class="gift-card-print-sheet overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base shadow-sm">
+		<article class="gift-card-print-sheet overflow-hidden rounded-2xl bg-surface-base shadow-sm">
 			{# Tactile branded header band #}
-			<div class="flex flex-wrap items-center justify-between gap-3 bg-brand px-6 py-4 text-on-brand">
+			<div class="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl bg-brand px-6 py-4 text-on-brand">
 				<div class="flex min-w-0 items-center gap-3">
 					{% if card_logo %}
 					<img src="{{ card_logo | e }}" alt="" class="max-h-9 w-auto max-w-[8rem] shrink-0 rounded-md object-contain">
@@ -63,12 +63,13 @@
 						<h1 class="text-xs font-medium tracking-wide text-on-brand/75">{{ _("Digital gift card") }}</h1>
 					</div>
 				</div>
-				<span class="{{ status_view.badge_class }} inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap">
-					<span class="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true"></span>
+				<span class="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-on-brand/15 bg-on-brand/10 px-2.5 text-xs font-medium text-on-brand whitespace-nowrap">
+					<span class="size-1.5 shrink-0 rounded-full {{ status_view.dot_class }}" aria-hidden="true"></span>
 					{{ status_view.label }}
 				</span>
 			</div>
 
+			<div class="overflow-hidden rounded-b-2xl border-x border-b border-outline-gray-2">
 			{# Balance hero & optional personal note #}
 			<div class="flex flex-col items-center gap-5 px-6 py-6 sm:gap-6 sm:px-8 sm:py-9">
 				<div class="flex w-full flex-col items-center text-center">
@@ -195,6 +196,7 @@
 					<span><bdi>{{ card.product.title | e }}</bdi></span>
 					{% endif %}
 				</div>
+			</div>
 			</div>
 		</article>
 	</div>

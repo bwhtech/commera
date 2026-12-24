@@ -399,7 +399,12 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		disabled_html = self.render_route(f"/gift-cards/{token}").get_data(as_text=True)
 		self.assertIn("Disabled", disabled_html)
 		self.assertIn("has been disabled", disabled_html)
-		self.assertIn("bg-surface-gray-2 text-ink-gray-7", disabled_html)
+		self.assertIn("bg-on-brand/10", disabled_html)
+		self.assertIn("bg-on-brand/45", disabled_html)
+		self.assertEqual(
+			get_gift_card_status_presentation("Disabled")["badge_class"],
+			"bg-surface-gray-2 text-ink-gray-7",
+		)
 		self.assertNotIn("bg-surface-red-2 text-ink-red-8", disabled_html)
 		self.assert_non_redeemable_card_html(disabled_html, code=active_code, last_four=active_last_four)
 
