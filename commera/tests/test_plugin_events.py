@@ -25,7 +25,7 @@ from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_varian
 from commera.commera_ecommerce.doctype.commera_event.commera_event import CommeraEvent
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.orders.invoicing import create_payment_entry
-from commera.orders.refunds import make_refund_payment_entry
+from commera.orders.refunds import refund_order
 from commera.orders.status import update_sales_order_ecommerce_status
 from commera.plugin_events import (
 	PLUGINS_USER,
@@ -313,7 +313,7 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		on_payment_request_update(self.payment_request)
 		sales_order = self.submitted_sales_orders()[0]
 
-		store_refund = make_refund_payment_entry(sales_order, 50)
+		store_refund = refund_order(sales_order, 50)["payment_entry"]
 		desk_refund = self.create_refund_payment_entry(30)
 		on_payment_entry_submit(desk_refund)
 

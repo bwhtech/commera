@@ -852,6 +852,9 @@ class GiftCardBalance(TypedDict):
 	initial_value: float
 	currency: str
 	status: str
+	status_label: str
+	status_tone: str
+	redeemable: bool
 	expires_on: str | None
 	formatted_expires_on: str | None
 	formatted_balance: str
@@ -876,6 +879,9 @@ class ShopperGiftCard(TypedDict):
 	masked_code: str
 	last_characters: str
 	status: str
+	status_label: str
+	status_tone: str
+	redeemable: bool
 	currency: str
 	initial_value: float
 	balance: float
@@ -919,6 +925,8 @@ class GiftCardView(TypedDict):
 	formatted_balance: str
 	formatted_initial_value: str
 	status: str
+	status_label: str
+	status_tone: str
 	enabled: bool
 	redeemable: bool
 	expired: bool

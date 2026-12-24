@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
+import * as sdk from '../index.js';
+
 const STARTER_SCRIPT = new URL(
 	'../../../commera/public/themes/commera_standard/scripts/storefront.js',
 	import.meta.url,
@@ -19,14 +21,33 @@ function make_storage() {
 
 function make_page(commera = {}) {
 	const dispatched = [];
-	const context = {
-		commera: {
-			t: (text, ...args) =>
-				String(text).replace(/\{(\d+)\}/g, (match, idx) =>
-					args[idx] === undefined ? match : String(args[idx]),
-				),
-			...commera,
+	const merged_commera = {
+		t: (text, ...args) =>
+			String(text).replace(/\{(\d+)\}/g, (match, idx) =>
+				args[idx] === undefined ? match : String(args[idx]),
+			),
+		format: {
+			date: (value, style = 'medium') => sdk.format.date(value, style),
+			...(commera.format ?? {}),
 		},
+		gift_cards: {
+			...sdk.gift_cards,
+			...(commera.gift_cards ?? {}),
+		},
+		...commera,
+	};
+	// Keep nested SDK helpers when the caller overrides only one method (e.g. check_balance).
+	if (commera.gift_cards) {
+		merged_commera.gift_cards = { ...sdk.gift_cards, ...commera.gift_cards };
+	}
+	if (commera.format) {
+		merged_commera.format = {
+			date: (value, style = 'medium') => sdk.format.date(value, style),
+			...commera.format,
+		};
+	}
+	const context = {
+		commera: merged_commera,
 		events: {},
 		dispatched,
 		addEventListener(name, callback) {
@@ -65,7 +86,7 @@ function make_page(commera = {}) {
 	return context;
 }
 
-test('gift_card_recipient_form validates fields, counts characters, and builds #944 attributes with timezone_offset', () => {
+test('gift_card_recipient_form delegates validation and attribute building to commera.gift_cards', () => {
 	const page = make_page();
 	const form = page.gift_card_recipient_form();
 
@@ -74,37 +95,15 @@ test('gift_card_recipient_form validates fields, counts characters, and builds #
 	assert.equal(form.validate(), true);
 	assert.equal(form.build_attributes(), undefined);
 
-	// Checked with missing email fails validation.
 	form.send_to_recipient = true;
 	assert.equal(form.validate(), false);
-	assert.match(form.error, /email/i);
+	assert.equal(form.error_field, 'recipient_email');
 
-	// Invalid email fails validation.
-	form.recipient_email = 'not-an-email';
-	assert.equal(form.validate(), false);
-	assert.match(form.error, /email/i);
-
-	// Message exceeding 250 characters fails validation.
 	form.recipient_email = 'maya@example.com';
-	form.recipient_message = 'a'.repeat(251);
-	assert.equal(form.validate(), false);
-	assert.match(form.error, /250/);
-
-	// Past send_on date fails validation.
-	form.recipient_message = 'Happy Birthday!';
-	assert.equal(form.remaining_chars, 250 - 'Happy Birthday!'.length);
-	form.send_on = '2000-01-01';
-	assert.equal(form.validate(), false);
-	assert.match(form.error, /past/i);
-
-	// Date > 365 days in the future fails validation.
-	form.send_on = '2099-01-01';
-	assert.equal(form.validate(), false);
-	assert.match(form.error, /365/);
-
-	// Valid form produces exact #944 attribute keys including browser timezone_offset.
 	form.recipient_name = '  Maya Ali  ';
+	form.recipient_message = 'Happy Birthday!';
 	form.send_on = form.min_date;
+	assert.equal(form.remaining_chars, 250 - 'Happy Birthday!'.length);
 	assert.equal(form.validate(), true);
 	assert.equal(form.error, '');
 	const attrs = form.build_attributes();
@@ -183,16 +182,12 @@ test('product_form passes recipient attributes to cart.add_lines and blocks inva
 	);
 });
 
-test('format_recipient_summary formats recipient name, email, and send_on cleanly', () => {
+test('format_recipient_summary delegates to commera.gift_cards with localized medium dates', () => {
+	globalThis.commera_storefront_config = {
+		localization: { language: { code: 'en', direction: 'ltr' } },
+	};
 	const page = make_page();
 	assert.equal(page.format_recipient_summary(null), '');
-	assert.equal(
-		page.format_recipient_summary({
-			send_to_recipient: '0',
-			recipient_email: 'a@b.com',
-		}),
-		'',
-	);
 	assert.equal(
 		page.format_recipient_summary({
 			send_to_recipient: '1',
@@ -200,14 +195,7 @@ test('format_recipient_summary formats recipient name, email, and send_on cleanl
 			recipient_email: 'maya@example.com',
 			send_on: '2026-12-30',
 		}),
-		'Recipient: Maya Ali (maya@example.com) · Sends on 2026-12-30',
-	);
-	assert.equal(
-		page.format_recipient_summary({
-			send_to_recipient: 'true',
-			recipient_email: 'maya@example.com',
-		}),
-		'Recipient: maya@example.com',
+		'Recipient: Maya Ali (maya@example.com) · Sends on Dec 30, 2026',
 	);
 });
 
@@ -449,9 +437,16 @@ test('gift_card_balance_checker keeps previous result dimmed during lookup, trac
 		checker.format_expiry('Expires {0}'),
 		'Expires December 24, 2027',
 	);
-	assert.equal(checker.status_label('Exhausted'), 'Used');
 	assert.equal(
-		checker.status_badge_class('Disabled'),
+		checker.status_label({ status: 'Exhausted', status_label: 'Used' }),
+		'Used',
+	);
+	assert.equal(
+		checker.status_badge_class({ status_tone: 'success' }),
+		'bg-surface-green-2 text-ink-green-8',
+	);
+	assert.equal(
+		checker.status_badge_class({ status_tone: 'neutral' }),
 		'bg-surface-gray-2 text-ink-gray-7',
 	);
 

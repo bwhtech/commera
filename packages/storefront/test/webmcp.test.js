@@ -237,14 +237,18 @@ test('apply_gift_card and remove_gift_card update the cart and return gift card 
 		amount_due: 120,
 	};
 	const calls = add_fake_fetch({
-		add_gift_card: { body: { data: applied_cart } },
+		apply_code: { body: { data: applied_cart } },
 		remove_gift_card: { body: { data: cleared_cart } },
 	});
 
 	const applied = await call_tool('apply_gift_card', {
 		code: '7K9P-M4XQ-R8WT-3V2N',
 	});
-	assert.deepEqual(calls[0].body, { code: '7K9P-M4XQ-R8WT-3V2N', _lang: 'ar' });
+	assert.deepEqual(calls[0].body, {
+		code: '7K9P-M4XQ-R8WT-3V2N',
+		kind: 'gift_card',
+		_lang: 'ar',
+	});
 	assert.deepEqual(applied.structuredContent, { cart: applied_cart });
 
 	const removed = await call_tool('remove_gift_card', {

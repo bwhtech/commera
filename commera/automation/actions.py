@@ -627,15 +627,9 @@ class IssueGiftCard(AutomationAction):
 		return "Commera Gift Card"
 
 	def execute(self, doc, params: dict, context: dict):
+		from commera.gift_cards import ledger
 		from commera.gift_cards.accounting import SETTINGS_DOCTYPE
-		from commera.gift_cards.emails import (
-			EMAIL_ISSUED,
-			EMAIL_RECEIVED,
-			get_card_language,
-			send_gift_card_email,
-		)
 		from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
-		from commera.gift_cards.service import issue_gift_card, resolve_expiry_date
 		from commera.store_config import get_store_company, get_store_currency
 
 		if not frappe.has_permission(GIFT_CARD_DOCTYPE, ptype="create"):
@@ -651,7 +645,9 @@ class IssueGiftCard(AutomationAction):
 
 		expires_on = add_days(today(), resolved["expiry_days"]) if resolved["expiry_days"] > 0 else None
 		if frappe.flags.get("in_automation_trial"):
-			preview_expiry = expires_on or resolve_expiry_date(None, frappe.get_cached_doc(SETTINGS_DOCTYPE))
+			preview_expiry = expires_on or ledger.resolve_expiry_date(
+				None, frappe.get_cached_doc(SETTINGS_DOCTYPE)
+			)
 			preview_masked = "•••• •••• •••• 0000"
 			return {
 				"detail": _("Would issue gift card {0}").format(preview_masked),
@@ -671,7 +667,8 @@ class IssueGiftCard(AutomationAction):
 			)
 		)
 		sales_order = doc.name if doc and doc.doctype == "Sales Order" else None
-		issued = issue_gift_card(
+		email_language = resolve_store_email_language(doc) if doc else None
+		issued = ledger.issue(
 			initial_value=resolved["amount"],
 			currency=currency,
 			company=company,
@@ -685,26 +682,10 @@ class IssueGiftCard(AutomationAction):
 			recipient_email=recipient_email or None,
 			recipient_message=resolved["recipient_message"] or None,
 			sales_order=sales_order,
+			send_email=bool(cint(params.get("send_email"))),
+			email_language=email_language,
 		)
 		card_data = issued["gift_card"]
-
-		if cint(params.get("send_email")):
-			email_target = recipient_email or purchaser_email
-			if email_target:
-				from commera.gift_cards.emails import mark_notification_queued
-
-				card_doc = frappe.get_doc(GIFT_CARD_DOCTYPE, card_data["name"])
-				email_key = EMAIL_RECEIVED if recipient_email else EMAIL_ISSUED
-				language = resolve_store_email_language(doc) if doc else get_card_language(card_doc)
-				if send_gift_card_email(
-					email_key,
-					card_doc,
-					email_target,
-					include_secret_code=True,
-					language=language,
-					message_id=f"gc-auto:{email_key}:{card_doc.name}@{frappe.local.site}",
-				):
-					mark_notification_queued(card_doc)
 
 		masked_code = card_data["masked_code"]
 		return {

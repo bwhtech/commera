@@ -129,13 +129,8 @@ def remove_discount_code(code: str) -> PricedCart:
 
 
 @rate_limited_guest_api("POST", limit=15, seconds=600)
-def apply_code(code: str) -> AppliedCodeCart:
-	return cart_sdk.apply_code(cstr(code).strip())
-
-
-@rate_limited_guest_api("POST", limit=15, seconds=600)
-def add_gift_card(code: str) -> PricedCart:
-	return cart_sdk.add_gift_card(cstr(code).strip())
+def apply_code(code: str, kind: str = "auto") -> AppliedCodeCart:
+	return cart_sdk.apply_code(cstr(code).strip(), kind=cstr(kind or "auto").strip())
 
 
 @rate_limited_guest_api("POST", limit=30, seconds=600)

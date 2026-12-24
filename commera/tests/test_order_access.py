@@ -9,11 +9,11 @@ from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from commera.api.orders import (
 	cancel_order,
-	create_refund_payment_entry,
+	create_order_refund,
 	get_sales_order_refund_status,
 )
 from commera.api.utils import ORDER_DETAIL_FIELDS, get_order_detail
-from commera.orders.refunds import make_refund_payment_entry, resolve_refund_amount
+from commera.orders.refunds import refund_order, resolve_refund_amount
 from commera.patches import set_guest_order_link_days
 from commera.shopper_auth import verify_otp
 from commera.tests.test_admin_orders import make_test_sales_order
@@ -92,21 +92,21 @@ class TestOrderAccess(IntegrationTestCase):
 		"""The refund endpoint is a staff action; owning the order is not enough to trigger a payout."""
 		frappe.set_user(self.outsider)
 		with self.assertRaises(frappe.PermissionError):
-			create_refund_payment_entry(self.sales_order.name, amount=999999)
+			create_order_refund(self.sales_order.name, amount=999999)
 
 	def test_refund_rejects_staff_who_may_not_record_payments(self):
 		"""Sales Order write alone used to submit the refund Payment Entry and refund the gateway."""
 		frappe.set_user(make_staff_user("Sales User"))
 		self.assertTrue(frappe.has_permission("Sales Order", "write", doc=self.sales_order.name))
 		with self.assertRaises(frappe.PermissionError):
-			create_refund_payment_entry(self.sales_order.name)
+			create_order_refund(self.sales_order.name)
 
 	def test_refund_rejects_the_owner_without_roles(self):
 		"""Guards the fix itself: relaxing this to `read` would hand every shopper a payout button."""
 		frappe.db.set_value("Sales Order", self.sales_order.name, "owner", self.outsider)
 		frappe.set_user(self.outsider)
 		with self.assertRaises(frappe.PermissionError):
-			create_refund_payment_entry(self.sales_order.name)
+			create_order_refund(self.sales_order.name)
 
 
 class TestShopperCancel(IntegrationTestCase):
@@ -188,11 +188,11 @@ class TestRefundEntryPoints(UnitTestCase):
 		"""The whole split rests on this: only the permission-checked wrapper may be called remotely."""
 		whitelisted = {f"{method.__module__}.{method.__name__}" for method in frappe.whitelisted}
 		self.assertNotIn(
-			f"{make_refund_payment_entry.__module__}.{make_refund_payment_entry.__name__}",
+			f"{refund_order.__module__}.{refund_order.__name__}",
 			whitelisted,
 		)
-		self.assertNotIn("commera.api.orders.make_refund_payment_entry", whitelisted)
-		self.assertIn("commera.api.orders.create_refund_payment_entry", whitelisted)
+		self.assertNotIn("commera.api.orders.refund_order", whitelisted)
+		self.assertIn("commera.api.orders.create_order_refund", whitelisted)
 
 
 class TestSignupOtp(UnitTestCase):

@@ -195,37 +195,16 @@ function get_option_values(variant) {
 	);
 }
 
-function local_iso_date(offset_days = 0) {
-	const value = new Date();
-	value.setDate(value.getDate() + offset_days);
-	const year = value.getFullYear();
-	const month = String(value.getMonth() + 1).padStart(2, '0');
-	const day = String(value.getDate()).padStart(2, '0');
-	return `${year}-${month}-${day}`;
-}
-
 function format_recipient_summary(attributes) {
-	if (!attributes || typeof attributes !== 'object') return '';
-	const flag = String(attributes.send_to_recipient ?? '')
-		.trim()
-		.toLowerCase();
-	if (!['1', 'true', 'yes', 'on'].includes(flag)) return '';
-	const name = String(attributes.recipient_name ?? '').trim();
-	const email = String(attributes.recipient_email ?? '').trim();
-	const send_on = String(attributes.send_on ?? '').trim();
-	if (!name && !email) return '';
-	const who = name && email ? `${name} (${email})` : name || email;
-	const parts = [commera.t('Recipient: {0}', who)];
-	if (send_on) {
-		parts.push(commera.t('Sends on {0}', send_on));
-	}
-	return parts.join(' · ');
+	return commera.gift_cards.format_recipient_summary(attributes, {
+		translate: (text, ...args) => commera.t(text, ...args),
+		format_date: (value) => commera.format?.date?.(value, 'medium') || value,
+	});
 }
 
 function gift_card_recipient_form() {
-	const max_message_length = 250;
-	const max_name_length = 140;
-	const max_schedule_days = 365;
+	const gc = commera.gift_cards;
+	const max_message_length = gc.MAX_RECIPIENT_MESSAGE_LENGTH;
 	return {
 		send_to_recipient: false,
 		recipient_email: '',
@@ -235,8 +214,8 @@ function gift_card_recipient_form() {
 		error: '',
 		error_field: '',
 		max_message_length,
-		min_date: local_iso_date(0),
-		max_date: local_iso_date(max_schedule_days),
+		min_date: gc.local_iso_date(0),
+		max_date: gc.local_iso_date(gc.MAX_SCHEDULE_DAYS),
 
 		init() {
 			this.register_recipient_form?.(this);
@@ -270,83 +249,14 @@ function gift_card_recipient_form() {
 
 		validate() {
 			this.clear_error();
-			if (!this.send_to_recipient) return true;
-			const email = String(this.recipient_email ?? '').trim();
-			if (!email) {
-				return this.fail(
-					'recipient_email',
-					commera.t(
-						'Enter a recipient email address to send this gift card as a gift.',
-					),
-				);
-			}
-			if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-				return this.fail(
-					'recipient_email',
-					commera.t('Enter a valid recipient email address.'),
-				);
-			}
-			const name = String(this.recipient_name ?? '').trim();
-			if (name.length > max_name_length) {
-				return this.fail(
-					'recipient_name',
-					commera.t(
-						'Recipient name cannot exceed {0} characters.',
-						max_name_length,
-					),
-				);
-			}
-			const message = String(this.recipient_message ?? '').trim();
-			if (message.length > this.max_message_length) {
-				return this.fail(
-					'recipient_message',
-					commera.t(
-						'Personal message cannot exceed {0} characters.',
-						this.max_message_length,
-					),
-				);
-			}
-			const send_on = String(this.send_on ?? '').trim();
-			if (send_on) {
-				if (!/^\d{4}-\d{2}-\d{2}$/.test(send_on)) {
-					return this.fail(
-						'send_on',
-						commera.t('Enter a valid send date in YYYY-MM-DD format.'),
-					);
-				}
-				if (send_on < this.min_date) {
-					return this.fail(
-						'send_on',
-						commera.t('Send date cannot be in the past.'),
-					);
-				}
-				if (send_on > this.max_date) {
-					return this.fail(
-						'send_on',
-						commera.t(
-							'Send date cannot be more than {0} days in the future.',
-							max_schedule_days,
-						),
-					);
-				}
-			}
-			return true;
+			const check = gc.validate_recipient_draft(this, {
+				translate: (text, ...args) => commera.t(text, ...args),
+			});
+			return check.ok ? true : this.fail(check.field, check.message);
 		},
 
 		build_attributes() {
-			if (!this.send_to_recipient) return undefined;
-			const attributes = {
-				send_to_recipient: '1',
-				recipient_email: String(this.recipient_email ?? '').trim(),
-				timezone_offset: String(new Date().getTimezoneOffset()),
-			};
-			const name = String(this.recipient_name ?? '').trim();
-			const message = String(this.recipient_message ?? '').trim();
-			const send_on = String(this.send_on ?? '').trim();
-			if (name) attributes.recipient_name = name;
-			if (message) attributes.recipient_message = message;
-			if (send_on) attributes.send_on = send_on;
-			return attributes;
+			return gc.build_recipient_attributes(this) ?? undefined;
 		},
 	};
 }
@@ -2077,21 +1987,11 @@ function gift_card_view({
 }
 
 function gift_card_balance_checker() {
-	const STATUS_LABELS = {
-		Active: () => commera.t('Active'),
-		Exhausted: () => commera.t('Used'),
-		Expired: () => commera.t('Expired'),
-		Frozen: () => commera.t('Frozen'),
-		Disabled: () => commera.t('Disabled'),
-		Scheduled: () => commera.t('Scheduled'),
-	};
-	const STATUS_CLASSES = {
-		Active: 'bg-surface-green-2 text-ink-green-8',
-		Exhausted: 'bg-surface-gray-2 text-ink-gray-7',
-		Expired: 'bg-surface-amber-2 text-ink-amber-9',
-		Frozen: 'bg-surface-amber-2 text-ink-amber-9',
-		Disabled: 'bg-surface-gray-2 text-ink-gray-7',
-		Scheduled: 'bg-surface-blue-2 text-ink-blue-8',
+	const TONE_CLASSES = {
+		success: 'bg-surface-green-2 text-ink-green-8',
+		warning: 'bg-surface-amber-2 text-ink-amber-9',
+		info: 'bg-surface-blue-2 text-ink-blue-8',
+		neutral: 'bg-surface-gray-2 text-ink-gray-7',
 	};
 	return {
 		code: '',
@@ -2131,12 +2031,13 @@ function gift_card_balance_checker() {
 			return Math.min(Math.max((balance / initial) * 100, 0), 100);
 		},
 
-		status_label(status) {
-			return STATUS_LABELS[status]?.() ?? status ?? '';
+		status_label(result) {
+			if (!result) return '';
+			return result.status_label ?? result.status ?? '';
 		},
 
-		status_badge_class(status) {
-			return STATUS_CLASSES[status] ?? 'bg-surface-gray-2 text-ink-gray-7';
+		status_badge_class(result) {
+			return TONE_CLASSES[result?.status_tone] ?? TONE_CLASSES.neutral;
 		},
 
 		format_expiry(template) {

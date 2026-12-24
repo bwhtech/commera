@@ -15,8 +15,8 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from commera.gift_cards.accounting import ensure_gift_card_accounting
+from commera.gift_cards.ledger import issue as issue_gift_card
 from commera.gift_cards.products import create_gift_card_product
-from commera.gift_cards.service import issue_gift_card
 from commera.localization.routing import localize_request
 from commera.migrate import setup_robots_txt
 from commera.shop_themes.doctype.shop_theme.shop_theme import render_theme_context
@@ -355,7 +355,8 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 			self.assertNotIn("Your code will appear here", card_html)
 
 	def test_hosted_gift_card_page_renders_status_banners_and_optional_pass_url(self):
-		from commera.gift_cards.lifecycle import disable_gift_card, freeze_gift_card
+		from commera.gift_cards.ledger import disable as disable_gift_card
+		from commera.gift_cards.ledger import freeze as freeze_gift_card
 		from commera.gift_cards.presentation import get_gift_card_status_presentation
 		from commera.sdk import format as format_sdk
 		from commera.sdk import gift_cards as gift_cards_sdk
@@ -402,8 +403,8 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		self.assertIn("bg-on-brand/10", disabled_html)
 		self.assertIn("bg-on-brand/45", disabled_html)
 		self.assertEqual(
-			get_gift_card_status_presentation("Disabled")["badge_class"],
-			"bg-surface-gray-2 text-ink-gray-7",
+			get_gift_card_status_presentation("Disabled")["tone"],
+			"neutral",
 		)
 		self.assertNotIn("bg-surface-red-2 text-ink-red-8", disabled_html)
 		self.assert_non_redeemable_card_html(disabled_html, code=active_code, last_four=active_last_four)
@@ -509,8 +510,8 @@ class TestGiftCardBalanceCheckerAndAccountWallet(GiftCardThemeRenderBase):
 
 	def test_account_gift_cards_redirects_guest_and_renders_shopper_wallet_and_nav_link(self):
 		from commera.core import get_party
+		from commera.gift_cards.ledger import debit as debit_gift_card
 		from commera.gift_cards.presentation import get_transaction_type_label
-		from commera.gift_cards.service import debit_gift_card
 
 		self.assertEqual(get_transaction_type_label("Credit"), "Balance added")
 		self.assertEqual(get_transaction_type_label("Debit"), "Balance deducted")

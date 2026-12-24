@@ -1,12 +1,12 @@
 <script>
-import { createBulkBatchState } from '../data/giftCards'
+import { createBulkBatchState } from '../data/bulkGiftCardBatch'
 
 // Persists in-flight, disconnected, or undownloaded batches across modal close and reopen.
 const pendingBatch = createBulkBatchState()
 </script>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   Alert,
   Button,
@@ -23,21 +23,13 @@ import {
 } from 'frappe-ui'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { bootValue } from '../data/boot'
-import { erpnextLink } from '../data/erpnext'
-import { errorMessage } from '../data/errors'
 import {
   BULK_CSV_SAMPLE,
   MAX_BULK_COUNT,
-  buildBulkGeneratePayload,
-  bulkProgressPercent,
-  compactMaskedCode,
-  getCurrencyOptions,
-  isExpiredBulkJobError,
-  parseGiftCardCsvPreview,
-  triggerCsvDownload,
-  validateBulkGenerateDraft,
-  validateCsvImportDraft,
-} from '../data/giftCards'
+  createBulkGiftCardBatchController,
+} from '../data/bulkGiftCardBatch'
+import { erpnextLink } from '../data/erpnext'
+import { compactMaskedCode, getCurrencyOptions } from '../data/giftCards'
 import { count, moneyIn } from '../data/format'
 import { __ } from '../data/translation'
 import { giftCardRoute } from '../ia/routes'
@@ -45,7 +37,6 @@ import { giftCardRoute } from '../ia/routes'
 const open = defineModel('open', { type: Boolean, required: true })
 const emit = defineEmits(['completed'])
 
-const mode = ref('generate')
 const modeOptions = [
   { label: __('Generate batch'), value: 'generate' },
   { label: __('Import CSV'), value: 'import' },
@@ -60,57 +51,58 @@ const offsetAccountOptions = computed(() => {
   return [{ label: __('Default (Temporary Opening)'), value: '' }, ...options]
 })
 
-function blankGenerateDraft() {
-  return {
-    count: '10',
-    initialValue: '',
-    currency: defaultCurrency,
-    codePrefix: '',
-    expiresOn: '',
-    note: '',
-    postGl: Boolean(settingsRequest.data?.post_gl_on_manual_issue ?? true),
-  }
-}
-
-function blankImportDraft() {
-  return {
-    csvContent: '',
-    fileName: '',
-    postGl: Boolean(settingsRequest.data?.post_gl_on_manual_issue ?? true),
-    offsetAccount: '',
-  }
-}
-
-const generateDraft = reactive(blankGenerateDraft())
-const importDraft = reactive(blankImportDraft())
-const postGlTouched = reactive({ generate: false, import: false })
-const errors = ref({})
-const fileInput = ref(null)
-const showCodePrefix = ref(false)
-const showExpirationDate = ref(false)
-const showInternalNote = ref(false)
-
-const { result, downloadConsumed, activeJobToken, pollDisconnectError, jobFailedError, jobExpired } = pendingBatch
-const polling = ref(false)
-const confirmingDiscardCsv = ref(false)
-let pollTimer = null
-let pollRunId = 0
-
 const bulkAction = useAdminAction('gift_cards.bulk_issue_gift_cards')
 const jobRequest = useAdminRead('gift_cards.get_bulk_gift_card_job', { immediate: false, quiet: true })
 const downloadAction = useAdminAction('gift_cards.download_bulk_gift_card_csv')
 
-const csvPreview = computed(() => parseGiftCardCsvPreview(importDraft.csvContent))
-const isBusy = computed(() => bulkAction.loading || polling.value)
-const progressPercent = computed(() => bulkProgressPercent(result.value))
-const hasUndownloadedCsv = computed(() => pendingBatch.hasUndownloadedCsv())
-
-const batchTotalPreview = computed(() => {
-  const n = Number(generateDraft.count)
-  const value = Number(generateDraft.initialValue)
-  if (!Number.isInteger(n) || n <= 0 || !Number.isFinite(value) || value <= 0) return null
-  return Math.round(n * value * 100) / 100
+const batch = createBulkGiftCardBatchController({
+  state: pendingBatch,
+  defaultCurrency,
+  defaultPostGl: () => settingsRequest.data?.post_gl_on_manual_issue ?? true,
+  transport: {
+    async submitBatch(payload) {
+      const ok = await trySubmit(bulkAction, payload)
+      return ok ? bulkAction.data : null
+    },
+    fetchJob(jobToken) {
+      return jobRequest.submit({ job_token: jobToken })
+    },
+    async downloadCsv(downloadToken) {
+      const ok = await trySubmit(downloadAction, { download_token: downloadToken })
+      return ok ? downloadAction.data : null
+    },
+  },
+  onCompleted: (state) => emit('completed', state),
+  onCsvDownloaded: () => toast.success(__('Gift card CSV downloaded')),
 })
+
+const {
+  mode,
+  generateDraft,
+  importDraft,
+  postGlTouched,
+  errors,
+  submitting,
+  downloading,
+  polling,
+  confirmingDiscardCsv,
+  result,
+  activeJobToken,
+  pollDisconnectError,
+  jobFailedError,
+  jobExpired,
+  downloadConsumed,
+  csvPreview,
+  isBusy,
+  progressPercent,
+  hasUndownloadedCsv,
+  batchTotalPreview,
+} = batch
+
+const fileInput = ref(null)
+const showCodePrefix = ref(false)
+const showExpirationDate = ref(false)
+const showInternalNote = ref(false)
 
 const dialogTitle = computed(() => {
   if (result.value?.status === 'completed') {
@@ -121,64 +113,34 @@ const dialogTitle = computed(() => {
   return __('Bulk issue gift cards')
 })
 
-function stopPolling() {
-  pollRunId += 1
-  if (pollTimer) {
-    clearTimeout(pollTimer)
-    pollTimer = null
-  }
-  polling.value = false
-}
-
-function resetAll() {
-  stopPolling()
-  confirmingDiscardCsv.value = false
-  Object.assign(generateDraft, blankGenerateDraft())
-  Object.assign(importDraft, blankImportDraft())
-  postGlTouched.generate = false
-  postGlTouched.import = false
+function resetOptionalFields() {
   showCodePrefix.value = false
   showExpirationDate.value = false
   showInternalNote.value = false
-  errors.value = {}
-  pendingBatch.clear()
+}
+
+function resetAll() {
+  resetOptionalFields()
+  batch.resetAll()
 }
 
 function requestStartAnotherBatch() {
-  if (hasUndownloadedCsv.value) {
-    confirmingDiscardCsv.value = true
-    return
-  }
-  resetAll()
+  if (!hasUndownloadedCsv.value) resetOptionalFields()
+  batch.requestStartAnotherBatch()
 }
 
 watch(
   () => settingsRequest.data?.post_gl_on_manual_issue,
-  (settingValue) => {
-    if (settingValue === undefined || !open.value) return
-    const defaultPostGl = Boolean(settingValue)
-    if (!postGlTouched.generate) generateDraft.postGl = defaultPostGl
-    if (!postGlTouched.import) importDraft.postGl = defaultPostGl
-  },
+  (settingValue) => batch.syncDefaultPostGl(settingValue, open.value),
 )
 
 watch(open, (isOpen) => {
-  confirmingDiscardCsv.value = false
   if (isOpen) {
     settingsRequest.reload()
-    if (pendingBatch.hasPending()) {
-      if (pendingBatch.shouldResumePolling()) {
-        pollJob(activeJobToken.value, { immediate: true })
-      }
-      return
-    }
-    mode.value = 'generate'
-    resetAll()
+    if (!pendingBatch.hasPending()) resetOptionalFields()
+    batch.onOpen()
   } else {
-    stopPolling()
-    if (!pendingBatch.hasPending()) {
-      pendingBatch.clear()
-    }
+    batch.onClose()
   }
 })
 
@@ -188,156 +150,22 @@ watch(mode, () => {
 
 onMounted(() => {
   if (open.value && pendingBatch.shouldResumePolling()) {
-    pollJob(activeJobToken.value, { immediate: true })
+    batch.reconnect()
   }
 })
 
-onBeforeUnmount(stopPolling)
-
-async function pollJob(jobToken, { immediate = false } = {}) {
-  stopPolling()
-  activeJobToken.value = jobToken
-  pollDisconnectError.value = ''
-  jobFailedError.value = ''
-  jobExpired.value = false
-  polling.value = true
-  const runId = pollRunId
-
-  async function tick() {
-    if (runId !== pollRunId) return
-    try {
-      const state = await jobRequest.submit({ job_token: jobToken })
-      if (runId !== pollRunId) return
-      if (state) {
-        result.value = state
-        if (state.status === 'completed') {
-          activeJobToken.value = null
-          stopPolling()
-          emit('completed', state)
-          return
-        }
-        if (state.status === 'failed') {
-          activeJobToken.value = null
-          stopPolling()
-          jobFailedError.value = state.error || __('Bulk gift card job failed.')
-          return
-        }
-      }
-      pollTimer = setTimeout(tick, 1200)
-    } catch (error) {
-      if (runId !== pollRunId) return
-      stopPolling()
-      if (isExpiredBulkJobError(error)) {
-        activeJobToken.value = null
-        pollDisconnectError.value = ''
-        jobExpired.value = true
-        emit('completed', null)
-        return
-      }
-      // Keep activeJobToken so the merchant can reconnect without starting a duplicate batch.
-      pollDisconnectError.value = errorMessage(error)
-    }
-  }
-
-  if (immediate) {
-    tick()
-  } else {
-    pollTimer = setTimeout(tick, 1200)
-  }
-}
-
-function reconnectToBatch() {
-  if (!activeJobToken.value) return
-  pollJob(activeJobToken.value, { immediate: true })
-}
-
-async function submitGenerate() {
-  const nextErrors = validateBulkGenerateDraft(generateDraft)
-  errors.value = nextErrors
-  if (Object.keys(nextErrors).length) return
-
-  pollDisconnectError.value = ''
-  jobFailedError.value = ''
-  jobExpired.value = false
-  confirmingDiscardCsv.value = false
-  const ok = await trySubmit(bulkAction, buildBulkGeneratePayload(generateDraft))
-  if (!ok || !bulkAction.data) return
-
-  result.value = bulkAction.data
-  downloadConsumed.value = false
-  if (bulkAction.data.status === 'queued' || bulkAction.data.status === 'running') {
-    pollJob(bulkAction.data.job_token)
-  } else if (bulkAction.data.status === 'completed') {
-    emit('completed', bulkAction.data)
-  }
-}
-
-async function submitImport() {
-  const nextErrors = validateCsvImportDraft(importDraft)
-  errors.value = nextErrors
-  if (Object.keys(nextErrors).length) return
-
-  pollDisconnectError.value = ''
-  jobFailedError.value = ''
-  jobExpired.value = false
-  confirmingDiscardCsv.value = false
-  const ok = await trySubmit(bulkAction, {
-    mode: 'import',
-    csv_content: importDraft.csvContent,
-    post_gl: importDraft.postGl ? 1 : 0,
-    offset_account: importDraft.postGl && importDraft.offsetAccount ? importDraft.offsetAccount : undefined,
-  })
-  if (!ok || !bulkAction.data) return
-
-  result.value = bulkAction.data
-  if (bulkAction.data.status === 'queued' || bulkAction.data.status === 'running') {
-    pollJob(bulkAction.data.job_token)
-  } else if (bulkAction.data.created_count > 0) {
-    emit('completed', bulkAction.data)
-  }
-}
-
-async function handleSubmit() {
-  if (isBusy.value) return
-  if (mode.value === 'import') {
-    await submitImport()
-  } else {
-    await submitGenerate()
-  }
-}
-
-async function downloadGeneratedCsv() {
-  if (!result.value?.download_token || downloadConsumed.value || downloadAction.loading) return
-  const ok = await trySubmit(downloadAction, { download_token: result.value.download_token })
-  if (!ok || !downloadAction.data?.csv) return
-  triggerCsvDownload(downloadAction.data.csv, downloadAction.data.filename)
-  downloadConsumed.value = true
-  confirmingDiscardCsv.value = false
-  toast.success(__('Gift card CSV downloaded'))
-}
-
-function downloadSampleCsv() {
-  triggerCsvDownload(BULK_CSV_SAMPLE, 'gift-card-import-template.csv')
-}
+onBeforeUnmount(batch.stopPolling)
 
 async function onCsvFilePicked(event) {
   const file = event?.target?.files?.[0]
   if (event?.target) event.target.value = ''
   if (!file) return
-  importDraft.fileName = file.name
-  importDraft.csvContent = await file.text()
-  errors.value = {}
-}
-
-function clearCsvFile() {
-  importDraft.fileName = ''
-  importDraft.csvContent = ''
-  errors.value = {}
+  batch.applyCsvFile(file.name, await file.text())
 }
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="dialogTitle" size="lg" :dismissible="!bulkAction.loading">
+  <Dialog v-model:open="open" :title="dialogTitle" size="lg" :dismissible="!submitting">
     <template #default>
       <div v-if="polling && result" class="space-y-4 py-4">
         <LoadingText
@@ -404,8 +232,8 @@ function clearCsvFile() {
               theme="gray"
               icon-left="lucide-download"
               :label="__('Download CSV')"
-              :loading="downloadAction.loading"
-              @click="downloadGeneratedCsv"
+              :loading="downloading"
+              @click="batch.downloadGeneratedCsv()"
             />
             <span v-else class="inline-flex items-center gap-1.5 text-sm font-medium text-ink-green-6">
               <span class="lucide-circle-check size-4" aria-hidden="true" />
@@ -457,8 +285,8 @@ function clearCsvFile() {
               size="sm"
               icon-left="lucide-download"
               :label="__('Download CSV')"
-              :loading="downloadAction.loading"
-              @click="downloadGeneratedCsv"
+              :loading="downloading"
+              @click="batch.downloadGeneratedCsv()"
             />
           </div>
         </div>
@@ -539,7 +367,7 @@ function clearCsvFile() {
         </div>
       </div>
 
-      <form v-else id="bulk-gift-card-form" class="-mb-2 space-y-4" @submit.prevent="handleSubmit">
+      <form v-else id="bulk-gift-card-form" class="-mb-2 space-y-4" @submit.prevent="batch.submit()">
         <TabButtons v-model="mode" :options="modeOptions" fluid />
 
         <template v-if="mode === 'generate'">
@@ -699,7 +527,7 @@ function clearCsvFile() {
                 size="sm"
                 icon-left="lucide-file-down"
                 :label="__('Sample CSV')"
-                @click="downloadSampleCsv"
+                @click="batch.downloadSampleCsv()"
               />
               <Button
                 v-if="importDraft.csvContent"
@@ -707,7 +535,7 @@ function clearCsvFile() {
                 theme="red"
                 size="sm"
                 :label="__('Clear')"
-                @click="clearCsvFile"
+                @click="batch.clearCsvFile()"
               />
             </div>
           </div>
@@ -818,7 +646,7 @@ function clearCsvFile() {
           theme="gray"
           icon-left="lucide-refresh-cw"
           :label="__('Reconnect to batch')"
-          @click="reconnectToBatch"
+          @click="batch.reconnect()"
         />
       </div>
 

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Alert,
@@ -15,28 +15,17 @@ import {
   toast,
 } from 'frappe-ui'
 import StatusBadge from './StatusBadge.vue'
-import { newRequestKey, trySubmit, useAdminAction } from '../data/api'
+import { newRequestKey, trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { bootValue } from '../data/boot'
-import { errorMessage } from '../data/errors'
 import { longDate, moneyIn } from '../data/format'
-import {
-  buildIssuePayload,
-  createRevealState,
-  describeIssueEmailDelivery,
-  getCurrencyOptions,
-  giftCardStatusKey,
-  isScheduledFutureDate,
-  validateIssueDraft,
-  writeTextToClipboard,
-} from '../data/giftCards'
+import { createGiftCardIssuanceController } from '../data/giftCardIssuance'
+import { getCurrencyOptions, giftCardStatusKey } from '../data/giftCards'
 import { useLinkSearch } from '../data/linkSearch'
 import { __ } from '../data/translation'
 import { giftCardRoute } from '../ia/routes'
 
 const props = defineProps({
   defaultCustomer: { type: String, default: '' },
-  recipientEmailEnabled: { type: Boolean, default: true },
-  issuedEmailEnabled: { type: Boolean, default: true },
 })
 
 const open = defineModel('open', { type: Boolean, required: true })
@@ -46,40 +35,46 @@ const router = useRouter()
 
 const defaultCurrency = bootValue('currency', 'INR')
 const currencyOptions = computed(() => getCurrencyOptions())
+const settingsRequest = useAdminRead('gift_cards.get_gift_card_settings', { immediate: false, quiet: true })
+const issueAction = useAdminAction('gift_cards.issue_gift_card')
 
-function blankDraft() {
-  return {
-    initialValue: '',
-    currency: defaultCurrency,
-    codeMode: 'auto',
-    customCode: '',
-    customer: props.defaultCustomer || '',
-    purchaserEmail: '',
-    sendToRecipient: false,
-    recipientName: '',
-    recipientEmail: '',
-    recipientMessage: '',
-    sendOn: '',
-    expiresOn: '',
-    note: '',
-    sendEmail: true,
-  }
-}
+const recipientEmailEnabled = computed(() =>
+  Boolean(settingsRequest.data?.recipient_email_enabled ?? true),
+)
+const issuedEmailEnabled = computed(() =>
+  Boolean(settingsRequest.data?.issued_email_enabled ?? true),
+)
 
-const draft = reactive(blankDraft())
-const errors = ref({})
-const requestKey = ref(newRequestKey())
-const reveal = createRevealState()
-const submitting = ref(false)
+const issuance = createGiftCardIssuanceController({
+  defaultCurrency,
+  defaultCustomer: () => props.defaultCustomer,
+  nextRequestKey: newRequestKey,
+  transport: {
+    async issue(payload) {
+      const ok = await trySubmit(issueAction, payload)
+      return ok ? issueAction.data : null
+    },
+  },
+  onIssued: (issuedCard) => emit('issued', issuedCard),
+  onCopied: () => toast.success(__('Gift card code copied'), { duration: 2000 }),
+})
+
+const {
+  draft,
+  errors,
+  submitting,
+  revealedCard,
+  revealedCode,
+  emailWarning,
+  hasCode,
+  copied,
+  copyFailed,
+  isScheduled,
+} = issuance
+
 const showCustomCode = ref(false)
 const showExpirationDate = ref(false)
 const showInternalNote = ref(false)
-const copied = ref(false)
-const copyFailed = ref(false)
-let copiedTimer = null
-
-const issueAction = useAdminAction('gift_cards.issue_gift_card')
-const resendAction = useAdminAction('gift_cards.resend_notification', { quiet: true })
 
 const customerSearch = useLinkSearch(
   'discounts.search_targets',
@@ -96,132 +91,56 @@ const customerOptions = computed(() => {
   return [...merged.values()]
 })
 
-const isScheduled = computed(() => isScheduledFutureDate(draft.sendToRecipient, draft.sendOn))
-
 const emailDelivery = computed(() =>
-  describeIssueEmailDelivery(
+  issuance.emailDelivery(
     {
-      customer: draft.customer,
-      purchaserEmail: draft.purchaserEmail,
-      sendToRecipient: draft.sendToRecipient,
-      recipientEmail: draft.recipientEmail,
-      sendOn: draft.sendOn,
-      recipientEmailEnabled: props.recipientEmailEnabled,
-      issuedEmailEnabled: props.issuedEmailEnabled,
+      recipientEmailEnabled: recipientEmailEnabled.value,
+      issuedEmailEnabled: issuedEmailEnabled.value,
     },
     longDate,
   ),
 )
 
-const dialogTitle = computed(() => (reveal.hasCode.value ? __('Gift card issued') : __('Issue gift card')))
-
-function clearCopyFeedback() {
-  clearTimeout(copiedTimer)
-  copiedTimer = null
-  copied.value = false
-  copyFailed.value = false
-}
+const dialogTitle = computed(() => (hasCode.value ? __('Gift card issued') : __('Issue gift card')))
 
 function openCustomCode() {
   showCustomCode.value = true
-  draft.codeMode = 'custom'
+  issuance.setCustomCodeMode(true)
 }
 
 function closeCustomCode() {
   showCustomCode.value = false
-  draft.codeMode = 'auto'
-  draft.customCode = ''
-  if (errors.value.customCode) {
-    const next = { ...errors.value }
-    delete next.customCode
-    errors.value = next
-  }
+  issuance.setCustomCodeMode(false)
 }
 
 function resetForm() {
-  Object.assign(draft, blankDraft())
-  errors.value = {}
-  requestKey.value = newRequestKey()
   showCustomCode.value = false
   showExpirationDate.value = false
   showInternalNote.value = false
-  clearCopyFeedback()
-  reveal.clear()
+  issuance.reset()
+}
+
+function submit() {
+  return issuance.submit({
+    recipientEmailEnabled: recipientEmailEnabled.value,
+    issuedEmailEnabled: issuedEmailEnabled.value,
+  })
 }
 
 watch(open, (isOpen) => {
   if (isOpen) {
+    settingsRequest.reload()
     resetForm()
   } else {
     // Wipe plaintext code immediately whenever the dialog closes.
-    clearCopyFeedback()
-    reveal.clear()
+    issuance.close()
   }
 })
 
-onBeforeUnmount(clearCopyFeedback)
-
-async function submit() {
-  if (submitting.value) return
-  const nextErrors = validateIssueDraft(draft)
-  errors.value = nextErrors
-  if (Object.keys(nextErrors).length) return
-
-  submitting.value = true
-  try {
-    const payload = buildIssuePayload(
-      { ...draft, timezoneOffset: new Date().getTimezoneOffset() },
-      requestKey.value,
-    )
-    const ok = await trySubmit(issueAction, payload)
-    if (!ok || !issueAction.data) return
-
-    const { gift_card: issuedCard, code } = issueAction.data
-    let emailWarning = null
-
-    const relevantEmailEnabled = draft.sendToRecipient
-      ? props.recipientEmailEnabled
-      : props.issuedEmailEnabled
-
-    if (
-      emailDelivery.value.mode === 'toggle' &&
-      relevantEmailEnabled &&
-      draft.sendEmail &&
-      issuedCard &&
-      issuedCard.status !== 'Scheduled'
-    ) {
-      const target = draft.sendToRecipient ? 'recipient' : 'customer'
-      try {
-        await resendAction.submit({ name: issuedCard.name, target })
-      } catch (error) {
-        emailWarning = __('Gift card was issued, but the email could not be sent: {0}', [errorMessage(error)])
-      }
-    }
-
-    reveal.show({ gift_card: issuedCard, code, emailWarning })
-    emit('issued', issuedCard)
-  } finally {
-    submitting.value = false
-  }
-}
-
-async function copyCode() {
-  if (!reveal.code.value) return
-  copyFailed.value = false
-  const ok = await writeTextToClipboard(reveal.code.value)
-  if (!ok) {
-    copied.value = false
-    copyFailed.value = true
-    return
-  }
-  copied.value = true
-  clearTimeout(copiedTimer)
-  copiedTimer = setTimeout(() => (copied.value = false), 2000)
-  toast.success(__('Gift card code copied'), { duration: 2000 })
-}
+onBeforeUnmount(issuance.clearCopyFeedback)
 
 function openIssuedCard() {
-  const cardName = reveal.card.value?.name
+  const cardName = revealedCard.value?.name
   open.value = false
   if (cardName) router.push(giftCardRoute(cardName))
 }
@@ -230,7 +149,7 @@ function openIssuedCard() {
 <template>
   <Dialog v-model:open="open" :title="dialogTitle" size="lg" :dismissible="!submitting">
     <template #default>
-      <div v-if="reveal.hasCode.value && reveal.card.value" class="-mb-2 space-y-4">
+      <div v-if="hasCode && revealedCard" class="-mb-2 space-y-4">
         <Alert
           theme="amber"
           :title="__('Save or copy this code now')"
@@ -244,12 +163,12 @@ function openIssuedCard() {
               dir="ltr"
               class="min-w-0 select-all font-mono text-xl font-semibold tracking-wider text-ink-gray-9"
               :class="
-                String(reveal.code.value || '').length > 20
+                String(revealedCode || '').length > 20
                   ? 'whitespace-normal break-words [overflow-wrap:anywhere]'
                   : 'whitespace-nowrap'
               "
             >
-              {{ reveal.code.value }}
+              {{ revealedCode }}
             </code>
             <Button
               class="min-w-28 shrink-0 justify-center"
@@ -257,7 +176,7 @@ function openIssuedCard() {
               theme="gray"
               :icon-left="copied ? 'lucide-check' : 'lucide-copy'"
               :label="copied ? __('Copied') : __('Copy code')"
-              @click="copyCode"
+              @click="issuance.copyCode()"
             />
           </div>
           <p v-if="copyFailed" class="mt-2 text-xs text-ink-red-7" role="alert">
@@ -266,35 +185,35 @@ function openIssuedCard() {
         </div>
 
         <Alert
-          v-if="reveal.emailWarning.value"
+          v-if="emailWarning"
           theme="amber"
           :title="__('Email not sent')"
-          :description="reveal.emailWarning.value"
+          :description="emailWarning"
         />
 
         <dl class="divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1 px-4 text-sm">
           <div class="flex items-center justify-between gap-3 py-2.5">
             <dt class="text-ink-gray-6">{{ __('Initial value') }}</dt>
             <dd class="font-medium tabular-nums text-ink-gray-9">
-              {{ moneyIn(reveal.card.value.initial_value, reveal.card.value.currency) }}
+              {{ moneyIn(revealedCard.initial_value, revealedCard.currency) }}
             </dd>
           </div>
           <div class="flex items-center justify-between gap-3 py-2.5">
             <dt class="text-ink-gray-6">{{ __('Status') }}</dt>
             <dd>
-              <StatusBadge :status="giftCardStatusKey(reveal.card.value.status)" />
+              <StatusBadge :status="giftCardStatusKey(revealedCard.status)" />
             </dd>
           </div>
           <div class="flex items-center justify-between gap-3 py-2.5">
             <dt class="text-ink-gray-6">{{ __('Expires') }}</dt>
             <dd class="text-ink-gray-8">
-              {{ reveal.card.value.expires_on ? longDate(reveal.card.value.expires_on) : __('Never') }}
+              {{ revealedCard.expires_on ? longDate(revealedCard.expires_on) : __('Never') }}
             </dd>
           </div>
-          <div v-if="reveal.card.value.recipient_email" class="flex items-center justify-between gap-3 py-2.5">
+          <div v-if="revealedCard.recipient_email" class="flex items-center justify-between gap-3 py-2.5">
             <dt class="text-ink-gray-6">{{ __('Recipient') }}</dt>
             <dd class="truncate text-ink-gray-8">
-              {{ reveal.card.value.recipient_name ? `${reveal.card.value.recipient_name} · ${reveal.card.value.recipient_email}` : reveal.card.value.recipient_email }}
+              {{ revealedCard.recipient_name ? `${revealedCard.recipient_name} · ${revealedCard.recipient_email}` : revealedCard.recipient_email }}
             </dd>
           </div>
         </dl>
@@ -514,7 +433,7 @@ function openIssuedCard() {
     </template>
 
     <template #actions>
-      <div v-if="reveal.hasCode.value" class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div v-if="hasCode" class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button
           class="w-full sm:w-auto"
           variant="subtle"

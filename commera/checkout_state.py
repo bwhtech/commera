@@ -183,7 +183,7 @@ def release_cart_payment_requests(requests, *, keep_synced_payment: bool = False
 		if payment_request.status != "Pending":
 			continue
 		if payment_request.release_if_unpaid():
-			from commera.gift_cards.holds import release_holds_for_payment_request
+			from commera.gift_cards.redemption import release_holds_for_payment_request
 
 			release_holds_for_payment_request(payment_request.name)
 			released.add(payment_request.name)

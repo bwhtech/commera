@@ -22,18 +22,20 @@ from commera.doc_events.payment_entry import (
 	read_order_gateway_requests,
 	refund_gateway,
 )
-from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
+from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE, ensure_gift_card_accounting
 from commera.gift_cards.refunds import (
-	disable_purchased_gift_cards_for_refund,
-	execute_refund_as_new_gift_card,
+	credit_gift_card_for_refund,
 	get_order_purchased_gift_card_context,
+	issue_refund_gift_card,
 	read_gift_card_receipt_map,
 	read_order_gift_card_capture_entries,
 	resolve_and_lock_purchased_gift_cards_for_refund,
-	submit_gift_card_refund_leg,
+	revoke_purchased_gift_cards_for_refund,
 	validate_and_lock_purchased_gift_cards,
 )
+from commera.gift_cards.settings import is_gift_cards_enabled
 from commera.orders.cancellation import validate_can_cancel, validate_shoppers_order
+from commera.orders.invoicing import create_monetary_credit_note
 from commera.orders.payments import (
 	REFUND_ORDER_REMARK_PREFIX,
 	convert_amount,
@@ -109,7 +111,7 @@ def cancel_shopper_order(order_id: str):
 		update_sales_order_ecommerce_status(order_id)
 
 		if purchased_cards:
-			disable_purchased_gift_cards_for_refund(order_id, purchased_cards, reverse_invoice_gl=False)
+			revoke_purchased_gift_cards_for_refund(order_id, purchased_cards, reverse_invoice_gl=False)
 
 		if refund_plan:
 			execute_refund_plan(order_id, refund_plan, gateway_requests=gateway_requests[2])
@@ -164,29 +166,6 @@ def resolve_refund_amount(
 	return refund_amount
 
 
-def make_refund_payment_entry(
-	order_id: str,
-	amount: float | None = None,
-	*,
-	expected_version: str | None = None,
-	gateway_amount: float | None = None,
-	gift_card_allocations: list | str | None = None,
-	refund_as_gift_card: int | bool = 0,
-	sales_order_items: list[str] | str | None = None,
-) -> str:
-	"""Submit the Payment Entry(s) that reverse a paid order. Callers must authorize access first."""
-	result = refund_order(
-		order_id,
-		amount,
-		expected_version=expected_version,
-		gateway_amount=gateway_amount,
-		gift_card_allocations=gift_card_allocations,
-		refund_as_gift_card=refund_as_gift_card,
-		sales_order_items=sales_order_items,
-	)
-	return result["payment_entry"]
-
-
 def refund_order(
 	order_id: str,
 	amount: float | None = None,
@@ -203,57 +182,24 @@ def refund_order(
 		frappe.db.get_value("Sales Order", order_id, "name", for_update=True)
 
 	if cint(refund_as_gift_card):
-		if gateway_amount is not None or gift_card_allocations is not None:
-			frappe.throw(_("Cannot combine refund as gift card with explicit tender amounts."))
-		with latest_committed_reads():
-			refund_status = get_refund_status(order_id, for_update=True, gateway_requests=gateway_requests)
-			validate_refund_status_for_execution(refund_status, expected_version=expected_version)
-			target_amount = resolve_refund_amount(
-				refund_status["total_refundable"], amount, refund_status["currency"]
-			)
-			purchased_cards = resolve_and_lock_purchased_gift_cards_for_refund(
-				order_id,
-				target_amount,
-				refund_status["total_refundable"],
-				currency=refund_status["currency"],
-				sales_order_items=sales_order_items,
-			)
-		order = frappe.get_doc("Sales Order", order_id)
-		precision = frappe.get_precision("Sales Order", "grand_total", order.currency) or 2
-		disabled_cards: list[str] = []
-		disabled_credit_note = None
-		disabled_credit_note_total = 0.0
-		if purchased_cards:
-			disabled_cards, disabled_credit_note = disable_purchased_gift_cards_for_refund(
-				order_id, purchased_cards, reverse_invoice_gl=True
-			)
-			if disabled_credit_note:
-				credit_note_doc = frappe.get_doc("Sales Invoice", disabled_credit_note)
-				disabled_credit_note_total = abs(flt(get_charge_amount(credit_note_doc), precision))
-		remaining_credit_note_amount = max(flt(target_amount - disabled_credit_note_total, precision), 0.0)
-		result = execute_refund_as_new_gift_card(
-			order,
-			refund_status,
-			target_amount,
-			create_credit_note=remaining_credit_note_amount > 0,
-			credit_note_amount=remaining_credit_note_amount if remaining_credit_note_amount > 0 else None,
+		return _refund_order_as_gift_card(
+			order_id,
+			amount,
+			gateway_requests=gateway_requests,
+			expected_version=expected_version,
+			gateway_amount=gateway_amount,
+			gift_card_allocations=gift_card_allocations,
+			sales_order_items=sales_order_items,
 		)
-		result["disabled_purchased_cards"] = disabled_cards
-		if disabled_credit_note and not result.get("credit_note"):
-			result["credit_note"] = disabled_credit_note
-		return result
 
-	status_holder: dict = {}
-	refund_plan = get_multi_tender_refund_plan(
+	refund_status, refund_plan = _plan_refund_execution(
 		order_id,
 		amount,
 		gateway_requests=gateway_requests,
 		expected_version=expected_version,
 		gateway_amount=gateway_amount,
 		gift_card_allocations=gift_card_allocations,
-		status_out=status_holder,
 	)
-	refund_status = status_holder["status"]
 	precision = frappe.get_precision("Sales Order", "grand_total", refund_status["currency"]) or 2
 	planned_amount = flt(sum(leg["amount"] for leg in refund_plan), precision)
 	purchased_cards = resolve_and_lock_purchased_gift_cards_for_refund(
@@ -265,13 +211,93 @@ def refund_order(
 	)
 	result = execute_refund_plan(order_id, refund_plan, gateway_requests=gateway_requests[2])
 	if purchased_cards:
-		disabled_cards, credit_note = disable_purchased_gift_cards_for_refund(
+		disabled_cards, credit_note = revoke_purchased_gift_cards_for_refund(
 			order_id, purchased_cards, reverse_invoice_gl=True
 		)
 		result["disabled_purchased_cards"] = disabled_cards
 		if credit_note:
 			result["credit_note"] = credit_note
 	return result
+
+
+def _refund_order_as_gift_card(
+	order_id: str,
+	amount: float | None,
+	*,
+	gateway_requests,
+	expected_version: str | None,
+	gateway_amount: float | None,
+	gift_card_allocations: list | str | None,
+	sales_order_items: list[str] | str | None,
+) -> dict:
+	if gateway_amount is not None or gift_card_allocations is not None:
+		frappe.throw(_("Cannot combine refund as gift card with explicit tender amounts."))
+	if not is_gift_cards_enabled():
+		frappe.throw(_("Enable gift cards in settings before refunding as a gift card."))
+
+	refund_status, planned_legs = _plan_refund_execution(
+		order_id,
+		amount,
+		gateway_requests=gateway_requests,
+		expected_version=expected_version,
+	)
+	precision = frappe.get_precision("Sales Order", "grand_total", refund_status["currency"]) or 2
+	target_amount = flt(sum(leg["amount"] for leg in planned_legs), precision)
+	purchased_cards = resolve_and_lock_purchased_gift_cards_for_refund(
+		order_id,
+		target_amount,
+		refund_status["total_refundable"],
+		currency=refund_status["currency"],
+		sales_order_items=sales_order_items,
+	)
+
+	order = frappe.get_doc("Sales Order", order_id)
+	accounts = ensure_gift_card_accounting(order.company)
+	liability_account = accounts["liability_account"]
+
+	disabled_cards: list[str] = []
+	credit_note_name = None
+	disabled_credit_note_total = 0.0
+	if purchased_cards:
+		disabled_cards, credit_note_name = revoke_purchased_gift_cards_for_refund(
+			order_id, purchased_cards, reverse_invoice_gl=True
+		)
+		if credit_note_name:
+			credit_note_doc = frappe.get_doc("Sales Invoice", credit_note_name)
+			disabled_credit_note_total = abs(flt(get_charge_amount(credit_note_doc), precision))
+
+	remaining_note_amount = max(flt(target_amount - disabled_credit_note_total, precision), 0.0)
+	if remaining_note_amount > 0:
+		monetary_note = create_monetary_credit_note(order, remaining_note_amount)
+		credit_note_name = monetary_note or credit_note_name
+
+	payment_entries = [
+		submit_refund_payment_entry(
+			order.name,
+			leg["capture"],
+			flt(leg["amount"] * leg["conversion"], precision),
+			mode_of_payment=GIFT_CARD_PAYMENT_MODE,
+			paid_from=liability_account,
+			emit_telemetry=False,
+		)
+		for leg in planned_legs
+	]
+	issued_gift_card = issue_refund_gift_card(
+		order,
+		target_amount,
+		payment_entry=payment_entries[0] if payment_entries else None,
+	)
+	telemetry.capture("refund_issued")
+	return {
+		"payment_entry": payment_entries[0] if payment_entries else None,
+		"payment_entries": payment_entries,
+		"gateway_payment_entry": None,
+		"gift_card_refunds": [],
+		"issued_gift_card": issued_gift_card,
+		"credit_note": credit_note_name,
+		"disabled_purchased_cards": disabled_cards,
+		"total_refunded": target_amount,
+	}
 
 
 def validate_refund_status_for_execution(
@@ -311,17 +337,36 @@ def get_multi_tender_refund_plan(
 	expected_version: str | None = None,
 	gateway_amount: float | None = None,
 	gift_card_allocations: list | str | None = None,
-	status_out: dict | None = None,
 ) -> list[dict] | None:
 	"""Plan single-tender or split-tender reversals while holding gateway and Sales Order locks."""
+	_status, planned = _plan_refund_execution(
+		order_id,
+		amount,
+		gateway_requests=gateway_requests,
+		cancelling=cancelling,
+		expected_version=expected_version,
+		gateway_amount=gateway_amount,
+		gift_card_allocations=gift_card_allocations,
+	)
+	return planned
+
+
+def _plan_refund_execution(
+	order_id: str,
+	amount: float | None = None,
+	*,
+	gateway_requests,
+	cancelling: bool = False,
+	expected_version: str | None = None,
+	gateway_amount: float | None = None,
+	gift_card_allocations: list | str | None = None,
+) -> tuple[dict, list[dict] | None]:
 	with latest_committed_reads():
 		refund_status = get_refund_status(order_id, for_update=True, gateway_requests=gateway_requests)
-		if status_out is not None:
-			status_out["status"] = refund_status
 		if not validate_refund_status_for_execution(
 			refund_status, order_id=order_id, cancelling=cancelling, expected_version=expected_version
 		):
-			return None
+			return refund_status, None
 
 		legs = allocate_refund_legs(
 			refund_status,
@@ -360,7 +405,7 @@ def get_multi_tender_refund_plan(
 		if capture.paid_from_account_currency != capture.paid_to_account_currency:
 			frappe.throw(_("This payment crossed currencies; refund it from the accounts desk instead."))
 		planned.append({**leg, "capture": capture})
-	return planned
+	return refund_status, planned
 
 
 def allocate_refund_legs(
@@ -472,12 +517,16 @@ def execute_refund_plan(order_id: str, planned_legs: list[dict], *, gateway_requ
 		total_refunded = flt(total_refunded + leg["amount"], 2)
 
 	for leg in gift_card_legs:
-		gift_card_result = submit_gift_card_refund_leg(
+		gift_card_result = credit_gift_card_for_refund(
 			order_id,
-			leg["capture"],
 			leg["gift_card"],
 			leg["amount"],
-			leg["conversion"],
+			submit_payment_entry=lambda leg=leg: submit_refund_payment_entry(
+				order_id,
+				leg["capture"],
+				flt(leg["amount"] * leg["conversion"], 2),
+				mode_of_payment=GIFT_CARD_PAYMENT_MODE,
+			),
 		)
 		gift_card_refunds.append(gift_card_result)
 		payment_entries.append(gift_card_result["payment_entry"])
@@ -561,23 +610,32 @@ def cancel_failed_refund_entries(capture, gateway_requests):
 
 
 def submit_refund_payment_entry(
-	order_id: str, payment_entry_doc, refund_amount: float, *, gateway_requests=()
+	order_id: str,
+	payment_entry_doc,
+	refund_amount: float,
+	*,
+	mode_of_payment: str | None = None,
+	paid_from: str | None = None,
+	gateway_requests=(),
+	emit_telemetry: bool = True,
 ) -> str:
+	resolved_mode = mode_of_payment or payment_entry_doc.mode_of_payment
+	resolved_paid_from = paid_from or payment_entry_doc.paid_to
 	with system_user_session():
-		cancel_failed_refund_entries(payment_entry_doc, gateway_requests)
+		if gateway_requests:
+			cancel_failed_refund_entries(payment_entry_doc, gateway_requests)
 		new_payment_entry = frappe.get_doc(
 			{
 				"doctype": "Payment Entry",
 				"payment_type": "Pay",
-				"mode_of_payment": payment_entry_doc.mode_of_payment,
+				"mode_of_payment": resolved_mode,
 				"party_type": payment_entry_doc.party_type,
 				"party": payment_entry_doc.party,
 				"company": payment_entry_doc.company,
-				"paid_from": payment_entry_doc.paid_to,
+				"paid_from": resolved_paid_from,
 				"paid_to": payment_entry_doc.paid_from,
 				"paid_amount": refund_amount,
-				# validate_mandatory() runs before set_amounts(), so set_received_amount() never gets
-				# to derive this and the entry cannot insert. Equal currencies make the two the same.
+				# validate_mandatory() runs before set_amounts(); equal currencies make both amounts identical.
 				"received_amount": refund_amount,
 				"reference_no": payment_entry_doc.reference_no,
 				"reference_date": frappe.utils.nowdate(),
@@ -594,7 +652,8 @@ def submit_refund_payment_entry(
 	)
 	order.refunded_amount = new_payment_entry.received_amount
 	fire_order_refunded(new_payment_entry, [order])
-	telemetry.capture("refund_issued")
+	if emit_telemetry:
+		telemetry.capture("refund_issued")
 	return new_payment_entry.name
 
 

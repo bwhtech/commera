@@ -11,30 +11,21 @@ import frappe
 from frappe import _
 from frappe.query_builder import DocType
 from frappe.query_builder.functions import Lower
-from frappe.utils.data import cint, cstr, flt, getdate, today
+from frappe.utils.data import cint, cstr, flt
 from pypika import Order
 
 from commera.core import get_party
+from commera.gift_cards import ledger
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE
 from commera.gift_cards.codes import (
 	find_gift_card_by_code,
 	get_gift_card_secret_code,
 	mask_gift_card_code,
 )
-from commera.gift_cards.ledger import (
-	STATUS_ACTIVE,
-	STATUS_DISABLED,
-	STATUS_EXPIRED,
-	STATUS_FROZEN,
-	STATUS_SCHEDULED,
-)
+from commera.gift_cards.presentation import get_gift_card_status_presentation
 from commera.gift_cards.qr import render_qr_svg
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE, TRANSACTION_DOCTYPE
-from commera.gift_cards.redemption import (
-	GiftCardRedemptionError,
-	get_spendable_balance,
-	throw_invalid_gift_card,
-)
+from commera.gift_cards.redemption import GiftCardRedemptionError, throw_invalid_gift_card
 from commera.sdk import format as format_sdk
 from commera.sdk.account import get_shopper
 from commera.sdk.lines import LineProducts
@@ -49,7 +40,9 @@ from commera.sdk.types import (
 
 __all__ = ["check_balance", "get_card_view", "list_my_gift_cards"]
 
-UNAVAILABLE_BALANCE_STATUSES = frozenset({STATUS_DISABLED, STATUS_FROZEN, STATUS_SCHEDULED})
+UNAVAILABLE_BALANCE_STATUSES = frozenset(
+	{ledger.STATUS_DISABLED, ledger.STATUS_FROZEN, ledger.STATUS_SCHEDULED}
+)
 RECENT_TRANSACTIONS_PER_CARD = 20
 BALANCE_FIELDS = (
 	"name",
@@ -120,8 +113,10 @@ def check_balance(code: str) -> GiftCardBalance:
 	if not card or card.status in UNAVAILABLE_BALANCE_STATUSES:
 		throw_invalid_gift_card()
 
-	status = get_effective_status(card)
-	balance = get_spendable_balance(card)
+	state = ledger.inspect([card]).get(cstr(card.name))
+	status = state.effective_status if state else cstr(card.status)
+	status_view = get_gift_card_status_presentation(status)
+	balance = state.available_balance if state else ledger.spendable_balance(card)
 	initial_value = flt(card.initial_value, 2)
 	last_characters = cstr(card.last_characters)
 	return {
@@ -131,6 +126,9 @@ def check_balance(code: str) -> GiftCardBalance:
 		"initial_value": initial_value,
 		"currency": card.currency,
 		"status": status,
+		"status_label": status_view["label"],
+		"status_tone": status_view["tone"],
+		"redeemable": bool(status_view["redeemable"] and balance > 0),
 		"expires_on": cstr(card.expires_on) if card.expires_on else None,
 		"formatted_expires_on": format_sdk.date(card.expires_on, "long") if card.expires_on else None,
 		"formatted_balance": format_sdk.money(balance, card.currency),
@@ -171,13 +169,15 @@ def get_card_view(token: str) -> GiftCardView:
 	if not card:
 		frappe.throw(_("Gift card not found."), frappe.DoesNotExistError)
 
-	scheduled = card.status == STATUS_SCHEDULED
-	frozen = card.status == STATUS_FROZEN
-	disabled = card.status == STATUS_DISABLED
-	expired = card.status == STATUS_EXPIRED or is_past_expiry(card.expires_on)
+	state = ledger.inspect([card]).get(cstr(card.name))
+	scheduled = card.status == ledger.STATUS_SCHEDULED
+	frozen = card.status == ledger.STATUS_FROZEN
+	disabled = card.status == ledger.STATUS_DISABLED
+	expired = state.is_expired if state else ledger.is_expired(card)
 	enabled = not (disabled or frozen or scheduled)
-	status = get_effective_status(card)
-	balance = get_spendable_balance(card)
+	status = state.effective_status if state else cstr(card.status)
+	status_view = get_gift_card_status_presentation(status)
+	balance = state.available_balance if state else ledger.spendable_balance(card)
 	initial_value = flt(card.initial_value, 2)
 	last_four = cstr(card.last_characters)[-4:]
 	redeemable = bool(enabled and not expired and balance > 0)
@@ -195,6 +195,8 @@ def get_card_view(token: str) -> GiftCardView:
 		"formatted_balance": format_sdk.money(balance, card.currency),
 		"formatted_initial_value": format_sdk.money(initial_value, card.currency),
 		"status": status,
+		"status_label": status_view["label"],
+		"status_tone": status_view["tone"],
 		"enabled": enabled,
 		"redeemable": redeemable,
 		"expired": expired,
@@ -260,7 +262,9 @@ def get_shopper_gift_card_condition(card, user: str):
 		condition = (card.customer == party.name) & not_gifted_elsewhere
 	if email:
 		purchaser_condition = (card.send_to_recipient == 0) & (Lower(card.purchaser_email) == email)
-		recipient_condition = (Lower(card.recipient_email) == email) & (card.status != STATUS_SCHEDULED)
+		recipient_condition = (Lower(card.recipient_email) == email) & (
+			card.status != ledger.STATUS_SCHEDULED
+		)
 		email_condition = purchaser_condition | recipient_condition
 		condition = email_condition if condition is None else (condition | email_condition)
 	return condition
@@ -298,16 +302,22 @@ def read_recent_transactions(card_names: list[str]) -> dict[str, list[ShopperGif
 
 
 def serialize_shopper_gift_card(row, transactions: list[ShopperGiftCardTransaction]) -> ShopperGiftCard:
+	state = ledger.inspect([row]).get(cstr(row.name))
+	status = state.effective_status if state else cstr(row.status)
+	status_view = get_gift_card_status_presentation(status)
 	balance = flt(row.balance, 2)
 	reserved_amount = flt(row.reserved_amount, 2)
-	available_balance = get_spendable_balance(row)
+	available_balance = state.available_balance if state else ledger.spendable_balance(row)
 	initial_value = flt(row.initial_value, 2)
 	last_characters = cstr(row.last_characters)
 	return {
 		"name": cstr(row.name),
 		"masked_code": mask_gift_card_code(last_characters),
 		"last_characters": last_characters,
-		"status": get_effective_status(row),
+		"status": status,
+		"status_label": status_view["label"],
+		"status_tone": status_view["tone"],
+		"redeemable": bool(status_view["redeemable"] and available_balance > 0),
 		"currency": cstr(row.currency),
 		"initial_value": initial_value,
 		"balance": balance,
@@ -323,13 +333,3 @@ def serialize_shopper_gift_card(row, transactions: list[ShopperGiftCardTransacti
 		"url": format_sdk.url(f"/gift-cards/{quote(cstr(row.public_token))}"),
 		"transactions": transactions,
 	}
-
-
-def get_effective_status(card) -> str:
-	if card.status == STATUS_ACTIVE and is_past_expiry(card.expires_on):
-		return STATUS_EXPIRED
-	return cstr(card.status)
-
-
-def is_past_expiry(expires_on) -> bool:
-	return bool(expires_on and getdate(expires_on) < getdate(today()))

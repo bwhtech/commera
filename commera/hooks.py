@@ -943,9 +943,9 @@ scheduler_events = {
 		"* * * * *": ["commera.plugin_events.run_due_deliveries"],
 		"*/5 * * * *": [
 			"commera.abandoned_checkout.tracker.sweep_abandoned_checkouts",
-			"commera.gift_cards.jobs.expire_gift_card_holds",
+			"commera.gift_cards.redemption.expire_overdue_holds",
 		],
-		"*/15 * * * *": ["commera.gift_cards.jobs.send_scheduled_gift_cards"],
+		"*/15 * * * *": ["commera.gift_cards.ledger.activate_scheduled_gift_cards"],
 	},
 	"hourly": [
 		"commera.plugin_events.sweep_missed_cod_payments",
@@ -966,7 +966,7 @@ scheduler_events = {
 		"commera.abandoned_checkout.tracker.cleanup_old_abandoned_checkouts",
 		"commera.search.build.rebuild_index_nightly",
 		"commera.og.generator.clear_old_cards",
-		"commera.gift_cards.service.expire_overdue_gift_cards",
+		"commera.gift_cards.ledger.expire_overdue_gift_cards",
 	],
 }
 

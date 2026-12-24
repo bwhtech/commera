@@ -1,29 +1,25 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
-"""Split-tender gift card refunds, refund-as-new-gift-card issuance, and purchased-card refund guards."""
+"""Gift card domain operations for order refunds: receipt lookup, purchased-card guards, credit, and issue."""
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 import frappe
 from frappe import _
 from frappe.query_builder.functions import Abs, Sum
-from frappe.utils.data import cint, cstr, flt, fmt_money, now_datetime
+from frappe.utils.data import cint, cstr, flt, fmt_money
 
-from commera.cart_charges import get_charge_amount
 from commera.core import latest_committed_reads, system_user_session
-from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE, ensure_gift_card_accounting
-from commera.gift_cards.adjustments import credit_gift_card
+from commera.gift_cards import ledger
+from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.codes import mask_gift_card_code
-from commera.gift_cards.emails import EMAIL_ISSUED, send_gift_card_email
-from commera.gift_cards.events import fire_gift_card_event
 from commera.gift_cards.gl import cancel_discounted_gift_card_invoice_gl
-from commera.gift_cards.ledger import STATUS_DISABLED, append_transaction, lock_gift_card
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE, TRANSACTION_DOCTYPE
-from commera.gift_cards.service import issue_gift_card
 from commera.gift_cards.settings import is_gift_cards_enabled
 from commera.notifications import get_order_recipient
-from commera.orders.payments import REFUND_ORDER_REMARK_PREFIX
 
 try:
 	from erpnext.accounts.doctype.sales_invoice.mapper import make_sales_return
@@ -113,35 +109,6 @@ def read_gift_card_receipt_map(payments: list[dict]) -> dict[str, dict]:
 	return result
 
 
-def parse_sales_order_items(sales_order_items: list[str] | str | None) -> list[str] | None:
-	if sales_order_items is None:
-		return None
-	if isinstance(sales_order_items, str):
-		text = sales_order_items.strip()
-		if not text:
-			return None
-		parsed = frappe.parse_json(text)
-	else:
-		parsed = sales_order_items
-	if not isinstance(parsed, list | tuple | set):
-		frappe.throw(_("Sales order items filter must be a list of item row IDs."))
-	return [cstr(item).strip() for item in parsed if cstr(item).strip()]
-
-
-def get_used_gift_card_names(card_names: list[str]) -> set[str]:
-	if not card_names:
-		return set()
-	transaction = frappe.qb.DocType(TRANSACTION_DOCTYPE)
-	return set(
-		frappe.qb.from_(transaction)
-		.select(transaction.gift_card)
-		.where(
-			transaction.gift_card.isin(card_names) & transaction.transaction_type.isin(["Redeem", "Debit"])
-		)
-		.run(pluck=True)
-	)
-
-
 def get_order_purchased_gift_card_context(
 	order_id: str,
 	total_refundable: float,
@@ -165,7 +132,7 @@ def get_order_purchased_gift_card_context(
 		filters={
 			"sales_order": cstr(order_id),
 			"source": "Purchased",
-			"status": ("!=", STATUS_DISABLED),
+			"status": ("!=", ledger.STATUS_DISABLED),
 		},
 		fields=[
 			"name",
@@ -189,7 +156,7 @@ def get_order_purchased_gift_card_context(
 			"cards": [],
 		}
 
-	used_cards = get_used_gift_card_names([cstr(row.name) for row in active_cards])
+	used_cards = _get_used_gift_card_names([cstr(row.name) for row in active_cards])
 	cards_by_detail: dict[str, list] = {}
 	for card in active_cards:
 		cards_by_detail.setdefault(cstr(card.sales_order_item), []).append(card)
@@ -234,7 +201,6 @@ def get_order_purchased_gift_card_context(
 			}
 		)
 
-	# Include any active purchased cards whose sales_order_item was blank (legacy or manual link).
 	if orphan_cards := cards_by_detail.get(""):
 		orphan_total = flt(sum(flt(card.initial_value) for card in orphan_cards), precision)
 		line_paid_by_detail[""] = orphan_total
@@ -262,7 +228,7 @@ def resolve_and_lock_purchased_gift_cards_for_refund(
 	sales_order_items: list[str] | str | None = None,
 ) -> list[frappe._dict]:
 	"""Decide which purchased gift cards a refund targets, then lock and verify them untouched."""
-	parsed_items = parse_sales_order_items(sales_order_items)
+	parsed_items = _parse_sales_order_items(sales_order_items)
 	context = get_order_purchased_gift_card_context(order_id, total_refundable, currency=currency)
 	if not context["cards"]:
 		return []
@@ -304,11 +270,159 @@ def resolve_and_lock_purchased_gift_cards_for_refund(
 	return validate_and_lock_purchased_gift_cards(order_id)
 
 
-def assert_purchased_cards_untouched(cards: list) -> None:
+def validate_and_lock_purchased_gift_cards(
+	order_id: str,
+	sales_order_items: list[str] | None = None,
+) -> list[frappe._dict]:
+	"""Lock purchased gift cards on `order_id` and block automatic refund if any were used or held."""
+	card = frappe.qb.DocType(GIFT_CARD_DOCTYPE)
+	query = (
+		frappe.qb.from_(card)
+		.select(
+			card.name,
+			card.last_characters,
+			card.status,
+			card.currency,
+			card.initial_value,
+			card.balance,
+			card.reserved_amount,
+			card.sales_order_item,
+		)
+		.where(
+			(card.sales_order == cstr(order_id))
+			& (card.source == "Purchased")
+			& (card.status != ledger.STATUS_DISABLED)
+		)
+		.orderby(card.name)
+	)
+	if sales_order_items:
+		query = query.where(card.sales_order_item.isin([cstr(row) for row in sales_order_items]))
+
+	with latest_committed_reads():
+		cards = query.for_update().run(as_dict=True)
+	if not cards:
+		return []
+
+	_assert_purchased_cards_untouched(cards)
+	return cards
+
+
+def revoke_purchased_gift_cards_for_refund(
+	order_id: str,
+	cards: list[frappe._dict],
+	*,
+	reverse_invoice_gl: bool = False,
+) -> tuple[list[str], str | None]:
+	"""Revoke untouched purchased gift cards through ledger.revoke and optionally reverse invoice GL."""
+	card_names = [cstr(row.name) for row in (cards or []) if row.get("name")]
+	if not card_names:
+		return [], None
+
+	# Verify detailed shopper-facing untouched error messages before delegating revocation to ledger.
+	locked_preview = list(ledger.lock_cards(card_names, require_all=False).values())
+	active_preview = [card for card in locked_preview if card.status != ledger.STATUS_DISABLED]
+	if not active_preview:
+		return [], None
+	_assert_purchased_cards_untouched(active_preview)
+
+	revoked_cards = ledger.revoke(card_names, sales_order=order_id, reason=PURCHASE_REFUND_REASON)
+	disabled = [cstr(card.name) for card in revoked_cards]
+	credit_note_name = None
+	if reverse_invoice_gl and disabled:
+		credit_note_name = _reverse_purchased_gift_card_invoices(order_id, revoked_cards)
+	return disabled, credit_note_name
+
+
+def credit_gift_card_for_refund(
+	order_id: str,
+	gift_card_name: str,
+	refund_amount: float,
+	*,
+	submit_payment_entry: Callable[[], str],
+) -> dict:
+	"""Lock the gift card, submit the caller-owned Pay PE, and credit the card balance atomically."""
+	with system_user_session():
+		locked_card = ledger.lock_card(gift_card_name)
+		if locked_card.status == ledger.STATUS_DISABLED:
+			frappe.throw(_("Cannot credit a disabled gift card."))
+		payment_entry_name = submit_payment_entry()
+		credited = ledger.credit(
+			gift_card_name,
+			flt(refund_amount, 2),
+			transaction_type="Refund",
+			reference_doctype="Sales Order",
+			reference_name=order_id,
+			payment_entry=payment_entry_name,
+			post_gl=0,
+			idempotency_key=f"refund:{order_id}:{payment_entry_name}:{gift_card_name}",
+			note=_("Refund for order {0}").format(order_id),
+		)
+
+	return {
+		"gift_card": gift_card_name,
+		"masked_code": credited["gift_card"]["masked_code"],
+		"amount": flt(refund_amount, 2),
+		"payment_entry": payment_entry_name,
+		"transaction": credited["transaction"]["name"],
+	}
+
+
+def issue_refund_gift_card(order, amount: float, *, payment_entry: str | None = None) -> dict:
+	"""Issue an active Refund gift card and send the shopper email through ledger.issue."""
+	if not is_gift_cards_enabled():
+		frappe.throw(_("Enable gift cards in settings before refunding as a gift card."))
+	recipient_email = get_order_recipient(order)
+	with system_user_session():
+		issued = ledger.issue(
+			initial_value=amount,
+			currency=order.currency,
+			company=order.company,
+			source="Refund",
+			customer=order.customer,
+			purchaser_email=recipient_email,
+			sales_order=order.name,
+			payment_entry=payment_entry,
+			note=_("Refund issued for order {0}").format(order.name),
+			post_gl=0,
+			send_email=bool(recipient_email),
+			email_language=order.language,
+		)
+	return issued["gift_card"]
+
+
+def _parse_sales_order_items(sales_order_items: list[str] | str | None) -> list[str] | None:
+	if sales_order_items is None:
+		return None
+	if isinstance(sales_order_items, str):
+		text = sales_order_items.strip()
+		if not text:
+			return None
+		parsed = frappe.parse_json(text)
+	else:
+		parsed = sales_order_items
+	if not isinstance(parsed, list | tuple | set):
+		frappe.throw(_("Sales order items filter must be a list of item row IDs."))
+	return [cstr(item).strip() for item in parsed if cstr(item).strip()]
+
+
+def _get_used_gift_card_names(card_names: list[str]) -> set[str]:
+	if not card_names:
+		return set()
+	transaction = frappe.qb.DocType(TRANSACTION_DOCTYPE)
+	return set(
+		frappe.qb.from_(transaction)
+		.select(transaction.gift_card)
+		.where(
+			transaction.gift_card.isin(card_names) & transaction.transaction_type.isin(["Redeem", "Debit"])
+		)
+		.run(pluck=True)
+	)
+
+
+def _assert_purchased_cards_untouched(cards: list) -> None:
 	if not cards:
 		return
-	card_names = [cstr(row.name) for row in cards]
-	used_cards = get_used_gift_card_names(card_names)
+	used_cards = _get_used_gift_card_names([cstr(row.name) for row in cards])
 	for row in cards:
 		spent = max(flt(flt(row.initial_value) - flt(row.balance), 2), 0.0)
 		reserved = flt(row.reserved_amount, 2)
@@ -345,109 +459,7 @@ def assert_purchased_cards_untouched(cards: list) -> None:
 		)
 
 
-def validate_and_lock_purchased_gift_cards(
-	order_id: str,
-	sales_order_items: list[str] | None = None,
-) -> list[frappe._dict]:
-	"""Lock purchased gift cards on `order_id` and block automatic refund if any were used or held."""
-	card = frappe.qb.DocType(GIFT_CARD_DOCTYPE)
-	query = (
-		frappe.qb.from_(card)
-		.select(
-			card.name,
-			card.last_characters,
-			card.status,
-			card.currency,
-			card.initial_value,
-			card.balance,
-			card.reserved_amount,
-			card.sales_order_item,
-		)
-		.where(
-			(card.sales_order == cstr(order_id))
-			& (card.source == "Purchased")
-			& (card.status != STATUS_DISABLED)
-		)
-		.orderby(card.name)
-	)
-	if sales_order_items:
-		query = query.where(card.sales_order_item.isin([cstr(row) for row in sales_order_items]))
-
-	with latest_committed_reads():
-		cards = query.for_update().run(as_dict=True)
-	if not cards:
-		return []
-
-	assert_purchased_cards_untouched(cards)
-	return cards
-
-
-def disable_purchased_gift_cards_for_refund(
-	order_id: str,
-	cards: list[frappe._dict],
-	*,
-	reverse_invoice_gl: bool = False,
-) -> tuple[list[str], str | None]:
-	"""Re-lock and re-verify purchased gift cards after commit, then disable and reverse liability GL."""
-	if not cards:
-		return [], None
-
-	card_names = sorted({cstr(row.name) for row in cards if row.get("name")})
-	locked_cards = []
-	for card_name in card_names:
-		fresh_card = lock_gift_card(card_name)
-		if fresh_card.status != STATUS_DISABLED:
-			locked_cards.append(fresh_card)
-
-	if not locked_cards:
-		return [], None
-
-	assert_purchased_cards_untouched(locked_cards)
-
-	disabled: list[str] = []
-	now = now_datetime()
-	for card in locked_cards:
-		remaining = flt(card.balance, 2)
-		frappe.db.set_value(
-			GIFT_CARD_DOCTYPE,
-			card.name,
-			{
-				"status": STATUS_DISABLED,
-				"disabled_at": now,
-				"frozen_at": None,
-				"status_reason": PURCHASE_REFUND_REASON,
-				"balance": 0.0,
-			},
-		)
-		transaction = append_transaction(
-			card.name,
-			card.currency,
-			transaction_type="Disable",
-			amount=-remaining,
-			balance_after=0.0,
-			reference_doctype="Sales Order",
-			reference_name=order_id,
-			idempotency_key=f"refund-disable:{order_id}:{card.name}",
-			note=PURCHASE_REFUND_REASON,
-		)
-		fire_gift_card_event(
-			"gift_card_disabled",
-			card.name,
-			remaining_balance=remaining,
-			reason=PURCHASE_REFUND_REASON,
-			sales_order=order_id,
-			transaction=transaction.name,
-			note=PURCHASE_REFUND_REASON,
-		)
-		disabled.append(cstr(card.name))
-
-	credit_note_name = None
-	if reverse_invoice_gl and disabled:
-		credit_note_name = reverse_purchased_gift_card_invoices(order_id, locked_cards)
-	return disabled, credit_note_name
-
-
-def reverse_purchased_gift_card_invoices(order_id: str, cards: list) -> str | None:
+def _reverse_purchased_gift_card_invoices(order_id: str, cards: list) -> str | None:
 	sales_order_details = {cstr(row.sales_order_item) for row in cards if row.get("sales_order_item")}
 	disabled_counts_by_detail: dict[str, int] = {}
 	for row in cards:
@@ -475,17 +487,16 @@ def reverse_purchased_gift_card_invoices(order_id: str, cards: list) -> str | No
 	credit_note_name = None
 	with system_user_session():
 		for invoice_name in candidate_invoices:
-			if created := reverse_single_purchased_gift_card_invoice(
+			if created := _reverse_single_purchased_gift_card_invoice(
 				invoice_name, sales_order_details, disabled_counts_by_detail
 			):
 				credit_note_name = created
 	return credit_note_name
 
 
-def get_returned_invoice_item_quantities(
+def _get_returned_invoice_item_quantities(
 	invoice_name: str,
 ) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
-	"""Return already-returned quantities on submitted return invoices against `invoice_name`."""
 	return_invoice = frappe.qb.DocType("Sales Invoice")
 	return_item = frappe.qb.DocType("Sales Invoice Item")
 	rows = (
@@ -523,7 +534,7 @@ def get_returned_invoice_item_quantities(
 	return by_invoice_item, by_sales_order_detail, by_item_code
 
 
-def reverse_single_purchased_gift_card_invoice(
+def _reverse_single_purchased_gift_card_invoice(
 	invoice_name: str,
 	sales_order_details: set[str],
 	disabled_counts_by_detail: dict[str, int] | None = None,
@@ -538,7 +549,7 @@ def reverse_single_purchased_gift_card_invoice(
 	if not matching_rows:
 		return None
 
-	by_invoice_item, by_sales_order_detail, by_item_code = get_returned_invoice_item_quantities(invoice.name)
+	by_invoice_item, by_sales_order_detail, by_item_code = _get_returned_invoice_item_quantities(invoice.name)
 	qty_to_return_by_item: dict[str, float] = {}
 	remaining_gift_card_qty_after = 0.0
 
@@ -594,330 +605,3 @@ def reverse_single_purchased_gift_card_invoice(
 	if remaining_gift_card_qty_after <= 0:
 		cancel_discounted_gift_card_invoice_gl(invoice)
 	return credit_note.name
-
-
-def create_monetary_credit_note(order, amount: float) -> str | None:
-	"""Create a submitted return Sales Invoice (Credit Note) matching `amount` without restocking goods."""
-	invoice_names = sorted(
-		set(
-			frappe.get_all(
-				"Sales Invoice Item",
-				filters={"sales_order": order.name, "docstatus": 1},
-				pluck="parent",
-			)
-		)
-	)
-	submitted_invoices = [
-		row.name
-		for row in frappe.get_all(
-			"Sales Invoice",
-			filters={"name": ("in", invoice_names or [""]), "docstatus": 1, "is_return": 0},
-			fields=["name"],
-			order_by="creation desc",
-		)
-	]
-	if not submitted_invoices:
-		return None
-
-	invoice = frappe.get_doc("Sales Invoice", submitted_invoices[0])
-	precision = invoice.precision("grand_total")
-	target = flt(amount, precision)
-	original_total = abs(flt(get_charge_amount(invoice), precision))
-	has_prior_returns = bool(
-		frappe.db.exists("Sales Invoice", {"return_against": invoice.name, "docstatus": 1, "is_return": 1})
-	)
-
-	with system_user_session():
-		if not has_prior_returns and flt(target, precision) >= flt(original_total, precision):
-			credit_note = make_sales_return(invoice.name)
-			credit_note.update_stock = 0
-			credit_note.flags.ignore_permissions = True
-			credit_note.insert()
-			credit_note.submit()
-			return credit_note.name
-
-		if not has_prior_returns and original_total > 0:
-			credit_note = build_partial_return_invoice(invoice, target, original_total, precision)
-			credit_note.flags.ignore_permissions = True
-			credit_note.insert()
-			credit_note.submit()
-			return credit_note.name
-
-		# Prefer a non-gift-card line so monetary credit notes never debit Gift Card Liability.
-		template_item = next(
-			(row for row in invoice.items if not cint(row.get("commera_is_gift_card"))),
-			invoice.items[0],
-		)
-		standalone = frappe.get_doc(
-			{
-				"doctype": "Sales Invoice",
-				"is_return": 1,
-				"update_stock": 0,
-				"customer": invoice.customer,
-				"company": invoice.company,
-				"currency": invoice.currency,
-				"conversion_rate": invoice.conversion_rate,
-				"selling_price_list": invoice.selling_price_list,
-				"price_list_currency": invoice.price_list_currency,
-				"plc_conversion_rate": invoice.plc_conversion_rate,
-				"debit_to": invoice.debit_to,
-				"disable_rounded_total": 1,
-				"ignore_pricing_rule": 1,
-				"items": [
-					{
-						"item_code": template_item.item_code,
-						"item_name": template_item.item_name,
-						"description": _("Refund credit for order {0}").format(order.name),
-						"uom": template_item.uom,
-						"qty": -1,
-						"rate": target,
-						"income_account": template_item.income_account,
-						"cost_center": template_item.cost_center,
-						"sales_order": order.name,
-					}
-				],
-			}
-		)
-		standalone.flags.ignore_permissions = True
-		standalone.insert()
-		standalone.submit()
-		return standalone.name
-
-
-def build_partial_return_invoice(invoice, target: float, original_total: float, precision: int):
-	credit_note = make_sales_return(invoice.name)
-	credit_note.update_stock = 0
-	credit_note.ignore_pricing_rule = 1
-	credit_note.disable_rounded_total = 1
-	credit_note.discount_amount = 0
-	credit_note.additional_discount_percentage = 0
-	ratio = flt(target / original_total, 8)
-	for row in credit_note.items:
-		new_rate = flt(flt(row.rate) * ratio, 6)
-		row.price_list_rate = new_rate
-		row.rate = new_rate
-		row.discount_percentage = 0
-		row.discount_amount = 0
-	for tax in credit_note.taxes:
-		if tax.charge_type == "Actual":
-			tax.tax_amount = flt(flt(tax.tax_amount) * ratio, precision)
-	credit_note.calculate_taxes_and_totals()
-	delta = flt(abs(flt(credit_note.grand_total, precision)) - target, precision)
-	if delta:
-		credit_note.apply_discount_on = "Grand Total"
-		credit_note.discount_amount = -delta
-		credit_note.calculate_taxes_and_totals()
-	return credit_note
-
-
-def submit_gift_card_refund_leg(
-	order_id: str,
-	capture_doc,
-	gift_card_name: str,
-	refund_amount: float,
-	conversion: float,
-) -> dict:
-	"""Re-lock the gift card after any gateway commit, submit Pay PE, and credit balance atomically."""
-	from commera import telemetry
-	from commera.plugin_events import fire_order_refunded
-
-	paid_amount = flt(refund_amount * conversion, 2)
-	with system_user_session():
-		locked_card = lock_gift_card(gift_card_name)
-		if locked_card.status == STATUS_DISABLED:
-			frappe.throw(_("Cannot credit a disabled gift card."))
-
-		payment_entry = frappe.get_doc(
-			{
-				"doctype": "Payment Entry",
-				"payment_type": "Pay",
-				"mode_of_payment": GIFT_CARD_PAYMENT_MODE,
-				"party_type": capture_doc.party_type,
-				"party": capture_doc.party,
-				"company": capture_doc.company,
-				"paid_from": capture_doc.paid_to,
-				"paid_to": capture_doc.paid_from,
-				"paid_amount": paid_amount,
-				"received_amount": paid_amount,
-				"reference_no": capture_doc.reference_no,
-				"reference_date": frappe.utils.nowdate(),
-				"custom_remarks": 1,
-				"remarks": f"{REFUND_ORDER_REMARK_PREFIX}{order_id}",
-			}
-		)
-		payment_entry.insert(ignore_permissions=True)
-		payment_entry.submit()
-
-		credited = credit_gift_card(
-			gift_card_name,
-			flt(refund_amount, 2),
-			transaction_type="Refund",
-			reference_doctype="Sales Order",
-			reference_name=order_id,
-			payment_entry=payment_entry.name,
-			post_gl=0,
-			idempotency_key=f"refund:{order_id}:{payment_entry.name}:{gift_card_name}",
-			note=_("Refund for order {0}").format(order_id),
-		)
-
-	order = frappe.db.get_value(
-		"Sales Order", order_id, ["name", "currency", "conversion_rate"], as_dict=True
-	)
-	order.refunded_amount = payment_entry.received_amount
-	fire_order_refunded(payment_entry, [order])
-	telemetry.capture("refund_issued")
-	return {
-		"gift_card": gift_card_name,
-		"masked_code": credited["gift_card"]["masked_code"],
-		"amount": flt(refund_amount, 2),
-		"payment_entry": payment_entry.name,
-		"transaction": credited["transaction"]["name"],
-	}
-
-
-def execute_refund_as_new_gift_card(
-	order,
-	refund_status: dict,
-	target_amount: float,
-	*,
-	create_credit_note: bool = True,
-	credit_note_amount: float | None = None,
-) -> dict:
-	"""Issue a new active refund gift card, email the shopper, and book Credit Note + Gift Card Pay PE."""
-	from commera import telemetry
-	from commera.plugin_events import fire_order_refunded
-
-	if not is_gift_cards_enabled():
-		frappe.throw(_("Enable gift cards in settings before refunding as a gift card."))
-
-	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
-	amount = flt(target_amount, precision)
-	accounts = ensure_gift_card_accounting(order.company)
-	liability_account = accounts["liability_account"]
-	recipient_email = get_order_recipient(order)
-
-	payment_entries: list[str] = []
-	credit_note_name = None
-
-	with system_user_session():
-		note_amount = flt(credit_note_amount if credit_note_amount is not None else amount, precision)
-		if create_credit_note and note_amount > 0:
-			credit_note_name = create_monetary_credit_note(order, note_amount)
-
-		issued = issue_gift_card(
-			initial_value=amount,
-			currency=order.currency,
-			company=order.company,
-			source="Refund",
-			customer=order.customer,
-			purchaser_email=recipient_email,
-			sales_order=order.name,
-			note=_("Refund issued for order {0}").format(order.name),
-			post_gl=0,
-		)
-		card_name = issued["gift_card"]["name"]
-
-		# Allocate Pay PE(s) across refundable receipt references so per-group refund caps stay exact.
-		tender_payment_entry_names = sorted({cstr(t["payment_entry"]) for t in refund_status["tenders"]})
-		captures_by_name = {
-			cstr(row.name): row
-			for row in frappe.db.get_values(
-				"Payment Entry",
-				{"name": ("in", tender_payment_entry_names or [""])},
-				[
-					"name",
-					"party_type",
-					"party",
-					"company",
-					"paid_from",
-					"paid_to",
-					"reference_no",
-					"paid_from_account_currency",
-					"paid_to_account_currency",
-				],
-				as_dict=True,
-				for_update=True,
-			)
-		}
-		remaining = amount
-		for tender in refund_status["tenders"]:
-			if remaining <= 0:
-				break
-			share = min(remaining, flt(tender["refundable"], precision))
-			if share <= 0:
-				continue
-			capture = captures_by_name[cstr(tender["payment_entry"])]
-			if capture.paid_from_account_currency != capture.paid_to_account_currency:
-				frappe.throw(_("This payment crossed currencies; refund it from the accounts desk instead."))
-			payment_entry_amount = flt(share * tender["conversion"], precision)
-			payment_entry = frappe.get_doc(
-				{
-					"doctype": "Payment Entry",
-					"payment_type": "Pay",
-					"mode_of_payment": GIFT_CARD_PAYMENT_MODE,
-					"party_type": capture.party_type,
-					"party": capture.party,
-					"company": capture.company,
-					"paid_from": liability_account,
-					"paid_to": capture.paid_from,
-					"paid_amount": payment_entry_amount,
-					"received_amount": payment_entry_amount,
-					"reference_no": capture.reference_no,
-					"reference_date": frappe.utils.nowdate(),
-					"custom_remarks": 1,
-					"remarks": f"{REFUND_ORDER_REMARK_PREFIX}{order.name}",
-				}
-			)
-			payment_entry.insert(ignore_permissions=True)
-			payment_entry.submit()
-			payment_entries.append(payment_entry.name)
-			remaining = flt(remaining - share, precision)
-
-			order_stub = frappe._dict(
-				name=order.name,
-				currency=order.currency,
-				conversion_rate=order.conversion_rate,
-				refunded_amount=payment_entry.received_amount,
-			)
-			fire_order_refunded(payment_entry, [order_stub])
-
-		if payment_entries:
-			issue_transaction = frappe.db.get_value(
-				TRANSACTION_DOCTYPE,
-				{"gift_card": card_name, "transaction_type": "Issue"},
-				"name",
-			)
-			if issue_transaction:
-				frappe.db.set_value(
-					TRANSACTION_DOCTYPE,
-					issue_transaction,
-					"payment_entry",
-					payment_entries[0],
-					update_modified=False,
-				)
-
-		if recipient_email:
-			from commera.gift_cards.emails import mark_notification_queued
-
-			card_doc = frappe.get_doc(GIFT_CARD_DOCTYPE, card_name)
-			if send_gift_card_email(
-				EMAIL_ISSUED,
-				card_doc,
-				recipient_email,
-				include_secret_code=True,
-				language=order.language,
-				message_id=f"gc-refund-issued:{card_name}@{frappe.local.site}",
-			):
-				mark_notification_queued(card_doc)
-
-	telemetry.capture("refund_issued")
-	return {
-		"payment_entry": payment_entries[0] if payment_entries else None,
-		"payment_entries": payment_entries,
-		"gateway_payment_entry": None,
-		"gift_card_refunds": [],
-		"issued_gift_card": issued["gift_card"],
-		"credit_note": credit_note_name,
-		"disabled_purchased_cards": [],
-		"total_refunded": amount,
-	}

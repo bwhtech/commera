@@ -4,6 +4,20 @@
 {% set card_shop_initial = shop_initial if shop_initial is defined and shop_initial else ((shop_name[:1] or "C") | upper) %}
 {% set card = gift_card %}
 {% set is_redeemable = status_view.redeemable and card.enabled and not card.expired and (card.balance > 0) %}
+{% set tone_banner_classes = {
+	"success": "border-outline-green-3 bg-surface-green-1 text-ink-green-8",
+	"warning": "border-outline-amber-3 bg-surface-amber-1 text-ink-amber-9",
+	"info": "border-outline-blue-3 bg-surface-blue-1 text-ink-blue-8",
+	"neutral": "border-outline-gray-3 bg-surface-gray-1 text-ink-gray-7",
+} %}
+{% set tone_dot_classes = {
+	"success": "bg-surface-green-6",
+	"warning": "bg-surface-amber-6",
+	"info": "bg-surface-blue-6",
+	"neutral": "bg-on-brand/45",
+} %}
+{% set status_banner_class = tone_banner_classes.get(status_view.tone, tone_banner_classes["neutral"]) %}
+{% set status_dot_class = tone_dot_classes.get(status_view.tone, tone_dot_classes["neutral"]) %}
 {% set is_long_code = card.code and ((card.code | length) > 20) %}
 {% set is_partially_spent = card.initial_value and (card.balance < card.initial_value) %}
 {% set remaining_pct = ((card.balance / card.initial_value) * 100) | round(1) if card.initial_value else 0 %}
@@ -43,7 +57,7 @@
 		<p class="sr-only" role="status" aria-live="polite" x-text="announcement"></p>
 
 		{% if status_view.banner %}
-		<div role="status" class="flex items-start gap-3 rounded-2xl border px-5 py-4 text-base print:hidden {{ status_view.banner_class }}">
+		<div role="status" class="flex items-start gap-3 rounded-2xl border px-5 py-4 text-base print:hidden {{ status_banner_class }}">
 			<span class="mt-0.5 shrink-0">{{ icon("alert", "size-5") }}</span>
 			<p>{{ status_view.banner }}</p>
 		</div>
@@ -64,7 +78,7 @@
 					</div>
 				</div>
 				<span class="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-on-brand/15 bg-on-brand/10 px-2.5 text-xs font-medium text-on-brand whitespace-nowrap">
-					<span class="size-1.5 shrink-0 rounded-full {{ status_view.dot_class }}" aria-hidden="true"></span>
+					<span class="size-1.5 shrink-0 rounded-full {{ status_dot_class }}" aria-hidden="true"></span>
 					{{ status_view.label }}
 				</span>
 			</div>

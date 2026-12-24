@@ -68,7 +68,6 @@ PUBLIC_NAMES = {
 	"commera.sdk.auth": ["log_in", "log_out", "send_login_code", "send_signup_code", "sign_up"],
 	"commera.sdk.cart": [
 		"add_discount_code",
-		"add_gift_card",
 		"add_lines",
 		"apply_code",
 		"get_cart",

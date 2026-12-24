@@ -9,10 +9,10 @@ import frappe
 from frappe.utils.data import add_days, cint, cstr, flt, today
 
 from commera.core import latest_committed_reads, system_user_session
+from commera.gift_cards import ledger
 from commera.gift_cards.checkout import get_gift_card_item_codes
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
 from commera.gift_cards.recipient import validate_recipient_attributes
-from commera.gift_cards.service import issue_gift_card
 from commera.notifications import get_order_recipient
 from commera.orders.invoicing import get_order_due
 from commera.orders.status import update_sales_order_ecommerce_status
@@ -91,7 +91,7 @@ def fulfill_order_gift_cards(sales_order_name: str, *, require_paid: bool = True
 			for unit_index in range(1, qty + 1):
 				if (cstr(row.name), unit_index) in existing_units:
 					continue
-				result = issue_gift_card(
+				result = ledger.issue(
 					initial_value=face_value,
 					currency=sales_order.currency,
 					company=sales_order.company,

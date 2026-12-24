@@ -26,13 +26,16 @@ from commera.builder_themes.recipes import get_recipes
 from commera.builder_themes.renderer import BuilderThemePageRenderer
 from commera.builder_themes.theme import create_builder_theme
 from commera.compat import make_sales_invoice
+from commera.gift_cards import ledger
 from commera.gift_cards.accounting import ensure_gift_card_accounting
 from commera.gift_cards.fulfillment import fulfill_order_gift_cards
 from commera.gift_cards.gl import post_gift_card_payment_entry
-from commera.gift_cards.lifecycle import disable_gift_card
 from commera.gift_cards.products import create_gift_card_product
-from commera.gift_cards.refunds import disable_purchased_gift_cards_for_refund
-from commera.gift_cards.service import debit_gift_card, issue_gift_card
+from commera.gift_cards.refunds import revoke_purchased_gift_cards_for_refund
+
+debit_gift_card = ledger.debit
+disable_gift_card = ledger.disable
+issue_gift_card = ledger.issue
 from commera.orders.invoicing import create_sales_invoice
 from commera.roles import COMMERA_ADMIN
 from commera.sdk import STORE_ORDER_TYPE
@@ -276,7 +279,7 @@ class TestGiftCardRevenueAnalytics(IntegrationTestCase):
 		invoice = create_sales_invoice(gc_order, "Cash", 100.0, f"GC-REF-{gc_order.name}")
 		issued = fulfill_order_gift_cards(gc_order.name)
 		cards = [frappe.get_doc("Commera Gift Card", issued[0])]
-		disable_purchased_gift_cards_for_refund(gc_order.name, cards, reverse_invoice_gl=True)
+		revoke_purchased_gift_cards_for_refund(gc_order.name, cards, reverse_invoice_gl=True)
 
 		# Post the cash refund Payment Entry against the invoice.
 		cash_account = frappe.get_cached_value("Company", self.company, "default_cash_account")

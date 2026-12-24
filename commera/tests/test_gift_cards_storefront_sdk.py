@@ -14,11 +14,14 @@ from commera.api.storefront import cart as cart_api
 from commera.api.storefront import checkout as checkout_api
 from commera.core import get_party
 from commera.discounts.codes import add_code
+from commera.gift_cards import ledger
 from commera.gift_cards.accounting import ensure_gift_card_accounting
-from commera.gift_cards.lifecycle import disable_gift_card, freeze_gift_card
 from commera.gift_cards.products import create_gift_card_product
 from commera.gift_cards.redemption import INVALID_GIFT_CARD_MESSAGE
-from commera.gift_cards.service import issue_gift_card
+
+disable_gift_card = ledger.disable
+freeze_gift_card = ledger.freeze
+issue_gift_card = ledger.issue
 from commera.guest import CART_TOKEN_HEADER
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout as checkout_sdk
@@ -159,12 +162,14 @@ class GiftCardStorefrontSdkBase(IntegrationTestCase):
 
 
 class TestStorefrontCartGiftCardApi(GiftCardStorefrontSdkBase):
-	def test_cart_http_and_sdk_apply_code_add_and_remove_gift_card(self):
-		for endpoint_name in ("apply_code", "add_gift_card", "remove_gift_card"):
+	def test_cart_http_and_sdk_apply_code_and_remove_gift_card(self):
+		for endpoint_name in ("apply_code", "remove_gift_card"):
 			fn = getattr(cart_api, endpoint_name)
 			self.assertIn(fn, frappe.whitelisted)
 			self.assertIn(fn, frappe.guest_methods)
 			self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[fn]), ["POST"])
+		self.assertFalse(hasattr(cart_api, "add_gift_card"))
+		self.assertFalse(hasattr(cart_sdk, "add_gift_card"))
 
 		discount_code = self.make_order_discount(20.0)
 		card_name, card_code = self.issue_card(60.0)
@@ -198,13 +203,14 @@ class TestStorefrontCartGiftCardApi(GiftCardStorefrontSdkBase):
 		self.assertEqual(flt(after_remove["gift_card_total"], 2), 0.0)
 		self.assertEqual(flt(after_remove["amount_due"], 2), 180.0)
 
-		readded = cart_api.add_gift_card(card_code)
+		readded = cart_api.apply_code(card_code, kind="gift_card")
 		self.assertEqual(flt(readded["gift_card_total"], 2), 60.0)
+		self.assertEqual(readded["applied_kind"], "gift_card")
 
 		# Direct Python SDK wrappers work identically.
 		removed_via_sdk = cart_sdk.remove_gift_card(card_name)
 		self.assertEqual(removed_via_sdk["applied_gift_cards"], [])
-		added_via_sdk = cart_sdk.add_gift_card(card_code)
+		added_via_sdk = cart_sdk.apply_code(card_code, kind="gift_card")
 		self.assertEqual(flt(added_via_sdk["gift_card_total"], 2), 60.0)
 
 	def test_priced_cart_and_checkout_state_expose_gift_card_and_digital_flags(self):
@@ -226,7 +232,7 @@ class TestStorefrontCartGiftCardApi(GiftCardStorefrontSdkBase):
 
 		# Switch to a physical cart and apply a gift card; verify CheckoutState mirrors masked tender fields.
 		cart_sdk.set_lines([{"item_code": self.item, "qty": 1}], digital_cart["revision"])
-		cart_sdk.add_gift_card(card_code)
+		cart_sdk.apply_code(card_code, kind="gift_card")
 		state = checkout_sdk.set_addresses(BILLING_ADDRESS)
 		self.assert_shape(state, CheckoutState, exact=True)
 		self.assertFalse(state["digital_only"])
@@ -246,16 +252,16 @@ class TestStorefrontCartGiftCardApi(GiftCardStorefrontSdkBase):
 		self.use_http_request(
 			user="Guest",
 			token=token,
-			path="/api/v2/method/commera.api.storefront.cart.add_gift_card",
+			path="/api/v2/method/commera.api.storefront.cart.apply_code",
 			ip="127.0.0.2",
 		)
 
-		# add_gift_card is limited to 15 calls / 600s.
+		# apply_code is limited to 15 calls / 600s across both auto and gift_card kinds.
 		for _index in range(15):
 			with self.assertRaises(frappe.ValidationError):
-				cart_api.add_gift_card("INVALID-CODE-9999")
+				cart_api.apply_code("INVALID-CODE-9999", kind="gift_card")
 		with self.assertRaises(frappe.RateLimitExceededError):
-			cart_api.add_gift_card("INVALID-CODE-9999")
+			cart_api.apply_code("INVALID-CODE-9999", kind="gift_card")
 
 
 class TestStorefrontGiftCardBalanceApi(GiftCardStorefrontSdkBase):
@@ -363,7 +369,7 @@ class TestStorefrontGiftCardBalanceApi(GiftCardStorefrontSdkBase):
 class TestStorefrontMyGiftCardsApi(GiftCardStorefrontSdkBase):
 	def test_list_my_gift_cards_requires_auth_and_scopes_strictly_to_shopper(self):
 		from commera.api.storefront import gift_cards as gift_cards_api
-		from commera.gift_cards.service import debit_gift_card
+		from commera.gift_cards.ledger import debit as debit_gift_card
 		from commera.sdk import gift_cards as gift_cards_sdk
 		from commera.sdk.types import ShopperGiftCard, ShopperGiftCardTransaction
 

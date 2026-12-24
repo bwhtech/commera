@@ -5988,3 +5988,6 @@ Sent {0}. Latest resend failed. Use Resend to try again.,تم الإرسال ف�
 Previously sent. Latest resend failed. Use Resend to try again.,تم الإرسال سابقًا. فشلت أحدث إعادة إرسال. استخدم إعادة الإرسال للمحاولة مرة أخرى.
 Sent to customer on {0}. Latest resend failed. Use Resend to try again.,تم الإرسال إلى العميل في {0}. فشلت أحدث إعادة إرسال. استخدم إعادة الإرسال للمحاولة مرة أخرى.
 Previously sent to customer. Latest resend failed. Use Resend to try again.,تم الإرسال إلى العميل سابقًا. فشلت أحدث إعادة إرسال. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Gift card {0} no longer has sufficient available balance.,لم يعد في بطاقة الهدية {0} رصيد متاح كافٍ.
+Cannot refund a purchased gift card after it has been partially or fully redeemed. Disable the card or handle the remaining balance manually.,لا يمكن استرداد مبلغ بطاقة هدية مشتراة بعد استبدالها جزئيًا أو كليًا. عطّل البطاقة أو تعامل مع الرصيد المتبقي يدويًا.
+Unsupported code kind: {0}.,نوع الرمز غير مدعوم: {0}.

@@ -379,7 +379,7 @@ def add_delivered_context(context: dict, sales_order, event_data: dict):
 
 
 def add_refunded_context(context: dict, sales_order, event_data: dict):
-	from commera.gift_cards.redemption import get_refund_payment_method_details
+	from commera.gift_cards.presentation import get_refund_payment_method_details
 
 	details = get_refund_payment_method_details(event_data.get("payment_entry"))
 	posting_date = details.get("posting_date")
@@ -659,7 +659,7 @@ def get_variant_labels(item_codes: list[str]) -> dict:
 
 
 def get_order_totals(sales_order, items: list[dict], total: float) -> dict:
-	from commera.gift_cards.redemption import get_order_payment_breakdown
+	from commera.gift_cards.presentation import get_order_payment_breakdown
 
 	charges = [tax for tax in sales_order.taxes if not tax.included_in_print_rate]
 	included = [tax for tax in sales_order.taxes if tax.included_in_print_rate]
@@ -715,7 +715,7 @@ def get_address_lines(address_display: str | None) -> list[str]:
 
 def get_order_facts(sales_order, total: float) -> list[dict]:
 	from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
-	from commera.gift_cards.redemption import get_order_payment_breakdown
+	from commera.gift_cards.presentation import get_order_payment_breakdown
 
 	payment_mode = sales_order.custom_ecommerce_payment_mode
 	breakdown = get_order_payment_breakdown(sales_order)

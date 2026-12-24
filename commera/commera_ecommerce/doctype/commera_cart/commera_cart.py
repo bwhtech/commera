@@ -198,8 +198,9 @@ class CommeraCart(Document):
 				self.remove_discount_code(state["code"])
 			self.flags.dropped_codes = dropped
 		if dropped_cards := preview.flags.get("dropped_gift_cards"):
-			for entry in dropped_cards:
-				self.remove_gift_card(entry["gift_card"])
+			from commera.gift_cards.redemption import prune_cart_gift_cards
+
+			prune_cart_gift_cards(self, dropped_cards)
 			self.flags.dropped_gift_cards = list(dropped_cards)
 
 	def add_discount_code(self, code: str):
@@ -214,21 +215,6 @@ class CommeraCart(Document):
 	def remove_discount_code(self, code: str):
 		code = normalize_code(code)
 		self.discount_codes = "\n".join(name for name in get_discount_codes(self) if name != code)
-
-	def add_gift_card(self, code: str) -> str:
-		from commera.gift_cards.redemption import add_gift_card
-
-		return add_gift_card(self, code)
-
-	def remove_gift_card(self, gift_card_id: str) -> bool:
-		from commera.gift_cards.redemption import remove_gift_card
-
-		return remove_gift_card(self, gift_card_id)
-
-	def apply_code(self, code: str) -> dict:
-		from commera.gift_cards.redemption import apply_code
-
-		return apply_code(self, code)
 
 	def get_lines_by_item_code(self) -> dict[str, list]:
 		lines_by_item_code = {}
@@ -307,12 +293,12 @@ class CommeraCart(Document):
 			get_preview_lines(lines),
 			self.discount_codes,
 			self.user,
-			flags={"commera_gift_card_ids": get_cart_gift_card_ids(self)},
+			flags={"_commera_gift_card_ids": get_cart_gift_card_ids(self)},
 			fields=fields,
 		)
 
 	def update_quotation(self, quotation):
-		from commera.gift_cards.redemption import get_cart_gift_card_ids
+		from commera.gift_cards.redemption import attach_cart_gift_cards
 
 		# Split by attributes only while the qty still matches the ticked lines.
 		lines_by_item_code = self.get_lines_by_item_code()
@@ -331,7 +317,7 @@ class CommeraCart(Document):
 		quotation.set("items", items)
 		quotation.custom_discount_codes = self.discount_codes
 		quotation.custom_cart_attributes = self.attributes
-		quotation.flags.commera_gift_card_ids = get_cart_gift_card_ids(self)
+		attach_cart_gift_cards(quotation, self)
 		quotation.update(frappe.parse_json(self.plugin_fields or "{}"))
 
 	def set_attributes(self, values: dict):

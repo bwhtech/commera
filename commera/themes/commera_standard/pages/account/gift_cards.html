@@ -20,6 +20,12 @@
 	<a href="{{ url('/products') | e }}" class="button-primary">{{ _("Start shopping") }}</a>
 	{% endcall %}
 	{% elif gift_cards %}
+	{% set tone_badge_classes = {
+		"success": "bg-surface-green-2 text-ink-green-8",
+		"warning": "bg-surface-amber-2 text-ink-amber-9",
+		"info": "bg-surface-blue-2 text-ink-blue-8",
+		"neutral": "bg-surface-gray-2 text-ink-gray-7",
+	} %}
 	<ul class="flex flex-col gap-4">
 		{% for card in gift_cards %}
 		{% set is_partially_spent = card.initial_value and (card.available_balance < card.initial_value) %}
@@ -36,7 +42,7 @@
 							<bdi dir="ltr" class="font-mono tabular">{{ card.masked_code | e }}</bdi>
 							{% endif %}
 						</span>
-						<span class="{{ card.status_view.badge_class }} inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap">
+						<span class="{{ tone_badge_classes.get(card.status_view.tone, tone_badge_classes['neutral']) }} inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap">
 							<span class="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true"></span>
 							{{ card.status_view.label }}
 						</span>

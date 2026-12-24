@@ -84,7 +84,9 @@ def validate_recipient_attributes(
 		frappe.throw(_("Enter a recipient email address to send this gift card as a gift."))
 
 	if recipient_email:
-		recipient_email = validate_email_address(recipient_email, throw=True)
+		recipient_email = validate_email_address(recipient_email, throw=False)
+		if not recipient_email:
+			frappe.throw(_("Enter a valid recipient email address."))
 
 	if len(recipient_name) > MAX_RECIPIENT_NAME_LENGTH:
 		frappe.throw(_("Recipient name cannot exceed {0} characters.").format(MAX_RECIPIENT_NAME_LENGTH))

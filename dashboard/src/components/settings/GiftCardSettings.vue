@@ -1,15 +1,14 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, Select, SettingsBody, SettingsRow, Switch, TextInput, toast } from 'frappe-ui'
+import { Button, Select, SettingsBody, SettingsRow, Switch, TextInput } from 'frappe-ui'
 import EmptyState from '../EmptyState.vue'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import SettingsSkeleton from './SettingsSkeleton.vue'
-import { trySubmit, useAdminAction, useAdminRead } from '../../data/api'
+import { useAdminAction, useAdminRead } from '../../data/api'
 import { symbolFor } from '../../data/format'
 import {
   EXPIRY_POLICY_OPTIONS,
   EXPIRY_UNIT_OPTIONS,
-  buildExpiryPolicyPatch,
   formatOptionalLimit,
   parseOptionalLimit,
 } from '../../data/giftCards'
@@ -114,25 +113,6 @@ async function commitField(field, value, label) {
   }
 }
 
-async function commitExpiryPolicy(policy) {
-  const patch = buildExpiryPolicyPatch(policy, values.value)
-  if (Object.keys(patch).length === 1) {
-    await commitField('default_expiry_policy', policy, __('Default expiration policy'))
-    return
-  }
-  savingFields.value = new Set([...savingFields.value, 'default_expiry_policy'])
-  try {
-    const ok = await trySubmit(save, patch)
-    if (!ok) return
-    if (save.data) syncPayload(save.data)
-    toast.success(__('{0} saved', [__('Default expiration policy')]))
-  } finally {
-    const next = new Set(savingFields.value)
-    next.delete('default_expiry_policy')
-    savingFields.value = next
-  }
-}
-
 async function commitMaxIssueAmount() {
   const next = parseOptionalLimit(values.value.max_issue_amount)
   if (next === 0) set('max_issue_amount', 0)
@@ -194,7 +174,7 @@ async function commitMaxIssueAmount() {
             :model-value="values.default_expiry_policy || 'Never'"
             :options="EXPIRY_POLICY_OPTIONS"
             :disabled="isSaving('default_expiry_policy')"
-            @update:model-value="commitExpiryPolicy($event)"
+            @update:model-value="commitField('default_expiry_policy', $event, __('Default expiration policy'))"
           />
         </SettingsRow>
 

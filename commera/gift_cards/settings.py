@@ -75,12 +75,9 @@ def save_gift_card_settings_values(values: dict) -> dict:
 		if field not in values:
 			continue
 		settings.set(field, coerce_setting_value(field, values[field]))
-	if (
-		values.get("default_expiry_policy") == "After Duration"
-		and "default_expiry_value" not in values
-		and cint(settings.default_expiry_value) <= 0
-	):
-		settings.default_expiry_value = 1
+	if values.get("default_expiry_policy") == "After Duration":
+		if "default_expiry_value" not in values and cint(settings.default_expiry_value) <= 0:
+			settings.default_expiry_value = 1
 		if "default_expiry_unit" not in values and settings.default_expiry_unit not in (
 			"Days",
 			"Months",

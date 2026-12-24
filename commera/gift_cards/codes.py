@@ -55,17 +55,24 @@ def normalize_gift_card_code(code: str | None) -> str:
 	return SEPARATOR_PATTERN.sub("", cstr(code)).upper()
 
 
-def validate_custom_code(code: str | None) -> str:
+def validate_custom_code_error(code: str | None) -> tuple[str | None, str | None]:
 	normalized = normalize_gift_card_code(code)
+	if not normalized:
+		return None, _("Gift card code is required.")
 	if len(normalized) < MIN_CUSTOM_CODE_LENGTH or len(normalized) > MAX_CUSTOM_CODE_LENGTH:
-		frappe.throw(
-			_("Gift card code must be between {0} and {1} alphanumeric characters.").format(
-				MIN_CUSTOM_CODE_LENGTH, MAX_CUSTOM_CODE_LENGTH
-			)
+		return None, _("Gift card code must be between {0} and {1} alphanumeric characters.").format(
+			MIN_CUSTOM_CODE_LENGTH, MAX_CUSTOM_CODE_LENGTH
 		)
 	if not CUSTOM_CODE_PATTERN.match(normalized):
-		frappe.throw(_("Gift card code may contain only letters and numbers."))
-	return normalized
+		return None, _("Gift card code may contain only letters and numbers.")
+	return normalized, None
+
+
+def validate_custom_code(code: str | None) -> str:
+	normalized, error = validate_custom_code_error(code)
+	if error:
+		frappe.throw(error)
+	return normalized or ""
 
 
 def format_gift_card_code(code: str | None) -> str:

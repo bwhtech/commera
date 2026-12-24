@@ -151,10 +151,12 @@ def post_gift_card_payment_entry(
 	reference_no: str | None = None,
 	remarks: str | None = None,
 ):
-	"""Submit a Gift Card Payment Entry (Receive for redemption, Pay for refund)."""
+	"""Submit a Gift Card Receive Payment Entry against `sales_invoice`."""
 	paid_amount = flt(amount)
 	if paid_amount <= 0:
 		frappe.throw(_("Payment amount must be greater than zero."))
+	if payment_type != "Receive":
+		frappe.throw(_("Unsupported gift card payment type: {0}.").format(payment_type))
 
 	accounts = resolve_company_accounts(sales_invoice.company)
 	liability_account = accounts["liability_account"]
@@ -162,41 +164,19 @@ def post_gift_card_payment_entry(
 
 	# Commera Admin and checkout flows post Gift Card Payment Entries without direct ERP Accounts rights.
 	with system_user_session():
-		if payment_type == "Receive":
-			payment_entry = get_payment_entry(
-				"Sales Invoice",
-				sales_invoice.name,
-				party_amount=min(paid_amount, flt(sales_invoice.outstanding_amount)),
-				bank_account=liability_account,
-				bank_amount=paid_amount,
-			)
-			payment_entry.mode_of_payment = GIFT_CARD_PAYMENT_MODE
-			payment_entry.reference_no = reference
-			payment_entry.reference_date = getdate()
-			if remarks:
-				payment_entry.custom_remarks = 1
-				payment_entry.remarks = remarks
-		elif payment_type == "Pay":
-			payment_entry = frappe.get_doc(
-				{
-					"doctype": "Payment Entry",
-					"payment_type": "Pay",
-					"mode_of_payment": GIFT_CARD_PAYMENT_MODE,
-					"company": sales_invoice.company,
-					"party_type": "Customer",
-					"party": sales_invoice.customer,
-					"paid_from": liability_account,
-					"paid_to": sales_invoice.debit_to,
-					"paid_amount": paid_amount,
-					"received_amount": paid_amount,
-					"reference_no": reference,
-					"reference_date": getdate(),
-					"custom_remarks": 1 if remarks else 0,
-					"remarks": remarks or "",
-				}
-			)
-		else:
-			frappe.throw(_("Unsupported gift card payment type: {0}.").format(payment_type))
+		payment_entry = get_payment_entry(
+			"Sales Invoice",
+			sales_invoice.name,
+			party_amount=min(paid_amount, flt(sales_invoice.outstanding_amount)),
+			bank_account=liability_account,
+			bank_amount=paid_amount,
+		)
+		payment_entry.mode_of_payment = GIFT_CARD_PAYMENT_MODE
+		payment_entry.reference_no = reference
+		payment_entry.reference_date = getdate()
+		if remarks:
+			payment_entry.custom_remarks = 1
+			payment_entry.remarks = remarks
 
 		payment_entry.insert(ignore_permissions=True)
 		payment_entry.submit()

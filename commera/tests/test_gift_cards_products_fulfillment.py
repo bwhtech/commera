@@ -694,7 +694,7 @@ class TestGiftCardCheckoutShippingCodAndFulfillment(IntegrationTestCase):
 	def test_mixed_order_excludes_gift_cards_from_picking_and_digital_only_becomes_fulfilled(self):
 		from commera.api.admin.orders import fulfil_order
 		from commera.compat import _make_sales_order
-		from commera.gift_cards.service import issue_gift_card
+		from commera.gift_cards.ledger import issue as issue_gift_card
 		from commera.orders.fulfilment_actions import start_packing_package
 		from commera.orders.packages import read_order_packages
 		from commera.orders.status import update_sales_order_ecommerce_status
@@ -1088,13 +1088,14 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 			DELIVERY_STATUS_FAILED,
 			DELIVERY_STATUS_QUEUED,
 			DELIVERY_STATUS_SENT,
+			EMAIL_RECEIVED,
+			build_canonical_message_id,
 			get_card_delivery_status,
-			get_received_email_message_id,
 		)
 
 		self.assertEqual(get_card_delivery_status(gift_card), DELIVERY_STATUS_QUEUED)
 		queue_name = frappe.db.get_value(
-			"Email Queue", {"message_id": get_received_email_message_id(gift_card.name)}, "name"
+			"Email Queue", {"message_id": build_canonical_message_id(EMAIL_RECEIVED, gift_card.name)}, "name"
 		)
 		self.assertTrue(queue_name)
 		frappe.db.set_value("Email Queue", queue_name, "status", "Sending")
@@ -1111,7 +1112,7 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 		self.assertEqual(get_card_delivery_status(gift_card), DELIVERY_STATUS_SENT)
 
 	def test_buyer_receipt_reports_ready_when_recipient_email_disabled(self):
-		from commera.gift_cards.emails import EMAIL_RECEIVED, send_gift_card_email
+		from commera.gift_cards.emails import EMAIL_RECEIVED, deliver_card_code
 		from commera.gift_cards.fulfillment import fulfill_order_gift_cards
 		from commera.notifications import get_customer_email_setting, seed_customer_emails
 
@@ -1140,11 +1141,10 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 		gift_card = frappe.get_doc("Commera Gift Card", issued[0])
 		self.assertIsNone(gift_card.notification_sent_at)
 		self.assertFalse(
-			send_gift_card_email(
-				EMAIL_RECEIVED,
+			deliver_card_code(
 				gift_card,
-				gift_card.recipient_email,
-				include_secret_code=True,
+				recipient=gift_card.recipient_email,
+				email_key=EMAIL_RECEIVED,
 			)
 		)
 
@@ -1164,7 +1164,7 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 
 		from commera.gift_cards.codes import get_gift_card_secret_code
 		from commera.gift_cards.fulfillment import fulfill_order_gift_cards
-		from commera.gift_cards.jobs import send_scheduled_gift_cards
+		from commera.gift_cards.ledger import activate_scheduled_gift_cards
 		from commera.notifications import seed_customer_emails
 
 		seed_customer_emails()
@@ -1203,14 +1203,14 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 		self.assertIn("future-friend@example.com", queued_before[0]["html"])
 
 		# Running cron before scheduled_send_at leaves card Scheduled.
-		activated_early = send_scheduled_gift_cards(as_of=expected_utc - timedelta(minutes=15))
+		activated_early = activate_scheduled_gift_cards(as_of=expected_utc - timedelta(minutes=15))
 		self.assertNotIn(card.name, activated_early)
 		card.reload()
 		self.assertEqual(card.status, "Scheduled")
 		self.assertIsNone(card.notification_sent_at)
 
 		# Running cron at scheduled_send_at activates card and sends gift_card_received once.
-		activated_due = send_scheduled_gift_cards(as_of=expected_utc)
+		activated_due = activate_scheduled_gift_cards(as_of=expected_utc)
 		self.assertIn(card.name, activated_due)
 		card.reload()
 		self.assertEqual(card.status, "Active")
@@ -1226,7 +1226,7 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 		self.assertIn(f"/gift-cards/{card.public_token}", recipient_email["html"])
 
 		# Re-running cron is idempotent.
-		self.assertEqual(send_scheduled_gift_cards(as_of=expected_utc + timedelta(minutes=15)), [])
+		self.assertEqual(activate_scheduled_gift_cards(as_of=expected_utc + timedelta(minutes=15)), [])
 		self.assertEqual(len(self.get_queued_emails_for_cards([card.name])), 2)
 
 
@@ -1318,7 +1318,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 
 		from commera.api.admin.gift_cards import disable_gift_card, resend_notification
 		from commera.gift_cards.codes import get_gift_card_secret_code
-		from commera.gift_cards.service import issue_gift_card
+		from commera.gift_cards.ledger import issue as issue_gift_card
 		from commera.notifications import seed_customer_emails
 
 		seed_customer_emails()
@@ -1410,7 +1410,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 		from unittest.mock import patch
 
 		from commera.api.admin.gift_cards import resend_notification
-		from commera.gift_cards.service import issue_gift_card
+		from commera.gift_cards.ledger import issue as issue_gift_card
 		from commera.notifications import seed_customer_emails
 
 		seed_customer_emails()
@@ -1460,10 +1460,10 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 	def test_buyer_receipt_never_exposes_card_url_or_plaintext_code(self):
 		from commera.gift_cards.emails import (
 			EMAIL_BUYER_RECEIPT,
+			_send_gift_card_email,
 			get_sample_gift_card_email_args,
-			send_gift_card_email,
 		)
-		from commera.gift_cards.service import issue_gift_card
+		from commera.gift_cards.ledger import issue as issue_gift_card
 		from commera.notifications import render_customer_email, seed_customer_emails
 
 		seed_customer_emails()
@@ -1502,7 +1502,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			post_gl=0,
 		)
 		card = frappe.get_doc("Commera Gift Card", issued["gift_card"]["name"])
-		send_gift_card_email(
+		_send_gift_card_email(
 			EMAIL_BUYER_RECEIPT,
 			card,
 			"buyer-safe@example.com",
@@ -1527,7 +1527,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 
 		card.db_set("notification_sent_at", now_datetime(), update_modified=False)
 		card.reload()
-		send_gift_card_email(
+		_send_gift_card_email(
 			EMAIL_BUYER_RECEIPT,
 			card,
 			"buyer-safe@example.com",
@@ -1669,9 +1669,10 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 
 		# Failed buyer receipt sample renders explicit failure guidance and support link when configured.
 		failed_receipt_args = {
-			**get_sample_gift_card_email_args(EMAIL_BUYER_RECEIPT, delivery_status="failed"),
+			**get_sample_gift_card_email_args(
+				EMAIL_BUYER_RECEIPT, delivery_status="failed", support_email="support@commera.demo"
+			),
 			"language": "en",
-			"support_email": "support@commera.demo",
 		}
 		failed_receipt_html = render_customer_email(EMAIL_BUYER_RECEIPT, failed_receipt_args)["html"]
 		self.assertIn(
@@ -1688,9 +1689,10 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 
 		# Resend-failed buyer receipt distinguishes prior confirmed delivery from a failed resend.
 		resend_failed_args = {
-			**get_sample_gift_card_email_args(EMAIL_BUYER_RECEIPT, delivery_status="resend_failed"),
+			**get_sample_gift_card_email_args(
+				EMAIL_BUYER_RECEIPT, delivery_status="resend_failed", support_email="support@commera.demo"
+			),
 			"language": "en",
-			"support_email": "support@commera.demo",
 		}
 		resend_failed_html = render_customer_email(EMAIL_BUYER_RECEIPT, resend_failed_args)["html"]
 		self.assertIn(
@@ -1704,7 +1706,12 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 		# Without a configured support email, failed receipt omits mailto CTA cleanly and keeps View order primary.
 		failed_no_support_html = render_customer_email(
 			EMAIL_BUYER_RECEIPT,
-			{**failed_receipt_args, "support_email": ""},
+			{
+				**get_sample_gift_card_email_args(
+					EMAIL_BUYER_RECEIPT, delivery_status="failed", support_email=""
+				),
+				"language": "en",
+			},
 		)["html"]
 		self.assertNotIn("mailto:", failed_no_support_html)
 		self.assertNotIn("Contact support", failed_no_support_html)
@@ -1775,8 +1782,12 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 
 	def test_failed_recipient_delivery_allows_correction_and_resend_then_relocks_after_send(self):
 		from commera.api.admin.gift_cards import get_gift_card, resend_notification, update_gift_card
-		from commera.gift_cards.emails import get_store_support_email, send_purchase_emails_for_card
-		from commera.gift_cards.service import issue_gift_card
+		from commera.gift_cards.emails import (
+			RECIPIENT_DELIVERY_PREFIX,
+			get_store_support_email,
+			send_purchase_emails_for_card,
+		)
+		from commera.gift_cards.ledger import issue as issue_gift_card
 		from commera.notifications import seed_customer_emails
 
 		seed_customer_emails()
@@ -1807,7 +1818,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			{
 				"reference_doctype": "Commera Gift Card",
 				"reference_name": card_name,
-				"message_id": ("like", "gc-received-%"),
+				"message_id": ("like", f"{RECIPIENT_DELIVERY_PREFIX}%"),
 			},
 			"name",
 		)
@@ -1831,7 +1842,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			filters={
 				"reference_doctype": "Commera Gift Card",
 				"reference_name": card_name,
-				"message_id": ("like", "gc-received-resend-%"),
+				"message_id": ("like", f"{RECIPIENT_DELIVERY_PREFIX}resend-%"),
 			},
 			pluck="name",
 			order_by="creation desc",
@@ -1865,7 +1876,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			filters={
 				"reference_doctype": "Commera Gift Card",
 				"reference_name": card_name,
-				"message_id": ("like", "gc-received-resend-%"),
+				"message_id": ("like", f"{RECIPIENT_DELIVERY_PREFIX}resend-%"),
 				"name": ("!=", resend_rows[0]),
 			},
 			pluck="name",
@@ -1906,7 +1917,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			{
 				"reference_doctype": "Commera Gift Card",
 				"reference_name": first_fail_card,
-				"message_id": ("like", "gc-received-%"),
+				"message_id": ("like", f"{RECIPIENT_DELIVERY_PREFIX}%"),
 			},
 			"name",
 		)
@@ -1929,7 +1940,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			{
 				"reference_doctype": "Commera Gift Card",
 				"reference_name": first_fail_card,
-				"message_id": ("like", "gc-received-resend-%"),
+				"message_id": ("like", f"{RECIPIENT_DELIVERY_PREFIX}resend-%"),
 			},
 			"name",
 		)
@@ -1954,7 +1965,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			{
 				"reference_doctype": "Commera Gift Card",
 				"reference_name": synced_card,
-				"message_id": ("like", "gc-received-%"),
+				"message_id": ("like", f"{RECIPIENT_DELIVERY_PREFIX}%"),
 			},
 			"name",
 		)
@@ -1975,3 +1986,36 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			return_value=frappe._dict(email_id="no-reply@shop.example"),
 		):
 			self.assertEqual(get_store_support_email(None), "")
+
+	def test_shared_recipient_fixture_matches_storefront_js_parity(self):
+		"""Locks Python recipient validation and summary output to the shared JS fixture."""
+		import json
+		from pathlib import Path
+		from unittest.mock import patch
+
+		from commera.gift_cards.presentation import format_recipient_summary
+		from commera.gift_cards.recipient import validate_recipient_attributes
+
+		fixture_path = (
+			Path(__file__).resolve().parents[2]
+			/ "packages"
+			/ "storefront"
+			/ "test"
+			/ "gift-card-recipient-cases.json"
+		)
+		fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+		reference_today = fixture["reference_today"]
+
+		for case in fixture["validation_cases"]:
+			with self.subTest(validation=case["name"]):
+				with patch("commera.gift_cards.recipient.today", return_value=reference_today):
+					if case["ok"]:
+						validate_recipient_attributes(case["draft"])
+					else:
+						with self.assertRaises(frappe.ValidationError) as ctx:
+							validate_recipient_attributes(case["draft"])
+						self.assertEqual(str(ctx.exception), case["message"])
+
+		for case in fixture["summary_cases"]:
+			with self.subTest(summary=case["name"]):
+				self.assertEqual(format_recipient_summary(case["attributes"]), case["expected"])

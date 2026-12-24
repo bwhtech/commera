@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from functools import partial
 from math import ceil
 
@@ -74,7 +75,7 @@ from commera.commera_payment_gateways.connectors import (
 	resolve_payment_mode,
 )
 from commera.commera_payment_gateways.shopper_payment import get_checkout_payment
-from commera.compat import _make_sales_order, make_sales_invoice
+from commera.compat import _make_sales_order
 from commera.core import (
 	COD_PAYMENT_MODE,
 	get_user_email,
@@ -85,27 +86,22 @@ from commera.discounts.selection import get_discount_codes, get_unusable_code_re
 from commera.discounts.usage import check_discount_capacity
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.checkout import has_gift_card_items
-from commera.gift_cards.holds import (
-	bind_holds_to_payment_request,
-	create_holds_for_quotation,
-	get_hold_ttl_minutes,
-	redeem_locked_gift_cards_for_order,
-	release_holds_by_names,
-	verify_locked_gift_cards_for_full_checkout,
-)
 from commera.gift_cards.redemption import (
-	copy_gift_card_allocations_to_order,
+	TenderSettlement,
 	get_amount_due,
-	get_gift_card_allocations,
+	get_cod_refusal_reason,
 	get_gift_card_amount,
+	lock_for_placement,
+	prune_cart_gift_cards,
 	refresh_quotation_gift_cards,
+	reserve_for_gateway,
 )
 from commera.guest import is_guest, is_guest_cart
 from commera.invoice_currency import get_invoice_currency_error
 from commera.item_price_guard import skip_auto_item_price
 from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_link, set_order_access_key
-from commera.orders.invoicing import create_payment_entry, create_sales_invoice, get_rounding_account
+from commera.orders.invoicing import create_sales_invoice, get_rounding_account
 from commera.paid_checkout import keep_accepted_addresses, keep_accepted_checkout, note_checkout_changes
 from commera.plugin_events import fire_event
 from commera.sdk.format import isolate_left_to_right
@@ -162,23 +158,16 @@ def open_checkout(
 		return {"order_url": get_confirmation_url(quotation.name)}
 	if total_charge > 0 and gift_card_amount > 0 and amount_due == 0:
 		validate_free_checkout(quotation, pending_requests)
-		place_order(
-			quotation,
-			payment_mode=GIFT_CARD_PAYMENT_MODE,
-			gift_card_allocations=get_gift_card_allocations(quotation),
-		)
+		place_order(quotation, payment_mode=GIFT_CARD_PAYMENT_MODE)
 		return {"order_url": get_confirmation_url(quotation.name)}
 	payment_methods = get_checkout_payment_methods(quotation, strict=True)
 
 	if is_cod(payment_mode):
 		if COD_PAYMENT_MODE not in payment_methods:
-			if get_gift_card_amount(quotation) > 0:
-				message = _("Cash on delivery is not available when paying with a gift card.")
-			elif has_gift_card_items(quotation):
-				message = _("Cash on delivery is not available for orders containing gift cards.")
-			else:
-				message = _("Cash on delivery is not available.")
-			refuse_payment(message, quotation.name)
+			refuse_payment(
+				get_cod_refusal_reason(quotation) or _("Cash on delivery is not available."),
+				quotation.name,
+			)
 		validate_checkout_addresses(quotation)
 		save_replacement_checkout(quotation, pending_requests, payment_mode)
 		payable_total = get_payable_total(quotation, payment_mode)
@@ -212,18 +201,10 @@ def open_checkout(
 	validate_mpesa_checkout(quotation, gateway, charge_amount, customer, payment_phone)
 
 	save_replacement_checkout(quotation, pending_requests, payment_mode)
-	hold_names: list[str] = []
-	if gift_card_amount > 0:
-		hold_names = create_holds_for_quotation(
-			quotation,
-			get_gift_card_allocations(quotation),
-			ttl_minutes=get_hold_ttl_minutes(gateway),
-		)
-		# Drop DB locks before outbound gateway HTTP; active holds protect balances across concurrent tabs.
-		frappe.db.commit()  # nosemgrep: frappe-manual-commit
-
-	try:
-		payment_request = frappe.get_doc(
+	payment_request = reserve_for_gateway(
+		quotation,
+		gateway,
+		lambda: frappe.get_doc(
 			{
 				"doctype": "Gateway Payment Request",
 				"gateway": gateway,
@@ -236,15 +217,8 @@ def open_checkout(
 				"customer_address": quotation.customer_address,
 				**customer,
 			}
-		).insert(ignore_permissions=True)
-	except Exception:
-		if hold_names:
-			release_holds_by_names(hold_names)
-			frappe.db.commit()  # nosemgrep: frappe-manual-commit  # keep hold release past exception rollback
-		raise
-
-	if hold_names:
-		bind_holds_to_payment_request(hold_names, payment_request.name)
+		).insert(ignore_permissions=True),
+	)
 
 	if is_reviewed and is_phone_collected(gateway):
 		frappe.cache.set_value(
@@ -335,7 +309,7 @@ def get_checkout_payment_methods(quotation, strict: bool = False) -> list[str]:
 	currency = quotation.currency if quotation else MarketPrices.current().currency
 	payment_methods = get_payment_modes_for_currency(currency)
 	if frappe.get_cached_value("Commera Settings", "Commera Settings", "cod_enabled") and not (
-		quotation and (has_gift_card_items(quotation) or get_gift_card_amount(quotation) > 0)
+		quotation and get_cod_refusal_reason(quotation)
 	):
 		payment_methods.append(COD_PAYMENT_MODE)
 	if not quotation:
@@ -480,8 +454,7 @@ def drop_refused_gift_cards(quotation, *, persist: bool = True):
 	if not persist:
 		frappe.throw(" ".join(reasons), exc=CheckoutPriceChangedError)
 	if server_cart := get_session_cart():
-		for entry in dropped:
-			server_cart.remove_gift_card(entry["gift_card"])
+		prune_cart_gift_cards(server_cart, dropped)
 		server_cart.save(ignore_permissions=True)
 	# nosemgrep: frappe-manual-commit  # kept past the throw below so retries see the updated total
 	frappe.db.commit()
@@ -541,8 +514,7 @@ def place_order(
 	gateway_reference=None,
 	*,
 	gateway_request=None,
-	gift_card_allocations=None,
-	active_holds_by_card=None,
+	tender_settlement: TenderSettlement | None = None,
 ):
 	"""The webhook uses the system language. Keep the cart language for amounts in words and email links."""
 	with print_language(quotation.language):
@@ -552,8 +524,7 @@ def place_order(
 			gateway_amount,
 			gateway_reference,
 			gateway_request=gateway_request,
-			gift_card_allocations=gift_card_allocations,
-			active_holds_by_card=active_holds_by_card,
+			tender_settlement=tender_settlement,
 		)
 
 
@@ -564,47 +535,45 @@ def place_paid_order(
 	gateway_reference=None,
 	*,
 	gateway_request=None,
-	gift_card_allocations=None,
-	active_holds_by_card=None,
+	tender_settlement: TenderSettlement | None = None,
 ):
 	# No address check: checkout start checked it, and the payment is captured now. A change since gets a note.
 	shopper = get_order_shopper(quotation)
 	with system_user_session(), skip_auto_item_price():
-		if gift_card_allocations and not gateway_request:
-			gift_card_allocations = verify_locked_gift_cards_for_full_checkout(quotation)
-		if gift_card_allocations:
-			quotation.flags.commera_freeze_gift_card_allocations = True
-		changes = keep_accepted_checkout(quotation)
-		fix_payment_schedule_dates(quotation)
-		quotation.flags.ignore_permissions = True
-		quotation.submit()
-
-		sales_order = _make_sales_order(quotation.name, ignore_permissions=True)
-		keep_accepted_addresses(sales_order, quotation)
-		copy_purchase_order(sales_order, quotation)
-		copy_gift_card_allocations_to_order(sales_order, quotation)
-		sales_order.custom_ecommerce_payment_mode = payment_mode
-		copy_delivery_option_to_order(quotation.name, sales_order)
-		set_delivery_date(sales_order)
-		fix_payment_schedule_dates(sales_order)
-		set_attribution_fields(sales_order)
-		sales_order.flags.ignore_permissions = True
-		sales_order.flags.commera_paid_capture = gateway_request is not None
-		sales_order.insert()
-		set_order_access_key(sales_order)
-		sales_order.submit()
-		note_withdrawn_lines(sales_order, quotation)
-		note_checkout_changes(sales_order, changes)
-
-		paid = invoice_settled_order(
-			sales_order,
-			payment_mode,
-			gateway_amount,
-			gateway_reference,
-			gateway_request,
-			gift_card_allocations=gift_card_allocations,
-			active_holds_by_card=active_holds_by_card,
+		settlement_ctx = (
+			nullcontext(tender_settlement) if tender_settlement is not None else lock_for_placement(quotation)
 		)
+		with settlement_ctx as settlement:
+			changes = keep_accepted_checkout(quotation)
+			fix_payment_schedule_dates(quotation)
+			quotation.flags.ignore_permissions = True
+			quotation.submit()
+
+			sales_order = _make_sales_order(quotation.name, ignore_permissions=True)
+			keep_accepted_addresses(sales_order, quotation)
+			copy_purchase_order(sales_order, quotation)
+			settlement.apply_to_order(sales_order, quotation)
+			sales_order.custom_ecommerce_payment_mode = payment_mode
+			copy_delivery_option_to_order(quotation.name, sales_order)
+			set_delivery_date(sales_order)
+			fix_payment_schedule_dates(sales_order)
+			set_attribution_fields(sales_order)
+			sales_order.flags.ignore_permissions = True
+			sales_order.flags.commera_paid_capture = gateway_request is not None
+			sales_order.insert()
+			set_order_access_key(sales_order)
+			sales_order.submit()
+			note_withdrawn_lines(sales_order, quotation)
+			note_checkout_changes(sales_order, changes)
+
+			paid = invoice_settled_order(
+				sales_order,
+				payment_mode,
+				gateway_amount,
+				gateway_reference,
+				gateway_request,
+				tender_settlement=settlement,
+			)
 
 	# Outside the switch: hand ownership to the shopper and log the purchase under their account.
 	stamp_order_owner(sales_order, shopper)
@@ -621,39 +590,23 @@ def invoice_settled_order(
 	gateway_reference,
 	gateway_request,
 	*,
-	gift_card_allocations=None,
-	active_holds_by_card=None,
+	tender_settlement: TenderSettlement | None = None,
 ):
 	"""A free order must stay free through both ERPNext mappings."""
-	if gift_card_allocations:
-		sales_invoice = make_sales_invoice(sales_order.name, ignore_permissions=True)
-		keep_accepted_addresses(sales_invoice, sales_order)
-		sales_invoice.flags.ignore_permissions = True
-		sales_invoice.insert()
-		sales_invoice.submit()
-		redeem_locked_gift_cards_for_order(
-			sales_order,
-			sales_invoice,
-			gift_card_allocations,
-			active_holds_by_card=active_holds_by_card,
-		)
-		if flt(gateway_amount) > 0:
-			sales_invoice.reload()
-			capture = create_payment_entry(
-				sales_invoice, payment_mode, flt(gateway_amount), gateway_reference
-			)
-			if gateway_request and capture:
-				gateway_request.db_set("capture_payment_entry", capture.name, update_modified=False)
-		return True
-
-	if not payment_mode:
+	has_tenders = bool(tender_settlement and tender_settlement.has_tenders)
+	if not payment_mode and not has_tenders:
 		validate_expected_total(sales_order, payment_mode, 0)
-	if flt(gateway_amount) <= 0 and get_charge_amount(sales_order) != 0:
+	if not has_tenders and flt(gateway_amount) <= 0 and get_charge_amount(sales_order) != 0:
 		return False
 	invoice = create_sales_invoice(
-		sales_order, payment_mode, flt(gateway_amount), gateway_reference, gateway_request=gateway_request
+		sales_order,
+		payment_mode,
+		flt(gateway_amount),
+		gateway_reference,
+		gateway_request=gateway_request,
+		tender_settlement=tender_settlement,
 	)
-	if not payment_mode:
+	if not payment_mode and not has_tenders:
 		validate_expected_total(invoice, payment_mode, 0)
 	return True
 
@@ -847,13 +800,10 @@ def place_cod_order(quotation_name: str):
 	update_delivery_charges(quotation)
 	validate_cart_hooks(quotation)
 	if COD_PAYMENT_MODE not in get_checkout_payment_methods(quotation, strict=True):
-		if get_gift_card_amount(quotation) > 0:
-			message = _("Cash on delivery is not available when paying with a gift card.")
-		elif has_gift_card_items(quotation):
-			message = _("Cash on delivery is not available for orders containing gift cards.")
-		else:
-			message = _("Cash on delivery is not available.")
-		refuse_payment(message, quotation.name)
+		refuse_payment(
+			get_cod_refusal_reason(quotation) or _("Cash on delivery is not available."),
+			quotation.name,
+		)
 	quotation.flags.commera_payment_kind = "cod"
 	reprice_shipping_discount(quotation)
 	with system_user_session(), skip_auto_item_price():

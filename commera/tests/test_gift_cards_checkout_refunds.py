@@ -19,12 +19,21 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 )
 from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
+from commera.gift_cards import ledger
 from commera.gift_cards.accounting import ensure_gift_card_accounting
-from commera.gift_cards.lifecycle import disable_gift_card, freeze_gift_card
 from commera.gift_cards.products import create_gift_card_product
-from commera.gift_cards.service import issue_gift_card
 from commera.roles import COMMERA_ADMIN
 from commera.sdk import cart as cart_sdk
+
+disable_gift_card = ledger.disable
+freeze_gift_card = ledger.freeze
+issue_gift_card = ledger.issue
+
+
+def add_gift_card_to_session_cart(code: str) -> dict:
+	return cart_sdk.apply_code(code, kind="gift_card")
+
+
 from commera.sdk import checkout as checkout_sdk
 from commera.store_config import get_store_company, get_store_currency
 from commera.tests import test_cart_checkout, test_plugin_events
@@ -160,8 +169,6 @@ class GiftCardCheckoutBase(IntegrationTestCase):
 		gift_card_codes: list[str] = (),
 		tax_rate: float = 0.0,
 	):
-		from commera.gift_cards.redemption import add_gift_card_to_session_cart
-
 		self.enable_stripe_gateway()
 		shopper = shopper or self.create_shopper()
 		frappe.set_user(shopper)
@@ -211,12 +218,6 @@ class GiftCardCheckoutBase(IntegrationTestCase):
 
 class TestGiftCardCartAndAllocation(GiftCardCheckoutBase):
 	def test_unified_apply_code_stores_only_card_ids_and_allocates_post_discount_total(self):
-		from commera.gift_cards.redemption import (
-			add_gift_card_to_session_cart,
-			apply_code_to_session_cart,
-			remove_gift_card_from_session_cart,
-		)
-
 		discount_code = self.make_order_discount(20.0)
 		card_one, code_one = self.issue_card(50.0)
 		card_two, code_two = self.issue_card(100.0)
@@ -225,11 +226,11 @@ class TestGiftCardCartAndAllocation(GiftCardCheckoutBase):
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 2}])  # subtotal 200
 
 		# Unified apply_code handles both discount codes and gift cards cleanly.
-		discount_result = apply_code_to_session_cart(discount_code)
+		discount_result = cart_sdk.apply_code(discount_code)
 		self.assertEqual(discount_result["applied_kind"], "discount")
 		self.assertEqual(flt(discount_result["total"]), 180.0)
 
-		gc_result = apply_code_to_session_cart(code_one)
+		gc_result = cart_sdk.apply_code(code_one)
 		self.assertEqual(gc_result["applied_kind"], "gift_card")
 		self.assertEqual(flt(gc_result["gift_card_total"]), 50.0)
 		self.assertEqual(flt(gc_result["amount_due"]), 130.0)
@@ -261,7 +262,7 @@ class TestGiftCardCartAndAllocation(GiftCardCheckoutBase):
 		self.assertIn(TEST_GATEWAY, methods)
 
 		# Removing a card updates both cart and open checkout quotation.
-		after_remove = remove_gift_card_from_session_cart(card_one)
+		after_remove = cart_sdk.remove_gift_card(card_one)
 		self.assertEqual(flt(after_remove["gift_card_total"]), 100.0)
 		self.assertEqual(flt(after_remove["amount_due"]), 80.0)
 		quotation.reload()
@@ -271,7 +272,6 @@ class TestGiftCardCartAndAllocation(GiftCardCheckoutBase):
 		from commera.gift_cards.redemption import (
 			INVALID_GIFT_CARD_MESSAGE,
 			GiftCardRedemptionError,
-			add_gift_card_to_session_cart,
 		)
 
 		frappe.set_user(self.shopper)
@@ -339,8 +339,6 @@ class TestGiftCardCartAndAllocation(GiftCardCheckoutBase):
 		self.assertEqual(flt(priced["gift_card_total"]), 10.0)
 
 	def test_checkout_version_changes_on_balance_drift_and_drops_ineligible_cards(self):
-		from commera.gift_cards.redemption import add_gift_card_to_session_cart
-
 		card_name, card_code = self.issue_card(60.0)
 		frappe.set_user(self.shopper)
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
@@ -415,7 +413,6 @@ def add_exclusive_tax_to_quotation(quotation, rate: float = 18.0):
 class TestGiftCardCheckoutAndHolds(GiftCardCheckoutBase):
 	def test_full_gift_card_checkout_posts_full_taxed_invoice_and_gift_card_payment_entries(self):
 		from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
-		from commera.gift_cards.redemption import add_gift_card_to_session_cart
 
 		accounts = self.enable_gift_cards()
 		card_one, code_one = self.issue_card(50.0)
@@ -513,8 +510,7 @@ class TestGiftCardCheckoutAndHolds(GiftCardCheckoutBase):
 			validate_charged_amount_matches_cart,
 		)
 		from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
-		from commera.gift_cards.jobs import expire_gift_card_holds
-		from commera.gift_cards.redemption import add_gift_card_to_session_cart
+		from commera.gift_cards.redemption import expire_overdue_holds as expire_gift_card_holds
 
 		self.enable_stripe_gateway()
 		card_name, card_code = self.issue_card(50.0)
@@ -788,6 +784,16 @@ class TestGiftCardCheckoutConcurrency(GiftCardCheckoutBase):
 				frappe.db.delete("Email Queue", {"name": ("in", queue_names)})
 			frappe.db.delete("Notification Log", {"document_name": ("in", ref_names)})
 
+		quotation_names = [q_name for _, q_name, _ in quotations]
+		for checkout_name in frappe.get_all(
+			"Commera Abandoned Checkout",
+			or_filters={"quotation": ("in", quotation_names or [""]), "user": ("in", shoppers or [""])},
+			pluck="name",
+		):
+			frappe.delete_doc(
+				"Commera Abandoned Checkout", checkout_name, force=True, ignore_permissions=True
+			)
+
 		for shopper in shoppers:
 			frappe.db.delete("Commera Cart", {"user": shopper})
 			contact_names = frappe.get_all("Contact", {"user": shopper}, pluck="name")
@@ -871,8 +877,6 @@ class TestGiftCardCheckoutConcurrency(GiftCardCheckoutBase):
 		return results, errors
 
 	def test_parallel_open_checkout_cannot_double_spend_or_over_reserve_gift_card(self):
-		from commera.gift_cards.redemption import add_gift_card_to_session_cart
-
 		card_name, card_code = self.issue_card(100.0)
 		shopper_a = self.create_shopper()
 		shopper_b = self.create_shopper()
@@ -926,7 +930,6 @@ class TestGiftCardCheckoutConcurrency(GiftCardCheckoutBase):
 	def test_parallel_split_tender_open_checkout_and_webhook_poll_never_overdraw_or_leak_holds(self):
 		from commera.checkout.payments import resolve_checkout_payment
 		from commera.doc_events.payment_request import on_payment_request_update
-		from commera.gift_cards.redemption import add_gift_card_to_session_cart
 
 		self.enable_stripe_gateway()
 		card_name, card_code = self.issue_card(50.0)
@@ -1141,7 +1144,7 @@ class TestGiftCardRefundsAndGLReconciliation(GiftCardCheckoutBase):
 	def test_purchased_gift_card_refund_guard_auto_disables_unused_and_blocks_spent(self):
 		from commera.api.orders import create_order_refund
 		from commera.gift_cards.accounting import get_gift_card_liability_gl_balance
-		from commera.gift_cards.service import debit_gift_card
+		from commera.gift_cards.ledger import debit as debit_gift_card
 
 		frappe.set_user(self.admin_user)
 		gc_product = create_gift_card_product(
@@ -1211,9 +1214,9 @@ class TestGiftCardRefundsAndGLReconciliation(GiftCardCheckoutBase):
 		from commera.api.orders import cancel_order, create_order_refund
 		from commera.gift_cards.accounting import get_gift_card_liability_gl_balance
 		from commera.gift_cards.codes import get_gift_card_secret_code
-		from commera.gift_cards.lifecycle import disable_gift_card, expire_overdue_gift_cards
+		from commera.gift_cards.ledger import disable as disable_gift_card
+		from commera.gift_cards.ledger import expire_overdue_gift_cards
 		from commera.gift_cards.queries import get_liability_summary
-		from commera.gift_cards.redemption import add_gift_card_to_session_cart
 
 		baseline_gl = get_gift_card_liability_gl_balance(self.company)
 		baseline_cards = flt(get_liability_summary()["outstanding_liability"], 2)
@@ -1361,8 +1364,6 @@ class TestGiftCardRefundsAndGLReconciliation(GiftCardCheckoutBase):
 
 class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 	def test_gateway_insert_failure_releases_holds_without_leaking_reserved_amount(self):
-		from commera.gift_cards.redemption import add_gift_card_to_session_cart
-
 		self.enable_stripe_gateway()
 		card_name, card_code = self.issue_card(50.0)
 		frappe.set_user(self.shopper)
@@ -1502,8 +1503,8 @@ class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 	def test_mixed_order_partial_physical_refunds_sequential_returns_and_post_commit_relocking(self):
 		from commera.api.orders import create_order_refund, get_sales_order_refund_status
 		from commera.gift_cards.accounting import get_gift_card_liability_gl_balance
-		from commera.gift_cards.refunds import disable_purchased_gift_cards_for_refund, make_sales_return
-		from commera.gift_cards.service import debit_gift_card
+		from commera.gift_cards.ledger import debit as debit_gift_card
+		from commera.gift_cards.refunds import make_sales_return, revoke_purchased_gift_cards_for_refund
 
 		frappe.set_user(self.admin_user)
 		gc_product = create_gift_card_product(
@@ -1646,16 +1647,18 @@ class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 			card_four_row.name, 20.0, transaction_type="Redeem", post_gl=0, note="Concurrent spend"
 		)
 		with self.assertRaisesRegex(frappe.ValidationError, "20"):
-			disable_purchased_gift_cards_for_refund(
-				order_four.name, [card_four_row], reverse_invoice_gl=False
-			)
+			revoke_purchased_gift_cards_for_refund(order_four.name, [card_four_row], reverse_invoice_gl=False)
 		self.assertEqual(
 			frappe.db.get_value("Commera Gift Card", card_four_row.name, ["status", "balance"]),
 			("Active", 80.0),
 		)
 
 	def test_three_decimal_currency_hold_create_and_release_leaves_zero_reserved_drift(self):
-		from commera.gift_cards.holds import create_holds_for_quotation, release_holds_by_names
+		from commera.gift_cards.redemption import (
+			HOLD_RELEASED,
+			_create_holds_for_quotation,
+			_release_holds_by_names,
+		)
 
 		card_name, _code = self.issue_card(50.0, currency="KWD", post_gl=0)
 		frappe.db.set_value("Commera Gift Card", card_name, {"initial_value": 10.125, "balance": 10.125})
@@ -1667,15 +1670,16 @@ class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 		frappe.set_user("Administrator")
 		quotation.currency = "KWD"
 
-		hold_names = create_holds_for_quotation(
+		hold_names = _create_holds_for_quotation(
 			quotation,
-			allocations=[{"gift_card": card_name, "amount": 10.125, "masked_code": "•••• KWD1"}],
+			[{"gift_card": card_name, "amount": 10.125, "masked_code": "•••• KWD1"}],
+			ttl_minutes=15,
 		)
 		self.assertEqual(len(hold_names), 1)
 		self.assertEqual(
 			flt(frappe.db.get_value("Commera Gift Card", card_name, "reserved_amount"), 3), 10.125
 		)
 
-		released = release_holds_by_names(hold_names)
+		released = _release_holds_by_names(hold_names, target_status=HOLD_RELEASED)
 		self.assertEqual(released, hold_names)
 		self.assertEqual(flt(frappe.db.get_value("Commera Gift Card", card_name, "reserved_amount"), 3), 0.0)

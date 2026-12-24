@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { Button, Dropdown, Select } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import BulkGiftCardDialog from '../components/BulkGiftCardDialog.vue'
@@ -108,16 +108,6 @@ const breakageOpen = ref(false)
 useCreateQuery(() => (issuing.value = true))
 
 const settingsRequest = useAdminRead('gift_cards.get_gift_card_settings', { quiet: true })
-const recipientEmailEnabled = computed(() =>
-  Boolean(settingsRequest.data?.recipient_email_enabled ?? true),
-)
-const issuedEmailEnabled = computed(() =>
-  Boolean(settingsRequest.data?.issued_email_enabled ?? true),
-)
-
-watch(issuing, (isOpen) => {
-  if (isOpen && settingsRequest.isFinished) settingsRequest.reload()
-})
 
 const list = useResourceList({
   endpoint: 'gift_cards.get_gift_cards',
@@ -387,12 +377,7 @@ function mobileSubline(item) {
     </div>
   </PageBody>
 
-  <IssueGiftCardDialog
-    v-model:open="issuing"
-    :recipient-email-enabled="recipientEmailEnabled"
-    :issued-email-enabled="issuedEmailEnabled"
-    @issued="list.reload()"
-  />
+  <IssueGiftCardDialog v-model:open="issuing" @issued="list.reload()" />
   <CreateGiftCardProductDialog v-model:open="creatingProduct" />
   <BulkGiftCardDialog v-model:open="bulkOpen" @completed="list.reload()" />
   <RecognizeBreakageDialog v-model:open="breakageOpen" @recognized="list.reload()" />

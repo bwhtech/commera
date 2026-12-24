@@ -154,7 +154,7 @@ async function get_checkout_view(state, fallback_cart = null) {
 }
 
 async function apply_checkout_gift_card({ code }) {
-	const updated_cart = await cart.add_gift_card(code);
+	const updated_cart = await cart.apply_code(code, { kind: 'gift_card' });
 	return refresh_checkout_after_gift_card(updated_cart);
 }
 

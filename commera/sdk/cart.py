@@ -22,7 +22,6 @@ from commera.utils import get_available_stocks, get_quantity_available
 
 __all__ = [
 	"add_discount_code",
-	"add_gift_card",
 	"add_lines",
 	"apply_code",
 	"get_cart",
@@ -212,41 +211,44 @@ def add_discount_code(code: str) -> PricedCart:
 	with locked_open_checkout() as quotation:
 		cart = get_existing_cart()
 		cart.add_discount_code(code)
-		return save_discount_codes(cart, quotation)
+		return save_cart_codes(cart, quotation)
 
 
 def remove_discount_code(code: str) -> PricedCart:
 	with locked_open_checkout() as quotation:
 		cart = get_existing_cart()
 		cart.remove_discount_code(code)
-		return save_discount_codes(cart, quotation)
+		return save_cart_codes(cart, quotation)
 
 
-def apply_code(code: str) -> AppliedCodeCart:
-	"""Apply either a discount code or a gift card code to the session cart."""
-	from commera.gift_cards.redemption import apply_code_to_session_cart
+def apply_code(code: str, *, kind: str = "auto") -> AppliedCodeCart:
+	"""Apply a discount code or gift card code to the session cart."""
+	from commera.gift_cards.redemption import apply_code as apply_cart_code
 
-	return apply_code_to_session_cart(cstr(code).strip())
-
-
-def add_gift_card(code: str) -> PricedCart:
-	from commera.gift_cards.redemption import add_gift_card_to_session_cart
-
-	return add_gift_card_to_session_cart(cstr(code).strip())
+	with locked_open_checkout() as quotation:
+		cart = get_existing_cart()
+		outcome = apply_cart_code(cart, cstr(code).strip(), kind=kind)
+		return {**save_cart_codes(cart, quotation), "applied_kind": outcome["kind"]}
 
 
 def remove_gift_card(gift_card_id: str) -> PricedCart:
-	from commera.gift_cards.redemption import remove_gift_card_from_session_cart
+	from commera.gift_cards.redemption import remove_gift_card as remove_cart_gift_card
 
-	return remove_gift_card_from_session_cart(cstr(gift_card_id).strip())
+	with locked_open_checkout() as quotation:
+		cart = get_existing_cart()
+		remove_cart_gift_card(cart, cstr(gift_card_id).strip())
+		return save_cart_codes(cart, quotation)
 
 
-def save_discount_codes(cart: CommeraCart, quotation) -> PricedCart:
-	"""Codes also go on an open checkout: it copies the cart's codes only when it is made."""
+def save_cart_codes(cart: CommeraCart, quotation) -> PricedCart:
+	"""Sync discount codes and gift card IDs onto an open checkout quotation."""
 	if quotation:
+		from commera.gift_cards.redemption import allocate_gift_cards_on_quotation, attach_cart_gift_cards
+
 		quotation.custom_discount_codes = cart.discount_codes
-		# The delivery discount was chosen with the old codes.
+		card_ids = attach_cart_gift_cards(quotation, cart)
 		reprice_shipping_discount(quotation)
+		allocate_gift_cards_on_quotation(quotation, card_ids)
 		save_cart_quotation(quotation)
 	return save_server_cart(cart)
 

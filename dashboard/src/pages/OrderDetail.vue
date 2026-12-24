@@ -35,7 +35,7 @@ import { useAdminAction, useAdminRead, useMethodRead, trySubmit } from '../data/
 import { erpnextLink, printUrl } from '../data/erpnext'
 import { errorMessage } from '../data/errors'
 import { moneyIn, shortDate } from '../data/format'
-import { giftCardStatusKey } from '../data/giftCards'
+import { compactMaskedCode, giftCardStatusKey } from '../data/giftCards'
 import { emailCustomer } from '../data/recordEmail'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
@@ -758,7 +758,7 @@ const loadFailure = computed(() =>
                       >
                         <div class="flex min-w-0 items-center gap-2">
                           <span class="lucide-gift size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
-                          <span class="font-mono font-medium text-ink-gray-9" dir="ltr">{{ card.masked_code }}</span>
+                          <span class="font-mono font-medium text-ink-gray-9" dir="ltr">{{ compactMaskedCode(card) }}</span>
                           <StatusBadge :status="giftCardStatusKey(card.status)" />
                           <span v-if="card.recipient_email" class="truncate text-ink-gray-6">
                             · {{ card.recipient_email }}
@@ -790,7 +790,7 @@ const loadFailure = computed(() =>
                     >
                       <div class="flex min-w-0 items-center gap-2">
                         <span class="lucide-gift size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
-                        <span class="font-mono font-medium text-ink-gray-9" dir="ltr">{{ card.masked_code }}</span>
+                        <span class="font-mono font-medium text-ink-gray-9" dir="ltr">{{ compactMaskedCode(card) }}</span>
                         <StatusBadge :status="giftCardStatusKey(card.status)" />
                       </div>
                       <span class="inline-flex items-center gap-1 tabular-nums text-ink-gray-8">

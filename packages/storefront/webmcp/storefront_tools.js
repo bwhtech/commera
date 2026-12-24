@@ -150,7 +150,7 @@ export const storefront_tools = [
 		},
 		annotations: RETURNS_STORE_DATA,
 		async run({ code }) {
-			return { cart: await cart.add_gift_card(code) };
+			return { cart: await cart.apply_code(code, { kind: 'gift_card' }) };
 		},
 	},
 	{

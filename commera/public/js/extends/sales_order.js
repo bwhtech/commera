@@ -117,7 +117,7 @@ async function confirm_and_process_refund(frm, amount, review) {
 		: __('Refund {0} to the customer?', [displayed]);
 	frappe.confirm(message, async () => {
 		const response = await frappe.call({
-			method: 'commera.api.orders.create_refund_payment_entry',
+			method: 'commera.api.orders.create_order_refund',
 			error: () => frm.reload_doc(),
 			args: {
 				order_id: frm.doc.name,
@@ -126,11 +126,12 @@ async function confirm_and_process_refund(frm, amount, review) {
 			},
 		});
 
-		if (response.message) {
+		const payment_entry = response.message?.payment_entry;
+		if (payment_entry) {
 			frappe.msgprint(
 				__(
 					"Refund Payment Entry <a href='/app/payment-entry/{0}'>{1}</a> created",
-					[response.message, response.message],
+					[payment_entry, payment_entry],
 				),
 			);
 			frm.reload_doc();

@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
+import * as sdk from '../index.js';
+
 const BUILDER_SCRIPT = new URL(
 	'../../../commera/public/js/commera-builder.js',
 	import.meta.url,
@@ -63,7 +65,7 @@ function make_element(tag, attrs = {}, extras = {}) {
 	};
 }
 
-function load_builder(elements) {
+function load_builder(elements, { translate } = {}) {
 	const doc_listeners = {};
 	const win_listeners = {};
 	const dispatched = [];
@@ -109,6 +111,8 @@ function load_builder(elements) {
 
 	const window_obj = {
 		commera: {
+			t: translate,
+			gift_cards: sdk.gift_cards,
 			cart: {
 				async get() {
 					return { total_quantity: 0 };
@@ -227,18 +231,18 @@ test('Builder gift card recipient attributes are collected with timezone_offset 
 			item_code: 'GC-50',
 			qty: 1,
 			attributes: {
-				send_to_recipient: true,
+				send_to_recipient: '1',
 				recipient_email: 'friend@example.com',
 				recipient_name: 'Asha',
 				recipient_message: 'Happy birthday!',
 				send_on: send_on_date,
-				timezone_offset: new Date().getTimezoneOffset(),
+				timezone_offset: String(new Date().getTimezoneOffset()),
 			},
 		},
 	]);
 });
 
-test('Builder gift card recipient form rejects missing or invalid email and past dates without adding to cart', async () => {
+test('Builder gift card recipient form delegates localized validation to commera.gift_cards', async () => {
 	const add_btn = make_element(
 		'button',
 		{ 'data-commera-add-to-cart': 'GC-100' },
@@ -260,58 +264,30 @@ test('Builder gift card recipient form rejects missing or invalid email and past
 		{ type: 'date', 'data-commera-gift-recipient-send-on': '' },
 		{ value: '' },
 	);
-	const name = make_element(
-		'input',
-		{ type: 'text', 'data-commera-gift-recipient-recipient-name': '' },
-		{ value: '' },
-	);
-	const message = make_element(
-		'textarea',
-		{ 'data-commera-gift-recipient-recipient-message': '' },
-		{ value: '' },
-	);
 
-	const { click, added_calls } = load_builder([
-		add_btn,
-		msg,
-		toggle,
-		email,
-		name,
-		message,
-		send_on,
-	]);
+	const translations = {
+		'Enter a recipient email address to send this gift card as a gift.':
+			'أدخل البريد الإلكتروني للمستلم لإرسال بطاقة الهدية هذه كهدية.',
+		'Enter a valid send date in YYYY-MM-DD format.':
+			'أدخل تاريخ إرسال صالحاً بصيغة YYYY-MM-DD.',
+	};
+	const { click, added_calls } = load_builder(
+		[add_btn, msg, toggle, email, send_on],
+		{ translate: (text) => translations[text] ?? text },
+	);
 
 	await click(add_btn);
 	assert.equal(added_calls.length, 0);
-	assert.match(msg.textContent, /recipient email/i);
-
-	email.value = 'not-an-email';
-	await click(add_btn);
-	assert.equal(added_calls.length, 0);
-	assert.match(msg.textContent, /valid recipient email/i);
+	assert.equal(
+		msg.textContent,
+		'أدخل البريد الإلكتروني للمستلم لإرسال بطاقة الهدية هذه كهدية.',
+	);
 
 	email.value = 'friend@example.com';
-	send_on.value = future_iso_date(-2);
+	send_on.value = '2026-02-31';
 	await click(add_btn);
 	assert.equal(added_calls.length, 0);
-	assert.match(msg.textContent, /past/i);
-
-	send_on.value = future_iso_date(400);
-	await click(add_btn);
-	assert.equal(added_calls.length, 0);
-	assert.match(msg.textContent, /365 days/i);
-
-	send_on.value = '';
-	name.value = 'a'.repeat(141);
-	await click(add_btn);
-	assert.equal(added_calls.length, 0);
-	assert.match(msg.textContent, /140 characters/i);
-
-	name.value = '';
-	message.value = 'm'.repeat(251);
-	await click(add_btn);
-	assert.equal(added_calls.length, 0);
-	assert.match(msg.textContent, /250 characters/i);
+	assert.equal(msg.textContent, 'أدخل تاريخ إرسال صالحاً بصيغة YYYY-MM-DD.');
 });
 
 test('Builder gift card omits attributes when send-to-recipient is unchecked and toggles fields wrapper', async () => {

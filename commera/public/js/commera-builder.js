@@ -2,11 +2,6 @@
 // The storefront SDK (window.commera) is already on the page.
 (() => {
 	const ADDED_LABEL_MS = 2000;
-	const MAX_RECIPIENT_NAME_LENGTH = 140;
-	const MAX_RECIPIENT_MESSAGE_LENGTH = 250;
-	const MAX_SCHEDULE_DAYS = 365;
-	const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-	const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 	const RECIPIENT_SELECTORS = {
 		send_to_recipient: '[data-commera-gift-recipient-send-to-recipient]',
 		fields: '[data-commera-gift-recipient-fields]',
@@ -28,8 +23,11 @@
 	const added_timers = new WeakMap();
 
 	// The SDK's t() translates into the page's language; the raw text is the fallback.
-	function t(text) {
-		return window.commera?.t ? window.commera.t(text) : text;
+	function t(text, ...args) {
+		if (window.commera?.t) return window.commera.t(text, ...args);
+		return String(text ?? '').replace(/\{(\d+)\}/g, (match, index) =>
+			args[index] === undefined ? match : String(args[index]),
+		);
 	}
 
 	// Builder renders a bound flag as "True", or as an empty value when it is false.
@@ -116,35 +114,6 @@
 		if (toggle && fields) fields.hidden = !is_recipient_toggle_on(toggle);
 	}
 
-	function validate_send_on(raw_send_on) {
-		const match = ISO_DATE_PATTERN.exec(raw_send_on);
-		if (!match) return 'Enter a valid send date in YYYY-MM-DD format.';
-		const year = Number(match[1]);
-		const month = Number(match[2]);
-		const day = Number(match[3]);
-		const parsed = new Date(year, month - 1, day);
-		if (
-			parsed.getFullYear() !== year ||
-			parsed.getMonth() !== month - 1 ||
-			parsed.getDate() !== day
-		) {
-			return 'Enter a valid send date in YYYY-MM-DD format.';
-		}
-		const now = new Date();
-		const local_today = new Date(
-			now.getFullYear(),
-			now.getMonth(),
-			now.getDate(),
-		);
-		const max_date = new Date(local_today);
-		max_date.setDate(max_date.getDate() + MAX_SCHEDULE_DAYS);
-		if (parsed < local_today) return 'Send date cannot be in the past.';
-		if (parsed > max_date) {
-			return `Send date cannot be more than ${MAX_SCHEDULE_DAYS} days in the future.`;
-		}
-		return null;
-	}
-
 	function collect_gift_recipient_attributes() {
 		const inputs = query_recipient_inputs();
 		const has_any = Boolean(
@@ -168,45 +137,17 @@
 			  );
 		if (!active) return { attributes: null, error: null };
 
-		if (!recipient_email) {
-			return {
-				attributes: null,
-				error:
-					'Enter a recipient email address to send this gift card as a gift.',
-			};
-		}
-		if (!EMAIL_PATTERN.test(recipient_email)) {
-			return {
-				attributes: null,
-				error: 'Enter a valid recipient email address.',
-			};
-		}
-		if (recipient_name.length > MAX_RECIPIENT_NAME_LENGTH) {
-			return {
-				attributes: null,
-				error: `Recipient name cannot exceed ${MAX_RECIPIENT_NAME_LENGTH} characters.`,
-			};
-		}
-		if (recipient_message.length > MAX_RECIPIENT_MESSAGE_LENGTH) {
-			return {
-				attributes: null,
-				error: `Personal message cannot exceed ${MAX_RECIPIENT_MESSAGE_LENGTH} characters.`,
-			};
-		}
-		if (send_on) {
-			const send_on_error = validate_send_on(send_on);
-			if (send_on_error) return { attributes: null, error: send_on_error };
-		}
-
-		const attributes = {
+		const draft = {
 			send_to_recipient: true,
 			recipient_email,
-			timezone_offset: new Date().getTimezoneOffset(),
+			recipient_name,
+			recipient_message,
+			send_on,
 		};
-		if (recipient_name) attributes.recipient_name = recipient_name;
-		if (recipient_message) attributes.recipient_message = recipient_message;
-		if (send_on) attributes.send_on = send_on;
-		return { attributes, error: null };
+		const gc = window.commera?.gift_cards;
+		const check = gc.validate_recipient_draft(draft, { translate: t });
+		if (!check.ok) return { attributes: null, error: check.message };
+		return { attributes: gc.build_recipient_attributes(draft), error: null };
 	}
 
 	async function add_to_cart(button, then_checkout) {

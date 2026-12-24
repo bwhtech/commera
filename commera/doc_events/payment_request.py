@@ -8,10 +8,12 @@ from commera import telemetry
 from commera.b2b.quotes import place_quote_paid_order
 from commera.checkout.payments import place_order
 from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE
-from commera.commera_payment_gateways.late_payments import notify_late_gift_card_shortfall
 from commera.core import latest_committed_reads
-from commera.gift_cards.holds import prepare_split_tender_capture, release_holds_for_payment_request
-from commera.gift_cards.redemption import get_amount_due, get_gift_card_amount
+from commera.gift_cards.redemption import (
+	get_amount_due,
+	lock_for_placement,
+	release_holds_for_payment_request,
+)
 from commera.notifications import send_payment_failed_email
 
 
@@ -62,39 +64,17 @@ def on_payment_request_update(doc, method=None):
 			return
 		quotation = frappe.get_doc("Quotation", doc.ref_docname)
 		validate_charged_amount_matches_cart(quotation, doc)
-		gift_card_allocations = None
-		active_holds_by_card = None
-		if get_gift_card_amount(quotation) > 0:
-			capture_plan = prepare_split_tender_capture(quotation, doc.name)
-			if capture_plan["shortfall"]:
-				release_holds_for_payment_request(doc.name)
-				doc.db_set(
-					{
-						"status_reason_code": "gift_card_shortfall",
-						"status_reason": capture_plan["shortfall"],
-					},
-					update_modified=False,
-				)
-				frappe.log_error(
-					title=_("Split-tender gift card shortfall on {0}").format(doc.name),
-					message=capture_plan["shortfall"],
-					reference_doctype="Quotation",
-					reference_name=quotation.name,
-					defer_insert=True,
-				)
-				notify_late_gift_card_shortfall(quotation, doc, capture_plan["shortfall"])
+		with lock_for_placement(quotation, payment_request=doc) as settlement:
+			if not settlement.is_ready:
 				return
-			gift_card_allocations = capture_plan["allocations"]
-			active_holds_by_card = capture_plan["holds_by_card"]
-		sales_order = place_order(
-			quotation,
-			payment_mode=doc.gateway,
-			gateway_amount=flt(doc.amount),
-			gateway_reference=doc.order_ref,
-			gateway_request=doc,
-			gift_card_allocations=gift_card_allocations,
-			active_holds_by_card=active_holds_by_card,
-		)
+			sales_order = place_order(
+				quotation,
+				payment_mode=doc.gateway,
+				gateway_amount=flt(doc.amount),
+				gateway_reference=doc.order_ref,
+				gateway_request=doc,
+				tender_settlement=settlement,
+			)
 
 	# Repointed with db_set rather than save() so this hook does not re-enter on its own write.
 	doc.db_set({"ref_doctype": "Sales Order", "ref_docname": sales_order.name}, update_modified=False)

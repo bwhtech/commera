@@ -445,10 +445,10 @@ class TestGiftCardLifecycleAndAdjustments(IntegrationTestCase):
 
 		from commera import hooks
 		from commera.api.admin.gift_cards import freeze_gift_card, get_gift_card, issue_gift_card
-		from commera.gift_cards.service import expire_overdue_gift_cards
+		from commera.gift_cards.ledger import expire_overdue_gift_cards
 
 		self.assertIn(
-			"commera.gift_cards.service.expire_overdue_gift_cards",
+			"commera.gift_cards.ledger.expire_overdue_gift_cards",
 			hooks.scheduler_events["daily"],
 		)
 
@@ -493,17 +493,18 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 			issue_gift_card,
 		)
 		from commera.compat import make_sales_invoice
+		from commera.gift_cards import ledger
 		from commera.gift_cards.accounting import (
 			GIFT_CARD_PAYMENT_MODE,
 			get_gift_card_liability_gl_balance,
 			post_gift_card_payment_entry,
 		)
-		from commera.gift_cards.service import credit_gift_card as credit_service
-		from commera.gift_cards.service import debit_gift_card as debit_service
+		from commera.orders.refunds import submit_refund_payment_entry
 		from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
 
 		settings = frappe.get_doc("Commera Gift Card Settings")
 		baseline_gl = get_gift_card_liability_gl_balance(COMPANY, settings.liability_account)
+		baseline_summary = get_gift_cards()["summary"]
 
 		# 1. Manual issue +1000.25 -> Cr Gift Card Liability 1000.25
 		card_one = issue_gift_card(initial_value=1000.25, note="Manual GL issue")["gift_card"]["name"]
@@ -532,7 +533,7 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 			flt(frappe.db.get_value("Sales Invoice", sales_invoice.name, "outstanding_amount"), 2),
 			99.50,
 		)
-		debit_service(
+		ledger.debit(
 			card_one,
 			200.50,
 			transaction_type="Redeem",
@@ -543,17 +544,22 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 			note="Order redemption",
 		)
 
-		# 5. Refund +75.25 via Payment Entry (Pay) back to Gift Card Liability (balance 1024.75)
-		pay_pe = post_gift_card_payment_entry(
-			sales_invoice,
+		# 5. Refund +75.25 via unified Pay Payment Entry back to Gift Card Liability (balance 1024.75)
+		with self.assertRaises(frappe.ValidationError):
+			post_gift_card_payment_entry(sales_invoice, 75.25, payment_type="Pay")
+		pay_pe_name = submit_refund_payment_entry(
+			sales_order.name,
+			receive_pe,
 			75.25,
-			payment_type="Pay",
-			reference_no=f"GC-REFUND-{card_one}",
+			mode_of_payment=GIFT_CARD_PAYMENT_MODE,
+			paid_from=settings.liability_account,
+			emit_telemetry=False,
 		)
+		pay_pe = frappe.get_doc("Payment Entry", pay_pe_name)
 		self.assertEqual(pay_pe.docstatus, 1)
 		self.assertEqual(pay_pe.mode_of_payment, GIFT_CARD_PAYMENT_MODE)
 		self.assertEqual(pay_pe.paid_from, settings.liability_account)
-		credit_service(
+		ledger.credit(
 			card_one,
 			75.25,
 			transaction_type="Refund",
@@ -573,8 +579,11 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 		)
 		listing = get_gift_cards()
 		self.assertEqual(gl_delta, 1024.75)
-		self.assertEqual(listing["summary"]["outstanding_liability"], 1024.75)
-		self.assertEqual(listing["summary"]["redeemed_30d"], 200.50)
+		summary = listing["summary"]
+		self.assertEqual(
+			flt(summary["outstanding_liability"] - baseline_summary["outstanding_liability"], 2), 1024.75
+		)
+		self.assertEqual(flt(summary["redeemed_30d"] - baseline_summary["redeemed_30d"], 2), 200.50)
 
 	def test_issue_gift_card_is_idempotent_by_key(self):
 		from commera.api.admin.gift_cards import issue_gift_card
@@ -654,7 +663,7 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 		from frappe.utils.data import add_days, get_datetime, getdate, today
 
 		from commera.api.admin.gift_cards import get_gift_card, issue_gift_card, update_gift_card
-		from commera.gift_cards.jobs import send_scheduled_gift_cards
+		from commera.gift_cards.ledger import activate_scheduled_gift_cards
 		from commera.gift_cards.recipient import compute_scheduled_send_at_utc
 		from commera.notifications import seed_customer_emails
 
@@ -700,8 +709,8 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 			recipient_timezone_offset=0,
 		)["gift_card"]["name"]
 		due_at = compute_scheduled_send_at_utc(first_date, 0) + timedelta(minutes=5)
-		with patch("commera.gift_cards.jobs.send_gift_card_email", return_value=False):
-			activated = send_scheduled_gift_cards(as_of=due_at)
+		with patch("commera.gift_cards.emails.deliver_card_code", return_value=False):
+			activated = activate_scheduled_gift_cards(as_of=due_at)
 		self.assertIn(cron_card, activated)
 		after_fail = get_gift_card(cron_card)
 		self.assertEqual(after_fail["status"], "Active")
@@ -719,7 +728,7 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 			send_on=str(first_date),
 			recipient_timezone_offset=0,
 		)["gift_card"]["name"]
-		activated_ok = send_scheduled_gift_cards(as_of=due_at)
+		activated_ok = activate_scheduled_gift_cards(as_of=due_at)
 		self.assertIn(cron_ok_card, activated_ok)
 		self.assertTrue(get_gift_card(cron_ok_card)["notification_sent_at"])
 
@@ -771,3 +780,80 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 					frappe.db.has_index(f"tab{doctype}", index_name),
 					f"Missing index {index_name} on {doctype}",
 				)
+
+	def test_single_writer_seams_for_gift_card_ledger_emails_and_refunds(self):
+		"""Only ledger.py mutates card financial/status state; only emails.py mutates delivery state."""
+		import ast
+		from pathlib import Path
+
+		app_root = Path(__file__).resolve().parents[1]
+		ledger_fields = {
+			"balance",
+			"reserved_amount",
+			"status",
+			"frozen_at",
+			"disabled_at",
+			"breakage_journal_entry",
+		}
+		email_fields = {
+			"notification_sent_at",
+			"notification_delivered_at",
+			"notification_delivery_state",
+		}
+
+		for path in sorted(app_root.rglob("*.py")):
+			rel = path.relative_to(app_root).as_posix()
+			if rel.startswith(("tests/", "patches/")) or "/tests/" in rel:
+				continue
+			tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
+
+			if rel == "gift_cards/refunds.py":
+				for node in ast.walk(tree):
+					if isinstance(node, ast.ImportFrom) and node.module:
+						self.assertFalse(
+							node.module.startswith(
+								("commera.orders", "commera.api", "commera.www", "commera.telemetry")
+							),
+							f"gift_cards/refunds.py must not import upward module {node.module}",
+						)
+
+			for node in ast.walk(tree):
+				if not isinstance(node, ast.Call):
+					continue
+				fn = ast.unparse(node.func)
+				if fn == "frappe.get_doc" and node.args and isinstance(node.args[0], ast.Dict):
+					keys = {
+						k.value: v.value
+						for k, v in zip(node.args[0].keys, node.args[0].values, strict=True)
+						if isinstance(k, ast.Constant) and isinstance(v, ast.Constant)
+					}
+					if keys.get("doctype") in ("Commera Gift Card", "Commera Gift Card Transaction"):
+						self.assertEqual(
+							rel,
+							"gift_cards/ledger.py",
+							f"{rel}:{node.lineno} inserts {keys['doctype']} outside gift_cards/ledger.py",
+						)
+
+				if fn == "frappe.db.set_value" and len(node.args) >= 3:
+					dt = node.args[0]
+					if isinstance(dt, ast.Constant) and dt.value == "Commera Gift Card":
+						written = set()
+						third = node.args[2]
+						if isinstance(third, ast.Constant) and isinstance(third.value, str):
+							written.add(third.value)
+						elif isinstance(third, ast.Dict):
+							for k in third.keys:
+								if isinstance(k, ast.Constant) and isinstance(k.value, str):
+									written.add(k.value)
+						if written & ledger_fields:
+							self.assertEqual(
+								rel,
+								"gift_cards/ledger.py",
+								f"{rel}:{node.lineno} writes ledger fields {written & ledger_fields}",
+							)
+						if written & email_fields:
+							self.assertEqual(
+								rel,
+								"gift_cards/emails.py",
+								f"{rel}:{node.lineno} writes email fields {written & email_fields}",
+							)

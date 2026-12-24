@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 from unittest.mock import patch
 
 import frappe
@@ -209,12 +210,14 @@ class TestBulkGiftCardGeneration(GiftCardBulkBreakageBase):
 			self.assertEqual(queued["status"], "queued")
 			self.assertEqual(len(enqueued_calls), 1)
 			enqueued_method, enqueued_kwargs = enqueued_calls[0]
-			self.assertEqual(enqueued_method, "commera.gift_cards.bulk.run_bulk_generate_job")
+			self.assertEqual(enqueued_method, "commera.gift_cards.bulk.run_bulk_gift_card_job")
+			self.assertEqual(enqueued_kwargs["mode"], "generate")
 			self.assertTrue(enqueued_kwargs["enqueue_after_commit"])
 
 			# Simulate worker executing the enqueued payload.
-			bulk_module.run_bulk_generate_job(
+			bulk_module.run_bulk_gift_card_job(
 				job_token=enqueued_kwargs["job_token"],
+				mode=enqueued_kwargs["mode"],
 				payload=enqueued_kwargs["payload"],
 			)
 
@@ -338,7 +341,6 @@ class TestGiftCardCsvMigrationImport(GiftCardBulkBreakageBase):
 
 	def test_imported_csv_gift_card_redeems_through_checkout_and_reconciles_gl(self):
 		from commera.api.admin.gift_cards import bulk_issue_gift_cards, get_gift_card
-		from commera.gift_cards.redemption import add_gift_card_to_session_cart
 		from commera.sdk import cart as cart_sdk
 		from commera.sdk import checkout as checkout_sdk
 		from commera.tests import test_cart_checkout, test_plugin_events
@@ -368,7 +370,7 @@ class TestGiftCardCsvMigrationImport(GiftCardBulkBreakageBase):
 
 		with self.set_user(shopper):
 			cart_sdk.add_lines([{"item_code": item, "qty": 1}])
-			priced = add_gift_card_to_session_cart("shopify 2026 vip9")
+			priced = cart_sdk.apply_code("shopify 2026 vip9", kind="gift_card")
 			self.assertEqual(flt(priced["gift_card_total"], 2), 100.0)
 			self.assertEqual(flt(priced["amount_due"], 2), 0.0)
 
@@ -418,6 +420,7 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 		income_account = self.accounts["breakage_income_account"]
 		baseline_liability = self.get_account_net_credit(liability_account)
 		baseline_income = self.get_account_net_credit(income_account)
+		baseline_summary = flt(get_gift_cards()["summary"]["outstanding_liability"], 2)
 
 		yesterday = add_days(getdate(today()), -1)
 		ten_days_ago = add_days(getdate(today()), -10)
@@ -437,7 +440,11 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 			disable_gift_card(disabled_open, reason="Lost card", recognize_breakage=0)
 			disable_gift_card(disabled_closed, reason="Closed immediately", recognize_breakage=1)
 
-			preview = preview_breakage()
+			# Scope to this test's cards so cards already on the site do not join the batch.
+			scope = json.dumps(
+				[active_card, expired_one, expired_two, disabled_open, disabled_closed, expired_held]
+			)
+			preview = preview_breakage(gift_cards=scope)
 			self.assertEqual(preview["eligible_count"], 3)
 			self.assertEqual(flt(preview["total_breakage"], 2), 450.0)
 			self.assertEqual(
@@ -448,12 +455,14 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 				for secret_key in ("code", "code_secret", "code_hash", "public_token"):
 					self.assertNotIn(secret_key, row)
 
-			cutoff_preview = preview_breakage(as_of_date=str(add_days(getdate(today()), -5)))
+			cutoff_preview = preview_breakage(
+				as_of_date=str(add_days(getdate(today()), -5)), gift_cards=scope
+			)
 			self.assertEqual(cutoff_preview["eligible_count"], 1)
 			self.assertEqual(flt(cutoff_preview["total_breakage"], 2), 149.50)
 			self.assertEqual(cutoff_preview["gift_cards"][0]["name"], expired_two)
 
-			recognized = recognize_breakage(note="Year-end breakage recognition")
+			recognized = recognize_breakage(gift_cards=scope, note="Year-end breakage recognition")
 			self.assertEqual(recognized["recognized_count"], 3)
 			self.assertEqual(flt(recognized["total_breakage"], 2), 450.0)
 			je_name = recognized["journal_entry"]
@@ -486,11 +495,11 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 			income_delta = flt(self.get_account_net_credit(income_account) - baseline_income, 2)
 			listing = get_gift_cards()
 			self.assertEqual(liability_delta, 475.0)
-			self.assertEqual(listing["summary"]["outstanding_liability"], 475.0)
+			self.assertEqual(flt(listing["summary"]["outstanding_liability"] - baseline_summary, 2), 475.0)
 			self.assertEqual(income_delta, 530.0)  # 80.0 from disabled_closed + 450.0 batch breakage
 
 			# Strict idempotency: running recognize_breakage again closes 0 cards and posts no JE.
-			replay = recognize_breakage(note="Second run")
+			replay = recognize_breakage(gift_cards=scope, note="Second run")
 			self.assertEqual(replay["recognized_count"], 0)
 			self.assertEqual(replay["total_breakage"], 0.0)
 			self.assertIsNone(replay["journal_entry"])
@@ -610,12 +619,14 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 			self.assertEqual(queued["mode"], "import")
 			self.assertEqual(len(enqueued_calls), 1)
 			method_name, enqueue_kwargs = enqueued_calls[0]
-			self.assertEqual(method_name, "commera.gift_cards.bulk.run_csv_import_job")
+			self.assertEqual(method_name, "commera.gift_cards.bulk.run_bulk_gift_card_job")
+			self.assertEqual(enqueue_kwargs["mode"], "import")
 			self.assertEqual(enqueue_kwargs["queue"], "long")
 			self.assertTrue(enqueue_kwargs["enqueue_after_commit"])
 
-			bulk_module.run_csv_import_job(
+			bulk_module.run_bulk_gift_card_job(
 				job_token=enqueue_kwargs["job_token"],
+				mode=enqueue_kwargs["mode"],
 				payload=enqueue_kwargs["payload"],
 			)
 			finished = get_bulk_gift_card_job(queued["job_token"])

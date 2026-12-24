@@ -30,11 +30,9 @@ import {
   balanceBarWidthClass,
   balancePercent,
   buildRecipientUpdatePayload,
-  canEditRecipient,
-  canRecognizeCardBreakage,
-  canResendToCustomer,
-  canResendToRecipient,
+  cardCapabilities,
   compactMaskedCode,
+  describeCardDelivery,
   giftCardStatusKey,
   sourceLabel,
   transactionTypeLabel,
@@ -166,6 +164,8 @@ const breadcrumbs = computed(() =>
       ],
 )
 
+const capabilities = computed(() => cardCapabilities(card.value))
+
 const moreActions = computed(() => {
   const groups = [
     {
@@ -180,7 +180,7 @@ const moreActions = computed(() => {
       ],
     },
   ]
-  if (card.value && card.value.status !== 'Disabled') {
+  if (capabilities.value.canDisable) {
     groups.push({
       group: __('Danger'),
       hideLabel: true,
@@ -198,10 +198,8 @@ const moreActions = computed(() => {
 })
 
 const hasCardActions = computed(() => {
-  if (!card.value) return false
-  const canAdjust = card.value.status !== 'Disabled' && card.value.status !== 'Expired'
-  const canToggleFreeze = card.value.status === 'Active' || card.value.status === 'Frozen'
-  return canAdjust || canToggleFreeze || canRecognizeCardBreakage(card.value)
+  const caps = capabilities.value
+  return caps.canCredit || caps.canDebit || caps.canFreeze || caps.canUnfreeze || caps.canRecognizeBreakage
 })
 
 const hasRecipientInfo = computed(() =>
@@ -213,35 +211,24 @@ const hasRecipientInfo = computed(() =>
   ),
 )
 
-const resolvedDeliveryStatus = computed(() => {
-  if (!card.value) return 'created'
-  if (card.value.delivery_status) return card.value.delivery_status
-  if (card.value.status === 'Scheduled') return 'scheduled'
-  if (card.value.notification_sent_at) return 'sent'
-  if (card.value.send_on) return 'scheduled'
-  return 'created'
-})
-
-const deliveryBadge = computed(() => {
-  const status = resolvedDeliveryStatus.value
-  if (status === 'queued') return { label: __('Sending shortly'), theme: 'amber' }
-  if (status === 'resend_failed') return { label: __('Resend failed'), theme: 'red' }
-  if (status === 'failed') return { label: __('Delivery failed'), theme: 'red' }
-  if (status === 'sent') return { label: __('Sent'), theme: 'green' }
-  if (status === 'scheduled') return { label: __('Scheduled'), theme: 'blue' }
-  return { label: __('Not sent'), theme: 'gray' }
-})
+const delivery = computed(() =>
+  describeCardDelivery(card.value, {
+    shortDateTime,
+    longDate,
+    canEditRecipient: capabilities.value.canEditRecipient,
+  }),
+)
 
 const quickResendTarget = computed(() => {
-  if (canResendToRecipient(card.value)) return 'recipient'
-  if (canResendToCustomer(card.value)) return 'customer'
+  if (capabilities.value.canResendRecipient) return 'recipient'
+  if (capabilities.value.canResendCustomer) return 'customer'
   return null
 })
 
 const mobileHeaderShowsEdit = computed(() =>
   Boolean(
-    resolvedDeliveryStatus.value === 'failed' &&
-      canEditRecipient(card.value) &&
+    delivery.value.status === 'failed' &&
+      capabilities.value.canEditRecipient &&
       !editingRecipient.value,
   ),
 )
@@ -392,7 +379,7 @@ const loadFailure = computed(() =>
               <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Recipient and delivery') }}</h2>
               <div class="flex flex-wrap items-center gap-2">
                 <Button
-                  v-if="canEditRecipient(card) && !editingRecipient"
+                  v-if="capabilities.canEditRecipient && !editingRecipient"
                   variant="ghost"
                   size="sm"
                   icon-left="lucide-pencil"
@@ -400,7 +387,7 @@ const loadFailure = computed(() =>
                   @click="startEditRecipient"
                 />
                 <Button
-                  v-if="canResendToRecipient(card) && !editingRecipient"
+                  v-if="capabilities.canResendRecipient && !editingRecipient"
                   variant="subtle"
                   theme="gray"
                   size="sm"
@@ -411,7 +398,7 @@ const loadFailure = computed(() =>
                   @click="resend('recipient')"
                 />
                 <Button
-                  v-if="canResendToCustomer(card) && !editingRecipient"
+                  v-if="capabilities.canResendCustomer && !editingRecipient"
                   variant="subtle"
                   theme="gray"
                   size="sm"
@@ -443,8 +430,8 @@ const loadFailure = computed(() =>
                     <Badge
                       size="sm"
                       variant="subtle"
-                      :theme="deliveryBadge.theme"
-                      :label="deliveryBadge.label"
+                      :theme="delivery.badge.theme"
+                      :label="delivery.badge.label"
                     />
                   </div>
                   <p class="mt-0.5 truncate text-xs text-ink-gray-5" dir="auto">
@@ -540,38 +527,8 @@ const loadFailure = computed(() =>
                   </div>
                   <div>
                     <dt class="text-ink-gray-5">{{ __('Delivery status') }}</dt>
-                    <dd class="mt-0.5 text-ink-gray-8">
-                      <template v-if="resolvedDeliveryStatus === 'queued'">
-                        {{ __('Sending shortly') }}
-                      </template>
-                      <template v-else-if="resolvedDeliveryStatus === 'resend_failed'">
-                        <span class="text-ink-red-7">
-                          {{
-                            card.notification_delivered_at
-                              ? __('Sent {0}. Latest resend failed. Use Resend to try again.', [shortDateTime(card.notification_delivered_at)])
-                              : __('Previously sent. Latest resend failed. Use Resend to try again.')
-                          }}
-                        </span>
-                      </template>
-                      <template v-else-if="resolvedDeliveryStatus === 'failed'">
-                        <span class="text-ink-red-7">
-                          {{
-                            canEditRecipient(card)
-                              ? __('Delivery failed. Edit the recipient email if needed, then resend.')
-                              : __('Delivery failed. Use Resend to try again.')
-                          }}
-                        </span>
-                      </template>
-                      <template v-else-if="resolvedDeliveryStatus === 'sent' && card.notification_sent_at">
-                        {{ __('Sent {0}', [shortDateTime(card.notification_sent_at)]) }}
-                      </template>
-                      <template v-else-if="resolvedDeliveryStatus === 'sent'">
-                        {{ __('Sent') }}
-                      </template>
-                      <template v-else-if="card.send_on">
-                        {{ __('Scheduled for {0}', [longDate(card.send_on)]) }}
-                      </template>
-                      <template v-else>{{ __('Not sent yet') }}</template>
+                    <dd class="mt-0.5" :class="delivery.isError ? 'text-ink-red-7' : 'text-ink-gray-8'">
+                      {{ delivery.recipientText }}
                     </dd>
                   </div>
                   <div v-if="!hasRail && card.sales_order">
@@ -594,20 +551,8 @@ const loadFailure = computed(() =>
                   </div>
                 </dl>
                 <div v-else class="space-y-2 text-sm">
-                  <p :class="['failed', 'resend_failed'].includes(resolvedDeliveryStatus) ? 'text-ink-red-7' : 'text-ink-gray-5'">
-                    {{
-                      resolvedDeliveryStatus === 'queued'
-                        ? __('Sending to customer shortly.')
-                        : resolvedDeliveryStatus === 'resend_failed'
-                          ? (card.notification_delivered_at
-                              ? __('Sent to customer on {0}. Latest resend failed. Use Resend to try again.', [shortDateTime(card.notification_delivered_at)])
-                              : __('Previously sent to customer. Latest resend failed. Use Resend to try again.'))
-                          : resolvedDeliveryStatus === 'failed'
-                            ? __('Customer email failed. Use Resend to try again.')
-                            : resolvedDeliveryStatus === 'sent' && card.notification_sent_at
-                              ? __('Delivered to customer on {0}.', [shortDateTime(card.notification_sent_at)])
-                              : __('No separate recipient configured.')
-                    }}
+                  <p :class="delivery.isError ? 'text-ink-red-7' : 'text-ink-gray-5'">
+                    {{ delivery.customerText }}
                   </p>
                   <div v-if="!hasRail && card.sales_order" class="flex items-center justify-between gap-2">
                     <span class="text-ink-gray-5">{{ __('Origin order') }}</span>
@@ -624,14 +569,14 @@ const loadFailure = computed(() =>
                 <div
                   v-if="
                     !hasRail &&
-                    (canEditRecipient(card) ||
+                    (capabilities.canEditRecipient ||
                       (mobileHeaderShowsEdit && quickResendTarget) ||
-                      (canResendToRecipient(card) && canResendToCustomer(card)))
+                      (capabilities.canResendRecipient && capabilities.canResendCustomer))
                   "
                   class="flex flex-wrap items-center gap-2 pt-1"
                 >
                   <Button
-                    v-if="canEditRecipient(card) && !mobileHeaderShowsEdit"
+                    v-if="capabilities.canEditRecipient && !mobileHeaderShowsEdit"
                     variant="subtle"
                     theme="gray"
                     size="sm"
@@ -640,7 +585,7 @@ const loadFailure = computed(() =>
                     @click="startEditRecipient"
                   />
                   <Button
-                    v-if="mobileHeaderShowsEdit && canResendToRecipient(card)"
+                    v-if="mobileHeaderShowsEdit && capabilities.canResendRecipient"
                     variant="subtle"
                     theme="gray"
                     size="sm"
@@ -651,7 +596,7 @@ const loadFailure = computed(() =>
                     @click="resend('recipient')"
                   />
                   <Button
-                    v-if="canResendToCustomer(card) && (mobileHeaderShowsEdit || canResendToRecipient(card))"
+                    v-if="capabilities.canResendCustomer && (mobileHeaderShowsEdit || capabilities.canResendRecipient)"
                     variant="subtle"
                     theme="gray"
                     size="sm"

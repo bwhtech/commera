@@ -17,24 +17,24 @@ from frappe.utils import add_days, add_to_date, flt, today
 from commera import plugin_events
 from commera.api.orders import create_order_refund
 from commera.automation.actions import SendStoreEmail
+from commera.gift_cards import ledger
 from commera.gift_cards.accounting import (
 	ensure_gift_card_accounting,
 	get_gift_card_liability_gl_balance,
 )
 from commera.gift_cards.codes import get_gift_card_secret_code, normalize_gift_card_code
-from commera.gift_cards.jobs import send_scheduled_gift_cards
 from commera.gift_cards.products import create_gift_card_product
 from commera.gift_cards.recipient import now_utc
-from commera.gift_cards.service import (
-	credit_gift_card,
-	debit_gift_card,
-	disable_gift_card,
-	expire_overdue_gift_cards,
-	freeze_gift_card,
-	issue_gift_card,
-	unfreeze_gift_card,
-	update_gift_card,
-)
+
+activate_scheduled_gift_cards = ledger.activate_scheduled_gift_cards
+credit_gift_card = ledger.credit
+debit_gift_card = ledger.debit
+disable_gift_card = ledger.disable
+expire_overdue_gift_cards = ledger.expire_overdue_gift_cards
+freeze_gift_card = ledger.freeze
+issue_gift_card = ledger.issue
+unfreeze_gift_card = ledger.unfreeze
+update_gift_card = ledger.update
 from commera.gift_cards.settings import save_gift_card_settings_values
 from commera.notifications import seed_customer_emails
 from commera.roles import COMMERA_ADMIN, add_commera_roles
@@ -275,7 +275,7 @@ class TestGiftCardWebhooks(IntegrationTestCase):
 			frappe.db.exists("Commera Event", {"reference_name": card_name, "event": "gift_card_issued"})
 		)
 
-		activated = send_scheduled_gift_cards(as_of=add_to_date(future_send, minutes=5))
+		activated = activate_scheduled_gift_cards(as_of=add_to_date(future_send, minutes=5))
 		self.assertIn(card_name, activated)
 
 		expired = expire_overdue_gift_cards(as_of_date=add_days(today(), 6))

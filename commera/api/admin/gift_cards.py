@@ -8,7 +8,7 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
-from commera.gift_cards import breakage, bulk, emails, products, service
+from commera.gift_cards import breakage, bulk, emails, ledger, products
 from commera.gift_cards.queries import (
 	GIFT_CARD_DOCTYPE,
 	PAGE_LENGTH,
@@ -128,10 +128,11 @@ def issue_gift_card(
 	recipient_timezone_offset: int | None = None,
 	template_suffix: str | None = None,
 	post_gl: int | bool | None = None,
+	send_email: int | bool = 0,
 	idempotency_key: str | None = None,
 ) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "create")
-	return service.issue_gift_card(
+	return ledger.issue(
 		initial_value=initial_value,
 		currency=currency,
 		code=code,
@@ -147,6 +148,7 @@ def issue_gift_card(
 		recipient_timezone_offset=recipient_timezone_offset,
 		template_suffix=template_suffix,
 		post_gl=post_gl,
+		send_email=send_email,
 		idempotency_key=idempotency_key,
 	)
 
@@ -184,7 +186,7 @@ def update_gift_card(
 		}.items()
 		if value is not None
 	}
-	return service.update_gift_card(name, values)
+	return ledger.update(name, values)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -196,7 +198,7 @@ def credit_gift_card(
 	post_gl: int | bool | None = None,
 ) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "write")
-	return service.credit_gift_card(
+	return ledger.credit(
 		name,
 		amount,
 		note=note,
@@ -214,7 +216,7 @@ def debit_gift_card(
 	post_gl: int | bool | None = None,
 ) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "write")
-	return service.debit_gift_card(
+	return ledger.debit(
 		name,
 		amount,
 		note=note,
@@ -226,13 +228,13 @@ def debit_gift_card(
 @frappe.whitelist(methods=["POST"])
 def freeze_gift_card(name: str, reason: str | None = None) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "write")
-	return service.freeze_gift_card(name, reason=reason)
+	return ledger.freeze(name, reason=reason)
 
 
 @frappe.whitelist(methods=["POST"])
 def unfreeze_gift_card(name: str) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "write")
-	return service.unfreeze_gift_card(name)
+	return ledger.unfreeze(name)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -242,7 +244,7 @@ def disable_gift_card(
 	recognize_breakage: int | bool = 0,
 ) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "write")
-	return service.disable_gift_card(name, reason=reason, recognize_breakage=recognize_breakage)
+	return ledger.disable(name, reason=reason, recognize_breakage=recognize_breakage)
 
 
 @frappe.whitelist(methods=["POST"])

@@ -62,7 +62,7 @@ def get_print_brand(company: str, doc=None) -> dict:
 
 def get_invoice_view(invoice) -> dict:
 	from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
-	from commera.gift_cards.redemption import get_order_payment_breakdown
+	from commera.gift_cards.presentation import get_order_payment_breakdown
 
 	sales_order = get_source_order(invoice, "sales_order")
 	has_tax_id = bool(get_print_brand(invoice.company, invoice)["tax_id"])

@@ -2,34 +2,9 @@
 {%- set value_text = gift_card.initial_value_display or email_money(gift_card.initial_value, gift_card.currency) -%}
 {%- set recipient_display = gift_card.recipient_name or gift_card.recipient_email -%}
 {%- set resolved_order_url = order_url if order_url is defined and order_url else gift_card.order_url -%}
-{%- set delivery_status = gift_card.delivery_status or ("scheduled" if (gift_card.is_scheduled and gift_card.send_on_display) else "created") -%}
-{%- set recipient_email_enabled = gift_card.recipient_email_enabled if gift_card.recipient_email_enabled is defined else True -%}
-{%- if delivery_status == "scheduled" and gift_card.send_on_display -%}
-{%- if recipient_email_enabled -%}
-{%- set intro_text = _("Your gift card for {0} is scheduled for {1}.").format(recipient_display, gift_card.send_on_display) -%}
-{%- set delivery_detail = {"label": _("Sends on"), "value": gift_card.send_on_display} -%}
-{%- else -%}
-{%- set intro_text = _("Your gift card for {0} activates on {1}.").format(recipient_display, gift_card.send_on_display) -%}
-{%- set delivery_detail = {"label": _("Activates on"), "value": gift_card.send_on_display} -%}
-{%- endif -%}
-{%- elif delivery_status == "queued" -%}
-{%- set intro_text = _("Your gift card for {0} is on its way.").format(recipient_display) -%}
-{%- set delivery_detail = {"label": _("Delivery"), "value": _("Sending shortly")} -%}
-{%- elif delivery_status == "sent" -%}
-{%- set intro_text = _("Your gift card has been sent to {0}.").format(recipient_display) -%}
-{%- set delivery_detail = {"label": _("Delivery"), "value": _("Sent")} -%}
-{%- elif delivery_status == "resend_failed" -%}
-{%- set resolved_support_email = support_email if (support_email is defined and support_email) else "" -%}
-{%- set intro_text = _("Your gift card was already sent to {0}, but the latest resend couldn't be delivered. Please contact {1} at {2} for help.").format(recipient_display, brand.name, resolved_support_email) if resolved_support_email else _("Your gift card was already sent to {0}, but the latest resend couldn't be delivered. Please contact {1} for help.").format(recipient_display, brand.name) -%}
-{%- set delivery_detail = {"label": _("Delivery"), "value": _("Resend failed")} -%}
-{%- elif delivery_status == "failed" -%}
-{%- set resolved_support_email = support_email if (support_email is defined and support_email) else "" -%}
-{%- set intro_text = _("We couldn't deliver your gift card to {0} yet. Please contact {1} at {2} for help.").format(recipient_display, brand.name, resolved_support_email) if resolved_support_email else _("We couldn't deliver your gift card to {0} yet. Please contact {1} for help.").format(recipient_display, brand.name) -%}
-{%- set delivery_detail = {"label": _("Delivery"), "value": _("Delivery failed")} -%}
-{%- else -%}
-{%- set intro_text = _("Your gift card for {0} is ready.").format(recipient_display) -%}
-{%- set delivery_detail = {"label": _("Delivery"), "value": _("Ready")} -%}
-{%- endif -%}
+{%- set receipt = buyer_receipt if buyer_receipt is defined and buyer_receipt else {} -%}
+{%- set intro_text = receipt.intro if receipt.intro is defined else _("Your gift card for {0} is ready.").format(recipient_display) -%}
+{%- set delivery_detail = {"label": receipt.delivery_label if receipt.delivery_label is defined else _("Delivery"), "value": receipt.delivery_value if receipt.delivery_value is defined else _("Ready")} -%}
 {%- set value_detail = {
 	"label": _("Gift card value"),
 	"value": value_text,
@@ -50,8 +25,8 @@
 {%- if gift_card.recipient_message %}
 {{ email.message_box(_("Personal message"), gift_card.recipient_message) }}
 {%- endif %}
-{%- if delivery_status in ("failed", "resend_failed") and resolved_support_email %}
-{{ email.button("mailto:" ~ resolved_support_email, _("Contact support"), full_width=True) }}
+{%- if receipt.support_is_primary and receipt.support_mailto %}
+{{ email.button(receipt.support_mailto, _("Contact support"), full_width=True) }}
 {%- if resolved_order_url %}
 {{ email.text_link(resolved_order_url, _("View order")) }}
 {%- endif %}

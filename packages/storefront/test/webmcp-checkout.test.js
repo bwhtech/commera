@@ -564,7 +564,7 @@ test('apply_gift_card and remove_gift_card on checkout refresh checkout state an
 		},
 	};
 	const calls = add_fake_fetch({
-		add_gift_card: {
+		apply_code: {
 			body: {
 				data: {
 					applied_gift_cards: [applied_card],
@@ -579,7 +579,10 @@ test('apply_gift_card and remove_gift_card on checkout refresh checkout state an
 	const applied = await call_tool('apply_gift_card', {
 		code: '7K9P-M4XQ-R8WT-3V2N',
 	});
-	assert.deepEqual(calls[0].body, { code: '7K9P-M4XQ-R8WT-3V2N' });
+	assert.deepEqual(calls[0].body, {
+		code: '7K9P-M4XQ-R8WT-3V2N',
+		kind: 'gift_card',
+	});
 	assert.equal(applied.structuredContent.gift_card_total, 300);
 	assert.equal(applied.structuredContent.amount_due, 1000);
 	assert.deepEqual(applied.structuredContent.applied_gift_cards, [

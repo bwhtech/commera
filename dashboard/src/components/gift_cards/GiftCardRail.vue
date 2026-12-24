@@ -5,7 +5,7 @@ import RecognizeBreakageDialog from '../RecognizeBreakageDialog.vue'
 import { newRequestKey, trySubmit, useAdminAction } from '../../data/api'
 import { erpnextLink } from '../../data/erpnext'
 import { longDate, moneyIn } from '../../data/format'
-import { canRecognizeCardBreakage } from '../../data/giftCards'
+import { cardCapabilities } from '../../data/giftCards'
 import { useLinkSearch } from '../../data/linkSearch'
 import { __ } from '../../data/translation'
 import { customerRoute, orderRoute } from '../../ia/routes'
@@ -25,13 +25,13 @@ const emit = defineEmits(['updated'])
 const showActions = computed(() => props.part === 'all' || props.part === 'actions')
 const showDetails = computed(() => props.part === 'all' || props.part === 'details')
 
-const isDisabled = computed(() => props.card.status === 'Disabled')
-const isFrozen = computed(() => props.card.status === 'Frozen')
-const isExpired = computed(() => props.card.status === 'Expired')
-const canAdjustBalance = computed(() => !isDisabled.value && !isExpired.value)
-const canDeductBalance = computed(() => props.card.status === 'Active' && Number(props.card.balance || 0) > 0)
-const canFreeze = computed(() => props.card.status === 'Active')
-const canRecognizeBreakage = computed(() => canRecognizeCardBreakage(props.card))
+const capabilities = computed(() => cardCapabilities(props.card))
+const isDisabled = computed(() => !capabilities.value.canEditCard)
+const isFrozen = computed(() => capabilities.value.canUnfreeze)
+const canAdjustBalance = computed(() => capabilities.value.canCredit || capabilities.value.canDebit)
+const canDeductBalance = computed(() => capabilities.value.canDebit)
+const canFreeze = computed(() => capabilities.value.canFreeze)
+const canRecognizeBreakage = computed(() => capabilities.value.canRecognizeBreakage)
 const hasLifecycleAction = computed(() => canRecognizeBreakage.value || isFrozen.value || canFreeze.value)
 const breakageDialogOpen = ref(false)
 

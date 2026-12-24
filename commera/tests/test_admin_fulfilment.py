@@ -107,7 +107,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 	def test_split_cod_refund_is_counted_once_per_entry(self):
 		from commera.api.admin.analytics import get_refund_totals_by_order
 		from commera.api.admin.customers import get_customer
-		from commera.api.orders import create_refund_payment_entry
+		from commera.api.orders import create_order_refund
 
 		order = make_multi_item_order(is_cod=True)
 		dn = fulfil_items(order.name)["delivery_note"]
@@ -115,8 +115,8 @@ class TestAdminFulfilment(IntegrationTestCase):
 		before = get_customer(order.customer)["spent"]
 		mark_package_delivered(order.name, dn, collected="cash", amount=half)
 		record_payment(order.name, half)
-		first = create_refund_payment_entry(order.name, half)
-		second = create_refund_payment_entry(order.name, half)
+		first = create_order_refund(order.name, half)["payment_entry"]
+		second = create_order_refund(order.name, half)["payment_entry"]
 		detail = get_order(order.name)
 		self.assertCountEqual([row["name"] for row in detail["refunds"]], [first, second])
 		self.assertAlmostEqual(get_customer(order.customer)["spent"], before)

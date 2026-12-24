@@ -157,7 +157,12 @@ def get_customer_active_balances(customer: str) -> list[dict]:
 
 
 def get_gift_card_detail(name: str) -> dict:
-	from commera.gift_cards.emails import can_edit_gift_card_recipient, get_card_delivery_status
+	from commera.gift_cards import ledger
+	from commera.gift_cards.emails import (
+		can_edit_gift_card_recipient,
+		get_card_delivery_status,
+		get_customer_email_for_card,
+	)
 
 	row = frappe.db.get_value(GIFT_CARD_DOCTYPE, name, SAFE_CARD_FIELDS, as_dict=True)
 	if not row:
@@ -175,8 +180,31 @@ def get_gift_card_detail(name: str) -> dict:
 		transactions=[serialize_transaction(transaction) for transaction in transactions],
 	)
 	delivery_status = get_card_delivery_status(row)
+	can_edit_recipient = can_edit_gift_card_recipient(row, delivery_status=delivery_status)
+	status = cstr(row.status)
+	expired = ledger.is_expired(row)
+	balance = flt(row.balance, 2)
+	reserved = flt(row.reserved_amount, 2)
+	available = max(flt(balance - reserved, 2), 0.0)
+	has_customer_email = bool(get_customer_email_for_card(row))
 	payload["delivery_status"] = delivery_status
-	payload["can_edit_recipient"] = can_edit_gift_card_recipient(row, delivery_status=delivery_status)
+	payload["can_edit_recipient"] = can_edit_recipient
+	payload["capabilities"] = {
+		"can_edit_card": status != ledger.STATUS_DISABLED,
+		"can_edit_recipient": can_edit_recipient,
+		"can_resend_recipient": status not in (ledger.STATUS_DISABLED, ledger.STATUS_SCHEDULED)
+		and bool(cstr(row.recipient_email).strip()),
+		"can_resend_customer": status != ledger.STATUS_DISABLED and has_customer_email,
+		"can_credit": status != ledger.STATUS_DISABLED and not expired,
+		"can_debit": status == ledger.STATUS_ACTIVE and not expired and available > 0,
+		"can_freeze": status == ledger.STATUS_ACTIVE,
+		"can_unfreeze": status == ledger.STATUS_FROZEN,
+		"can_disable": status != ledger.STATUS_DISABLED and reserved == 0,
+		"can_recognize_breakage": status in (ledger.STATUS_EXPIRED, ledger.STATUS_DISABLED)
+		and balance > 0
+		and reserved == 0
+		and not cstr(row.breakage_journal_entry).strip(),
+	}
 	return payload
 
 

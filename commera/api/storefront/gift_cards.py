@@ -10,6 +10,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cstr
 
 from commera.api.storefront import rate_limited_guest_api
+from commera.gift_cards.presentation import apply_private_card_headers
 from commera.sdk import gift_cards as gift_cards_sdk
 from commera.sdk.types import GiftCardBalance, GiftCardView, ShopperGiftCard
 
@@ -31,14 +32,5 @@ def list_my_gift_cards() -> list[ShopperGiftCard]:
 @rate_limited_guest_api("GET", limit=30, seconds=600)
 @frappe.read_only()
 def get_card_view(token: str) -> GiftCardView:
-	set_private_card_headers()
+	apply_private_card_headers()
 	return gift_cards_sdk.get_card_view(cstr(token).strip())
-
-
-def set_private_card_headers() -> None:
-	headers = getattr(frappe.local, "response_headers", None)
-	if headers is None:
-		return
-	headers["Cache-Control"] = "no-store"
-	headers["X-Robots-Tag"] = "noindex, nofollow"
-	headers["Referrer-Policy"] = "no-referrer"
