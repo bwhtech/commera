@@ -30,18 +30,14 @@ Start with the built-in **Commera Standard** theme. Shape every page, from your 
 
 <img alt="The theme editor with Commera Standard open on a product listing" src="website/public/assets/landing/shots/editor.webp" width="100%">
 
-<table>
-	<tr>
-		<td width="50%" valign="top">
-			<img alt="A product with photos and variants for two colours" src="website/public/assets/landing/shots/products.webp">
-			<p><b>Sophisticated listing, made simple</b><br>Add photos, prices, and sizes to one listing instead of creating a separate one for every colour.</p>
-		</td>
-		<td width="50%" valign="top">
-			<img alt="The same product on the storefront in the Commera Standard theme" src="website/public/assets/landing/shots/product-page.webp">
-			<p><b>Ready for shoppers</b><br>Commera builds the product page for you. Shoppers can pick a colour, check the photo, and choose their size.</p>
-		</td>
-	</tr>
-</table>
+**Sophisticated listing, made simple.** Add photos, prices, and sizes to one listing instead of creating a separate one for every colour.
+
+**Ready for shoppers.** Commera builds the product page for you. Shoppers can pick a colour, check the photo, and choose their size.
+
+<p align="center">
+	<img align="top" alt="A product with photos and variants for two colours" src=".github/product-listing.webp" width="49%">
+	<img align="top" alt="The same product on the storefront in the Commera Standard theme" src=".github/product-page.webp" width="49%">
+</p>
 
 ## Get paid and ship with local providers
 
@@ -52,67 +48,65 @@ Let shoppers see delivery costs at checkout and pay with a card, a wallet, or a 
 	<img src=".github/integrations.png" alt="Built-in payments: Stripe, Razorpay, Telr, Tabby, and M-Pesa. Built-in shipping: Shiprocket for rates and labels, and AfterShip for live tracking." width="100%">
 </picture>
 
-You can also take cash on delivery, set your own delivery options, and offer store pickup. Need your local bank or regional courier? [Build a plugin](https://docs.bwh.tech/commera/build-a-plugin/overview).
+<a href="https://docs.bwh.tech/commera/build-a-plugin/overview"><picture>
+	<source media="(max-width: 600px)" srcset=".github/custom-integrations-mobile.svg">
+	<img src=".github/custom-integrations.svg" alt="Custom integrations: build your own plugin to connect your local bank or regional courier to Commera." width="100%">
+</picture></a>
+
+You can also take cash on delivery, set your own delivery options, and offer store pickup.
 
 ## Know what to ship next
 
 See what's paid, what's packed, and what's still waiting to go. When a customer asks "Where's my order?" you can track each parcel right from the order.
 
-<table>
-	<tr>
-		<td width="50%" valign="top">
-			<img alt="An order split into three packages with tracking and payment details" src="website/public/assets/landing/shots/orders.webp">
-			<p><b>Order management</b><br>Send one order in several packages and follow each one. <a href="https://commera.app/features/order-fulfilment/">Learn more</a></p>
-		</td>
-		<td width="50%" valign="top">
-			<img alt="Stock by variant with committed, available, and on-hand quantities" src="website/public/assets/landing/shots/inventory.webp">
-			<p><b>Inventory by variant</b><br>Before promising the last item to a customer, check how many are already reserved. <a href="https://commera.app/features/inventory-management/">Learn more</a></p>
-		</td>
-	</tr>
-	<tr>
-		<td width="50%" valign="top">
-			<img alt="Revenue report with orders, average order value, and refunds" src="website/public/assets/landing/shots/revenue.webp">
-			<p><b>Revenue report</b><br>Compare sales, average order value, and refunds. Trace payments back to invoices in your books.</p>
-		</td>
-		<td width="50%" valign="top">
-			<img alt="Discount codes and automatic offers with usage and status" src="website/public/assets/landing/shots/discounts.webp">
-			<p><b>Coupons and discounts</b><br>Run codes, automatic discounts, Buy X Get Y, and free shipping. Try each offer in the Test Cart before it goes live.</p>
-		</td>
-	</tr>
-</table>
+- **Order management:** Send one order in several packages and follow each one. [Learn more](https://commera.app/features/order-fulfilment/)
+- **Inventory by variant:** Before promising the last item to a customer, check how many are already reserved. [Learn more](https://commera.app/features/inventory-management/)
+
+<p align="center">
+	<img align="top" alt="An order split into three packages with tracking and payment details" src="website/public/assets/landing/shots/orders.webp" width="49.6%">
+	<img align="top" alt="Stock by variant with committed, available, and on-hand quantities" src="website/public/assets/landing/shots/inventory.webp" width="48%">
+</p>
+
+- **Revenue report:** Compare sales, average order value, and refunds. Trace payments back to invoices in your books.
+- **Coupons and discounts:** Run codes, automatic discounts, Buy X Get Y, and free shipping. Try each offer in the Test Cart before it goes live.
+
+<p align="center">
+	<img align="top" alt="Revenue report with orders, average order value, and refunds" src="website/public/assets/landing/shots/revenue.webp" width="48%">
+	<img align="top" alt="Discount codes and automatic offers with usage and status" src="website/public/assets/landing/shots/discounts.webp" width="49.6%">
+</p>
 
 ## Built for AI agents
 
-<table>
-	<tr>
-		<td width="42%" valign="top">
-			<img alt="Flow lists five orders that still need to ship and what is holding each one" src="website/public/assets/landing/flow/rec/ship-poster.webp">
-		</td>
-		<td width="58%" valign="top">
-			<p><b>Flow, the agent in your dashboard</b><br>Ask in plain words. Flow reads your stock, orders, and sales and shows each step. It asks for your approval before it changes anything.</p>
-			<p><b>MCP server, out of the box</b><br>Connect Claude, ChatGPT, or any other MCP client. Each teammate signs in with their own account and keeps their existing permissions.</p>
-			<p><img src=".github/logos/claude.svg" alt="Claude" width="130"> <img src=".github/logos/chatgpt.svg" alt="ChatGPT" width="130"></p>
-			<p><b>WebMCP on your storefront</b><br>A shopper's AI assistant can find a size that's in stock and add it to the cart.</p>
-			<p><a href="https://commera.app/features/ai-agents/">Learn more about AI agents</a></p>
-		</td>
-	</tr>
-</table>
+<img align="left" alt="Flow lists five orders that still need to ship and what is holding each one" src=".github/flow.webp" width="42%">
+
+**Flow, the agent in your dashboard**<br>
+Ask in plain words. Flow reads your stock, orders, and sales and shows each step. It asks for your approval before it changes anything.
+
+**MCP server, out of the box**<br>
+Connect Claude, ChatGPT, or any other MCP client. Each teammate signs in with their own account and keeps their existing permissions.
+
+<img src=".github/logos/claude.svg" alt="Claude" width="130"> <img src=".github/logos/chatgpt.svg" alt="ChatGPT" width="130">
+
+**WebMCP on your storefront**<br>
+A shopper's AI assistant can find a size that's in stock and add it to the cart.
+
+[Learn more about AI agents](https://commera.app/features/ai-agents/)
+
+<br clear="both">
 
 ## Included with every store
 
 Skip the extra plugin subscriptions. These come built in:
 
-| Feature | What you get |
-|---|---|
-| **Sell globally** | Prices and currencies per country, translated pages, and right-to-left layouts |
-| **Analytics** | Sales and storefront reports, with more dashboards when you add [Frappe Insights](https://github.com/frappe/insights). Connects to Google Analytics 4 and Meta Pixel |
-| **Guest checkout** | Sign-in with an email code and order links that shoppers can track |
-| **Returns and refunds** | Log return reasons, refund in part, and restock returned items |
-| **Customer emails** | Customise and test order updates and back-in-stock alerts |
-| **Product reviews** | Collect star ratings and approve them in one click |
-| **Search and wishlists** | Search as you type, filters, size charts, and shareable cart links |
-| **SEO and Google Shopping** | Sitemaps, social cards, `llms.txt`, and a Google Merchant feed |
-| **Signed webhooks** | Automatic retries, delivery logs, and replay |
+- **Sell globally:** Prices and currencies per country, translated pages, and right-to-left layouts
+- **Analytics:** Sales and storefront reports, with more dashboards when you add [Frappe Insights](https://github.com/frappe/insights). Connects to Google Analytics 4 and Meta Pixel
+- **Guest checkout:** Sign-in with an email code and order links that shoppers can track
+- **Returns and refunds:** Log return reasons, refund in part, and restock returned items
+- **Customer emails:** Customise and test order updates and back-in-stock alerts
+- **Product reviews:** Collect star ratings and approve them in one click
+- **Search and wishlists:** Search as you type, filters, size charts, and shareable cart links
+- **SEO and Google Shopping:** Sitemaps, social cards, `llms.txt`, and a Google Merchant feed
+- **Signed webhooks:** Automatic retries, delivery logs, and replay
 
 ## Powered by ERPNext
 
@@ -125,32 +119,11 @@ Commera runs on [ERPNext](https://github.com/frappe/erpnext), so your stock and 
 
 ## Get started
 
-### Managed hosting
-
-The quickest way to open your store. The hosting provider looks after the server and backups. Plans start at $25 a month.
+Managed hosting is the quickest way to open your store. The hosting provider looks after the server and backups. Plans start at $25 a month.
 
 **[Start your store](https://dashboard.frappe.io/r/b97f2b75c8?product=commera&utm_source=github)** · [Compare plans](https://frappe.io/cloud/pricing) · [Book a setup call](https://cal.com/rl0007/commera-onboarding)
 
-### Self-hosting
-
-You need a [bench](https://github.com/frappe/bench) on Frappe 16.65 or later.
-
-```bash
-bench get-app erpnext --branch version-16
-bench get-app builder
-bench get-app https://github.com/bwhtech/commera --branch version-16
-bench --site your.site install-app erpnext builder commera
-bench --site your.site migrate
-```
-
-The last step adds the storefront themes. Then open `/commera` on your site and follow the [setup guide](https://docs.bwh.tech/commera/set-up-your-store/welcome).
-
-<details>
-<summary><b>Moving from Frappe Webshop</b></summary>
-
-Installing Commera on a site that runs [Webshop](https://github.com/frappe/webshop) switches off Webshop and its Payments app right away, so the shop is offline until you publish your Commera store. Your data stays. Bring it across from Products → Import → Webshop. To avoid the downtime, set Commera up on a copy of the site first.
-
-</details>
+Prefer your own server? Commera is free to self-host. [Read the docs](https://docs.bwh.tech/commera).
 
 ## Build on Commera
 
