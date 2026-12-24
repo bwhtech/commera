@@ -850,7 +850,7 @@ class TestServerCart(DiscountCodeTestCase):
 			patch("frappe.database.get_db") as get_db,
 			self.assertRaisesRegex(frappe.ValidationError, "already in progress"),
 		):
-			get_db.return_value.get_values.return_value = [new_request]
+			get_db.return_value.sql.return_value = [new_request]
 			generate_quotation_for_cart({})
 
 	def test_set_lines_can_replace_one_line_at_the_cart_limit(self):

@@ -77,7 +77,7 @@ Each write needs the user's approval. APIs are `commera.api.admin.` + ...
 | Publish or unpublish one option | `catalog.set_variant_published(style_attribute_variant, publish=1)` |
 | Price every size of an option | `catalog.set_variant_price(style_attribute_variant, default_rate, sale_rate)` |
 | Price sizes one by one | `catalog.save_product_prices(style_attribute_variant, size_prices=[{"item_code", "default_rate", "sale_rate"}])` |
-| Low-stock level | `catalog.set_restock_level(item_template, level)` |
+| Low-stock level | `catalog.set_restock_level(item_template, level, item_codes)`. Leave out `item_codes` to set every size. |
 | Receive stock | `inventory.receive_stock(received_quantities={item_code: qty})` |
 | Correct stock counts | `inventory.set_stock(counts=[{"item_code", "quantity", "expected_quantity"}])`. `quantity` is the new on-hand count, `expected_quantity` the count you just read. All or none are saved. |
 | Collections | `catalog.create_collection(title, parent)`, `catalog.add_products_to_collection(item_templates, collection)`, `catalog.remove_products_from_collection(item_templates, collection)` |

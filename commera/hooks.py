@@ -461,7 +461,15 @@ doc_events = {
 			"commera.storefront_cache.bump_discounts",
 		],
 	},
+	"Automation Action": {
+		"validate": "commera.automation.compat.check_flow_author",
+		"before_discard": "commera.automation.compat.check_flow_author",
+		"on_trash": "commera.automation.compat.check_flow_author",
+	},
 	"Automation Flow": {
+		"validate": "commera.automation.compat.check_flow_author",
+		"before_rename": "commera.automation.compat.check_flow_author",
+		"before_discard": "commera.automation.compat.check_flow_author",
 		"on_update": "commera.automation.reference_flows.sync_abandoned_checkout_email_on_flow_update",
 	},
 	"Style Attribute Variant": {
@@ -670,6 +678,8 @@ ignore_links_on_delete = [
 	"Commera Event",
 	"Commera Event Delivery",
 	"Commera Webhook Log",
+	"Commera Push Device",
+	"Commera Push Log",
 	# A use is never given back, so its row outlives a deleted order.
 	"Commera Discount Use",
 	# Lets a record go even when its app does not hook delete_translations on on_trash.
@@ -835,7 +845,10 @@ extend_doctype_class = {
 before_tests = "commera.install.before_tests"
 
 # Run after a store order is confirmed and committed. Each gets the Sales Order name.
-commera_order_confirmed = ["commera.taxes.verification.schedule_gstin_check"]
+commera_order_confirmed = [
+	"commera.taxes.verification.schedule_gstin_check",
+	"commera.push.schedule_low_stock_check",
+]
 
 # Overriding Methods
 # ------------------------------
@@ -898,7 +911,7 @@ after_request = ["commera.markdown_pages.negotiation.add_alternate_link"]
 # Automatically update python controller files with type annotations for this app.
 export_python_type_annotations = True
 
-default_log_clearing_doctypes = {"Commera Event": 14, "Commera Webhook Log": 30}
+default_log_clearing_doctypes = {"Commera Event": 14, "Commera Webhook Log": 30, "Commera Push Log": 30}
 
 scheduler_events = {
 	# Cron entries still only fire on the scheduler tick (scheduler_tick_interval, 4 minutes by default),

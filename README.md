@@ -1,6 +1,6 @@
 <div align="center" markdown="1">
 
-<a href="https://commera.app"><img src="website/public/assets/commera-social.png" alt="Commera: open-source commerce with inventory and accounting built in" width="100%"></a>
+<a href="https://commera.app"><img src=".github/cover.png" alt="Commera: open-source commerce with inventory and accounting built in" width="100%"></a>
 
 <h1>Commera</h1>
 
@@ -47,30 +47,24 @@ Start with the built-in **Commera Standard** theme. Shape every page, from your 
 
 Turn on as many as you need from the dashboard. Each one keeps its own keys.
 
-<table>
-	<tr>
-		<td width="33%" align="center" valign="top"><img src=".github/logos/stripe.svg" alt="Stripe" width="180"><br>Cards and wallets, worldwide</td>
-		<td width="33%" align="center" valign="top"><img src=".github/logos/razorpay.svg" alt="Razorpay" width="180"><br>Cards, UPI, netbanking, and wallets in India</td>
-		<td width="33%" align="center" valign="top"><img src=".github/logos/telr.svg" alt="Telr" width="180"><br>Cards and local methods across the GCC</td>
-	</tr>
-	<tr>
-		<td align="center" valign="top"><img src=".github/logos/tabby.svg" alt="Tabby" width="180"><br>Four-part instalments in the Middle East</td>
-		<td align="center" valign="top"><img src=".github/logos/mpesa.svg" alt="M-Pesa" width="180"><br>Mobile money</td>
-		<td align="center" valign="middle"><b>Cash on delivery</b><br>With an optional fee that you can waive on larger orders</td>
-	</tr>
-</table>
+<p align="center">
+	<img src=".github/logos/stripe.svg" alt="Stripe: cards and wallets, worldwide" width="276">
+	<img src=".github/logos/razorpay.svg" alt="Razorpay: cards, UPI, netbanking, and wallets in India" width="276">
+	<img src=".github/logos/telr.svg" alt="Telr: cards and local methods across the GCC" width="276">
+	<img src=".github/logos/tabby.svg" alt="Tabby: four-part instalments in the Middle East" width="276">
+	<img src=".github/logos/mpesa.svg" alt="M-Pesa: mobile money" width="276">
+	<img src=".github/logos/cash-on-delivery.svg" alt="Cash on delivery: with an optional fee you can waive on larger orders" width="276">
+</p>
 
 ## Ship with the carriers you use
 
 Show live carrier rates at checkout, print labels, and track every package.
 
-<table>
-	<tr>
-		<td width="33%" align="center" valign="top"><img src=".github/logos/shiprocket.svg" alt="Shiprocket" width="180"><br>Rates, labels, and pincode checks for India</td>
-		<td width="33%" align="center" valign="top"><img src=".github/logos/aftership.svg" alt="AfterShip" width="180"><br>Labels and tracking across carriers worldwide</td>
-		<td width="33%" align="center" valign="middle"><b>Your own delivery</b><br>Set your own delivery options, or offer store pickup</td>
-	</tr>
-</table>
+<p align="center">
+	<img src=".github/logos/shiprocket.svg" alt="Shiprocket: rates, labels, and pincode checks for India" width="276">
+	<img src=".github/logos/aftership.svg" alt="AfterShip: labels and tracking across carriers worldwide" width="276">
+	<img src=".github/logos/own-delivery.svg" alt="Your own delivery: set your own delivery options, or offer store pickup" width="276">
+</p>
 
 Need your local bank or regional courier? [Build a plugin](https://docs.bwh.tech/commera/build-a-plugin/overview).
 
@@ -125,7 +119,7 @@ Skip the extra plugin subscriptions. These come built in:
 | Feature | What you get |
 |---|---|
 | **Sell globally** | Prices and currencies per country, translated pages, and right-to-left layouts |
-| **Analytics** | See where shoppers come from and where they leave checkout, or connect Google Analytics 4 and Meta Pixel |
+| **Analytics** | Sales and storefront reports, with more dashboards when you add [Frappe Insights](https://github.com/frappe/insights). Connects to Google Analytics 4 and Meta Pixel |
 | **Guest checkout** | Sign-in with an email code and order links that shoppers can track |
 | **Returns and refunds** | Log return reasons, refund in part, and restock returned items |
 | **Customer emails** | Customise and test order updates and back-in-stock alerts |

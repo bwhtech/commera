@@ -295,15 +295,22 @@ def delete_product_chain(item_template: str | int) -> dict:
 	return {"deleted": item_template}
 
 
-def set_product_restock_level(item_template: str | int, level: int | str) -> dict:
-	"""Write Item.safety_stock on every size of a product without enabling ERPNext auto-reorder."""
+def set_product_restock_level(
+	item_template: str | int, level: int | str, item_codes: list | None = None
+) -> dict:
+	"""Write Item.safety_stock on a product's sizes (all, or only `item_codes`) without ERPNext auto-reorder."""
 	level = cint(level)
 	if level < 0:
 		frappe.throw(_("A restock level cannot be negative."))
 
-	item_codes = get_product_chain(item_template)["item_codes"]
-	if not item_codes:
+	product_item_codes = get_product_chain(item_template)["item_codes"]
+	if not product_item_codes:
 		frappe.throw(_("This product has no sizes to watch yet."))
+
+	if item_codes is None:
+		item_codes = product_item_codes
+	elif not item_codes or {cstr(code) for code in item_codes} - {cstr(code) for code in product_item_codes}:
+		frappe.throw(_("Choose variants of this product."))
 
 	frappe.db.set_value("Item", {"name": ["in", item_codes]}, "safety_stock", level)
 	bump_catalog()

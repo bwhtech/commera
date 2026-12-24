@@ -5,6 +5,8 @@ from commera.product_detail import size_sort_key
 from commera.search.engine_cache import get_search_engine
 from commera.search.http_client import SearchServerError
 
+MAX_MATCHED_PRODUCTS = 1000
+
 
 def search_term(filters):
 	return ((filters or {}).get("search") or "").strip()
@@ -29,6 +31,14 @@ def read_or_fall_back(read, fall_back):
 		frappe.logger("commera.search").warning(str(error))
 		get_search_engine().mark_unavailable()
 		return fall_back()
+
+
+def get_matched_products(filters, sort_by="default"):
+	if use_qb_fallback(filters):
+		return None
+	return read_or_fall_back(
+		lambda: get_search_engine().search_products(filters, 1, MAX_MATCHED_PRODUCTS, sort_by), lambda: None
+	)
 
 
 def build_product_cards(product_names):

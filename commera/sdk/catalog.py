@@ -7,6 +7,12 @@ from commera.base_prices import get_sales_units, memoize_public_rates
 from commera.catalog.recommendations import get_recommended_products
 from commera.localization import get_localization, translate
 from commera.localization.market_prices import MarketPrices
+from commera.option_filters import (
+	get_option_facets,
+	has_shopper_filters,
+	keep_empty_values,
+	without_shopper_filters,
+)
 from commera.plugin_events import get_ecommerce_warehouse, get_listed_items
 from commera.product_collections import (
 	get_first_collections,
@@ -148,6 +154,7 @@ def list_products(
 	page: int = 1,
 	page_size: int = 24,
 	subcategories: list[str] | None = None,
+	options: dict[str, list[str]] | None = None,
 	*,
 	include_facets: bool = True,
 ) -> ProductPage:
@@ -162,6 +169,7 @@ def list_products(
 		"brands": list(brands or []),
 		"colors": list(colors or []),
 		"sizes": list(sizes or []),
+		"options": dict(options or {}),
 		"has_discount": bool(on_sale),
 		"category": "",
 		**(get_collection_filters(collection) if collection else {}),
@@ -204,6 +212,7 @@ def search(query: str, page: int = 1, page_size: int = 24, sort: str = "default"
 				"brands": [],
 				"colors": [],
 				"sizes": [],
+				"options": [],
 				"price": get_market_price_facet(),
 			},
 		}
@@ -285,9 +294,16 @@ def list_brands() -> list[dict]:
 	)
 
 
-def get_facets(filters: dict) -> dict[str, list[FacetValue]]:
+def get_facets(filters: dict) -> dict[str, list]:
 	def _compute():
-		return {key: get_facet_values(counts) for key, counts in get_listing_facet_counts(filters).items()}
+		counts_by_facet = get_listing_facet_counts(filters)
+		if counts_by_facet.get("brands") is not None and has_shopper_filters(filters):
+			page_brands = get_listing_facet_counts(without_shopper_filters(filters))["brands"]
+			counts_by_facet["brands"] = keep_empty_values(counts_by_facet["brands"], page_brands)
+		return {
+			**{key: get_facet_values(counts) for key, counts in counts_by_facet.items()},
+			"options": get_option_facets(filters),
+		}
 
 	# Free-text search and continuous price bounds have unbounded keys, so skip cache writes.
 	if filters.get("search") or "min_price" in filters or "max_price" in filters:
