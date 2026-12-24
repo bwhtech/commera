@@ -20,6 +20,8 @@ import { variantTableLayout } from './product/productDetail'
 import SwatchDot from './SwatchDot.vue'
 import { useAdminAction, useAdminRead, trySubmit } from '../data/api'
 import { errorMessage } from '../data/errors'
+import { setProductRestockLevel } from '../data/productActions'
+import { askLowStockLevel } from '../ia/productActions'
 import { exactMoney } from '../data/format'
 import {
   PLACEHOLDER_ATTRIBUTE,
@@ -40,6 +42,7 @@ import {
   priceScopeHint,
   priceUpdatedMessage,
   rowOptionsLabel,
+  sharedRestockLevel,
   sizeTitle,
   stockRows,
   totalStock,
@@ -282,7 +285,6 @@ async function togglePublish(variant) {
   emit('saved')
 }
 
-const level = computed(() => props.product.restock_level)
 const allPriceOpen = ref(false)
 
 const stockOpen = ref(false)
@@ -323,11 +325,51 @@ watch(stockOpen, (isOpen) => {
   showVariant.value = true
 })
 
+// The row menus' buttons, by color name or item code: a dialog opened from a menu returns focus there.
+const menuButtons = {}
+function setMenuButton(key, button) {
+  if (button) menuButtons[key] = button
+  else delete menuButtons[key]
+}
+
+function lowStockAction({ key, sizes, message }) {
+  return {
+    label: __('Set low-stock level'),
+    icon: 'lucide-bell',
+    onClick: () =>
+      askLowStockLevel({
+        message,
+        level: sharedRestockLevel(sizes),
+        save: (level) => setProductRestockLevel(props.product.id, level, sizes.map((size) => size.item_code)),
+        onSaved: () => emit('saved'),
+        returnFocus: () => menuButtons[key]?.$el?.focus({ preventScroll: true }),
+      }),
+  }
+}
+
+const lowStockMessage = (title) =>
+  __('{0} reads as Low stock at or below this number. Nobody is notified.', [title])
+
+function sizeStockActions(variant, size) {
+  return [
+    { label: __('Add stock'), icon: 'lucide-package-plus', onClick: () => addStock(stockRows([{ ...variant, sizes: [size] }])) },
+    lowStockAction({ key: size.item_code, sizes: [size], message: lowStockMessage(sizeTitle(variant, size)) }),
+  ]
+}
+
 function sizeActions(variant, size) {
   return [
     { label: __('Edit price and photos'), icon: 'lucide-pencil', onClick: () => openVariant(variant) },
-    { label: __('Add stock'), icon: 'lucide-package-plus', onClick: () => addStock(stockRows([{ ...variant, sizes: [size] }])) },
+    ...sizeStockActions(variant, size),
   ]
+}
+
+function colorLowStockAction(variant) {
+  const label = colorLabel(variant)
+  const message = groupSizes(variant).length
+    ? __('Every variant of {0} reads as Low stock at or below this number. Nobody is notified.', [label])
+    : lowStockMessage(label)
+  return lowStockAction({ key: variant.name, sizes: variant.sizes.filter((size) => size.item_code), message })
 }
 
 function rowActions(variant) {
@@ -335,6 +377,7 @@ function rowActions(variant) {
   return [
     { label: __('Edit {0}', [label]), icon: 'lucide-pencil', onClick: () => openVariant(variant) },
     { label: __('Add stock'), icon: 'lucide-package-plus', onClick: () => addStock(stockRows([variant])) },
+    ...(variant.sizes.some((size) => size.item_code) ? [colorLowStockAction(variant)] : []),
     variant.is_published
       ? { label: __('Unpublish'), icon: 'lucide-eye-off', onClick: () => togglePublish(variant) }
       : {
@@ -488,7 +531,7 @@ const sizeColumns = {
                   <span class="block text-sm text-ink-gray-6 tabular-nums md:hidden">
                     <span class="text-ink-gray-8">{{ priceText(size) }}</span>
                     <span v-if="priceInputs(size).originalPrice" class="ms-1 line-through">{{ exactMoney(priceInputs(size).originalPrice) }}</span>
-                    · <span :class="stockTone(size.stock, level)">{{ stockText(size.stock, level) }}</span>
+                    · <span :class="stockTone(size.stock, size.restock_level)">{{ stockText(size.stock, size.restock_level) }}</span>
                   </span>
                 </button>
               </ListCell>
@@ -509,11 +552,16 @@ const sizeColumns = {
                 </span>
               </ListCell>
               <ListCell class="justify-end max-md:hidden">
-                <EditableStock :size="size" :title="size.size" :level="level" @saved="emit('saved')" />
+                <EditableStock :size="size" :title="size.size" @saved="emit('saved')" />
               </ListCell>
               <ListCell class="justify-end">
                 <Dropdown :options="sizeActions(sizesOnlyVariant, size)" @click.stop>
-                  <Button icon="lucide-ellipsis" variant="ghost" :label="__('More actions for {0}', [size.size])" />
+                  <Button
+                    :ref="(button) => setMenuButton(size.item_code, button)"
+                    icon="lucide-ellipsis"
+                    variant="ghost"
+                    :label="__('More actions for {0}', [size.size])"
+                  />
                 </Dropdown>
               </ListCell>
             </ListRow>
@@ -589,7 +637,6 @@ const sizeColumns = {
                   v-if="isOneStockItem(item)"
                   :size="item.sizes[0]"
                   :title="colorLabel(item)"
-                  :level="level"
                   @saved="emit('saved')"
                 />
                 <EditableColorStock
@@ -613,7 +660,12 @@ const sizeColumns = {
               </ListCell>
               <ListCell class="justify-end">
                 <Dropdown :options="rowActions(item)" @click.stop>
-                  <Button icon="lucide-ellipsis" variant="ghost" :label="__('More actions for {0}', [colorLabel(item)])" />
+                  <Button
+                    :ref="(button) => setMenuButton(item.name, button)"
+                    icon="lucide-ellipsis"
+                    variant="ghost"
+                    :label="__('More actions for {0}', [colorLabel(item)])"
+                  />
                 </Dropdown>
               </ListCell>
             </ListRow>
@@ -625,16 +677,25 @@ const sizeColumns = {
                 <ListCell class="min-w-0" :class="nameInset">
                   <span class="min-w-0">
                     <span class="block truncate text-base text-ink-gray-8">{{ size.size }}</span>
-                    <span class="block text-sm tabular-nums" :class="[layout.compactOnly, stockTone(size.stock, level) || 'text-ink-gray-6']">
-                      {{ stockText(size.stock, level) }}
+                    <span class="block text-sm tabular-nums" :class="[layout.compactOnly, stockTone(size.stock, size.restock_level) || 'text-ink-gray-6']">
+                      {{ stockText(size.stock, size.restock_level) }}
                     </span>
                   </span>
                 </ListCell>
                 <ListCell :class="layout.wideOnly" />
                 <ListCell class="justify-end" :class="layout.wideOnly">
-                  <EditableStock :size="size" :title="sizeTitle(item, size)" :level="level" @saved="emit('saved')" />
+                  <EditableStock :size="size" :title="sizeTitle(item, size)" @saved="emit('saved')" />
                 </ListCell>
-                <ListCell :class="{ 'col-span-2': showsStatus }" />
+                <ListCell class="justify-end" :class="{ 'col-span-2': showsStatus }">
+                  <Dropdown :options="sizeStockActions(item, size)" @click.stop>
+                    <Button
+                      :ref="(button) => setMenuButton(size.item_code, button)"
+                      icon="lucide-ellipsis"
+                      variant="ghost"
+                      :label="__('More actions for {0}', [sizeTitle(item, size)])"
+                    />
+                  </Dropdown>
+                </ListCell>
               </ListRow>
             </template>
           </ListRows>
@@ -653,7 +714,7 @@ const sizeColumns = {
     @saved="emit('saved')"
     @add-stock="addStockFromVariant"
   />
-  <ReceiveStockDialog v-model:open="stockOpen" :rows="stockTarget" :level="level" @received="emit('saved')" />
+  <ReceiveStockDialog v-model:open="stockOpen" :rows="stockTarget" @received="emit('saved')" />
   <AllVariantsPriceDialog v-model:open="allPriceOpen" :product="product" @saved="emit('saved')" />
   <FormDialog
     v-model:open="bulkPriceOpen"
