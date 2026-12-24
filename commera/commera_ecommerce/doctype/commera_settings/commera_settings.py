@@ -30,8 +30,9 @@ from commera.search.result_card import (
 	MIN_RESULT_FIELDS,
 	RESULT_CARD_CATALOG,
 )
+from commera.search.sync import enqueue_upsert_many
 from commera.search.translations import search_languages_changed
-from commera.storefront_cache import bump_prices_and_shop
+from commera.storefront_cache import bump_catalog, bump_prices_and_shop
 from commera.storefront_plugins import clear_storefront_plugin_cache, get_enabled_storefront_apps
 from commera.utils import get_store_currency
 
@@ -398,13 +399,24 @@ class CommeraSettings(Document):
 	@frappe.whitelist(methods=["POST"])
 	def sync_item_group_mapping_to_ecommerce_items(self):
 		self.check_permission("write")
+		changed = []
 		for mapping in self.ecommerce_item_group_mapping:
+			names = frappe.get_all(
+				"Style Attribute Variant", filters={"item_group": mapping.original_item_group}, pluck="name"
+			)
+			if not names:
+				continue
 			frappe.db.set_value(
 				"Style Attribute Variant",
 				{"item_group": mapping.original_item_group},
 				"item_group",
 				mapping.ecommerce_item_group,
 			)
+			changed += names
+		# set_value fires no doc events: refresh cached pages and the search index here.
+		if changed:
+			bump_catalog()
+			enqueue_upsert_many("Style Attribute Variant", changed)
 
 	def onload(self):
 		from commera.install_store_demo import can_install_demo

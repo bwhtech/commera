@@ -388,7 +388,9 @@ def searches_a_secondary_market(filters, prices) -> bool:
 	return bool(filters and filters.get("search")) and not prices.uses_store_prices
 
 
-def filtered_products_query(filters=None, product_list=None, *, join_sizes=True, join_item=True):
+def filtered_products_query(
+	filters=None, product_list=None, *, join_sizes=True, join_item=True, include_unpublished=False
+):
 	"""Products matching every filter but the price filters. When `join_sizes=False`, sizes are checked via
 	EXISTS so Style Attribute Variant stays one row per product (no GROUP BY / temp table)."""
 	from commera.option_filters import sells_options
@@ -409,7 +411,8 @@ def filtered_products_query(filters=None, product_list=None, *, join_sizes=True,
 		query = query.left_join(item).on(item.name == style_attribute_variant.item_style)
 	if product_list:
 		query = query.where(style_attribute_variant.name.isin(product_list))
-	else:
+	# A list of names, such as recommendations, must not reveal a product unpublished since.
+	if not include_unpublished:
 		query = query.where(style_attribute_variant.is_published == 1)
 
 	if filters:

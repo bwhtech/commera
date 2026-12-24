@@ -11,6 +11,7 @@ from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion, PseudoColumn
 
 from commera.catalog.variants import get_variant_names
+from commera.commera_ecommerce.doctype.commera_menu.menu_links import clear_menu_tree_cache
 from commera.list_query import get_condition_values
 from commera.product_collections import (
 	CATEGORY,
@@ -23,10 +24,11 @@ from commera.product_collections import (
 	get_product_configurators,
 	get_seeded_item_groups,
 	is_product,
+	refresh_storefront_products,
 	remove_collection_products,
 	save_legacy_collections,
 )
-from commera.storefront_cache import bump_catalog
+from commera.search.sync import enqueue_upsert
 from commera.taxes.service import is_hsn_shown
 from commera.utils import get_product_covers
 
@@ -99,7 +101,7 @@ def save_category(title: str, top_level: bool = False, gst_hsn_code: str | None 
 	return {"name": category.name}
 
 
-def read_collections(search_text: str | None = None) -> list:
+def read_collections(search_text: str | None = None, limit: int | None = 100) -> list:
 	filters = {}
 	needle = cstr(search_text).strip()
 	if needle:
@@ -109,7 +111,7 @@ def read_collections(search_text: str | None = None) -> list:
 		filters=filters,
 		fields=["name as value", "title as label"],
 		order_by="title asc, name asc",
-		limit=100,
+		limit=limit,
 	)
 
 
@@ -125,7 +127,7 @@ def read_collection_list(
 	start = cint(start)
 	page_length = cint(page_length) or PAGE_LENGTH
 
-	options = read_collections(search)
+	options = read_collections(search, limit=None)
 	# Counting every match first lets a sort on count run across pages, not within one.
 	counts = get_collection_product_counts([option["value"] for option in options])
 	rows = [
@@ -198,7 +200,10 @@ def rename_collection_record(collection: str, title: str) -> dict:
 	collection = get_collection(collection)
 	title = get_collection_title(title, collection)
 	frappe.db.set_value(CATEGORY, collection, "title", title)
-	bump_catalog()
+	# set_value skips the doc events: refresh the menu, cached pages, and the search index here.
+	frappe.clear_document_cache(CATEGORY, collection)
+	clear_menu_tree_cache()
+	enqueue_upsert(CATEGORY, collection)
 	return {"name": collection, "title": title}
 
 
@@ -233,6 +238,8 @@ def remove_collection_members(item_templates: list | str, collection: str) -> di
 		.where((row.parenttype == CATEGORY) & (row.parent == collection))
 		.where(row.product.isin(list(configurators.values())))
 	).run()
+	if configurators:
+		refresh_storefront_products(configurators.values())
 	save_legacy_collections(list(configurators))
 	return {
 		"updated": [name for name in configurators if name in present],
