@@ -18,12 +18,17 @@ import commera, { discoverPlugins } from '../vite.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const dashboardModules = join(here, '../../../dashboard/node_modules');
 const vitePackage = join(dashboardModules, 'vite');
+// Vite 5 maps `.` to `{ import: { default } }`; Vite 8 maps it to a plain path.
+const esmEntry = (entry) =>
+	typeof entry === 'string' ? entry : esmEntry(entry.import ?? entry.default);
 const { build } = await import(
 	pathToFileURL(
 		join(
 			vitePackage,
-			JSON.parse(readFileSync(join(vitePackage, 'package.json'), 'utf8'))
-				.exports['.'].import.default,
+			esmEntry(
+				JSON.parse(readFileSync(join(vitePackage, 'package.json'), 'utf8'))
+					.exports['.'],
+			),
 		),
 	).href
 );
