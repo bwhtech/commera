@@ -43,7 +43,6 @@
   },
   {
    "default": "Classic",
-   "description": "Classic themes hardcode their pages. Sections themes build pages from sections/ and layouts/ that shops can rearrange. Builder themes render their home, listing and product pages from Frappe Builder pages and inherit every other page from their parent theme.",
    "fieldname": "theme_type",
    "fieldtype": "Select",
    "in_list_view": 1,
@@ -52,7 +51,6 @@
    "reqd": 1
   },
   {
-   "description": "The module of the app that holds the theme's files when Is Standard is ticked.",
    "fieldname": "module",
    "fieldtype": "Link",
    "label": "Module",
@@ -61,7 +59,7 @@
   },
   {
    "default": "0",
-   "description": "The theme's files live in the module's app folder, and you edit them there. Unticked, a Sections theme keeps its files in Desk. Ticking it moves them into the app and needs developer mode.",
+   "description": "Ticking this moves the theme's files into the module's app. Needs developer mode.",
    "fieldname": "is_standard",
    "fieldtype": "Check",
    "label": "Is Standard"
@@ -69,13 +67,11 @@
   {
    "default": "0",
    "depends_on": "is_standard",
-   "description": "bench commera theme new copies this theme when no parent is given. One starter per theme type.",
    "fieldname": "use_as_starter",
    "fieldtype": "Check",
    "label": "Use as Starter"
   },
   {
-   "description": "Single DocType holding this theme's editable settings. Use the 'Scaffold Theme Settings' button to create one.",
    "fieldname": "theme_settings",
    "fieldtype": "Link",
    "label": "Theme Settings",
@@ -86,7 +82,6 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "A picture of the theme's home page, taken when it is published from the theme editor.",
    "fieldname": "thumbnail",
    "fieldtype": "Attach Image",
    "label": "Thumbnail",
@@ -94,7 +89,6 @@
    "read_only": 1
   },
   {
-   "description": "The same picture with the storefront in dark mode. Themes without a dark mode reuse the light picture.",
    "fieldname": "thumbnail_dark",
    "fieldtype": "Attach Image",
    "label": "Dark Thumbnail",
@@ -102,7 +96,6 @@
    "read_only": 1
   },
   {
-   "description": "Inherit from this theme. A template or asset missing here falls back to the parent theme.",
    "fieldname": "parent_theme",
    "fieldtype": "Link",
    "label": "Parent Theme",
@@ -114,7 +107,7 @@
    "label": "Theme Configuration"
   },
   {
-   "description": "Engine-level switches the theme declares about itself, e.g. {\"rtl\": true}. Presentational copy belongs in the theme's Settings Single.",
+   "description": "For example {\"rtl\": true}",
    "fieldname": "config",
    "fieldtype": "JSON",
    "label": "Config"
@@ -127,7 +120,6 @@
    "label": "Frappe Builder"
   },
   {
-   "description": "The Builder project folder that holds this theme's pages.",
    "fieldname": "builder_folder",
    "fieldtype": "Data",
    "label": "Builder Folder",
@@ -143,7 +135,7 @@
  "image_field": "thumbnail",
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-22 14:00:00.000000",
+ "modified": "2026-12-24 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Shop Themes",
  "name": "Shop Theme",
