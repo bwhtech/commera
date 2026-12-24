@@ -179,3 +179,28 @@ class TestAdminCustomerEmails(IntegrationTestCase):
 		customer_emails.send_test_email("back_in_stock")
 
 		self.assertEqual(self.get_queued_recipients(recipient), [[recipient]])
+
+	def test_gift_card_previews_match_store_brand_and_hide_token_on_buyer_receipt(self):
+		previous_store_name = frappe.db.get_single_value("Commera Settings", "store_name")
+		self.addCleanup(frappe.db.set_single_value, "Commera Settings", "store_name", previous_store_name)
+		frappe.db.set_single_value("Commera Settings", "store_name", "Commera")
+		self.clear_settings_cache()
+
+		buyer_preview = customer_emails.get_email_preview("gift_card_buyer_receipt")
+		received_preview = customer_emails.get_email_preview("gift_card_received")
+		issued_preview = customer_emails.get_email_preview("gift_card_issued")
+
+		self.assertNotIn("/gift-cards/", buyer_preview["html"])
+		self.assertNotIn("7K9P-M4XQ-R8WT-3V2N", buyer_preview["html"])
+		self.assertIn("/account/orders/detail?order_id=ORD-00001", buyer_preview["html"])
+		self.assertIn("View order", buyer_preview["html"])
+		self.assertIn("Commera<br>", buyer_preview["html"])
+		self.assertNotIn("Commera.<br>", buyer_preview["html"])
+		self.assertNotIn("Lifestyle Demo", buyer_preview["html"])
+
+		for preview in (received_preview, issued_preview):
+			self.assertIn("Commera<br>", preview["html"])
+			self.assertNotIn("Commera.<br>", preview["html"])
+			self.assertNotIn("Lifestyle Demo", preview["html"])
+			self.assertNotIn("₹ 100.00", preview["html"])
+			self.assertIn("7K9P-M4XQ-R8WT-3V2N", preview["html"])

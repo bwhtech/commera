@@ -248,7 +248,7 @@ def read_order_packages(
 def build_unfulfilled_lines(order_lines: list, allocated_by_detail: dict[str, float]) -> list[dict]:
 	unfulfilled = []
 	for row in order_lines:
-		if cint(row.delivered_by_supplier):
+		if cint(row.delivered_by_supplier) or cint(row.get("commera_is_gift_card")):
 			continue
 		allocated = allocated_by_detail.get(cstr(row.name), 0.0)
 		remaining = flt(row.qty) - allocated

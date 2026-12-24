@@ -195,6 +195,162 @@ function get_option_values(variant) {
 	);
 }
 
+function local_iso_date(offset_days = 0) {
+	const value = new Date();
+	value.setDate(value.getDate() + offset_days);
+	const year = value.getFullYear();
+	const month = String(value.getMonth() + 1).padStart(2, '0');
+	const day = String(value.getDate()).padStart(2, '0');
+	return `${year}-${month}-${day}`;
+}
+
+function format_recipient_summary(attributes) {
+	if (!attributes || typeof attributes !== 'object') return '';
+	const flag = String(attributes.send_to_recipient ?? '')
+		.trim()
+		.toLowerCase();
+	if (!['1', 'true', 'yes', 'on'].includes(flag)) return '';
+	const name = String(attributes.recipient_name ?? '').trim();
+	const email = String(attributes.recipient_email ?? '').trim();
+	const send_on = String(attributes.send_on ?? '').trim();
+	if (!name && !email) return '';
+	const who = name && email ? `${name} (${email})` : name || email;
+	const parts = [commera.t('Recipient: {0}', who)];
+	if (send_on) {
+		parts.push(commera.t('Sends on {0}', send_on));
+	}
+	return parts.join(' · ');
+}
+
+function gift_card_recipient_form() {
+	const max_message_length = 250;
+	const max_name_length = 140;
+	const max_schedule_days = 365;
+	return {
+		send_to_recipient: false,
+		recipient_email: '',
+		recipient_name: '',
+		recipient_message: '',
+		send_on: '',
+		error: '',
+		error_field: '',
+		max_message_length,
+		min_date: local_iso_date(0),
+		max_date: local_iso_date(max_schedule_days),
+
+		init() {
+			this.register_recipient_form?.(this);
+		},
+
+		get remaining_chars() {
+			return Math.max(
+				this.max_message_length - String(this.recipient_message ?? '').length,
+				0,
+			);
+		},
+
+		clear_error(field = '') {
+			if (!field || this.error_field === field) {
+				this.error = '';
+				this.error_field = '';
+			}
+		},
+
+		fail(field, message) {
+			this.error_field = field;
+			this.error = message;
+			const focus_field = () => this.$refs?.[field]?.focus?.();
+			if (typeof this.$nextTick === 'function') {
+				this.$nextTick(focus_field);
+			} else {
+				focus_field();
+			}
+			return false;
+		},
+
+		validate() {
+			this.clear_error();
+			if (!this.send_to_recipient) return true;
+			const email = String(this.recipient_email ?? '').trim();
+			if (!email) {
+				return this.fail(
+					'recipient_email',
+					commera.t(
+						'Enter a recipient email address to send this gift card as a gift.',
+					),
+				);
+			}
+			if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+				return this.fail(
+					'recipient_email',
+					commera.t('Enter a valid recipient email address.'),
+				);
+			}
+			const name = String(this.recipient_name ?? '').trim();
+			if (name.length > max_name_length) {
+				return this.fail(
+					'recipient_name',
+					commera.t(
+						'Recipient name cannot exceed {0} characters.',
+						max_name_length,
+					),
+				);
+			}
+			const message = String(this.recipient_message ?? '').trim();
+			if (message.length > this.max_message_length) {
+				return this.fail(
+					'recipient_message',
+					commera.t(
+						'Personal message cannot exceed {0} characters.',
+						this.max_message_length,
+					),
+				);
+			}
+			const send_on = String(this.send_on ?? '').trim();
+			if (send_on) {
+				if (!/^\d{4}-\d{2}-\d{2}$/.test(send_on)) {
+					return this.fail(
+						'send_on',
+						commera.t('Enter a valid send date in YYYY-MM-DD format.'),
+					);
+				}
+				if (send_on < this.min_date) {
+					return this.fail(
+						'send_on',
+						commera.t('Send date cannot be in the past.'),
+					);
+				}
+				if (send_on > this.max_date) {
+					return this.fail(
+						'send_on',
+						commera.t(
+							'Send date cannot be more than {0} days in the future.',
+							max_schedule_days,
+						),
+					);
+				}
+			}
+			return true;
+		},
+
+		build_attributes() {
+			if (!this.send_to_recipient) return undefined;
+			const attributes = {
+				send_to_recipient: '1',
+				recipient_email: String(this.recipient_email ?? '').trim(),
+				timezone_offset: String(new Date().getTimezoneOffset()),
+			};
+			const name = String(this.recipient_name ?? '').trim();
+			const message = String(this.recipient_message ?? '').trim();
+			const send_on = String(this.send_on ?? '').trim();
+			if (name) attributes.recipient_name = name;
+			if (message) attributes.recipient_message = message;
+			if (send_on) attributes.send_on = send_on;
+			return attributes;
+		},
+	};
+}
+
 function product_form(product) {
 	const selected_variant = product.variants.find(
 		(variant) => variant.id === product.variant_id,
@@ -213,6 +369,11 @@ function product_form(product) {
 		add_button_passed: false,
 		added: false,
 		stock_limit_variant: null,
+		recipient_form: null,
+
+		register_recipient_form(form) {
+			this.recipient_form = form;
+		},
 
 		init() {
 			// The root starts under the sticky header and reaches far below the viewport,
@@ -345,6 +506,22 @@ function product_form(product) {
 				: commera.format.money(amount, product.currency);
 		},
 
+		get gift_preview_recipient() {
+			if (!this.recipient_form?.send_to_recipient) return '';
+			return String(this.recipient_form.recipient_name ?? '').trim();
+		},
+
+		format_denomination(variant) {
+			if (!variant) return '';
+			if (!this.is_gift_card || variant.price == null) {
+				return variant.title ?? '';
+			}
+			const formatted = commera.format.money(variant.price, product.currency);
+			return Number.isInteger(Number(variant.price))
+				? formatted.replace(/([.,])0+(?=\D*$)/, '')
+				: formatted;
+		},
+
 		move_image(step, count) {
 			this.image = (this.image + step + count) % count;
 		},
@@ -382,10 +559,15 @@ function product_form(product) {
 				this.qty = Math.max(this.quantity_left, 1);
 				if (!this.quantity_left) return;
 			}
+			if (this.recipient_form && !this.recipient_form.validate()) {
+				return;
+			}
+			const attributes = this.recipient_form?.build_attributes();
+			const line = attributes
+				? { item_code: this.variant.id, qty: this.qty, attributes }
+				: { item_code: this.variant.id, qty: this.qty };
 			await this.save(async () => {
-				await commera.cart.add_lines([
-					{ item_code: this.variant.id, qty: this.qty },
-				]);
+				await commera.cart.add_lines([line]);
 				track_add_to_cart({
 					item_code: this.variant.id,
 					price: this.price,
@@ -513,6 +695,38 @@ function order_summary() {
 			return this.summary?.discounts ?? this.cart?.discounts ?? [];
 		},
 
+		get applied_gift_cards() {
+			return (
+				this.summary?.applied_gift_cards ?? this.cart?.applied_gift_cards ?? []
+			);
+		},
+
+		get dropped_gift_cards() {
+			return (
+				this.state?.dropped_gift_cards ?? this.cart?.dropped_gift_cards ?? []
+			);
+		},
+
+		get gift_card_total() {
+			return Number(
+				this.summary?.gift_card_total ?? this.cart?.gift_card_total ?? 0,
+			);
+		},
+
+		get summary_amount_due() {
+			if (this.summary?.amount_due != null) {
+				return this.summary.amount_due;
+			}
+			if (this.cart?.amount_due != null) {
+				return this.cart.amount_due;
+			}
+			return Math.max(
+				Math.round(((this.cart?.total ?? 0) - this.gift_card_total) * 100) /
+					100,
+				0,
+			);
+		},
+
 		get cart_taxes() {
 			return this.summary ? [] : this.cart?.taxes ?? [];
 		},
@@ -542,10 +756,12 @@ function order_summary() {
 
 		async apply_code() {
 			const code = this.code.trim();
+			if (!code) return;
 			await save_change(
 				this,
 				async () => {
-					await commera.cart.apply_discount(code);
+					const apply = commera.cart.apply_code ?? commera.cart.apply_discount;
+					await apply(code);
 					this.code = '';
 				},
 				'apply',
@@ -557,6 +773,14 @@ function order_summary() {
 				this,
 				() => commera.cart.remove_discount(code),
 				`remove:${code}`,
+			);
+		},
+
+		async remove_gift_card(gift_card_id) {
+			await save_change(
+				this,
+				() => commera.cart.remove_gift_card(gift_card_id),
+				`remove_gc:${gift_card_id}`,
 			);
 		},
 	};
@@ -849,10 +1073,12 @@ function checkout(config, wholesale = {}) {
 				this.email = prefill.email;
 			}
 			// Never overwrite an already-saved checkout address or a preselected saved address.
+			const target_kind = this.is_digital_only ? 'billing' : 'shipping';
 			if (
-				this.state?.shipping_address ||
-				this.state?.is_store_pickup ||
-				this.choices.shipping !== 'new'
+				(this.is_digital_only
+					? this.state?.billing_address
+					: this.state?.shipping_address || this.state?.is_store_pickup) ||
+				this.choices[target_kind] !== 'new'
 			) {
 				return;
 			}
@@ -866,13 +1092,13 @@ function checkout(config, wholesale = {}) {
 				'pincode',
 			];
 			for (const field of fields) {
-				if (prefill[field] && !this.forms.shipping[field]) {
-					this.forms.shipping[field] = prefill[field];
+				if (prefill[field] && !this.forms[target_kind][field]) {
+					this.forms[target_kind][field] = prefill[field];
 				}
 			}
 			if (prefill.country) {
-				this.forms.shipping.country = prefill.country;
-				this.follow_phone_country('shipping');
+				this.forms[target_kind].country = prefill.country;
+				this.follow_phone_country(target_kind);
 				this.load_address_format(prefill.country);
 			}
 		},
@@ -1028,10 +1254,14 @@ function checkout(config, wholesale = {}) {
 		// A saved address may be in another market too.
 		offer_address_market() {
 			this.market_offer = null;
-			if (this.delivery_method !== 'ship') {
+			if (!this.is_digital_only && this.delivery_method !== 'ship') {
 				return false;
 			}
-			const kinds = this.billing_same ? ['shipping'] : ['shipping', 'billing'];
+			const kinds = this.is_digital_only
+				? ['billing']
+				: this.billing_same
+				  ? ['shipping']
+				  : ['shipping', 'billing'];
 			return kinds.some((kind) => {
 				const choice = this.choices[kind];
 				const country =
@@ -1075,18 +1305,29 @@ function checkout(config, wholesale = {}) {
 				this.po_no = state.po_no ?? '';
 			}
 			// Set both ways: an agent can move a checkout from pickup back to delivery.
-			this.delivery_method = state.is_store_pickup ? 'pickup' : 'ship';
-			if (state.is_store_pickup) {
-				this.pickup_location = state.store;
-			} else if (state.shipping_address) {
-				this.restore_address('shipping', state.shipping_address);
-				this.billing_same =
-					state.billing_address?.name === state.shipping_address.name;
-				if (!this.billing_same && state.billing_address) {
+			if (this.is_digital_only) {
+				this.delivery_method = 'ship';
+				this.billing_same = true;
+				if (state.billing_address) {
 					this.restore_address('billing', state.billing_address);
 				}
+				this.editing_address = !state.billing_address;
+			} else {
+				this.delivery_method = state.is_store_pickup ? 'pickup' : 'ship';
+				if (state.is_store_pickup) {
+					this.pickup_location = state.store;
+				} else if (state.shipping_address) {
+					this.restore_address('shipping', state.shipping_address);
+					this.billing_same =
+						state.billing_address?.name === state.shipping_address.name;
+					if (!this.billing_same && state.billing_address) {
+						this.restore_address('billing', state.billing_address);
+					}
+				}
+				this.editing_address = !(
+					state.is_store_pickup || state.shipping_address
+				);
 			}
-			this.editing_address = !(state.is_store_pickup || state.shipping_address);
 			this.business = state.business
 				? {
 						enabled: true,
@@ -1146,9 +1387,11 @@ function checkout(config, wholesale = {}) {
 
 		async load_options() {
 			const [shipping, payment_methods] = await Promise.all([
-				this.state?.is_store_pickup
-					? { options: [], reason: 'store_pickup' }
-					: commera.checkout.list_shipping_options(),
+				this.is_digital_only
+					? { options: [], reason: 'digital_only' }
+					: this.state?.is_store_pickup
+					  ? { options: [], reason: 'store_pickup' }
+					  : commera.checkout.list_shipping_options(),
 				this.available_payment_methods(),
 			]);
 			this.shipping_options = shipping.options;
@@ -1204,14 +1447,20 @@ function checkout(config, wholesale = {}) {
 				this,
 				() =>
 					this.queue(async () => {
-						this.state =
-							this.delivery_method === 'pickup'
-								? await commera.checkout.set_store_pickup({
+						this.state = this.is_digital_only
+							? await commera.checkout.set_addresses({
+									billing_address: this.address_input('billing'),
+									shipping_address: undefined,
+									email,
+									business: this.business_input(),
+							  })
+							: this.delivery_method === 'pickup'
+							  ? await commera.checkout.set_store_pickup({
 										warehouse: this.pickup_location,
 										email,
 										business: this.business_input(),
 								  })
-								: await commera.checkout.set_addresses({
+							  : await commera.checkout.set_addresses({
 										billing_address: this.address_input(
 											this.billing_same ? 'shipping' : 'billing',
 										),
@@ -1255,7 +1504,7 @@ function checkout(config, wholesale = {}) {
 				return;
 			}
 			const method = this.no_payment_due ? '' : this.payment_method;
-			const total = this.total;
+			const expected_total = this.amount_due;
 			this.step = 'payment';
 			let price_changed = false;
 			await save_change_and_leave(
@@ -1267,7 +1516,7 @@ function checkout(config, wholesale = {}) {
 							const session = await commera.checkout.start_payment({
 								payment_method: method,
 								expected_version: this.state.version,
-								expected_total: total,
+								expected_total,
 								payment_phone: this.collects_phone
 									? this.payment_phone.trim()
 									: undefined,
@@ -1305,8 +1554,54 @@ function checkout(config, wholesale = {}) {
 			this.state.version = saved.version;
 		},
 
+		get is_digital_only() {
+			return Boolean(
+				this.state?.digital_only ?? this.$store?.cart?.cart?.digital_only,
+			);
+		},
+
+		get applied_gift_cards() {
+			return (
+				this.summary?.applied_gift_cards ??
+				this.state?.applied_gift_cards ??
+				this.$store?.cart?.cart?.applied_gift_cards ??
+				[]
+			);
+		},
+
+		get applied_gift_card_last4() {
+			const card = this.applied_gift_cards[0];
+			if (!card) return '';
+			return card.last_characters || String(card.masked_code ?? '').slice(-4);
+		},
+
+		get gift_card_total() {
+			return Number(
+				this.summary?.gift_card_total ??
+					this.state?.gift_card_total ??
+					this.$store?.cart?.cart?.gift_card_total ??
+					0,
+			);
+		},
+
 		get no_payment_due() {
-			return this.state?.summary?.total === 0;
+			const summary = this.state?.summary;
+			if (!summary) return false;
+			return (summary.amount_due ?? summary.total) === 0;
+		},
+
+		get covered_by_gift_card() {
+			return this.no_payment_due && this.gift_card_total > 0;
+		},
+
+		get amount_due() {
+			if (!this.shipping_pending && this.summary?.amount_due != null) {
+				return this.summary.amount_due;
+			}
+			return Math.max(
+				Math.round((this.total - this.gift_card_total) * 100) / 100,
+				0,
+			);
 		},
 
 		get needs_payment_method() {
@@ -1374,6 +1669,7 @@ function checkout(config, wholesale = {}) {
 
 		get needs_shipping_option() {
 			return (
+				!this.is_digital_only &&
 				!this.state?.is_store_pickup &&
 				this.shipping_options.length > 0 &&
 				!this.state?.shipping_option
@@ -1382,19 +1678,27 @@ function checkout(config, wholesale = {}) {
 
 		get delivery_unavailable() {
 			return (
-				!this.state?.is_store_pickup && this.shipping_reason === 'unavailable'
+				!this.is_digital_only &&
+				!this.state?.is_store_pickup &&
+				this.shipping_reason === 'unavailable'
 			);
 		},
 
 		get shipping_pending() {
-			return this.editing_address || this.needs_shipping_option;
+			return (
+				!this.is_digital_only &&
+				(this.editing_address || this.needs_shipping_option)
+			);
 		},
 
 		get address_recap() {
-			if (this.state?.is_store_pickup) {
+			if (!this.is_digital_only && this.state?.is_store_pickup) {
 				return this.config.pickup_titles[this.state.store] ?? this.state.store;
 			}
-			const address = this.state?.shipping_address ?? {};
+			const address =
+				(this.is_digital_only
+					? this.state?.billing_address
+					: this.state?.shipping_address) ?? {};
 			return [
 				address.address_line1,
 				address.address_line2,
@@ -1413,6 +1717,17 @@ function checkout(config, wholesale = {}) {
 
 		money(amount) {
 			return this.$store.cart.money(amount);
+		},
+
+		open_code_input() {
+			this.summary_open = true;
+			const focus_input = () =>
+				document.getElementById('discount-code')?.focus?.();
+			if (typeof this.$nextTick === 'function') {
+				this.$nextTick(focus_input);
+			} else {
+				focus_input();
+			}
 		},
 	};
 }
@@ -1669,8 +1984,188 @@ function order_confirmation(config = {}) {
 			return commera.format.money(amount, this.currency);
 		},
 
+		recipient_summary(attributes) {
+			return format_recipient_summary(attributes);
+		},
+
 		get currency() {
 			return this.order?.currency ?? this.payment?.currency;
+		},
+	};
+}
+
+function gift_card_view({
+	code = '',
+	copied_label = 'Gift card code copied',
+	copy_error_label = "Couldn't copy. Select the code to copy it manually.",
+} = {}) {
+	return {
+		code,
+		copied: false,
+		copy_error: '',
+		announcement: '',
+		_copy_timer: null,
+
+		select_code() {
+			const element = this.$refs?.code_el;
+			if (!element || typeof globalThis.getSelection !== 'function') return;
+			try {
+				const selection = globalThis.getSelection();
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				selection?.removeAllRanges();
+				selection?.addRange(range);
+			} catch {
+				// Selection APIs may be unavailable in non-DOM environments.
+			}
+		},
+
+		announce(message) {
+			this.announcement = '';
+			const write = () => {
+				this.announcement = message;
+			};
+			if (typeof this.$nextTick === 'function') {
+				this.$nextTick(write);
+			} else {
+				write();
+			}
+		},
+
+		async copy_code() {
+			if (!this.code) return;
+			this.copy_error = '';
+			let ok = false;
+			if (navigator.clipboard?.writeText) {
+				try {
+					await navigator.clipboard.writeText(this.code);
+					ok = true;
+				} catch {
+					ok = false;
+				}
+			}
+			if (!ok && document.execCommand) {
+				const area = document.createElement('textarea');
+				area.value = this.code;
+				area.setAttribute('readonly', '');
+				area.style.position = 'fixed';
+				area.style.opacity = '0';
+				document.body.appendChild(area);
+				area.select();
+				try {
+					ok = Boolean(document.execCommand('copy'));
+				} catch {
+					ok = false;
+				}
+				area.remove();
+			}
+			if (!ok) {
+				this.copied = false;
+				this.copy_error = copy_error_label;
+				this.select_code();
+				this.announce(copy_error_label);
+				return;
+			}
+			this.copied = true;
+			this.announce(copied_label);
+			globalThis.clearTimeout?.(this._copy_timer);
+			this._copy_timer = setTimeout(() => {
+				this.copied = false;
+			}, 2000);
+		},
+	};
+}
+
+function gift_card_balance_checker() {
+	const STATUS_LABELS = {
+		Active: () => commera.t('Active'),
+		Exhausted: () => commera.t('Used'),
+		Expired: () => commera.t('Expired'),
+		Frozen: () => commera.t('Frozen'),
+		Disabled: () => commera.t('Disabled'),
+		Scheduled: () => commera.t('Scheduled'),
+	};
+	const STATUS_CLASSES = {
+		Active: 'bg-surface-green-2 text-ink-green-8',
+		Exhausted: 'bg-surface-gray-2 text-ink-gray-7',
+		Expired: 'bg-surface-amber-2 text-ink-amber-9',
+		Frozen: 'bg-surface-amber-2 text-ink-amber-9',
+		Disabled: 'bg-surface-gray-2 text-ink-gray-7',
+		Scheduled: 'bg-surface-blue-2 text-ink-blue-8',
+	};
+	return {
+		code: '',
+		checked_code: '',
+		busy: false,
+		error: '',
+		result: null,
+
+		normalize_code(value) {
+			return String(value ?? '')
+				.replace(/[\s-]+/g, '')
+				.toUpperCase();
+		},
+
+		get is_stale_result() {
+			if (!this.result || !this.checked_code) return false;
+			return this.normalize_code(this.code) !== this.checked_code;
+		},
+
+		get compact_code() {
+			const last =
+				this.result?.last_characters ||
+				String(this.result?.masked_code ?? '').slice(-4);
+			return last ? `•••• ${last}` : this.result?.masked_code ?? '';
+		},
+
+		get is_partially_spent() {
+			const initial = Number(this.result?.initial_value || 0);
+			const balance = Number(this.result?.balance || 0);
+			return initial > 0 && balance < initial;
+		},
+
+		get balance_percent() {
+			const initial = Number(this.result?.initial_value || 0);
+			if (initial <= 0) return 0;
+			const balance = Number(this.result?.balance || 0);
+			return Math.min(Math.max((balance / initial) * 100, 0), 100);
+		},
+
+		status_label(status) {
+			return STATUS_LABELS[status]?.() ?? status ?? '';
+		},
+
+		status_badge_class(status) {
+			return STATUS_CLASSES[status] ?? 'bg-surface-gray-2 text-ink-gray-7';
+		},
+
+		format_expiry(template) {
+			const value =
+				this.result?.formatted_expires_on || this.result?.expires_on || '';
+			return value ? String(template || '').replace('{0}', value) : '';
+		},
+
+		on_code_input() {
+			this.error = '';
+			if (!this.code.trim()) {
+				this.result = null;
+				this.checked_code = '';
+			}
+		},
+
+		async lookup() {
+			const clean = this.code.trim();
+			if (!clean || this.busy) return;
+			await save_change(this, async () => {
+				try {
+					this.result = await commera.gift_cards.check_balance(clean);
+					this.checked_code = this.normalize_code(clean);
+				} catch (error) {
+					this.result = null;
+					this.checked_code = '';
+					throw error;
+				}
+			});
 		},
 	};
 }
@@ -1766,17 +2261,24 @@ document.addEventListener('alpine:init', () => {
 			return commera.format.money(amount, this.cart?.currency);
 		},
 
+		recipient_summary(attributes) {
+			return format_recipient_summary(attributes);
+		},
+
 		product_url,
 	});
 
 	Alpine.data('typeahead', typeahead);
 	Alpine.data('product_form', product_form);
+	Alpine.data('gift_card_recipient_form', gift_card_recipient_form);
 	Alpine.data('listing_filters', listing_filters);
 	Alpine.data('accordion', accordion);
 	Alpine.data('order_summary', order_summary);
 	Alpine.data('checkout', checkout);
 	Alpine.data('order_confirmation', order_confirmation);
 	Alpine.data('cart_link', cart_link);
+	Alpine.data('gift_card_view', gift_card_view);
+	Alpine.data('gift_card_balance_checker', gift_card_balance_checker);
 
 	Alpine.data('search_modal', () => ({
 		...typeahead(),

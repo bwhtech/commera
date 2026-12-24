@@ -37,6 +37,23 @@ const ordersLink = computed(() => ({
 const months = computed(() => reportRequest.data?.months ?? [])
 const totals = computed(() => reportRequest.data?.stats ?? {})
 const discounts = computed(() => reportRequest.data?.discounts ?? { given: 0, orders: 0, top: [] })
+const giftCards = computed(() => reportRequest.data?.gift_cards ?? null)
+
+const giftCardStats = computed(() => {
+  if (!giftCards.value) return []
+  return [
+    { key: 'sold', label: __('Sold'), value: compactMoney(giftCards.value.sold ?? 0) },
+    { key: 'manually_issued', label: __('Manually issued'), value: compactMoney(giftCards.value.manually_issued ?? 0) },
+    { key: 'redeemed', label: __('Redeemed'), value: compactMoney(giftCards.value.redeemed ?? 0) },
+    {
+      key: 'outstanding_liability',
+      label: __('Outstanding liability'),
+      value: compactMoney(giftCards.value.outstanding_liability ?? 0),
+      note: __('Current balance'),
+    },
+    { key: 'recognized_breakage', label: __('Recognized breakage'), value: compactMoney(giftCards.value.recognized_breakage ?? 0) },
+  ]
+})
 
 function delta(stat) {
   if (!stat || !stat.previous) return null
@@ -96,6 +113,14 @@ const noRevenueState = {
       :compare="compare"
       :loading="reportRequest.loading && !reportRequest.data"
     />
+
+    <section v-if="reportRequest.data?.gift_cards" class="mt-6">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Gift cards') }}</h2>
+        <span class="text-sm text-ink-gray-5">{{ __('Liability activity, excluded from merchandise sales') }}</span>
+      </div>
+      <ReportStats class="mt-2.5" :stats="giftCardStats" wide-from="lg" />
+    </section>
 
     <!-- A failed read is not an empty period: say so once, with a retry, instead of empty charts. -->
     <EmptyState

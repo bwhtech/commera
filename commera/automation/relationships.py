@@ -156,4 +156,20 @@ DEFINITIONS: dict[str, list[dict]] = {
 			"resolve": link_reference("Item", "item"),
 		},
 	],
+	"Commera Gift Card": [
+		{
+			"name": "customer",
+			"label": "Customer",
+			"cardinality": "one",
+			"target_doctype": "Customer",
+			"resolve": link_reference("Customer", "customer"),
+		},
+		{
+			"name": "sales_order",
+			"label": "Sales Order",
+			"cardinality": "one",
+			"target_doctype": "Sales Order",
+			"resolve": link_reference("Sales Order", "sales_order"),
+		},
+	],
 }

@@ -6,9 +6,10 @@ from frappe.custom.doctype.property_setter.property_setter import (
 )
 
 from commera.commera_ecommerce import customizations as ecommerce
+from commera.gift_cards import customizations as gift_cards
 from commera.shipping import customizations as shipping
 
-MODULES = (ecommerce, shipping)
+MODULES = (ecommerce, gift_cards, shipping)
 SALES_ORDER_LINKS = {"Gateway Payment Request": "ref_docname", "Tabby Payment Request": "ref_docname"}
 
 

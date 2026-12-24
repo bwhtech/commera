@@ -16,3 +16,7 @@ export function orderRoute(orderName) {
 export function quoteRoute(quoteName) {
   return `/quotes/${encodeURIComponent(quoteName)}`
 }
+
+export function giftCardRoute(giftCardName) {
+  return `/gift-cards/${encodeURIComponent(giftCardName)}`
+}

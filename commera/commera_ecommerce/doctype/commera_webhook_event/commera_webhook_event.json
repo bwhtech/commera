@@ -12,7 +12,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Event",
-   "options": "order_placed\norder_paid\norder_fulfilled\norder_shipment_dispatched\norder_delivered\norder_cancelled\norder_refunded\norder_returned\norder_updated\nproduct_updated\ninventory_changed\ncollection_updated\npage_updated\nmenu_updated",
+   "options": "order_placed\norder_paid\norder_fulfilled\norder_shipment_dispatched\norder_delivered\norder_cancelled\norder_refunded\norder_returned\norder_updated\nproduct_updated\ninventory_changed\ncollection_updated\npage_updated\nmenu_updated\ngift_card_issued\ngift_card_updated\ngift_card_redeemed\ngift_card_credited\ngift_card_debited\ngift_card_disabled\ngift_card_expired",
    "reqd": 1
   }
  ],

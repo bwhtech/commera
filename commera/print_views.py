@@ -61,9 +61,19 @@ def get_print_brand(company: str, doc=None) -> dict:
 
 
 def get_invoice_view(invoice) -> dict:
+	from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
+	from commera.gift_cards.redemption import get_order_payment_breakdown
+
 	sales_order = get_source_order(invoice, "sales_order")
 	has_tax_id = bool(get_print_brand(invoice.company, invoice)["tax_id"])
 	outstanding = flt(invoice.outstanding_amount)
+	breakdown = get_order_payment_breakdown(sales_order, invoice=invoice) if sales_order else None
+	payment_method = sales_order.custom_ecommerce_payment_mode if sales_order else None
+	if breakdown and breakdown["has_gift_cards"]:
+		if not payment_method or payment_method == GIFT_CARD_PAYMENT_MODE:
+			payment_method = _("Gift Card")
+		else:
+			payment_method = _("{0} + Gift Card").format(_(payment_method))
 	return {
 		"doc": {
 			**get_invoice_document(invoice),
@@ -71,10 +81,11 @@ def get_invoice_view(invoice) -> dict:
 			"number_label": _("Tax invoice number") if has_tax_id else _("Invoice number"),
 			"order_name": sales_order.name if sales_order else None,
 			"transaction_date": formatdate(sales_order.transaction_date) if sales_order else None,
-			"payment_method": sales_order.custom_ecommerce_payment_mode if sales_order else None,
+			"payment_method": payment_method,
 			"payment_status": _("Paid in full")
 			if outstanding <= 0
 			else _("{0} due").format(email_money(outstanding, invoice.currency)),
+			"payment_breakdown": breakdown,
 		},
 		"copy": {"closing": _("This invoice was issued electronically and is valid without a signature.")},
 	}

@@ -28,6 +28,7 @@
 	--font-*: initial;
 	--font-sans: "Commera Currency Signs", var(--theme-font, InterVar), "Inter Variable", Inter, sans-serif;
 	--font-heading: "Commera Currency Signs", var(--theme-heading-font, var(--theme-font, InterVar)), "Inter Variable", Inter, sans-serif;
+	--font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 	--font-weight-normal: 420;
 	--font-weight-medium: 500;
 	--font-weight-semibold: 600;
@@ -514,12 +515,21 @@
 	&::placeholder {
 		color: var(--ink-gray-4);
 	}
-	&:hover {
-		border-color: var(--outline-gray-5);
+	@media (hover: hover) and (pointer: fine) {
+		&:hover {
+			border-color: var(--outline-gray-5);
+		}
 	}
 	&:focus {
 		border-color: var(--outline-gray-9);
 		box-shadow: 0 0 0 1px var(--outline-gray-9);
+	}
+	&[aria-invalid="true"] {
+		border-color: var(--outline-red-6);
+		&:focus {
+			border-color: var(--outline-red-6);
+			box-shadow: 0 0 0 1px var(--outline-red-6);
+		}
 	}
 	&:is(select) {
 		appearance: none;
@@ -559,6 +569,14 @@
 	font-variant-numeric: tabular-nums;
 }
 
+@utility fade-in {
+	opacity: 1;
+	transition: opacity 150ms var(--ease-out);
+	@starting-style {
+		opacity: 0;
+	}
+}
+
 /* A dir="auto" box that truncates sits on the page's start side. Physical margins, as logical ones follow
    the box's own direction. Not text-align: Chrome drops a line-clamp ellipsis from right-aligned LTR text. */
 @utility page-aligned {
@@ -578,6 +596,7 @@
 		--page-width: 96rem;
 		--header-height: 4.5rem;
 		-webkit-tap-highlight-color: transparent;
+		-webkit-text-size-adjust: 100%;
 		text-rendering: optimizeLegibility;
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
@@ -611,6 +630,22 @@
 	}
 	main > :is(section, article):last-child {
 		padding-bottom: var(--section-gap);
+	}
+	a,
+	button,
+	summary,
+	input,
+	select,
+	textarea,
+	label,
+	[role="button"] {
+		touch-action: manipulation;
+	}
+	button,
+	[role="button"],
+	.chip {
+		user-select: none;
+		-webkit-user-select: none;
 	}
 	a,
 	button,
@@ -686,7 +721,7 @@
 	}
 }
 
-@media (width < 48rem) {
+@media (width < 48rem), (pointer: coarse) {
 	input:not([type="checkbox"], [type="radio"]),
 	select,
 	textarea {

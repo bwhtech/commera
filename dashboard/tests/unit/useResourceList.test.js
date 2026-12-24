@@ -366,3 +366,47 @@ test('useResourceList pages a fetched set on the client without refetching, and 
   assert.equal(list.rows.value.length, 5)
   scope.stop()
 })
+
+test('useResourceList treats non-default extraQuery filters as filtered and resets them in clearFilters', async () => {
+  const requestState = reactive({
+    loading: false,
+    error: null,
+    data: { gift_cards: [], total: 0, tab_counts: { all: 0 } },
+    reload() {},
+  })
+  const useResourceList = await loadUseResourceList(requestState)
+  const scope = effectScope()
+  const list = scope.run(() =>
+    useResourceList({
+      endpoint: 'gift_cards.get_gift_cards',
+      rowsKey: 'gift_cards',
+      tabs: TABS,
+      emptyTabs: EMPTY_TABS,
+      emptyMessages: { filters: 'No gift cards match' },
+      extraQuery: { source: '', currency: '' },
+    }),
+  )
+
+  assert.equal(list.empty.value.isFiltered, false)
+  assert.equal(list.empty.value.clearable, false)
+
+  list.source.value = 'Automation'
+  await nextTick()
+  assert.equal(list.empty.value.isFiltered, true)
+  assert.equal(list.empty.value.isSearched, true)
+  assert.equal(list.empty.value.clearable, true)
+  assert.equal(list.empty.value.clearLabel, 'Clear filters')
+  assert.equal(list.empty.value.title, 'No gift cards match')
+
+  list.currency.value = 'USD'
+  list.tab.value = 'to_ship'
+  await nextTick()
+  list.clearFilters()
+  await nextTick()
+
+  assert.equal(list.source.value, '')
+  assert.equal(list.currency.value, '')
+  assert.equal(list.tab.value, 'to_ship')
+  assert.equal(list.empty.value.isSearched, false)
+  scope.stop()
+})

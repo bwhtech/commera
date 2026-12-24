@@ -1,0 +1,17 @@
+{%- import "commera/templates/emails/macros.html" as email with context -%}
+{%- set value_text = gift_card.initial_value_display or email_money(gift_card.initial_value, gift_card.currency) -%}
+{%- set expiry_text = _("Expires {0}").format(gift_card.expires_on_display) if gift_card.expires_on_display else _("Never expires") -%}
+{%- call email.layout(_("{0} sent you a {1} gift card for {2}.").format(sender_name, brand.name, value_text), language) -%}
+{{ email.header(brand) }}
+{%- call email.card(first=True) %}
+{{ email.heading(_("{0}, you received a gift card").format(recipient_name) if recipient_name else _("You received a gift card")) }}
+{{ email.intro(_("{0} sent you a gift card to spend at {1}.").format(sender_name, brand.name)) }}
+{{ email.gift_card_hero(value_text, expiry_text) }}
+{%- if gift_card.recipient_message %}
+{{ email.message_box(_("Personal message"), gift_card.recipient_message, sender_name=sender_name) }}
+{%- endif %}
+{{ email.gift_card_code_box(gift_card.code, _("Gift card code"), _("Enter this code at checkout.")) }}
+{{ email.button(gift_card.url, _("View gift card"), full_width=True) }}
+{%- endcall %}
+{{ email.footer(brand, _("You're receiving this because someone sent you a gift card from {0}.").format(brand.name)) }}
+{%- endcall -%}

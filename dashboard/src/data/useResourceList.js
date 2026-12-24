@@ -46,7 +46,11 @@ export function useResourceList(options) {
   const pageSize = queryState.pageSize ?? ref(20)
   const filters = queryState.filters ?? ref([])
   const state = { ...queryState, tab, search, sort, page, pageSize, filters }
-  const extraRefs = Object.keys(extraQuery).map((key) => queryState[key])
+  const extraEntries = Object.entries(extraQuery)
+  const extraRefs = extraEntries.map(([key]) => queryState[key])
+  const hasActiveExtraFilters = computed(() =>
+    extraEntries.some(([key, defaultValue]) => JSON.stringify(queryState[key].value) !== JSON.stringify(defaultValue)),
+  )
 
   // Client-side paging slices one fetched set, so paging must not refetch.
   const requestKeys = Object.keys(state).filter((key) => !clientSidePaging || (key !== 'page' && key !== 'pageSize'))
@@ -135,6 +139,7 @@ export function useResourceList(options) {
       tab: tab.value,
       search: search.value,
       filters: filters.value,
+      extraFilters: hasActiveExtraFilters.value,
       tabs: resolvedTabs.value,
       emptyTabs,
       messages: emptyMessages,
@@ -149,6 +154,9 @@ export function useResourceList(options) {
     search.value = ''
     conditions.value = []
     filters.value = []
+    for (const [key, defaultValue] of extraEntries) {
+      queryState[key].value = structuredClone(defaultValue)
+    }
   }
 
   const toggleSort = (key) => {

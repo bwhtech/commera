@@ -1,0 +1,22 @@
+{% extends "templates/layout.html" %}
+
+{% block body %}
+<div class="mx-auto max-w-3xl py-10">
+	<h1 class="text-2xl font-semibold text-gray-900">{{ _("Gift cards") }}</h1>
+	{% if gift_cards %}
+	<ul class="mt-6 space-y-4">
+		{% for card in gift_cards %}
+		<li class="flex items-center justify-between rounded-xl border border-gray-200 p-4">
+			<div>
+				<p class="font-mono font-medium"><bdi dir="ltr">{{ card.masked_code | e }}</bdi></p>
+				<p class="mt-1 text-lg font-semibold"><bdi>{{ card.formatted_balance }}</bdi></p>
+			</div>
+			<a href="{{ card.url | e }}" class="text-sm font-medium underline">{{ _("View gift card") }}</a>
+		</li>
+		{% endfor %}
+	</ul>
+	{% else %}
+	<p class="mt-4 text-sm text-gray-600">{{ _("No gift cards yet") }}</p>
+	{% endif %}
+</div>
+{% endblock %}

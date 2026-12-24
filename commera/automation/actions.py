@@ -15,7 +15,7 @@ from frappe.automation_engine.actions.base import (
 	render_value,
 )
 from frappe.translate import print_language
-from frappe.utils import cint, cstr, sanitize_html, validate_email_address
+from frappe.utils import add_days, cint, cstr, flt, now_datetime, sanitize_html, today, validate_email_address
 
 from commera.abandoned_checkout.recovery import (
 	AUDIENCE_ANYONE,
@@ -38,6 +38,7 @@ STORE_EMAIL_DOCTYPES = [
 	"Commera Abandoned Checkout",
 	"Product Review",
 	"OOS Notify Subscription",
+	"Commera Gift Card",
 ]
 CUSTOMER_GROUP_DOCTYPES = ["Customer", "Sales Order", "Quotation"]
 
@@ -500,6 +501,222 @@ class GenerateDiscountCode(AutomationAction):
 		}
 
 
+class IssueGiftCard(AutomationAction):
+	action_type = "IssueGiftCard"
+	label = "Issue gift card"
+	description = "Issue a gift card automatically and optionally email it to the customer or recipient."
+	applicable_doctypes: ClassVar[list | None] = None
+	# Can send external email and post GL liability: mark effects delivered to prevent double-issue.
+	transactional = False
+	required_permission: ClassVar[str | None] = "read"
+	output_schema: ClassVar[dict] = {
+		"gift_card": {"doctype": "Commera Gift Card"},
+		"masked_code": {"fieldtype": "Data"},
+		"balance": {"fieldtype": "Currency"},
+		"currency": {"fieldtype": "Data"},
+		"expires_on": {"fieldtype": "Date"},
+	}
+	params_schema: ClassVar[list] = [
+		{
+			"fieldname": "initial_value",
+			"label": "Initial value",
+			"fieldtype": "Currency",
+			"reqd": 1,
+			"templatable": True,
+		},
+		{
+			"fieldname": "currency",
+			"label": "Currency (optional)",
+			"fieldtype": "Link",
+			"options": "Currency",
+			"description": "Leave empty to use the store currency.",
+			"templatable": True,
+		},
+		{
+			"fieldname": "customer",
+			"label": "Customer (optional)",
+			"fieldtype": "Link",
+			"options": "Customer",
+			"description": "Leave empty to use the Customer linked to this record.",
+			"templatable": True,
+		},
+		{
+			"fieldname": "recipient_email",
+			"label": "Recipient email (optional)",
+			"fieldtype": "Data",
+			"templatable": True,
+		},
+		{
+			"fieldname": "recipient_name",
+			"label": "Recipient name (optional)",
+			"fieldtype": "Data",
+			"templatable": True,
+		},
+		{
+			"fieldname": "recipient_message",
+			"label": "Recipient message (optional)",
+			"fieldtype": "Small Text",
+			"templatable": True,
+		},
+		{
+			"fieldname": "expiry_days",
+			"label": "Expiry days (optional)",
+			"fieldtype": "Int",
+			"description": "Leave empty to use the store's default gift card expiry policy.",
+			"templatable": True,
+		},
+		{
+			"fieldname": "send_email",
+			"label": "Send gift card email",
+			"fieldtype": "Check",
+			"default": 0,
+		},
+		{
+			"fieldname": "note",
+			"label": "Note (optional)",
+			"fieldtype": "Small Text",
+			"templatable": True,
+		},
+	]
+
+	def permitted(self, doctype: str | None, user: str | None = None) -> bool:
+		return super().permitted(doctype, user) and has_role_permission("Commera Gift Card", "create", user)
+
+	def check_permission(self, params: dict, doctype: str | None, user: str | None = None):
+		super().check_permission(params, doctype, user)
+		if not has_role_permission("Commera Gift Card", "create", user):
+			raise AutomationParamError(
+				_("You do not have create permission on Commera Gift Card."),
+				fieldname="initial_value",
+			)
+
+	def validate(self, params: dict, doctype: str):
+		raw_value = params.get("initial_value")
+		if raw_value in (None, ""):
+			raise AutomationParamError(
+				_("Initial value must be greater than zero."), fieldname="initial_value"
+			)
+		if not is_template_value(raw_value) and flt(raw_value, 2) <= 0:
+			raise AutomationParamError(
+				_("Initial value must be greater than zero."), fieldname="initial_value"
+			)
+
+		currency = cstr(params.get("currency")).strip()
+		if currency and not is_template_value(currency) and not frappe.db.exists("Currency", currency):
+			raise AutomationParamError(_("Unknown Currency: {0}").format(currency), fieldname="currency")
+
+		customer = cstr(params.get("customer")).strip()
+		if customer and not is_template_value(customer) and not frappe.db.exists("Customer", customer):
+			raise AutomationParamError(_("Unknown Customer: {0}").format(customer), fieldname="customer")
+
+		recipient_email = cstr(params.get("recipient_email")).strip()
+		if (
+			recipient_email
+			and not is_template_value(recipient_email)
+			and not validate_email_address(recipient_email)
+		):
+			raise AutomationParamError(
+				_("Enter a valid recipient email address."), fieldname="recipient_email"
+			)
+
+		raw_expiry_days = params.get("expiry_days")
+		if raw_expiry_days not in (None, "") and not is_template_value(raw_expiry_days):
+			parse_non_negative_expiry_days(raw_expiry_days)
+
+	def output_doctype(self, params: dict) -> str | None:
+		return "Commera Gift Card"
+
+	def execute(self, doc, params: dict, context: dict):
+		from commera.gift_cards.accounting import SETTINGS_DOCTYPE
+		from commera.gift_cards.emails import (
+			EMAIL_ISSUED,
+			EMAIL_RECEIVED,
+			get_card_language,
+			send_gift_card_email,
+		)
+		from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
+		from commera.gift_cards.service import issue_gift_card, resolve_expiry_date
+		from commera.store_config import get_store_company, get_store_currency
+
+		if not frappe.has_permission(GIFT_CARD_DOCTYPE, ptype="create"):
+			frappe.throw(_("You do not have permission to issue gift cards."), frappe.PermissionError)
+
+		resolved = resolve_issue_gift_card_inputs(doc, params, context)
+		company = get_store_company()
+		if not company:
+			frappe.throw(_("Set a company in store settings before issuing gift cards."))
+		currency = resolved["currency"] or get_store_currency(company)
+		if not frappe.db.exists("Currency", currency):
+			raise AutomationParamError(_("Unknown Currency: {0}").format(currency), fieldname="currency")
+
+		expires_on = add_days(today(), resolved["expiry_days"]) if resolved["expiry_days"] > 0 else None
+		if frappe.flags.get("in_automation_trial"):
+			preview_expiry = expires_on or resolve_expiry_date(None, frappe.get_cached_doc(SETTINGS_DOCTYPE))
+			preview_masked = "•••• •••• •••• 0000"
+			return {
+				"detail": _("Would issue gift card {0}").format(preview_masked),
+				"gift_card": "GC-PREVIEW",
+				"masked_code": preview_masked,
+				"balance": resolved["amount"],
+				"currency": currency,
+				"expires_on": cstr(preview_expiry) if preview_expiry else "",
+			}
+
+		recipient_email = resolved["recipient_email"]
+		purchaser_email = (
+			None
+			if recipient_email
+			else resolve_gift_card_issue_email(
+				doc, resolved["customer"], resolved["explicit_customer"], context
+			)
+		)
+		sales_order = doc.name if doc and doc.doctype == "Sales Order" else None
+		issued = issue_gift_card(
+			initial_value=resolved["amount"],
+			currency=currency,
+			company=company,
+			source="Automation",
+			customer=resolved["customer"],
+			purchaser_email=purchaser_email,
+			expires_on=expires_on,
+			note=resolved["note"] or None,
+			send_to_recipient=1 if recipient_email else 0,
+			recipient_name=resolved["recipient_name"] or None,
+			recipient_email=recipient_email or None,
+			recipient_message=resolved["recipient_message"] or None,
+			sales_order=sales_order,
+		)
+		card_data = issued["gift_card"]
+
+		if cint(params.get("send_email")):
+			email_target = recipient_email or purchaser_email
+			if email_target:
+				from commera.gift_cards.emails import mark_notification_queued
+
+				card_doc = frappe.get_doc(GIFT_CARD_DOCTYPE, card_data["name"])
+				email_key = EMAIL_RECEIVED if recipient_email else EMAIL_ISSUED
+				language = resolve_store_email_language(doc) if doc else get_card_language(card_doc)
+				if send_gift_card_email(
+					email_key,
+					card_doc,
+					email_target,
+					include_secret_code=True,
+					language=language,
+					message_id=f"gc-auto:{email_key}:{card_doc.name}@{frappe.local.site}",
+				):
+					mark_notification_queued(card_doc)
+
+		masked_code = card_data["masked_code"]
+		return {
+			"detail": _("Issued gift card {0}").format(masked_code),
+			"gift_card": card_data["name"],
+			"masked_code": masked_code,
+			"balance": flt(card_data["balance"], 2),
+			"currency": card_data["currency"],
+			"expires_on": cstr(card_data["expires_on"]) if card_data.get("expires_on") else "",
+		}
+
+
 class SetCustomerGroup(AutomationAction):
 	action_type = "SetCustomerGroup"
 	label = "Set customer group"
@@ -588,12 +805,81 @@ class SetCustomerGroup(AutomationAction):
 		}
 
 
+def is_template_value(value) -> bool:
+	return isinstance(value, str) and "{{" in value
+
+
+def parse_non_negative_expiry_days(raw_value) -> int:
+	try:
+		days = int(raw_value)
+	except (TypeError, ValueError) as error:
+		raise AutomationParamError(
+			_("Expiry days must be a whole number."), fieldname="expiry_days"
+		) from error
+	if days < 0:
+		raise AutomationParamError(_("Expiry days cannot be negative."), fieldname="expiry_days")
+	return days
+
+
+def resolve_issue_gift_card_inputs(doc, params: dict, context: dict) -> dict:
+	raw_value = render_value(params.get("initial_value"), doc, context)
+	amount = flt(raw_value, 2)
+	if amount <= 0:
+		raise AutomationParamError(_("Initial value must be greater than zero."), fieldname="initial_value")
+
+	currency = cstr(render_value(cstr(params.get("currency")).strip(), doc, context)).strip()
+	explicit_customer = cstr(render_value(cstr(params.get("customer")).strip(), doc, context)).strip()
+	if explicit_customer and not frappe.db.exists("Customer", explicit_customer):
+		raise AutomationParamError(_("Unknown Customer: {0}").format(explicit_customer), fieldname="customer")
+	customer = explicit_customer or resolve_customer_name(doc)
+
+	recipient_email = cstr(render_value(cstr(params.get("recipient_email")).strip(), doc, context)).strip()
+	if recipient_email and not validate_email_address(recipient_email):
+		raise AutomationParamError(_("Enter a valid recipient email address."), fieldname="recipient_email")
+
+	raw_expiry_days = render_value(params.get("expiry_days"), doc, context)
+	expiry_days = parse_non_negative_expiry_days(raw_expiry_days) if raw_expiry_days not in (None, "") else 0
+	return {
+		"amount": amount,
+		"currency": currency,
+		"customer": customer,
+		"explicit_customer": explicit_customer,
+		"recipient_email": recipient_email,
+		"recipient_name": cstr(
+			render_value(cstr(params.get("recipient_name")).strip(), doc, context)
+		).strip(),
+		"recipient_message": cstr(
+			render_value(cstr(params.get("recipient_message")).strip(), doc, context)
+		).strip(),
+		"expiry_days": expiry_days,
+		"note": cstr(render_value(cstr(params.get("note")).strip(), doc, context)).strip(),
+	}
+
+
+def resolve_gift_card_issue_email(
+	doc, customer: str | None, explicit_customer: str, context: dict
+) -> str | None:
+	from commera.notifications import get_portal_user_email
+
+	if not explicit_customer and doc and doc.doctype in STORE_EMAIL_DOCTYPES:
+		if email := resolve_store_email_recipient(doc, {}, context):
+			return email
+	if customer:
+		candidate = (
+			frappe.db.get_value("Customer", customer, "email_id")
+			or get_portal_user_email(customer)
+			or get_customer_contact_email(customer)
+		)
+		return validate_email_address(cstr(candidate).strip()) or None
+	return None
+
+
 def resolve_customer_name(doc) -> str | None:
 	if not doc:
 		return None
 	if doc.doctype == "Customer":
 		return doc.name
-	if doc.doctype == "Sales Order":
+	if doc.doctype in ("Sales Order", "Commera Gift Card"):
 		return doc.get("customer") or None
 	if doc.doctype == "Quotation" and doc.get("quotation_to") == "Customer":
 		return doc.get("party_name") or None
@@ -629,6 +915,10 @@ def resolve_store_email_recipient(doc, params: dict, context: dict) -> str | Non
 			candidate = get_order_recipient(frappe.get_doc("Sales Order", doc.sales_order))
 		if not candidate and doc.get("owner") and doc.owner not in ("Administrator", "Guest"):
 			candidate = doc.owner
+	elif doc.doctype == "Commera Gift Card":
+		from commera.gift_cards.emails import get_customer_email_for_card
+
+		candidate = get_customer_email_for_card(doc) or doc.get("recipient_email")
 
 	return validate_email_address(cstr(candidate).strip()) or None
 
@@ -643,7 +933,7 @@ def get_customer_contact_email(customer_name: str) -> str | None:
 def resolve_store_email_language(doc) -> str | None:
 	if doc.get("language"):
 		return doc.language
-	if doc.doctype == "Product Review" and doc.get("sales_order"):
+	if doc.doctype in ("Product Review", "Commera Gift Card") and doc.get("sales_order"):
 		return frappe.db.get_value("Sales Order", doc.sales_order, "language")
 	return None
 

@@ -1464,3 +1464,72 @@ class TestOrderItemTitle(IntegrationTestCase):
 	def test_an_item_with_no_product_keeps_its_own_name(self):
 		[item] = get_order(make_test_sales_order().name)["items"]
 		self.assertEqual(item["title"], "ZZ Fulfilment Ladder Item")
+
+
+class TestOrderGiftCardReadPayload(IntegrationTestCase):
+	"""Order detail exposes gift card item flags, issued card links, and masked payment metadata."""
+
+	def test_get_order_exposes_issued_gift_cards_and_masked_gift_card_payment(self):
+		from frappe.utils import flt
+
+		from commera.gift_cards.accounting import ensure_gift_card_accounting, post_gift_card_payment_entry
+		from commera.gift_cards.service import debit_gift_card, issue_gift_card
+		from commera.orders.invoicing import create_sales_invoice
+
+		ensure_gift_card_accounting(COMPANY)
+		sales_order = make_test_sales_order(submit=True)
+		line = sales_order.items[0]
+		frappe.db.set_value("Sales Order Item", line.name, "commera_is_gift_card", 1)
+
+		issued = issue_gift_card(
+			initial_value=100,
+			company=COMPANY,
+			source="Purchased",
+			customer=sales_order.customer,
+			sales_order=sales_order.name,
+			sales_order_item=line.name,
+			item_code=line.item_code,
+			unit_index=0,
+			post_gl=0,
+		)
+		redeem_card = issue_gift_card(
+			initial_value=500,
+			company=COMPANY,
+			source="Manual",
+			customer=sales_order.customer,
+			post_gl=0,
+		)["gift_card"]
+
+		invoice = create_sales_invoice(sales_order, "Cash", 0, sales_order.name)
+		debited = debit_gift_card(
+			redeem_card["name"],
+			flt(sales_order.grand_total, 2),
+			transaction_type="Redeem",
+			reference_doctype="Sales Order",
+			reference_name=sales_order.name,
+			post_gl=0,
+		)
+		payment_entry = post_gift_card_payment_entry(
+			invoice,
+			flt(sales_order.grand_total, 2),
+			payment_type="Receive",
+			reference_no=debited["transaction"]["name"],
+		)
+		frappe.db.set_value(
+			"Commera Gift Card Transaction",
+			debited["transaction"]["name"],
+			"payment_entry",
+			payment_entry.name,
+		)
+
+		payload = get_order(sales_order.name)
+		self.assertEqual(payload["items"][0]["is_gift_card"], 1)
+		self.assertEqual(payload["unfulfilled_lines"], [])
+		self.assertEqual(len(payload["issued_gift_cards"]), 1)
+		self.assertEqual(payload["issued_gift_cards"][0]["name"], issued["gift_card"]["name"])
+		self.assertEqual(payload["issued_gift_cards"][0]["sales_order_item"], line.name)
+		self.assertNotIn("code", payload["issued_gift_cards"][0])
+
+		gift_card_payment = next(row for row in payload["payments"] if row["id"] == payment_entry.name)
+		self.assertEqual(gift_card_payment["gift_card"], redeem_card["name"])
+		self.assertEqual(gift_card_payment["masked_code"], redeem_card["masked_code"])

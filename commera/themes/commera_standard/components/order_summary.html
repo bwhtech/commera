@@ -57,7 +57,7 @@
 {%- endmacro %}
 
 {# `plugin_fees`: off where the caller lists the fees itself, as checkout does from its own summary. #}
-{% macro order_summary(total="cart?.total", unavailable="false", plugin_fees=true) -%}
+{% macro order_summary(total="cart?.total", unavailable="false", plugin_fees=true, amount_due="summary_amount_due") -%}
 <div x-data="order_summary" class="tabular flex flex-col gap-3 text-md">
 	<div class="flex justify-between gap-3">
 		<span class="min-w-0 [overflow-wrap:anywhere]" title="{{ _("Subtotal") }}">{{ _("Subtotal") }}</span>
@@ -80,8 +80,19 @@
 	{% if caller is defined %}{{ caller() }}{% endif %}
 
 	<form @submit.prevent="apply_code()" class="mt-2 flex flex-wrap gap-2">
-		<label for="discount-code" class="sr-only">{{ _("Discount code") }}</label>
-		<input id="discount-code" x-model="code" autocomplete="off" placeholder="{{ _('Discount code') }}" class="field min-w-0 flex-[1_1_9rem]">
+		<label for="discount-code" class="sr-only">{{ _("Discount code or gift card") }}</label>
+		<input
+			id="discount-code"
+			x-model="code"
+			@input="error = ''"
+			autocomplete="off"
+			autocapitalize="characters"
+			autocorrect="off"
+			spellcheck="false"
+			enterkeyhint="go"
+			placeholder="{{ _('Code or gift card') }}"
+			class="field min-w-0 flex-[1_1_9rem]"
+		>
 		<button type="submit" :disabled="busy || !code.trim()" :aria-busy="busy === 'apply'" class="button-secondary relative shrink-0">{{ _("Apply") }}{{ spinner("busy === 'apply'", "size-5 text-ink-gray-8") }}</button>
 	</form>
 	<p x-show="error" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
@@ -89,9 +100,12 @@
 	<template x-for="code_state in removed_codes" :key="code_state.code">
 		<p role="status" class="text-base text-ink-gray-7 [overflow-wrap:anywhere]" data-message="{{ _('The code {0} was removed.') | e }}" x-text="$el.dataset.message.replace('{0}', code_state.code) + (code_state.reason ? ' ' + code_state.reason : '')"></p>
 	</template>
+	<template x-for="card in dropped_gift_cards" :key="card.gift_card">
+		<p role="status" class="text-base text-ink-gray-7 [overflow-wrap:anywhere]" data-message="{{ _('Gift card {0} was removed.') | e }}" x-text="$el.dataset.message.replace('{0}', card.last_characters ? ('•••• ' + card.last_characters) : (card.masked_code || card.gift_card)) + (card.reason ? ' ' + card.reason : '')"></p>
+	</template>
 	<ul x-show="discount_codes.length" class="flex flex-col gap-2">
 		<template x-for="code_state in discount_codes" :key="code_state.code">
-			<li>
+			<li class="fade-in">
 				<span class="inline-flex min-h-10 max-w-full items-center gap-1 rounded-lg bg-surface-gray-3 ps-3 text-base font-medium text-ink-gray-8">
 					<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="code_state.code"></bdi></span>
 					<button type="button" @click="remove_code(code_state.code)" :disabled="busy" :aria-busy="busy === 'remove:' + code_state.code" class="relative grid size-10 shrink-0 aria-busy:text-transparent place-items-center rounded-lg text-ink-gray-6 hover:text-ink-gray-9" aria-label="{{ _('Remove discount code') }}">{{ icon("close", "size-4") }}{{ spinner("busy === 'remove:' + code_state.code", "size-4 text-ink-gray-6", overlay=true) }}</button>
@@ -100,14 +114,55 @@
 			</li>
 		</template>
 	</ul>
+	<ul x-cloak x-show="applied_gift_cards.length" class="flex flex-col gap-2">
+		<template x-for="card in applied_gift_cards" :key="card.gift_card">
+			<li class="fade-in flex flex-col gap-1">
+				<div class="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-outline-gray-3 bg-surface-base py-1.5 sm:py-1 ps-3 pe-0.5 text-base font-medium text-ink-gray-9">
+					<div class="flex min-w-0 flex-1 items-center gap-2">
+						<span class="shrink-0 text-ink-gray-6">{{ icon("gift", "size-4") }}</span>
+						<div class="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-2">
+							<span class="inline-flex min-w-0 flex-wrap items-baseline gap-1.5">
+								<span class="shrink-0">{{ _("Gift card") }}</span>
+								<bdi dir="ltr" class="whitespace-nowrap text-sm font-medium text-ink-gray-9">•••• <span class="font-mono tabular" x-text="card.last_characters || String(card.masked_code || '').slice(-4)"></span></bdi>
+							</span>
+							<span dir="ltr" class="shrink-0 whitespace-nowrap text-sm font-medium tabular text-ink-green-8" x-html="signed_money(-card.amount)"></span>
+						</div>
+					</div>
+					<button
+						type="button"
+						@click="remove_gift_card(card.gift_card)"
+						:disabled="busy"
+						:aria-busy="busy === 'remove_gc:' + card.gift_card"
+						data-label="{{ _('Remove gift card ending in {0}') | e }}"
+						:aria-label="$el.dataset.label.replace('{0}', card.last_characters || String(card.masked_code || '').slice(-4))"
+						class="relative grid size-11 shrink-0 place-items-center rounded-lg text-ink-gray-6 hover:text-ink-gray-9 aria-busy:text-transparent"
+					>{{ icon("close", "size-4") }}{{ spinner("busy === 'remove_gc:' + card.gift_card", "size-4 text-ink-gray-6", overlay=true) }}</button>
+				</div>
+				<p x-show="card.remaining_balance > 0" class="text-sm text-ink-gray-6">
+					{{ _("Remaining balance:") }} <span x-html="money(card.remaining_balance)"></span>
+				</p>
+			</li>
+		</template>
+	</ul>
 
 	<div class="mt-2 flex flex-col gap-2 border-t border-outline-gray-2 pt-4">
-		<div class="flex justify-between gap-3 text-2xl font-medium">
+		<div :class="gift_card_total > 0 ? 'text-md text-ink-gray-7' : 'text-2xl font-medium'" class="flex justify-between gap-3">
 			<span class="min-w-0 [overflow-wrap:anywhere]" title="{{ _("Order total") }}">{{ _("Order total") }}</span>
 			<span class="shrink-0 whitespace-nowrap" x-show="!({{ unavailable }})" x-html="money({{ total }})"></span>
 			<span x-show="{{ unavailable }}" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Unavailable") }}</span>
 		</div>
 		{{ tax_disclosure("tax_summary?.included", included=true, unavailable=unavailable) }}
+		<div x-cloak x-show="gift_card_total > 0 && !({{ unavailable }})" class="flex justify-between gap-3 text-md text-ink-green-8">
+			<span class="min-w-0 [overflow-wrap:anywhere]">
+				<span x-show="applied_gift_cards.length === 1">{{ _("Gift card applied") }}</span>
+				<span x-show="applied_gift_cards.length !== 1">{{ _("Gift cards applied") }}</span>
+			</span>
+			<span dir="ltr" class="shrink-0 whitespace-nowrap" x-html="signed_money(-gift_card_total)"></span>
+		</div>
+		<div x-cloak x-show="gift_card_total > 0 && !({{ unavailable }})" class="mt-1 flex justify-between gap-3 border-t border-outline-gray-2 pt-3 text-2xl font-medium text-ink-gray-9">
+			<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Amount due") }}</span>
+			<span :class="busy && 'opacity-60'" class="shrink-0 whitespace-nowrap transition-opacity duration-150 ease-out" x-html="money({{ amount_due }})"></span>
+		</div>
 	</div>
 </div>
 {%- endmacro %}

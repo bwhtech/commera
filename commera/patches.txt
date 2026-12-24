@@ -77,3 +77,4 @@ commera.patches.seed_abandoned_checkout_recovery
 commera.patches.narrow_wholesale_quote_reminders
 commera.patches.grant_commera_admin_dashboard_reads
 commera.patches.remove_summer_demo_banner
+commera.patches.grant_commera_admin_gift_card_permissions

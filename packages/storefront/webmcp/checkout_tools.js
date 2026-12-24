@@ -1,3 +1,4 @@
+import * as cart from '../cart.js';
 import * as checkout from '../checkout.js';
 import { money_direction, money_text } from '../format.js';
 import { url } from '../localization.js';
@@ -36,7 +37,7 @@ export const checkout_tools = [
 	{
 		name: 'get_checkout',
 		description:
-			'Get the checkout and its choices: email, addresses, store pickup, shipping option, the charge summary with taxes and total, and the shipping options, pickup locations and payment methods to choose from. The checkout is null until the shopper saves contact and delivery details.',
+			'Get the checkout and its choices: email, addresses, store pickup, shipping option, applied gift cards, gift card total, remaining amount due, the charge summary with taxes and total, and the shipping options, pickup locations, and payment methods to choose from. The checkout is null until the shopper saves contact and delivery details.',
 		inputSchema: NO_INPUT,
 		annotations: READS_STORE_DATA,
 		async run() {
@@ -61,16 +62,50 @@ export const checkout_tools = [
 		run: update_checkout,
 	},
 	{
+		name: 'apply_gift_card',
+		description:
+			'Apply a gift card code to the current checkout. Returns the updated checkout with applied_gift_cards, gift_card_total, and remaining amount_due.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				code: {
+					type: 'string',
+					description: 'The gift card code to apply.',
+				},
+			},
+			required: ['code'],
+		},
+		annotations: RETURNS_STORE_DATA,
+		run: apply_checkout_gift_card,
+	},
+	{
+		name: 'remove_gift_card',
+		description:
+			'Remove an applied gift card from the current checkout by its gift_card id from applied_gift_cards.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				gift_card_id: {
+					type: 'string',
+					description: 'The gift_card id from applied_gift_cards.',
+				},
+			},
+			required: ['gift_card_id'],
+		},
+		annotations: RETURNS_STORE_DATA,
+		run: remove_checkout_gift_card,
+	},
+	{
 		name: 'complete_checkout',
 		description:
-			'Place the order with the current checkout. The buyer first sees the items, delivery, payment method and total in a dialog and must confirm. If the checkout changes before payment starts, nothing happens. Cash on delivery places the order; other methods open the payment page, where the buyer pays.',
+			'Place the order with the current checkout. The buyer first sees the items, delivery, gift cards, payment method, and amount due in a dialog and must confirm. If the checkout changes before payment starts, nothing happens. Cash on delivery or full gift card coverage places the order; other methods open the payment page, where the buyer pays.',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				payment_method: {
 					type: 'string',
 					description:
-						'A payment method id from get_checkout. Omit it when the checkout total is zero.',
+						'A payment method id from get_checkout. Omit it when the remaining amount_due is zero.',
 				},
 				payment_phone: {
 					type: 'string',
@@ -93,21 +128,81 @@ export const checkout_tools = [
 	},
 ];
 
-async function get_checkout_view(state) {
+async function get_checkout_view(state, fallback_cart = null) {
+	const amount_due = get_amount_due(state, fallback_cart);
+	const applied_gift_cards = get_applied_gift_cards(state, fallback_cart);
+	const gift_card_total = get_gift_card_total(state, fallback_cart);
 	const [shipping, pickup_locations, payment_methods] = await Promise.all([
 		state?.is_store_pickup
 			? { options: [], reason: 'store_pickup' }
-			: checkout.list_shipping_options(),
-		checkout.list_pickup_locations(),
-		state?.summary?.total === 0 ? [] : checkout.list_payment_methods(),
+			: state?.digital_only
+			  ? { options: [], reason: 'digital_only' }
+			  : checkout.list_shipping_options(),
+		state?.digital_only ? [] : checkout.list_pickup_locations(),
+		amount_due === 0 ? [] : checkout.list_payment_methods(),
 	]);
 	return {
 		checkout: state,
+		applied_gift_cards,
+		gift_card_total,
+		amount_due,
 		shipping_options: shipping.options,
 		shipping_options_reason: shipping.reason ?? null,
 		pickup_locations,
 		payment_methods,
 	};
+}
+
+async function apply_checkout_gift_card({ code }) {
+	const updated_cart = await cart.add_gift_card(code);
+	return refresh_checkout_after_gift_card(updated_cart);
+}
+
+async function remove_checkout_gift_card({ gift_card_id }) {
+	const updated_cart = await cart.remove_gift_card(gift_card_id);
+	return refresh_checkout_after_gift_card(updated_cart);
+}
+
+async function refresh_checkout_after_gift_card(updated_cart) {
+	const state = await checkout.get();
+	if (state) {
+		show_checkout(state);
+	}
+	return get_checkout_view(state, updated_cart);
+}
+
+function get_applied_gift_cards(state, fallback_cart = null) {
+	return (
+		state?.applied_gift_cards ??
+		state?.summary?.applied_gift_cards ??
+		fallback_cart?.applied_gift_cards ??
+		[]
+	);
+}
+
+function get_gift_card_total(state, fallback_cart = null) {
+	return (
+		state?.gift_card_total ??
+		state?.summary?.gift_card_total ??
+		fallback_cart?.gift_card_total ??
+		0
+	);
+}
+
+function get_amount_due(state, fallback_cart = null) {
+	if (state?.amount_due !== undefined && state?.amount_due !== null) {
+		return state.amount_due;
+	}
+	if (
+		state?.summary?.amount_due !== undefined &&
+		state?.summary?.amount_due !== null
+	) {
+		return state.summary.amount_due;
+	}
+	if (state?.summary?.total !== undefined && state?.summary?.total !== null) {
+		return state.summary.total;
+	}
+	return fallback_cart?.amount_due ?? fallback_cart?.total ?? null;
 }
 
 async function update_checkout(input) {
@@ -202,7 +297,8 @@ async function review_and_pay({ payment_method, payment_phone }, options) {
 			'Save the delivery details with update_checkout first.',
 		);
 	}
-	const free = state.summary?.total === 0;
+	const gift_card_total = get_gift_card_total(state);
+	const free = get_amount_due(state) === 0;
 	const method = free
 		? null
 		: (await checkout.list_payment_methods()).find(
@@ -213,11 +309,12 @@ async function review_and_pay({ payment_method, payment_phone }, options) {
 			`The store has no payment method ${payment_method}.`,
 		);
 	}
-	const { total } = method?.is_cash_on_delivery
+	const selected_summary = method?.is_cash_on_delivery
 		? state.summary.cash_on_delivery
 		: state.summary;
+	const total = selected_summary?.amount_due ?? selected_summary?.total ?? 0;
 	const approved = await ask_buyer(
-		get_order_review(state, method, total, payment_phone),
+		get_order_review(state, method, total, payment_phone, gift_card_total),
 		options,
 	);
 	throw_if_cancelled(options);
@@ -240,22 +337,46 @@ function throw_if_cancelled(options) {
 }
 
 // Built from the checkout whose version is paid, not from what the agent sent.
-function get_order_review(state, method, total, payment_phone) {
+function get_order_review(
+	state,
+	method,
+	total,
+	payment_phone,
+	gift_card_total = 0,
+) {
+	const direction = money_direction(state.currency);
 	const amount = money_text(total, state.currency);
+	const gift_card_lines =
+		gift_card_total > 0
+			? [
+					t(
+						'Gift card: {0}',
+						isolate(money_text(gift_card_total, state.currency), direction),
+					),
+			  ]
+			: [];
+	const payment_line = method
+		? t('Payment: {0}', isolate(method.title))
+		: gift_card_total > 0
+		  ? t('Paid by gift card.')
+		  : t('No payment required.');
+	const total_line =
+		gift_card_total > 0
+			? t('Amount due: {0}', isolate(amount, direction))
+			: t('Total: {0}', isolate(amount, direction));
 	return {
 		lines: [
 			...state.items.map((item) => `${item.qty} × ${isolate(item.title)}`),
 			'',
 			...get_delivery_lines(state),
 			...(state.email ? [t('Email: {0}', isolate(state.email))] : []),
-			method
-				? t('Payment: {0}', isolate(method.title))
-				: t('No payment required.'),
+			...gift_card_lines,
+			payment_line,
 			...(method?.collects_phone
 				? [get_charged_phone_line(payment_phone)]
 				: []),
 		],
-		total: t('Total: {0}', isolate(amount, money_direction(state.currency))),
+		total: total_line,
 	};
 }
 

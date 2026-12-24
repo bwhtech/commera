@@ -28,6 +28,22 @@ export async function remove_discount(code) {
 	return save_cart('cart.remove_discount_code', { code });
 }
 
+export async function apply_code(code) {
+	return save_cart('cart.apply_code', { code });
+}
+
+export async function add_gift_card(code) {
+	return save_cart('cart.add_gift_card', { code });
+}
+
+export async function remove_gift_card(gift_card_id) {
+	return save_cart('cart.remove_gift_card', { gift_card_id });
+}
+
+export const applyCode = apply_code;
+export const addGiftCard = add_gift_card;
+export const removeGiftCard = remove_gift_card;
+
 export async function go_to_checkout() {
 	const { path } = await post('cart.get_checkout_url');
 	globalThis.location.assign(path);

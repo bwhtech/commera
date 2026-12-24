@@ -227,6 +227,17 @@ div {display:flex;flex-direction:column;gap:24px} // Buy box
     p "Size" {margin:0;font-size:14px;font-weight:600}
     div repeat(commera.product.sizes) {display:flex;flex-wrap:wrap;gap:8px}
       button [type=button] bind(data-commera-size=variant_id data-available=is_available text=name) {min-width:52px;padding:10px 14px;border:1px solid %line%;border-radius:10px;background-color:transparent;color:inherit;font:inherit;cursor:pointer} :hover{border-color:currentColor} :disabled{opacity:.4;cursor:not-allowed}
+  details if(commera.product.is_gift_card) {padding:14px 16px;border:1px solid %line%;border-radius:12px} // Gift card recipient
+    summary "Send as a gift" {cursor:pointer;font-size:14px;font-weight:600}
+    div {margin-top:14px;display:flex;flex-direction:column;gap:10px}
+      label {display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+        input [type=checkbox data-commera-gift-recipient-send-to-recipient]
+        span "Email this gift card to a recipient"
+      div [data-commera-gift-recipient-fields] {display:flex;flex-direction:column;gap:10px}
+        input [type=email placeholder="Recipient email" aria-label="Recipient email" data-commera-gift-recipient-recipient-email] {padding:10px 12px;border:1px solid %line%;border-radius:10px;background-color:transparent;color:inherit;font:inherit}
+        input [type=text maxlength=140 placeholder="Recipient name" aria-label="Recipient name" data-commera-gift-recipient-recipient-name] {padding:10px 12px;border:1px solid %line%;border-radius:10px;background-color:transparent;color:inherit;font:inherit}
+        textarea [maxlength=250 rows=3 placeholder="Personal message" aria-label="Personal message" data-commera-gift-recipient-recipient-message] {padding:10px 12px;border:1px solid %line%;border-radius:10px;background-color:transparent;color:inherit;font:inherit;resize:vertical}
+        input [type=date aria-label="Send on" data-commera-gift-recipient-send-on] {padding:10px 12px;border:1px solid %line%;border-radius:10px;background-color:transparent;color:inherit;font:inherit}
   div if(commera.product.is_available) {display:flex;flex-wrap:wrap;gap:12px} // Buttons
     input [type=number min=1 value=1 data-commera-quantity aria-label=Quantity] {width:76px;padding:12px;border:1px solid %line%;border-radius:999px;background-color:transparent;color:inherit;font:inherit;text-align:center}
     button [type=button] bind(data-commera-add-to-cart=commera.product.default_variant_id) "Add to cart" %button%

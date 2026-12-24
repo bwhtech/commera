@@ -22,7 +22,12 @@ from frappe.utils.data import (
 from commera.analytics.queries import (
 	FUNNEL_STAGES,
 	get_funnel,
+	get_gift_card_order_exclusions,
+	get_gift_card_returned_amounts,
+	get_gift_card_window_summary,
 	get_landing_pages,
+	get_merchandise_order_refund,
+	get_merchandise_order_revenue,
 	get_period_kpis,
 	get_previous_window,
 	get_rate,
@@ -278,10 +283,26 @@ def read_window_totals(from_date, to_date):
 		.where(sales_order.transaction_date <= to_date)
 		.run(as_dict=True)
 	)
-	refunds_by_order = get_refund_totals_by_order([row.name for row in rows])
-	revenue = sum(flt(row.base_grand_total) for row in rows)
-	refunds = sum(flt(refunds_by_order.get(row.name, 0)) for row in rows)
-	return {"revenue": revenue, "orders": len(rows), "refunds": refunds}
+	order_names = [row.name for row in rows]
+	exclusions = get_gift_card_order_exclusions(order_names)
+	gift_card_returned = get_gift_card_returned_amounts(list(exclusions))
+	refunds_by_order = get_refund_totals_by_order(order_names)
+	revenue, orders, refunds = 0.0, 0, 0.0
+	for row in rows:
+		order_revenue, is_merchandise = get_merchandise_order_revenue(row, exclusions)
+		if not is_merchandise:
+			continue
+		revenue += order_revenue
+		orders += 1
+		refunds += get_merchandise_order_refund(
+			row.name,
+			refunds_by_order.get(row.name, 0.0),
+			order_revenue,
+			is_merchandise,
+			exclusions,
+			gift_card_returned,
+		)
+	return {"revenue": revenue, "orders": orders, "refunds": refunds, "net_sales": revenue - refunds}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -322,25 +343,39 @@ def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 		else:
 			previous_rows.append(row)
 	orders_by_name = {row.name: row for row in all_order_rows}
+	exclusions = get_gift_card_order_exclusions(list(orders_by_name))
+	gift_card_returned = get_gift_card_returned_amounts(list(exclusions))
 	refunds_by_order = get_refund_totals_by_order(list(orders_by_name), orders=orders_by_name)
 
 	series_by_month = {
 		key: {"revenue": 0.0, "orders": 0, "discounts": 0.0, "refunds": 0.0} for key in buckets
 	}
+	merchandise_order_rows = []
 	for row in order_rows:
+		order_revenue, is_merchandise = get_merchandise_order_revenue(row, exclusions)
+		if not is_merchandise:
+			continue
+		merchandise_order_rows.append(row)
 		key = period_key(row.transaction_date, days)
 		bucket = series_by_month.setdefault(
 			key, {"revenue": 0.0, "orders": 0, "discounts": 0.0, "refunds": 0.0}
 		)
-		bucket["revenue"] += flt(row.base_grand_total)
+		bucket["revenue"] += order_revenue
 		bucket["orders"] += 1
 		bucket["discounts"] += get_base_discount_given(row)
-		bucket["refunds"] += flt(refunds_by_order.get(row.name, 0))
+		bucket["refunds"] += get_merchandise_order_refund(
+			row.name,
+			refunds_by_order.get(row.name, 0.0),
+			order_revenue,
+			is_merchandise,
+			exclusions,
+			gift_card_returned,
+		)
 
 	series = []
 	for key in sorted(series_by_month):
 		bucket = series_by_month[key]
-		revenue, orders = bucket["revenue"], bucket["orders"]
+		revenue, orders, refunds = bucket["revenue"], bucket["orders"], bucket["refunds"]
 		series.append(
 			{
 				"month": key,
@@ -349,19 +384,32 @@ def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 				"orders": orders,
 				"aov": round(revenue / orders, 2) if orders else 0.0,
 				"discounts": bucket["discounts"],
-				"refunds": bucket["refunds"],
+				"refunds": refunds,
+				"net_sales": round(revenue - refunds, 2),
 			}
 		)
 
 	total_revenue = sum(row["revenue"] for row in series)
 	total_orders = sum(row["orders"] for row in series)
 	total_refunds = sum(row["refunds"] for row in series)
+	total_net_sales = round(total_revenue - total_refunds, 2)
 
-	previous = {
-		"revenue": sum(flt(row.base_grand_total) for row in previous_rows),
-		"orders": len(previous_rows),
-		"refunds": sum(flt(refunds_by_order.get(row.name, 0)) for row in previous_rows),
-	}
+	previous = {"revenue": 0.0, "orders": 0, "refunds": 0.0}
+	for row in previous_rows:
+		order_revenue, is_merchandise = get_merchandise_order_revenue(row, exclusions)
+		if not is_merchandise:
+			continue
+		previous["revenue"] += order_revenue
+		previous["orders"] += 1
+		previous["refunds"] += get_merchandise_order_refund(
+			row.name,
+			refunds_by_order.get(row.name, 0.0),
+			order_revenue,
+			is_merchandise,
+			exclusions,
+			gift_card_returned,
+		)
+	previous_net_sales = round(previous["revenue"] - previous["refunds"], 2)
 
 	return {
 		"currency": get_store_currency(),
@@ -369,6 +417,7 @@ def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 		"months": series,
 		"stats": {
 			"revenue": {"value": total_revenue, "previous": previous["revenue"]},
+			"net_sales": {"value": total_net_sales, "previous": previous_net_sales},
 			"orders": {"value": total_orders, "previous": previous["orders"]},
 			"aov": {
 				"value": round(total_revenue / total_orders, 2) if total_orders else 0.0,
@@ -376,7 +425,8 @@ def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 			},
 			"refunds": {"value": total_refunds, "previous": previous["refunds"]},
 		},
-		"discounts": get_discount_summary(order_rows),
+		"discounts": get_discount_summary(merchandise_order_rows),
+		"gift_cards": get_gift_card_window_summary(start, add_days(today, 1)),
 	}
 
 
@@ -442,6 +492,7 @@ def get_item_sales(from_date, to_date, item_codes):
 		)
 		.where(is_webshop_order(sales_order))
 		.where(sales_order_item.item_code.isin(item_codes))
+		.where(Coalesce(sales_order_item.commera_is_gift_card, 0) == 0)
 		.groupby(sales_order_item.item_code)
 	)
 	if from_date:
@@ -476,6 +527,7 @@ def get_item_sales_window_and_lifetime(window_start, to_date, item_codes):
 		)
 		.where(is_webshop_order(sales_order))
 		.where(sales_order.transaction_date <= to_date)
+		.where(Coalesce(sales_order_item.commera_is_gift_card, 0) == 0)
 		.groupby(sales_order_item.item_code)
 	)
 	if len(wanted) <= 50:

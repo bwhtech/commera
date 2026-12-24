@@ -1,0 +1,139 @@
+{
+	"actions": [],
+	"autoname": "GCT-.YYYY.-.######",
+	"creation": "2026-12-24 08:40:00.000000",
+	"doctype": "DocType",
+	"engine": "InnoDB",
+	"field_order": [
+		"gift_card",
+		"transaction_type",
+		"amount",
+		"balance_after",
+		"currency",
+		"column_break_refs",
+		"reference_doctype",
+		"reference_name",
+		"payment_entry",
+		"journal_entry",
+		"idempotency_key",
+		"note",
+		"processed_at"
+	],
+	"fields": [
+		{
+			"fieldname": "gift_card",
+			"fieldtype": "Link",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"label": "Gift Card",
+			"options": "Commera Gift Card",
+			"reqd": 1,
+			"search_index": 1
+		},
+		{
+			"fieldname": "transaction_type",
+			"fieldtype": "Select",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"label": "Transaction Type",
+			"options": "Issue\nRedeem\nRefund\nCredit\nDebit\nExpire\nDisable\nBreakage",
+			"reqd": 1
+		},
+		{
+			"fieldname": "amount",
+			"fieldtype": "Currency",
+			"in_list_view": 1,
+			"label": "Amount",
+			"options": "currency",
+			"reqd": 1
+		},
+		{
+			"default": "0",
+			"fieldname": "balance_after",
+			"fieldtype": "Currency",
+			"in_list_view": 1,
+			"label": "Balance After",
+			"non_negative": 1,
+			"options": "currency"
+		},
+		{
+			"fieldname": "currency",
+			"fieldtype": "Link",
+			"label": "Currency",
+			"options": "Currency",
+			"reqd": 1
+		},
+		{
+			"fieldname": "column_break_refs",
+			"fieldtype": "Column Break"
+		},
+		{
+			"fieldname": "reference_doctype",
+			"fieldtype": "Link",
+			"label": "Reference DocType",
+			"options": "DocType"
+		},
+		{
+			"fieldname": "reference_name",
+			"fieldtype": "Dynamic Link",
+			"label": "Reference Name",
+			"options": "reference_doctype"
+		},
+		{
+			"fieldname": "payment_entry",
+			"fieldtype": "Link",
+			"label": "Payment Entry",
+			"options": "Payment Entry",
+			"search_index": 1
+		},
+		{
+			"fieldname": "journal_entry",
+			"fieldtype": "Link",
+			"label": "Journal Entry",
+			"options": "Journal Entry"
+		},
+		{
+			"fieldname": "idempotency_key",
+			"fieldtype": "Data",
+			"label": "Idempotency Key",
+			"unique": 1
+		},
+		{
+			"fieldname": "note",
+			"fieldtype": "Data",
+			"label": "Note"
+		},
+		{
+			"default": "Now",
+			"fieldname": "processed_at",
+			"fieldtype": "Datetime",
+			"in_list_view": 1,
+			"label": "Processed At",
+			"reqd": 1
+		}
+	],
+	"links": [],
+	"modified": "2026-12-24 12:00:00.000000",
+	"modified_by": "Administrator",
+	"module": "Gift Cards",
+	"name": "Commera Gift Card Transaction",
+	"owner": "Administrator",
+	"permissions": [
+		{
+			"create": 1,
+			"export": 1,
+			"read": 1,
+			"report": 1,
+			"role": "System Manager"
+		},
+		{
+			"export": 1,
+			"read": 1,
+			"report": 1,
+			"role": "Commera Admin"
+		}
+	],
+	"sort_field": "processed_at",
+	"sort_order": "DESC",
+	"states": []
+}

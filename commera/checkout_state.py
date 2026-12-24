@@ -183,6 +183,9 @@ def release_cart_payment_requests(requests, *, keep_synced_payment: bool = False
 		if payment_request.status != "Pending":
 			continue
 		if payment_request.release_if_unpaid():
+			from commera.gift_cards.holds import release_holds_for_payment_request
+
+			release_holds_for_payment_request(payment_request.name)
 			released.add(payment_request.name)
 			continue
 		if payment_request.status == "Paid":
@@ -415,6 +418,15 @@ def get_checkout_version(quotation, addresses: dict | None = None) -> str:
 	}
 	if quotation.get("commera_b2b_po_no"):
 		content["po_no"] = quotation.commera_b2b_po_no
+	from commera.gift_cards.redemption import get_gift_card_allocations, get_gift_card_amount
+
+	gift_card_allocations = get_gift_card_allocations(quotation)
+	gift_card_amount = get_gift_card_amount(quotation)
+	if gift_card_allocations or gift_card_amount:
+		content["gift_card_allocations"] = [
+			(row.get("gift_card"), flt(row.get("amount"), 2)) for row in gift_card_allocations
+		]
+		content["gift_card_amount"] = flt(gift_card_amount, 2)
 	return sha256_hash(frappe.as_json(content))
 
 
@@ -477,9 +489,11 @@ def get_confirmed_cod_total(quotation) -> float | None:
 
 
 def get_payable_total(quotation, payment_mode: str) -> float:
+	from commera.gift_cards.redemption import get_amount_due
+
 	if is_cod(payment_mode):
-		return get_checkout_summary(quotation)["cash_on_delivery"]["total"]
-	return get_charge_amount(quotation)
+		return get_checkout_summary(quotation)["cash_on_delivery"]["amount_due"]
+	return get_amount_due(quotation)
 
 
 def copy_purchase_order(sales_order, quotation):

@@ -316,6 +316,154 @@
    "title": "Funnel",
    "workbook": "commera"
   },
+  "commera-gift-card-activity-numbers": {
+   "chart_type": "Number",
+   "config": {
+    "date_column": {
+     "column_name": "transaction_date",
+     "data_type": "Date",
+     "dimension_name": "transaction_date"
+    },
+    "filters": {
+     "filters": [],
+     "logical_operator": "And"
+    },
+    "limit": 100,
+    "number_column_options": [
+     {
+      "comparison": {
+       "show": "change",
+       "source": "previous"
+      },
+      "decimals": 1,
+      "info": "Gift card value sold as deferred liability, excluded from Gross and Net Sales.",
+      "shorten": true
+     },
+     {
+      "comparison": {
+       "show": "change",
+       "source": "previous"
+      },
+      "decimals": 1,
+      "info": "Complimentary or promotional gift cards issued manually by staff.",
+      "shorten": true
+     },
+     {
+      "comparison": {
+       "show": "change",
+       "source": "previous"
+      },
+      "decimals": 1,
+      "info": "Gift card balance redeemed toward orders during this period.",
+      "shorten": true
+     },
+     {
+      "comparison": {
+       "show": "change",
+       "source": "previous"
+      },
+      "decimals": 1,
+      "info": "Unredeemed gift card liability recognized as breakage income.",
+      "shorten": true
+     }
+    ],
+    "number_columns": [
+     {
+      "aggregation": "sum",
+      "column_name": "sold_liability",
+      "currency_column": "Company:company:default_currency",
+      "data_type": "Decimal",
+      "format": "currency",
+      "id": "Gift Cards Sold",
+      "measure_name": "Gift Cards Sold"
+     },
+     {
+      "aggregation": "sum",
+      "column_name": "manually_issued",
+      "currency_column": "Company:company:default_currency",
+      "data_type": "Decimal",
+      "format": "currency",
+      "id": "Manually Issued",
+      "measure_name": "Manually Issued"
+     },
+     {
+      "aggregation": "sum",
+      "column_name": "redeemed",
+      "currency_column": "Company:company:default_currency",
+      "data_type": "Decimal",
+      "format": "currency",
+      "id": "Gift Cards Redeemed",
+      "measure_name": "Gift Cards Redeemed"
+     },
+     {
+      "aggregation": "sum",
+      "column_name": "recognized_breakage",
+      "currency_column": "Company:company:default_currency",
+      "data_type": "Decimal",
+      "format": "currency",
+      "id": "Recognized Breakage",
+      "measure_name": "Recognized Breakage"
+     }
+    ],
+    "order_by": [],
+    "sparkline": false
+   },
+   "folder": null,
+   "name": "commera-gift-card-activity-numbers",
+   "query": "commera-gift-card-transactions",
+   "sort_order": 30,
+   "title": "Gift Card Activity Numbers",
+   "workbook": "commera"
+  },
+  "commera-gift-card-liability-numbers": {
+   "chart_type": "Number",
+   "config": {
+    "filters": {
+     "filters": [],
+     "logical_operator": "And"
+    },
+    "limit": 100,
+    "number_column_options": [
+     {
+      "decimals": 1,
+      "info": "Remaining unredeemed balance across all gift cards. The Period filter does not change this number.",
+      "shorten": true
+     },
+     {
+      "decimals": 0,
+      "shorten": false
+     }
+    ],
+    "number_columns": [
+     {
+      "aggregation": "sum",
+      "column_name": "outstanding_balance",
+      "currency_column": "Company:company:default_currency",
+      "data_type": "Decimal",
+      "format": "currency",
+      "id": "Outstanding Liability",
+      "measure_name": "Outstanding Liability"
+     },
+     {
+      "data_type": "Integer",
+      "expression": {
+       "expression": "count_if(status == 'Active')",
+       "type": "expression"
+      },
+      "id": "Active Gift Cards",
+      "measure_name": "Active Gift Cards"
+     }
+    ],
+    "order_by": [],
+    "sparkline": false
+   },
+   "folder": null,
+   "name": "commera-gift-card-liability-numbers",
+   "query": "commera-gift-cards",
+   "sort_order": 31,
+   "title": "Gift Card Liability Numbers",
+   "workbook": "commera"
+  },
   "commera-inventory-numbers": {
    "chart_type": "Number",
    "config": {
@@ -1203,7 +1351,7 @@
        "source": "previous"
       },
       "decimals": 1,
-      "info": "Order value with taxes and shipping, before refunds. Unconfirmed orders, such as Cash on Delivery, count. Cancelled orders do not.",
+      "info": "Order value with taxes and shipping, before refunds, excluding gift card purchases. Unconfirmed orders, such as Cash on Delivery, count. Cancelled orders do not.",
       "shorten": true
      },
      {
@@ -2654,6 +2802,7 @@
      },
      "links": {
       "commera-discounts": "`commera-orders`.`transaction_date`",
+      "commera-gift-card-activity-numbers": "`commera-gift-card-transactions`.`transaction_date`",
       "commera-order-times": "`commera-orders`.`transaction_date`",
       "commera-payment-methods": "`commera-orders`.`transaction_date`",
       "commera-sales-by-category": "`commera-order-items`.`transaction_date`",
@@ -3011,6 +3160,145 @@
        "y": 150
       }
      },
+     "type": "chart"
+    },
+    {
+     "layout": {
+      "h": 2,
+      "i": "heading-19",
+      "w": 20,
+      "x": 0,
+      "y": 109
+     },
+     "layouts": {
+      "sm": {
+       "h": 2,
+       "w": 20,
+       "x": 0,
+       "y": 165
+      }
+     },
+     "text": "<h3>Gift Cards</h3>",
+     "type": "text"
+    },
+    {
+     "chart": "commera-gift-card-activity-numbers",
+     "layout": {
+      "h": 5,
+      "i": "chart-gift-cards-sold",
+      "w": 5,
+      "x": 0,
+      "y": 111
+     },
+     "layouts": {
+      "sm": {
+       "h": 5,
+       "w": 10,
+       "x": 0,
+       "y": 167
+      }
+     },
+     "reading": "Gift Cards Sold",
+     "type": "chart"
+    },
+    {
+     "chart": "commera-gift-card-activity-numbers",
+     "layout": {
+      "h": 5,
+      "i": "chart-gift-cards-manually-issued",
+      "w": 5,
+      "x": 5,
+      "y": 111
+     },
+     "layouts": {
+      "sm": {
+       "h": 5,
+       "w": 10,
+       "x": 10,
+       "y": 167
+      }
+     },
+     "reading": "Manually Issued",
+     "type": "chart"
+    },
+    {
+     "chart": "commera-gift-card-activity-numbers",
+     "layout": {
+      "h": 5,
+      "i": "chart-gift-cards-redeemed",
+      "w": 5,
+      "x": 10,
+      "y": 111
+     },
+     "layouts": {
+      "sm": {
+       "h": 5,
+       "w": 10,
+       "x": 0,
+       "y": 172
+      }
+     },
+     "reading": "Gift Cards Redeemed",
+     "type": "chart"
+    },
+    {
+     "chart": "commera-gift-card-activity-numbers",
+     "layout": {
+      "h": 5,
+      "i": "chart-gift-cards-breakage",
+      "w": 5,
+      "x": 15,
+      "y": 111
+     },
+     "layouts": {
+      "sm": {
+       "h": 5,
+       "w": 10,
+       "x": 10,
+       "y": 172
+      }
+     },
+     "reading": "Recognized Breakage",
+     "type": "chart"
+    },
+    {
+     "chart": "commera-gift-card-liability-numbers",
+     "layout": {
+      "h": 5,
+      "i": "chart-gift-cards-outstanding",
+      "w": 10,
+      "x": 0,
+      "y": 116
+     },
+     "layouts": {
+      "sm": {
+       "h": 5,
+       "w": 10,
+       "x": 0,
+       "y": 177
+      }
+     },
+     "reading": "Outstanding Liability",
+     "type": "chart"
+    },
+    {
+     "chart": "commera-gift-card-liability-numbers",
+     "layout": {
+      "h": 5,
+      "i": "chart-gift-cards-active",
+      "w": 10,
+      "x": 10,
+      "y": 116
+     },
+     "layouts": {
+      "sm": {
+       "h": 5,
+       "w": 10,
+       "x": 10,
+       "y": 177
+      }
+     },
+     "reading": "Active Gift Cards",
      "type": "chart"
     }
    ],
@@ -3728,6 +4016,196 @@
    "use_live_connection": 1,
    "workbook": "commera"
   },
+  "commera-gift-card-transactions": {
+   "folder": null,
+   "is_builder_query": 1,
+   "is_native_query": 0,
+   "is_script_query": 0,
+   "name": "commera-gift-card-transactions",
+   "operations": [
+    {
+     "table": {
+      "data_source": "Site DB",
+      "table_name": "tabCommera Gift Card Transaction",
+      "type": "table"
+     },
+     "type": "source"
+    },
+    {
+     "column": {
+      "column_name": "name",
+      "type": "column"
+     },
+     "new_name": "transaction",
+     "type": "rename"
+    },
+    {
+     "join_condition": {
+      "left_column": {
+       "column_name": "gift_card",
+       "type": "column"
+      },
+      "right_column": {
+       "column_name": "name",
+       "type": "column"
+      }
+     },
+     "join_type": "left",
+     "select_columns": [
+      {
+       "column_name": "source",
+       "type": "column"
+      },
+      {
+       "column_name": "company",
+       "type": "column"
+      },
+      {
+       "column_name": "status",
+       "type": "column"
+      }
+     ],
+     "table": {
+      "data_source": "Site DB",
+      "table_name": "tabCommera Gift Card",
+      "type": "table"
+     },
+     "type": "join"
+    },
+    {
+     "data_type": "String",
+     "expression": {
+      "expression": "processed_at",
+      "type": "expression"
+     },
+     "new_name": "transaction_date",
+     "type": "mutate"
+    },
+    {
+     "column": {
+      "column_name": "transaction_date",
+      "type": "column"
+     },
+     "data_type": "Date",
+     "type": "cast"
+    },
+    {
+     "data_type": "Decimal",
+     "expression": {
+      "expression": "if_else((transaction_type == 'Issue') & (source == 'Purchased'), amount, 0)",
+      "type": "expression"
+     },
+     "new_name": "sold_liability",
+     "type": "mutate"
+    },
+    {
+     "data_type": "Decimal",
+     "expression": {
+      "expression": "if_else((transaction_type == 'Issue') & (source == 'Manual'), amount, 0)",
+      "type": "expression"
+     },
+     "new_name": "manually_issued",
+     "type": "mutate"
+    },
+    {
+     "data_type": "Decimal",
+     "expression": {
+      "expression": "if_else(transaction_type == 'Redeem', if_else(amount < 0, -amount, amount), 0)",
+      "type": "expression"
+     },
+     "new_name": "redeemed",
+     "type": "mutate"
+    },
+    {
+     "data_type": "Decimal",
+     "expression": {
+      "expression": "if_else(transaction_type == 'Breakage', if_else(amount < 0, -amount, amount), 0)",
+      "type": "expression"
+     },
+     "new_name": "recognized_breakage",
+     "type": "mutate"
+    },
+    {
+     "column_names": [
+      "transaction",
+      "gift_card",
+      "transaction_type",
+      "source",
+      "status",
+      "company",
+      "currency",
+      "amount",
+      "balance_after",
+      "processed_at",
+      "transaction_date",
+      "sold_liability",
+      "manually_issued",
+      "redeemed",
+      "recognized_breakage"
+     ],
+     "type": "select"
+    }
+   ],
+   "sort_order": 25,
+   "title": "Gift Card Transactions",
+   "use_live_connection": 1,
+   "workbook": "commera"
+  },
+  "commera-gift-cards": {
+   "folder": null,
+   "is_builder_query": 1,
+   "is_native_query": 0,
+   "is_script_query": 0,
+   "name": "commera-gift-cards",
+   "operations": [
+    {
+     "table": {
+      "data_source": "Site DB",
+      "table_name": "tabCommera Gift Card",
+      "type": "table"
+     },
+     "type": "source"
+    },
+    {
+     "column": {
+      "column_name": "name",
+      "type": "column"
+     },
+     "new_name": "gift_card",
+     "type": "rename"
+    },
+    {
+     "data_type": "Decimal",
+     "expression": {
+      "expression": "if_else(balance > 0, balance, 0)",
+      "type": "expression"
+     },
+     "new_name": "outstanding_balance",
+     "type": "mutate"
+    },
+    {
+     "column_names": [
+      "gift_card",
+      "status",
+      "source",
+      "company",
+      "currency",
+      "initial_value",
+      "balance",
+      "outstanding_balance",
+      "reserved_amount",
+      "expires_on",
+      "sales_order",
+      "creation"
+     ],
+     "type": "select"
+    }
+   ],
+   "sort_order": 24,
+   "title": "Gift Cards",
+   "use_live_connection": 1,
+   "workbook": "commera"
+  },
   "commera-inventory": {
    "folder": null,
    "is_builder_query": 1,
@@ -4364,6 +4842,14 @@
        },
        "operator": "=",
        "value": 0
+      },
+      {
+       "column": {
+        "column_name": "commera_digital_only",
+        "type": "column"
+       },
+       "operator": "=",
+       "value": 0
       }
      ],
      "logical_operator": "And",
@@ -4518,6 +5004,77 @@
    "use_live_connection": 1,
    "workbook": "commera"
   },
+  "commera-order-gift-cards": {
+   "folder": null,
+   "is_builder_query": 1,
+   "is_native_query": 0,
+   "is_script_query": 0,
+   "name": "commera-order-gift-cards",
+   "operations": [
+    {
+     "table": {
+      "data_source": "Site DB",
+      "table_name": "tabSales Order Item",
+      "type": "table"
+     },
+     "type": "source"
+    },
+    {
+     "filters": [
+      {
+       "column": {
+        "column_name": "docstatus",
+        "type": "column"
+       },
+       "operator": "<",
+       "value": 2
+      },
+      {
+       "column": {
+        "column_name": "parenttype",
+        "type": "column"
+       },
+       "operator": "=",
+       "value": "Sales Order"
+      },
+      {
+       "column": {
+        "column_name": "commera_is_gift_card",
+        "type": "column"
+       },
+       "operator": "=",
+       "value": 1
+      }
+     ],
+     "logical_operator": "And",
+     "type": "filter_group"
+    },
+    {
+     "dimensions": [
+      {
+       "column_name": "parent",
+       "data_type": "String",
+       "dimension_name": "sales_order"
+      }
+     ],
+     "measures": [
+      {
+       "data_type": "Decimal",
+       "expression": {
+        "expression": "sum(if_else(base_net_amount != 0, base_net_amount, base_amount))",
+        "type": "expression"
+       },
+       "measure_name": "gift_card_amount"
+      }
+     ],
+     "type": "summarize"
+    }
+   ],
+   "sort_order": 23,
+   "title": "Order Gift Card Items",
+   "use_live_connection": 1,
+   "workbook": "commera"
+  },
   "commera-order-items": {
    "folder": null,
    "is_builder_query": 1,
@@ -4550,6 +5107,14 @@
        },
        "operator": "=",
        "value": "Sales Order"
+      },
+      {
+       "column": {
+        "column_name": "commera_is_gift_card",
+        "type": "column"
+       },
+       "operator": "=",
+       "value": 0
       }
      ],
      "logical_operator": "And",
@@ -4739,6 +5304,14 @@
        },
        "operator": "=",
        "value": "Shopping Cart"
+      },
+      {
+       "column": {
+        "column_name": "commera_digital_only",
+        "type": "column"
+       },
+       "operator": "=",
+       "value": 0
       }
      ],
      "logical_operator": "And",
@@ -4751,6 +5324,48 @@
      },
      "new_name": "sales_order",
      "type": "rename"
+    },
+    {
+     "column": {
+      "column_name": "base_grand_total",
+      "type": "column"
+     },
+     "new_name": "order_grand_total",
+     "type": "rename"
+    },
+    {
+     "join_condition": {
+      "left_column": {
+       "column_name": "sales_order",
+       "type": "column"
+      },
+      "right_column": {
+       "column_name": "sales_order",
+       "type": "column"
+      }
+     },
+     "join_type": "left",
+     "select_columns": [
+      {
+       "column_name": "gift_card_amount",
+       "type": "column"
+      }
+     ],
+     "table": {
+      "query_name": "commera-order-gift-cards",
+      "type": "query",
+      "workbook": "commera"
+     },
+     "type": "join"
+    },
+    {
+     "data_type": "Decimal",
+     "expression": {
+      "expression": "if_else((order_grand_total - coalesce(gift_card_amount, 0)) > 0, order_grand_total - coalesce(gift_card_amount, 0), 0)",
+      "type": "expression"
+     },
+     "new_name": "base_grand_total",
+     "type": "mutate"
     },
     {
      "data_type": "String",

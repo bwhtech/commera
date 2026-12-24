@@ -92,7 +92,7 @@ export const storefront_tools = [
 	{
 		name: 'get_cart',
 		description:
-			"Get the shopper's cart: lines, quantities, discounts and totals. The cart is null when the shopper has no cart yet; a cart can also exist with no lines. Pass its revision to update_cart.",
+			"Get the shopper's cart: lines, quantities, discounts, applied gift cards, totals, and remaining amount due. The cart is null when the shopper has no cart yet; a cart can also exist with no lines. Pass its revision to update_cart.",
 		inputSchema: NO_INPUT,
 		annotations: READS_STORE_DATA,
 		async run() {
@@ -133,6 +133,44 @@ export const storefront_tools = [
 		},
 		annotations: RETURNS_STORE_DATA,
 		run: set_cart_lines,
+	},
+	{
+		name: 'apply_gift_card',
+		description:
+			"Apply a gift card code to the shopper's cart. Returns the updated cart with applied_gift_cards, gift_card_total, and amount_due.",
+		inputSchema: {
+			type: 'object',
+			properties: {
+				code: {
+					type: 'string',
+					description: 'The gift card code to apply.',
+				},
+			},
+			required: ['code'],
+		},
+		annotations: RETURNS_STORE_DATA,
+		async run({ code }) {
+			return { cart: await cart.add_gift_card(code) };
+		},
+	},
+	{
+		name: 'remove_gift_card',
+		description:
+			"Remove an applied gift card from the shopper's cart by its gift_card id from applied_gift_cards.",
+		inputSchema: {
+			type: 'object',
+			properties: {
+				gift_card_id: {
+					type: 'string',
+					description: 'The gift_card id from applied_gift_cards.',
+				},
+			},
+			required: ['gift_card_id'],
+		},
+		annotations: RETURNS_STORE_DATA,
+		async run({ gift_card_id }) {
+			return { cart: await cart.remove_gift_card(gift_card_id) };
+		},
 	},
 	{
 		name: 'clear_cart',

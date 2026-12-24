@@ -46,7 +46,7 @@
 			</div>
 			{{ skeleton("h-12 w-full rounded-lg") }}
 		</div>
-		<div class="order-first rounded-2xl bg-surface-gray-1 p-6 lg:order-none">
+		<div class="order-first rounded-2xl bg-surface-gray-1 p-4 sm:p-6 lg:order-none">
 			<div class="flex min-h-12 items-center justify-between gap-3 lg:hidden">
 				{{ skeleton("h-5 w-32 rounded-sm") }}
 				{{ skeleton("h-7 w-24 rounded-sm") }}
@@ -88,19 +88,19 @@
 				<p x-show="!config.is_guest" class="min-w-0 text-md text-ink-gray-6 [overflow-wrap:anywhere]">{{ _("Signed in as") }} <span class="text-ink-gray-8" x-text="config.email"></span></p>
 
 				<div class="mt-3 flex items-center justify-between gap-3">
-					<h2 class="text-3xl">{{ _("Delivery") }}</h2>
+					<h2 class="text-3xl"><span x-show="!is_digital_only">{{ _("Delivery") }}</span><span x-cloak x-show="is_digital_only">{{ _("Billing details") }}</span></h2>
 					<button type="button" x-show="!editing_address" @click="editing_address = true" class="inline-flex h-10 items-center rounded-lg px-2 text-base text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Change") }}</button>
 				</div>
 
 				<div x-show="!editing_address" class="rounded-xl bg-surface-gray-1 p-4 text-md">
-					<p class="text-ink-gray-6"><span x-show="state?.is_store_pickup">{{ _("Pick up from") }}</span><span x-show="!state?.is_store_pickup">{{ _("Ship to") }}</span></p>
+					<p class="text-ink-gray-6"><span x-show="is_digital_only">{{ _("Billing address") }}</span><span x-show="!is_digital_only && state?.is_store_pickup">{{ _("Pick up from") }}</span><span x-show="!is_digital_only && !state?.is_store_pickup">{{ _("Ship to") }}</span></p>
 					<p class="mt-1"><bdi x-text="address_recap"></bdi></p>
 					<p x-show="state?.business" class="mt-1 text-ink-gray-6"><bdi x-text="[state?.business?.name, state?.business?.tax_id].filter(Boolean).join(' · ')"></bdi></p>
 				</div>
 
 				<div x-show="editing_address" class="flex flex-col gap-5">
 					{% if pickup_locations %}
-					<div role="radiogroup" class="grid grid-cols-2 gap-2">
+					<div x-show="!is_digital_only" role="radiogroup" class="grid grid-cols-2 gap-2">
 						<label class="choice-card items-center text-md">
 							<input type="radio" name="delivery_method" value="ship" x-model="delivery_method" class="size-4">
 							{{ icon("truck", "size-5") }}{{ _("Ship") }}
@@ -110,10 +110,10 @@
 							{{ icon("store", "size-5") }}{{ _("Pick up") }}
 						</label>
 					</div>
-					<div x-show="delivery_method === 'pickup'" role="radiogroup" class="flex flex-col gap-2">
+					<div x-show="!is_digital_only && delivery_method === 'pickup'" role="radiogroup" class="flex flex-col gap-2">
 						{% for location in pickup_locations %}
 						<label class="choice-card items-start">
-							<input type="radio" name="pickup_location" value="{{ location.id }}" x-model="pickup_location" :required="delivery_method === 'pickup'" class="mt-1 size-4">
+							<input type="radio" name="pickup_location" value="{{ location.id }}" x-model="pickup_location" :required="!is_digital_only && delivery_method === 'pickup'" class="mt-1 size-4">
 							<span class="flex flex-1 flex-col gap-0.5 text-md">
 								<span class="font-medium"><bdi>{{ location.title }}</bdi></span>
 								<span class="text-ink-gray-6"><bdi>{{ [location.address_line1, location.address_line2, location.city, location.state, location.pincode] | select | join(", ") }}</bdi></span>
@@ -124,8 +124,17 @@
 					</div>
 					{% endif %}
 
-					<div x-show="delivery_method === 'ship'" class="flex flex-col gap-5">
-						<template x-if="delivery_method === 'ship'">
+					<div x-show="is_digital_only" class="flex flex-col gap-3">
+						<p class="text-base text-ink-gray-6">{{ _("Digital gift cards are delivered by email. No shipping address is needed.") }}</p>
+						<template x-if="is_digital_only">
+							<div class="flex flex-col gap-5">
+								{{ address_picker("billing", countries, saved_addresses, other_markets) }}
+							</div>
+						</template>
+					</div>
+
+					<div x-show="!is_digital_only && delivery_method === 'ship'" class="flex flex-col gap-5">
+						<template x-if="!is_digital_only && delivery_method === 'ship'">
 							<div class="flex flex-col gap-5">
 								{{ address_picker("shipping", countries, saved_addresses, other_markets) }}
 								<label class="flex items-center gap-2 text-md text-ink-gray-8">
@@ -169,7 +178,7 @@
 				<p x-show="error && step === 'address'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
 			</form>
 
-			<div x-show="!editing_address && !state?.is_store_pickup" class="flex flex-col gap-4 border-t border-outline-gray-2 py-8">
+			<div x-show="!editing_address && !state?.is_store_pickup && !is_digital_only" class="flex flex-col gap-4 border-t border-outline-gray-2 py-8">
 				<h2 class="text-3xl">{{ _("Delivery option") }}</h2>
 				<p x-show="!shipping_options.length && shipping_reason === 'unavailable'" class="text-md text-ink-gray-6">{{ _("We can't deliver to this address yet. Try another address.") }}</p>
 				<p x-show="!shipping_options.length && shipping_reason !== 'unavailable'" class="text-md text-ink-gray-6">{{ _("Standard delivery. The charge is shown in your order summary.") }}</p>
@@ -195,7 +204,11 @@
 			<form x-show="!editing_address" @submit.prevent="pay()" class="flex flex-col gap-4 border-t border-outline-gray-2 py-6 sm:py-8">
 				<h2 class="text-3xl">{{ _("Payment") }}</h2>
 				<p x-show="needs_shipping_option" class="text-md text-ink-gray-6">{{ _("Choose a delivery option first.") }}</p>
-				<p x-cloak x-show="!needs_shipping_option && !delivery_unavailable && no_payment_due" role="status" class="text-md text-ink-gray-6">{{ _("No payment required.") }}</p>
+				<p x-cloak x-show="!needs_shipping_option && !delivery_unavailable && no_payment_due && !covered_by_gift_card" role="status" class="text-md text-ink-gray-6">{{ _("No payment required.") }}</p>
+				<div x-cloak x-show="!needs_shipping_option && !delivery_unavailable && covered_by_gift_card" role="status" class="flex items-center gap-2.5 rounded-xl border border-outline-green-3 bg-surface-green-1 px-4 py-3 text-md font-medium text-ink-green-8">
+					{{ icon("gift", "size-5 shrink-0") }}
+					<span>{{ _("Covered by gift card.") }}</span>
+				</div>
 				<div x-show="!needs_shipping_option && !no_payment_due" role="radiogroup" class="flex flex-col gap-2">
 					<template x-for="method in payment_methods" :key="method.id">
 						<label class="choice-card items-center text-md">
@@ -220,24 +233,47 @@
 				<p x-cloak x-show="!needs_shipping_option && needs_payment_method && payment_methods.length" class="text-sm text-ink-gray-6">{{ _("Choose a payment method to continue.") }}</p>
 				<button type="submit" :disabled="busy || needs_shipping_option || delivery_unavailable || needs_payment_method || $store.cart.has_unavailable || is_payment_phone_missing" :aria-busy="busy === 'pay'" class="button-primary relative w-full">
 					<span x-show="no_payment_due || !payment_method || is_cash_on_delivery">{{ _("Place order") }}</span>
-					<span x-show="!no_payment_due && payment_method && !is_cash_on_delivery">{{ _("Pay") }}<span x-show="!delivery_unavailable">&nbsp;<span x-html="money(total)"></span></span></span>
+					<span x-show="!no_payment_due && payment_method && !is_cash_on_delivery">{{ _("Pay") }}<span x-show="!delivery_unavailable">&nbsp;<span x-html="money(amount_due)"></span></span></span>
 					{{ spinner("busy === 'pay'", "size-5 text-on-brand") }}
 				</button>
 			</form>
 		</div>
 
-		<aside class="order-first rounded-2xl bg-surface-gray-1 p-6 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:order-none">
+		<aside class="order-first rounded-2xl bg-surface-gray-1 p-4 sm:p-6 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:order-none">
 			{% set checkout_banner = plugin_slot("checkout_banner") %}
 			{% if checkout_banner %}<div class="mb-4">{{ checkout_banner }}</div>{% endif %}
-			<button type="button" @click="summary_open = !summary_open" :aria-expanded="summary_open" class="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-3 lg:hidden">
-				<span class="flex min-w-0 items-center gap-1 text-start text-md">{{ _("Order summary") }}<span :class="summary_open && 'rotate-180'" class="transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-4") }}</span></span>
-				<span x-show="!delivery_unavailable" class="tabular shrink-0 text-2xl font-medium" x-html="money(total)"></span>
+			<button type="button" x-ref="summary_toggle" @click="summary_open = !summary_open" :aria-expanded="summary_open" class="flex min-h-12 w-full items-center justify-between gap-3 lg:hidden">
+				<span class="inline-flex min-w-0 items-center gap-1.5 text-start text-md font-medium text-ink-gray-9">
+					<span class="truncate">{{ _("Order summary") }}</span>
+					<span :class="summary_open && 'rotate-180'" class="shrink-0 transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-4") }}</span>
+				</span>
+				<span x-show="!delivery_unavailable" class="tabular shrink-0 whitespace-nowrap text-2xl font-medium" x-html="money(amount_due)"></span>
 			</button>
+			<div x-cloak x-show="!summary_open" class="mt-1 border-t border-outline-gray-2 pt-1 lg:hidden">
+				<div x-show="applied_gift_cards.length > 0" class="flex items-center justify-between gap-3">
+					<span class="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-ink-green-8">
+						{{ icon("gift", "size-4 shrink-0") }}
+						{% set gc_applied_parts = _("Gift card {0} applied").split("{0}", 1) %}
+						<span x-show="applied_gift_cards.length === 1" class="min-w-0 truncate">{{ gc_applied_parts[0] | e }}<bdi dir="ltr">•••• <span class="font-mono tabular" x-text="applied_gift_card_last4"></span></bdi>{{ (gc_applied_parts[1] if gc_applied_parts | length > 1 else "") | e }}</span>
+						<span
+							x-show="applied_gift_cards.length > 1"
+							class="min-w-0 truncate"
+							data-template="{{ _('{0} gift cards applied') | e }}"
+							x-text="$el.dataset.template.replace('{0}', applied_gift_cards.length)"
+						></span>
+					</span>
+					<button type="button" @click="summary_open = true; $nextTick(() => $refs.summary_toggle?.focus())" class="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-medium text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Change") }}</button>
+				</div>
+				<button type="button" x-show="applied_gift_cards.length === 0" @click="open_code_input()" class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9">
+					{{ icon("gift", "size-4 shrink-0 text-ink-gray-6") }}
+					<span>{{ _("Add discount or gift card") }}</span>
+				</button>
+			</div>
 			<div :class="summary_open || 'max-lg:hidden'" class="max-lg:mt-5">
 				<h2 class="mb-5 text-3xl max-lg:hidden">{{ _("Order summary") }}</h2>
 				{% include "components/checkout_lines.html" %}
-				{% call order_summary(total="total", unavailable="delivery_unavailable", plugin_fees=false) %}
-				<div class="flex justify-between gap-3">
+				{% call order_summary(total="total", unavailable="delivery_unavailable", plugin_fees=false, amount_due="amount_due") %}
+				<div x-show="!is_digital_only" class="flex justify-between gap-3">
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Shipping") }}</span>
 					<span x-show="delivery_unavailable" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Unavailable") }}</span><span x-show="!delivery_unavailable && shipping_pending" class="shrink-0 whitespace-nowrap text-ink-gray-6">{{ _("Choose an option") }}</span><span x-show="!delivery_unavailable && !shipping_pending && shipping_amount" class="shrink-0 whitespace-nowrap" x-html="money(shipping_amount)"></span><span x-show="!delivery_unavailable && !shipping_pending && !shipping_amount" class="shrink-0 whitespace-nowrap font-medium text-ink-green-6">{{ _("Free") }}</span>
 				</div>

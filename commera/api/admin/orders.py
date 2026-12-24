@@ -18,6 +18,8 @@ from commera.catalog.publish import get_unpublishable_options
 from commera.compat import make_delivery_note
 from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
+from commera.gift_cards.codes import mask_gift_card_code
+from commera.gift_cards.refunds import read_gift_card_receipt_map
 from commera.list_query import get_list_order_by, parse_list_conditions
 from commera.notifications import get_invoice_print_format
 from commera.orders.invoicing import build_order_invoices_query
@@ -339,14 +341,24 @@ def get_order(sales_order: str):
 		has_delivery_notes=has_delivery_notes,
 	)
 	can_read_payments = frappe.has_permission("Payment Entry", ptype="read")
+	can_read_gift_cards = frappe.has_permission("Commera Gift Card", ptype="read")
+	allocated_order = allocated_by_order.get(order_key)
 	payments = (
 		format_order_payments_detail(
-			allocated_by_order.get(order_key),
+			allocated_order,
 			fallback_method=describe_payment_method(order.custom_ecommerce_payment_mode),
 		)
 		if can_read_payments
 		else []
 	)
+	if payments and can_read_gift_cards and allocated_order:
+		gift_card_receipt_map = read_gift_card_receipt_map(allocated_order.payments)
+		for payment_row in payments:
+			if gift_card_meta := gift_card_receipt_map.get(cstr(payment_row["id"])):
+				payment_row["gift_card"] = gift_card_meta["gift_card"]
+				payment_row["masked_code"] = gift_card_meta["masked_code"]
+				payment_row["last_characters"] = gift_card_meta["last_characters"]
+	issued_gift_cards = read_order_issued_gift_cards(order.name) if can_read_gift_cards else []
 	refunds = sorted(payment.get("refunds", []), key=lambda refund: refund["date"])
 	paid_amount = flt(payment.received)
 	order_precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
@@ -430,6 +442,7 @@ def get_order(sales_order: str):
 				"qty": flt(row.qty),
 				"delivered_qty": flt(row.delivered_qty),
 				"delivered_by_supplier": cint(row.delivered_by_supplier),
+				"is_gift_card": cint(row.get("commera_is_gift_card")),
 				"rate": flt(row.rate),
 				"amount": flt(row.amount),
 				"image": row.image,
@@ -439,6 +452,7 @@ def get_order(sales_order: str):
 		],
 		"packages": packages,
 		"unfulfilled_lines": unfulfilled_lines,
+		"issued_gift_cards": issued_gift_cards,
 		"fulfilment_events": fulfilment_events,
 		"deliveries": lifecycle.get("printable_delivery_notes") or [],
 		"invoices": invoices_by_order.get(order_key, []),
@@ -446,6 +460,47 @@ def get_order(sales_order: str):
 		"plugin_failures": get_order_plugin_failures(order.name),
 		"latest_comment": format_latest_comment(latest_comment_row),
 	}
+
+
+def read_order_issued_gift_cards(sales_order: str) -> list[dict]:
+	"""Return masked gift cards issued from or refunded onto `sales_order`."""
+	rows = frappe.get_all(
+		"Commera Gift Card",
+		filters={"sales_order": sales_order},
+		fields=[
+			"name",
+			"last_characters",
+			"status",
+			"source",
+			"initial_value",
+			"balance",
+			"currency",
+			"sales_order_item",
+			"item_code",
+			"recipient_name",
+			"recipient_email",
+			"send_on",
+		],
+		order_by="creation asc",
+	)
+	return [
+		{
+			"name": row.name,
+			"masked_code": mask_gift_card_code(row.last_characters),
+			"last_characters": row.last_characters,
+			"status": row.status,
+			"source": row.source,
+			"initial_value": flt(row.initial_value, 2),
+			"balance": flt(row.balance, 2),
+			"currency": row.currency,
+			"sales_order_item": row.sales_order_item,
+			"item_code": row.item_code,
+			"recipient_name": row.recipient_name or "",
+			"recipient_email": row.recipient_email or "",
+			"send_on": cstr(row.send_on) if row.send_on else None,
+		}
+		for row in rows
+	]
 
 
 def read_order_comments(sales_order: str) -> tuple[list, dict | None]:
@@ -582,6 +637,14 @@ def fulfil_order(sales_order: str):
 		return fulfil_order_items(sales_order)
 
 	delivery_note = make_delivery_note(sales_order)
+	gift_card_details = {cstr(row.name) for row in order.items if cint(row.get("commera_is_gift_card"))}
+	if gift_card_details:
+		delivery_note.items = [
+			row for row in delivery_note.items if cstr(row.so_detail) not in gift_card_details
+		]
+		for index, row in enumerate(delivery_note.items, start=1):
+			row.idx = index
+		delivery_note.calculate_taxes_and_totals()
 	delivery_note.insert()
 	delivery_note.submit()
 	telemetry.capture("order_fulfilled")
@@ -672,19 +735,18 @@ def get_overview(order_status: str | None = None):
 
 
 def read_sales_window(from_date, to_date):
-	"""Revenue and order count for one date window. Sums base_grand_total, not grand_total: only the
-	company-currency figure is addable across orders."""
+	"""Revenue and order count for one date window. Sums base_grand_total, excluding gift card items."""
+	from commera.analytics.queries import summarize_merchandise_orders
+
 	sales_order = frappe.qb.DocType("Sales Order")
 	rows = (
-		get_permitted_orders_query(
-			[Sum(sales_order.base_grand_total).as_("revenue"), Count(sales_order.name).as_("orders")]
-		)
+		get_permitted_orders_query([sales_order.name, sales_order.base_grand_total])
 		.where(is_webshop_order(sales_order))
 		.where(sales_order.transaction_date >= from_date)
 		.where(sales_order.transaction_date <= to_date)
 	).run(as_dict=True)
-
-	return rows[0] if rows else frappe._dict({"revenue": 0, "orders": 0})
+	revenue, orders = summarize_merchandise_orders(rows)
+	return frappe._dict({"revenue": revenue, "orders": orders})
 
 
 def percent_change(current, previous):

@@ -21,7 +21,7 @@ from commera.guest import (
 )
 from commera.localization import get_localization, url
 from commera.sdk import cart as cart_sdk
-from commera.sdk.types import PricedCart
+from commera.sdk.types import AppliedCodeCart, PricedCart
 from commera.utils import get_next_url
 
 CHECKOUT_CODE_PREFIX = "commera:storefront_checkout:"
@@ -38,9 +38,13 @@ def get_cart() -> PricedCart | None:
 	if not is_cache_enabled():
 		return cart_sdk.get_priced_cart()
 
-	meta = get_session_cart_meta(["name", "revision", "modified", "market", "discount_codes"])
+	meta = get_session_cart_meta(["name", "revision", "modified", "market", "discount_codes", "gift_cards"])
 	if not meta:
 		return None
+
+	# Gift card balances can drift externally, so bypass cached cart responses while cards are applied.
+	if meta.gift_cards:
+		return cart_sdk.get_priced_cart()
 
 	# When switching markets with discount codes, dropped_codes is returned once; bypass cache on that switch.
 	current_market = get_localization().market.handle
@@ -122,6 +126,21 @@ def add_discount_code(code: str) -> PricedCart:
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
 def remove_discount_code(code: str) -> PricedCart:
 	return cart_sdk.remove_discount_code(cstr(code).strip())
+
+
+@rate_limited_guest_api("POST", limit=15, seconds=600)
+def apply_code(code: str) -> AppliedCodeCart:
+	return cart_sdk.apply_code(cstr(code).strip())
+
+
+@rate_limited_guest_api("POST", limit=15, seconds=600)
+def add_gift_card(code: str) -> PricedCart:
+	return cart_sdk.add_gift_card(cstr(code).strip())
+
+
+@rate_limited_guest_api("POST", limit=30, seconds=600)
+def remove_gift_card(gift_card_id: str) -> PricedCart:
+	return cart_sdk.remove_gift_card(cstr(gift_card_id).strip())
 
 
 @frappe.whitelist(methods=["POST"])

@@ -48,6 +48,9 @@ class CommeraCart(Document):
 				frappe.throw(_("You can add at most {0} of an item.").format(max_line_quantity))
 			attributes = parse_attributes(line.attributes)
 			line.attributes = frappe.as_json(attributes, indent=None) if attributes else None
+		from commera.gift_cards.recipient import validate_gift_card_line_attributes
+
+		validate_gift_card_line_attributes(self.lines)
 		self.validate_stock()
 
 	def before_save(self):
@@ -185,13 +188,19 @@ class CommeraCart(Document):
 		priced cart lists it once more, with its reason."""
 		# get(): a cart from before the market field was synced has no attribute.
 		previous, self.market = self.get("market"), market
-		if not previous or previous == market or not self.discount_codes:
+		if not previous or previous == market or (not self.discount_codes and not self.get("gift_cards")):
 			return
-		states = get_code_states(self.get_quotation_preview())
-		dropped = [{**state, "removed": True} for state in states if not state["applied"]]
-		for state in dropped:
-			self.remove_discount_code(state["code"])
-		self.flags.dropped_codes = dropped
+		preview = self.get_quotation_preview()
+		if self.discount_codes:
+			states = get_code_states(preview)
+			dropped = [{**state, "removed": True} for state in states if not state["applied"]]
+			for state in dropped:
+				self.remove_discount_code(state["code"])
+			self.flags.dropped_codes = dropped
+		if dropped_cards := preview.flags.get("dropped_gift_cards"):
+			for entry in dropped_cards:
+				self.remove_gift_card(entry["gift_card"])
+			self.flags.dropped_gift_cards = list(dropped_cards)
 
 	def add_discount_code(self, code: str):
 		codes = [applied_code for applied_code in get_discount_codes(self) if get_code_discount(applied_code)]
@@ -205,6 +214,21 @@ class CommeraCart(Document):
 	def remove_discount_code(self, code: str):
 		code = normalize_code(code)
 		self.discount_codes = "\n".join(name for name in get_discount_codes(self) if name != code)
+
+	def add_gift_card(self, code: str) -> str:
+		from commera.gift_cards.redemption import add_gift_card
+
+		return add_gift_card(self, code)
+
+	def remove_gift_card(self, gift_card_id: str) -> bool:
+		from commera.gift_cards.redemption import remove_gift_card
+
+		return remove_gift_card(self, gift_card_id)
+
+	def apply_code(self, code: str) -> dict:
+		from commera.gift_cards.redemption import apply_code
+
+		return apply_code(self, code)
 
 	def get_lines_by_item_code(self) -> dict[str, list]:
 		lines_by_item_code = {}
@@ -226,8 +250,18 @@ class CommeraCart(Document):
 				zip([row.name for row in other_lines], get_paid_items(plain_quotation), strict=True)
 			)
 
+		from commera.gift_cards.checkout import has_gift_card_items, is_digital_only_doc
+
 		summary = get_charge_summary(quotation)
 		inclusive = any(tax.get("included") for tax in summary["taxes"])
+		cart_total = summary["total"] if inclusive else flt(quotation.net_total)
+		applied_gift_cards = summary["applied_gift_cards"]
+		gift_card_total = summary["gift_card_total"]
+		amount_due = max(flt(cart_total - gift_card_total, quotation.precision("grand_total")), 0.0)
+		dropped_gift_cards = [
+			*(quotation.flags.get("dropped_gift_cards") or []),
+			*(self.flags.get("dropped_gift_cards") or []),
+		]
 		return {
 			"name": self.name,
 			"version": self.version,
@@ -236,6 +270,8 @@ class CommeraCart(Document):
 			"market": self.market,
 			"currency": quotation.currency,
 			"discount_codes": [*get_code_states(quotation), *(self.flags.dropped_codes or [])],
+			"applied_gift_cards": applied_gift_cards,
+			**({"dropped_gift_cards": dropped_gift_cards} if dropped_gift_cards else {}),
 			"automatic_discounts": get_automatic_discounts(quotation),
 			"discounts": get_price_discount_rows(quotation),
 			"lines": [
@@ -244,7 +280,11 @@ class CommeraCart(Document):
 			],
 			"subtotal": flt(quotation.total),
 			"order_discount": flt(quotation.custom_code_order_discount),
-			"total": summary["total"] if inclusive else flt(quotation.net_total),
+			"total": cart_total,
+			"gift_card_total": gift_card_total,
+			"amount_due": amount_due,
+			"digital_only": is_digital_only_doc(quotation),
+			"contains_gift_card": has_gift_card_items(quotation),
 			**(
 				{
 					"items_total": summary["items_total"],
@@ -259,11 +299,21 @@ class CommeraCart(Document):
 		}
 
 	def get_quotation_preview(self, lines: list | None = None):
+		from commera.gift_cards.redemption import get_cart_gift_card_ids
+
 		lines = self.get_payable_lines() if lines is None else lines
 		fields = {**frappe.parse_json(self.plugin_fields or "{}"), "custom_cart_attributes": self.attributes}
-		return get_preview_quotation(get_preview_lines(lines), self.discount_codes, self.user, fields=fields)
+		return get_preview_quotation(
+			get_preview_lines(lines),
+			self.discount_codes,
+			self.user,
+			flags={"commera_gift_card_ids": get_cart_gift_card_ids(self)},
+			fields=fields,
+		)
 
 	def update_quotation(self, quotation):
+		from commera.gift_cards.redemption import get_cart_gift_card_ids
+
 		# Split by attributes only while the qty still matches the ticked lines.
 		lines_by_item_code = self.get_lines_by_item_code()
 		items = []
@@ -281,6 +331,7 @@ class CommeraCart(Document):
 		quotation.set("items", items)
 		quotation.custom_discount_codes = self.discount_codes
 		quotation.custom_cart_attributes = self.attributes
+		quotation.flags.commera_gift_card_ids = get_cart_gift_card_ids(self)
 		quotation.update(frappe.parse_json(self.plugin_fields or "{}"))
 
 	def set_attributes(self, values: dict):
@@ -458,9 +509,9 @@ def clear_ordered_cart(quotation, shopper: str | None):
 		return
 	# The shopper's other tab may have changed the cart since this transaction began.
 	with latest_committed_reads():
-		frappe.qb.update(cart).set(cart.discount_codes, None).set(cart.attributes, None).set(
-			cart.revision, cart.revision + 1
-		).where(cart.name == cart_name[0]).run()
+		frappe.qb.update(cart).set(cart.discount_codes, None).set(cart.gift_cards, None).set(
+			cart.attributes, None
+		).set(cart.revision, cart.revision + 1).where(cart.name == cart_name[0]).run()
 		# The webhook can place the order while the shopper never comes back to sync the browser cart.
 		remove_ordered_quantities(cart_name[0], quotation.get("items") or [])
 
@@ -572,5 +623,12 @@ def merge_carts(guest_cart: CommeraCart, account_cart: CommeraCart):
 		except frappe.ValidationError:
 			# A code the account cart refuses, such as one already used, is left behind.
 			frappe.clear_last_message()
+	from commera.gift_cards.redemption import get_cart_gift_card_ids, get_max_cards_per_order
+
+	merged_cards = list(
+		dict.fromkeys([*get_cart_gift_card_ids(account_cart), *get_cart_gift_card_ids(guest_cart)])
+	)
+	if merged_cards:
+		account_cart.gift_cards = "\n".join(merged_cards[: get_max_cards_per_order()])
 	account_cart.save(ignore_permissions=True)
 	frappe.delete_doc("Commera Cart", guest_cart.name, ignore_permissions=True, force=True)

@@ -9,14 +9,55 @@
 {% set variant_options = product.options | reject("equalto", colour_option) | list %}
 {% set combined_picker = variant_options and section.settings.variant_picker != "separate" %}
 {% set combined_label = variant_options | map(attribute="name") | join(" / ") %}
+{% set display_combined_label = _("Amount") if product.is_gift_card and combined_label == "Denomination" else combined_label %}
 {% set variant = product.variants | selectattr("id", "equalto", product.selected_variant_id) | first or product.variants | first %}
 {# None where the market does not sell the product. #}
 {% set shown_price = variant.price if variant else product.price %}
 {% set fit = "object-contain p-[6%]" if theme.card_image_fit == "Fit" else "object-cover object-top" %}
 {% set thumbnails_beside = section.settings.thumbnail_position != "bottom" %}
-{% set payload = {"id": product.id, "currency": product.currency, "price": product.price, "options": product.options, "variants": product.variants, "variant_id": variant.id if variant else none, "in_wishlist": in_wishlist, "is_guest": frappe.session.user == "Guest"} %}
+{% set blocks_ns = namespace(items=[]) %}
+{% for block in section.blocks %}
+	{% if not (product.is_gift_card and (block.id == "shipping" or block.settings.title in ("Shipping & returns", "Shipping &amp; returns"))) %}
+		{% set blocks_ns.items = blocks_ns.items + [block] %}
+	{% endif %}
+{% endfor %}
+{% set visible_blocks = blocks_ns.items %}
+{% set payload = {"id": product.id, "currency": product.currency, "price": product.price, "is_gift_card": product.is_gift_card | default(false), "options": product.options, "variants": product.variants, "variant_id": variant.id if variant else none, "in_wishlist": in_wishlist, "is_guest": frappe.session.user == "Guest"} %}
 <section x-data='product_form({{ payload | tojson }})' class="pt-2 md:pt-6">
 	<div class="section-x grid grid-cols-1 gap-6 md:gap-10 *:min-w-0 lg:grid-cols-[auto_minmax(0,32rem)] lg:justify-center lg:gap-10 xl:gap-20">
+		{% if product.is_gift_card and not product.images %}
+		{% set card_brand = get_configured_brand_assets() if get_configured_brand_assets is defined else {} %}
+		{% set card_shop_name = shop_name if shop_name is defined and shop_name else product.title %}
+		{% set card_shop_initial = (card_shop_name[:1] or "C") | upper %}
+		<div class="w-full max-w-md lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:w-[28rem] lg:self-start">
+			<div class="relative flex aspect-[1.586/1] w-full flex-col justify-between overflow-hidden rounded-2xl bg-brand p-6 text-on-brand shadow-md ring-1 ring-inset ring-white/15 sm:p-7">
+				<div class="flex items-start justify-between gap-4">
+					<div class="flex min-w-0 items-center gap-2.5">
+						{% if card_brand.logo %}
+						<img src="{{ card_brand.logo | e }}" alt="" class="max-h-9 w-auto max-w-[8rem] shrink-0 rounded-md object-contain">
+						{% else %}
+						<span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-on-brand/15 text-base font-semibold text-on-brand" aria-hidden="true">{{ card_shop_initial | e }}</span>
+						{% endif %}
+						<span class="truncate text-md font-semibold tracking-tight"><bdi>{{ card_shop_name | e }}</bdi></span>
+					</div>
+					<span class="shrink-0 text-xs font-medium uppercase tracking-wider text-on-brand/70">{{ _("Digital gift card") }}</span>
+				</div>
+				<div class="flex items-end justify-between gap-4">
+					<div class="min-w-0">
+						<p class="tabular text-7xl font-semibold leading-none tracking-tight sm:text-8xl" x-html="money(price)">{{ commera.format.money_html(shown_price, product.currency) if shown_price is not none }}</p>
+						<p
+							x-cloak
+							x-show="gift_preview_recipient"
+							class="mt-2 truncate text-sm font-medium text-on-brand/80"
+							data-template="{{ _('For {0}') | e }}"
+							x-text="$el.dataset.template.replace('{0}', gift_preview_recipient)"
+						></p>
+					</div>
+					<span class="shrink-0 text-on-brand/45" aria-hidden="true">{{ icon("gift", "size-6") }}</span>
+				</div>
+			</div>
+		</div>
+		{% else %}
 		<div class="md:max-lg:w-full md:max-lg:max-w-96{{ ' lg:flex lg:flex-row-reverse lg:items-start lg:gap-3' if thumbnails_beside }}">
 			<div class="group/gallery relative">
 				<div x-ref="gallery" @scroll.debounce.60ms="sync_image_with_scroll()" class="flex snap-x snap-mandatory overflow-x-auto rounded-2xl [scrollbar-width:none] md:grid md:overflow-hidden md:[&>*]:col-start-1 md:[&>*]:row-start-1 [&::-webkit-scrollbar]:hidden">
@@ -38,6 +79,7 @@
 			</div>
 			{% endif %}
 		</div>
+		{% endif %}
 
 		<div class="lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:self-start lg:pt-2">
 			{{ breadcrumbs(breadcrumb_links) }}
@@ -57,7 +99,12 @@
 				<span x-cloak x-show="compare_at_price" x-text="'−' + discount + '%'" dir="ltr" class="inline-flex h-6 items-center rounded-full bg-surface-red-2 px-2 text-xs font-semibold text-ink-red-7"></span>
 			</p>
 			{% set store_tax = get_store_tax_context() %}
+			{% if product.is_gift_card %}
+			{% set gc_context = get_gift_card_context() if get_gift_card_context is defined else {"recipient_email_enabled": True} %}
+			<p class="mt-1.5 text-base text-ink-gray-6">{{ _("Digital delivery by email. No shipping required.") if gc_context.recipient_email_enabled else _("Digital gift card. No shipping required.") }}</p>
+			{% else %}
 			<p class="mt-1.5 text-base text-ink-gray-6">{% if store_tax.prices_include_tax %}{{ _("Inclusive of all taxes. Shipping calculated at checkout.") }}{% elif store_tax.taxes_enabled %}{{ _("Shipping and taxes calculated at checkout.") }}{% else %}{{ _("Shipping calculated at checkout.") }}{% endif %}</p>
+			{% endif %}
 			{% if section.settings.show_rating and product.rating.count %}
 			<p class="mt-2 flex items-center gap-1.5 text-base text-ink-gray-6">{{ icon("star", "size-4 fill-current text-ink-gray-9") }}{{ _("{0} · {1} reviews").format(product.rating.average | round(1), product.rating.count) }}</p>
 			{% endif %}
@@ -78,25 +125,144 @@
 
 			{% if combined_picker %}
 			<div class="mt-6">
-				<p class="text-base font-medium text-ink-gray-9"><bdi>{{ combined_label }}</bdi>: <span class="font-normal text-ink-gray-6"><bdi x-text="variant?.title ?? ''"></bdi></span></p>
-				<div class="mt-3 flex flex-wrap gap-2">
+				{% if product.is_gift_card %}
+				<p class="text-base font-medium text-ink-gray-9"><bdi>{{ display_combined_label }}</bdi></p>
+				{% else %}
+				<p class="text-base font-medium text-ink-gray-9">
+					<bdi>{{ display_combined_label }}</bdi>:
+					<span class="font-normal text-ink-gray-6"><bdi x-text="variant?.title ?? ''"></bdi></span>
+				</p>
+				{% endif %}
+				<div class="mt-3 {{ 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap' if product.is_gift_card else 'flex flex-wrap gap-2' }}">
 					{% for option_variant in product.variants %}
-					<button type="button" @click="set_variant(variants[{{ loop.index0 }}])" {{ "disabled" if not option_variant.available }} :aria-pressed="variant?.id === variants[{{ loop.index0 }}].id" class="chip"><bdi>{{ option_variant.title }}</bdi></button>
+					<button type="button" @click="set_variant(variants[{{ loop.index0 }}])" {{ "disabled" if not option_variant.available }} :aria-pressed="variant?.id === variants[{{ loop.index0 }}].id" class="chip">
+						{% if product.is_gift_card and option_variant.price is not none %}
+						<bdi class="tabular">{{ commera.format.money_html(option_variant.price, product.currency, precision=0 if (option_variant.price == (option_variant.price | int)) else none) }}</bdi>
+						{% else %}
+						<bdi>{{ option_variant.title }}</bdi>
+						{% endif %}
+					</button>
 					{% endfor %}
 				</div>
 			</div>
 			{% else %}
 			{% for option in variant_options %}
 			{% set option_index = loop.index0 %}
+			{% set is_denomination = product.is_gift_card and option.name == "Denomination" %}
 			<div class="mt-6">
-				<p class="text-base font-medium text-ink-gray-9"><bdi>{{ option.name }}</bdi>: <span class="font-normal text-ink-gray-6"><bdi x-text="get_selected_name({{ option_index }})"></bdi></span></p>
-				<div class="mt-3 flex flex-wrap gap-2">
+				{% if is_denomination %}
+				<p class="text-base font-medium text-ink-gray-9"><bdi>{{ _("Amount") }}</bdi></p>
+				{% else %}
+				<p class="text-base font-medium text-ink-gray-9">
+					<bdi>{{ option.name }}</bdi>:
+					<span class="font-normal text-ink-gray-6"><bdi x-text="get_selected_name({{ option_index }})"></bdi></span>
+				</p>
+				{% endif %}
+				<div class="mt-3 {{ 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap' if is_denomination else 'flex flex-wrap gap-2' }}">
 					{% for value in option["values"] %}
-					<button type="button" @click="select_option({{ option_index }}, {{ loop.index0 }})" :disabled="!is_available({{ option_index }}, {{ loop.index0 }})" :aria-pressed="is_selected({{ option_index }}, {{ loop.index0 }})" class="chip"><bdi>{{ value.name }}</bdi></button>
+					{% set matched_variant = product.variants | selectattr("size", "equalto", value.value) | first if is_denomination else none %}
+					<button type="button" @click="select_option({{ option_index }}, {{ loop.index0 }})" :disabled="!is_available({{ option_index }}, {{ loop.index0 }})" :aria-pressed="is_selected({{ option_index }}, {{ loop.index0 }})" class="chip">
+						{% if is_denomination and matched_variant and matched_variant.price is not none %}
+						<bdi class="tabular">{{ commera.format.money_html(matched_variant.price, product.currency, precision=0 if (matched_variant.price == (matched_variant.price | int)) else none) }}</bdi>
+						{% else %}
+						<bdi>{{ value.name }}</bdi>
+						{% endif %}
+					</button>
 					{% endfor %}
 				</div>
 			</div>
 			{% endfor %}
+			{% endif %}
+
+			{% if product.is_gift_card and (gc_context.recipient_email_enabled is not defined or gc_context.recipient_email_enabled) %}
+			<div x-data="gift_card_recipient_form" class="mt-6 rounded-xl border border-outline-gray-2 bg-surface-gray-1 p-4">
+				<label class="flex min-h-11 cursor-pointer items-center gap-3 text-md font-medium text-ink-gray-9">
+					<input type="checkbox" x-model="send_to_recipient" @change="clear_error()" class="size-5 shrink-0">
+					<span>{{ _("Send this gift card to someone else") }}</span>
+				</label>
+				<div x-cloak x-show="send_to_recipient" x-collapse.duration.200ms class="mt-3 flex flex-col gap-3.5 border-t border-outline-gray-2 pt-4">
+					<div class="flex flex-col gap-1.5">
+						<label for="gc-recipient-email" class="field-label">{{ _("Recipient email") }}<span class="text-ink-red-7" aria-hidden="true"> *</span></label>
+						<input
+							id="gc-recipient-email"
+							x-ref="recipient_email"
+							type="email"
+							name="recipient_email"
+							x-model="recipient_email"
+							@input="clear_error('recipient_email')"
+							:required="send_to_recipient"
+							:aria-invalid="error_field === 'recipient_email'"
+							:aria-describedby="error_field === 'recipient_email' ? 'gc-recipient-email-error' : null"
+							autocomplete="off"
+							inputmode="email"
+							autocapitalize="none"
+							autocorrect="off"
+							placeholder="name@example.com"
+							class="field"
+						>
+						<p id="gc-recipient-email-error" x-cloak x-show="error_field === 'recipient_email' && error" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
+					</div>
+					<div class="flex flex-col gap-1.5">
+						<label for="gc-recipient-name" class="field-label">{{ _("Recipient name") }} <span class="font-normal text-ink-gray-6">({{ _("optional") }})</span></label>
+						<input
+							id="gc-recipient-name"
+							x-ref="recipient_name"
+							type="text"
+							name="recipient_name"
+							x-model="recipient_name"
+							@input="clear_error('recipient_name')"
+							:aria-invalid="error_field === 'recipient_name'"
+							:aria-describedby="error_field === 'recipient_name' ? 'gc-recipient-name-error' : null"
+							maxlength="140"
+							autocomplete="off"
+							class="field"
+						>
+						<p id="gc-recipient-name-error" x-cloak x-show="error_field === 'recipient_name' && error" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
+					</div>
+					<div class="flex flex-col gap-1.5">
+						<div class="flex items-center justify-between gap-2">
+							<label for="gc-recipient-message" class="field-label">{{ _("Personal message") }} <span class="font-normal text-ink-gray-6">({{ _("optional") }})</span></label>
+							<span
+								:class="String(recipient_message || '').length > 220 ? 'font-medium text-ink-amber-8' : 'text-ink-gray-6'"
+								class="tabular text-xs"
+							><span x-text="String(recipient_message || '').length">0</span> / 250</span>
+						</div>
+						<textarea
+							id="gc-recipient-message"
+							x-ref="recipient_message"
+							name="recipient_message"
+							x-model="recipient_message"
+							@input="clear_error('recipient_message')"
+							:aria-invalid="error_field === 'recipient_message'"
+							:aria-describedby="error_field === 'recipient_message' ? 'gc-recipient-message-error' : null"
+							rows="3"
+							maxlength="250"
+							placeholder="{{ _('Add a personal note...') }}"
+							class="field h-auto min-h-24 py-2.5"
+						></textarea>
+						<p id="gc-recipient-message-error" x-cloak x-show="error_field === 'recipient_message' && error" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
+					</div>
+					<div class="flex flex-col gap-1.5">
+						<label for="gc-send-on" class="field-label">{{ _("Send on") }} <span class="font-normal text-ink-gray-6">({{ _("optional") }})</span></label>
+						<input
+							id="gc-send-on"
+							x-ref="send_on"
+							type="date"
+							name="send_on"
+							x-model="send_on"
+							@input="clear_error('send_on')"
+							:aria-invalid="error_field === 'send_on'"
+							:aria-describedby="error_field === 'send_on' ? 'gc-send-on-hint gc-send-on-error' : 'gc-send-on-hint'"
+							:min="min_date"
+							:max="max_date"
+							class="field"
+						>
+						<p id="gc-send-on-hint" class="text-xs text-ink-gray-6">{{ _("Leave blank to send right away.") }}</p>
+						<p id="gc-send-on-error" x-cloak x-show="error_field === 'send_on' && error" x-text="error" role="alert" class="text-sm text-ink-red-7"></p>
+					</div>
+				</div>
+				<p x-cloak x-show="error && !error_field" x-text="error" role="alert" class="mt-3 text-base text-ink-red-7"></p>
+			</div>
 			{% endif %}
 
 			<div class="mt-8 flex flex-wrap gap-2">
@@ -112,7 +278,7 @@
 						<span x-show="(!variant || variant.available) && !added">{{ _("Add to cart") }}</span>
 						<span x-cloak x-show="added" x-transition.opacity.duration.150ms class="inline-flex items-center gap-1.5">{{ icon("check", "size-4") }}{{ _("Added") }}</span>
 						<span x-cloak x-show="variant && !variant.available && variant.price !== null">{{ _("Sold out") }}</span>
-				<span x-cloak x-show="variant && variant.price === null">{{ _("Unavailable") }}</span>
+						<span x-cloak x-show="variant && variant.price === null">{{ _("Unavailable") }}</span>
 					</span>
 					{{ spinner("busy === 'add_to_cart'", "size-5 text-on-brand", overlay=true) }}
 				</button>
@@ -120,29 +286,35 @@
 				<button type="button" @click="toggle_wishlist()" :disabled="wishlist_busy" :aria-pressed="saved" :aria-busy="wishlist_busy" :class="saved && '[&_svg]:fill-current'" class="relative grid size-12 shrink-0 place-items-center rounded-lg border border-outline-gray-3 bg-surface-base text-ink-gray-8 hover:border-outline-gray-3 aria-busy:text-transparent" aria-label="{{ _('Add to wishlist') }}">{{ icon("heart") }}{{ spinner("wishlist_busy", "size-5 text-ink-gray-8 *:fill-none", overlay=true) }}</button>
 				{% endif %}
 			</div>
-			<p x-cloak x-show="missing_option" class="mt-2 text-base text-ink-red-7">{{ _("Choose {0} first.").format(combined_label | e) if combined_picker or variant_options | length == 1 else _("Choose an option first.") }}</p>
+			<p x-cloak x-show="missing_option" class="mt-2 text-base text-ink-red-7">{{ _("Choose {0} first.").format(display_combined_label | e) if combined_picker or variant_options | length == 1 else _("Choose an option first.") }}</p>
 			<p x-cloak x-show="error" x-text="error" class="mt-2 text-base text-ink-red-7" role="alert"></p>
 			<p x-cloak x-show="variant?.available && variant?.quantity_available !== null && (variant?.quantity_available <= 3 || at_stock_limit)" aria-live="polite" data-template="{{ _('Only {0} left') }}" data-all-in-cart="{{ _('All available stock is already in your cart.') }}" x-text="at_stock_limit && quantity_left === 0 ? $el.dataset.allInCart : $el.dataset.template.replace('{0}', Math.floor(variant?.quantity_available))" class="mt-2 text-base text-ink-gray-6"></p>
 
+			{% if product.description_html or visible_blocks %}
 			<div x-data='accordion({{ section.id | tojson }})' x-on:commera:block:select="select($event)" class="mt-10 border-t border-outline-gray-2">
 				{% if product.description_html %}
 				<div class="border-b border-outline-gray-2">
-					<button type="button" @click="open = open === 'description' ? '' : 'description'" :aria-expanded="open === 'description'" class="flex h-14 w-full items-center justify-between text-md font-medium">{{ _("Description") }}<span :class="open === 'description' && 'rotate-180'" class="transition-transform duration-200">{{ icon("down", "size-4") }}</span></button>
+					<button type="button" @click="open = open === 'description' ? '' : 'description'" :aria-expanded="open === 'description'" class="flex h-14 w-full items-center justify-between text-md font-medium">{{ _("Description") }}<span :class="open === 'description' && 'rotate-180'" class="transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-4") }}</span></button>
 					<div x-show="open === 'description'" x-collapse.duration.300ms><div dir="auto" class="rich-text max-w-[62ch] pb-5 text-p-md text-ink-gray-7">{{ product.description_html | safe }}</div></div>
 				</div>
 				{% endif %}
-				{% for block in section.blocks %}
+				{% for block in visible_blocks %}
 				<div class="border-b border-outline-gray-2" data-accordion-key="block-{{ loop.index }}"{{ block.editor_attributes }}>
-					<button type="button" @click="open = open === 'block-{{ loop.index }}' ? '' : 'block-{{ loop.index }}'" :aria-expanded="open === 'block-{{ loop.index }}'" class="flex h-14 w-full items-center justify-between text-md font-medium"><bdi>{{ _("Shipping & returns") if block.settings.title == "Shipping & returns" else block.settings.title | e }}</bdi><span :class="open === 'block-{{ loop.index }}' && 'rotate-180'" class="transition-transform duration-200">{{ icon("down", "size-4") }}</span></button>
+					<button type="button" @click="open = open === 'block-{{ loop.index }}' ? '' : 'block-{{ loop.index }}'" :aria-expanded="open === 'block-{{ loop.index }}'" class="flex h-14 w-full items-center justify-between text-md font-medium"><bdi>{{ _("Shipping & returns") if block.settings.title == "Shipping & returns" else block.settings.title | e }}</bdi><span :class="open === 'block-{{ loop.index }}' && 'rotate-180'" class="transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-4") }}</span></button>
 					<div x-cloak x-show="open === 'block-{{ loop.index }}'" x-collapse.duration.300ms><p dir="auto" class="max-w-[62ch] pb-5 text-p-md text-ink-gray-7">{{ _("Delivery and return options are shown at checkout.") if block.settings.text == "Delivery and return options are shown at checkout." else block.settings.text | e }}</p></div>
 				</div>
 				{% endfor %}
 			</div>
+			{% endif %}
 		</div>
 	</div>
 
 	<div x-cloak x-show="add_button_passed" {{ bar() }} class="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-outline-gray-2 bg-surface-base/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-lg backdrop-blur lg:hidden">
+		{% if product.is_gift_card and not product.images %}
+		<span class="grid size-12 shrink-0 place-items-center rounded-lg bg-brand text-on-brand">{{ icon("gift", "size-5") }}</span>
+		{% else %}
 		{{ image((product.images or [None])[0], "", 160, "size-12 shrink-0 rounded-lg " ~ fit) }}
+		{% endif %}
 		<div class="min-w-0 flex-1">
 			<p dir="auto" class="page-aligned truncate text-base text-ink-gray-7">{{ product.title }}</p>
 			<p class="tabular text-md font-semibold text-ink-gray-9" x-html="money(price)">{{ commera.format.money_html(shown_price, product.currency) if shown_price is not none }}</p>

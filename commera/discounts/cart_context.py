@@ -19,6 +19,8 @@ class CartContext:
 	sale_by_item_code: dict = field(default_factory=dict)
 	exchange_rates: dict = field(default_factory=dict)
 	offered_option: dict | None = None
+	gift_card_items: set[str] | None = None
+	allow_targeted_gift_card_discounts: bool | None = None
 
 	@property
 	def items(self) -> list:
@@ -35,6 +37,38 @@ class CartContext:
 	@property
 	def quantity(self) -> int:
 		return sum(cint(item.qty) for item in self.items)
+
+	def is_gift_card(self, item) -> bool:
+		if cint(item.get("commera_is_gift_card")):
+			return True
+		if self.gift_card_items is None:
+			from commera.gift_cards.checkout import get_gift_card_item_codes
+
+			self.gift_card_items = get_gift_card_item_codes([row.item_code for row in self.items])
+		return cstr(item.item_code) in self.gift_card_items
+
+	def allows_targeted_gift_card_discounts(self) -> bool:
+		if self.allow_targeted_gift_card_discounts is None:
+			value = frappe.get_cached_value(
+				"Commera Gift Card Settings",
+				"Commera Gift Card Settings",
+				"allow_targeted_discounts_on_gift_cards",
+			)
+			self.allow_targeted_gift_card_discounts = bool(cint(value))
+		return self.allow_targeted_gift_card_discounts
+
+	def is_eligible_for_minimum(self, item, discount=None) -> bool:
+		if not self.is_gift_card(item):
+			return True
+		if not discount or not self.allows_targeted_gift_card_discounts():
+			return False
+		return any(discount.has_explicit_item_target(item, role) for role in ("Applies To", "Buys", "Gets"))
+
+	def get_eligible_subtotal(self, discount=None) -> float:
+		return sum(flt(item.amount) for item in self.items if self.is_eligible_for_minimum(item, discount))
+
+	def get_eligible_quantity(self, discount=None) -> int:
+		return sum(cint(item.qty) for item in self.items if self.is_eligible_for_minimum(item, discount))
 
 	@property
 	def delivery_option(self) -> dict | None:

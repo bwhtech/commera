@@ -23,6 +23,12 @@
 		<path d="M16 5.5V7m0 2.75v1m0 2.5v1m0 2.75v1.5" class="soft-accent-line"/>
 		<path d="m8 14.5 4.5-5M8 9.5h.01M12.5 14.5h.01"/>
 	</symbol>
+	<symbol id="icon-commera-gift-cards-soft" viewBox="0 0 24 24" class="soft-icon">
+		<rect class="soft-body" x="2.75" y="5.5" width="18.5" height="13" rx="2.25"/>
+		<path class="soft-accent-line" d="M3 11.25h18M9.5 5.75v12.5"/>
+		<path class="soft-accent" d="M9.5 11.25c-1.8 0-3-.85-3-2s1.2-2 2.25-1.1c.45.4.75 1.15.75 3.1Zm0 0c1.8 0 3-.85 3-2s-1.2-2-2.25-1.1c-.45.4-.75 1.15-.75 3.1Z"/>
+		<path d="M9.5 11.25c-1.8 0-3-.85-3-2s1.2-2 2.25-1.1c.45.4.75 1.15.75 3.1Zm0 0c1.8 0 3-.85 3-2s-1.2-2-2.25-1.1c-.45.4-.75 1.15-.75 3.1Z"/>
+	</symbol>
 	<symbol id="icon-commera-analytics-soft" viewBox="0 0 24 24" class="soft-icon">
 		<path d="M3.5 4v14.5a2 2 0 0 0 2 2H21"/>
 		<rect class="soft-accent" x="7" y="11" width="3.5" height="6.5" rx="1"/>

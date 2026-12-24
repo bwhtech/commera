@@ -1,0 +1,20 @@
+{% extends "templates/layout.html" %}
+
+{% block body %}
+<div class="mx-auto max-w-md py-12">
+	<h1 class="text-2xl font-semibold text-gray-900">{{ _("Check gift card balance") }}</h1>
+	{% if balance_checker_enabled %}
+	<form x-data="{ code: '', result: null, error: '', busy: false, async lookup() { this.busy = true; this.error = ''; this.result = null; try { this.result = await window.commera.gift_cards.check_balance(this.code.trim()); } catch (err) { this.error = err.message; } finally { this.busy = false; } } }" @submit.prevent="lookup()" class="mt-6 flex flex-col gap-4">
+		<input type="text" x-model="code" dir="ltr" autocomplete="off" required placeholder="XXXX-XXXX-XXXX-XXXX" class="rounded-lg border border-gray-300 px-3 py-2 font-mono uppercase">
+		<button type="submit" :disabled="busy" class="rounded-lg bg-primary px-6 py-2 text-white">{{ _("Check balance") }}</button>
+		<p x-cloak x-show="error" x-text="error" class="text-sm text-red-600" role="alert"></p>
+		<div x-cloak x-show="result" class="rounded-lg border border-gray-200 p-4 text-sm">
+			<p class="font-mono"><bdi dir="ltr" x-text="result?.masked_code"></bdi></p>
+			<p class="mt-2 text-2xl font-semibold"><bdi x-text="result?.formatted_balance"></bdi></p>
+		</div>
+	</form>
+	{% else %}
+	<p class="mt-4 text-sm text-gray-600">{{ _("Gift card balance lookup is currently unavailable.") }}</p>
+	{% endif %}
+</div>
+{% endblock %}

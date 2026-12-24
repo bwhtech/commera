@@ -212,6 +212,10 @@ def book_order_payment(
 	)
 	if get_order_due(order) <= 0:
 		fire_event("order_paid", "Sales Order", order.name)
+		if order.get("commera_contains_gift_card"):
+			from commera.gift_cards.fulfillment import fulfill_order_gift_cards
+
+			fulfill_order_gift_cards(order.name)
 	return {"payment_entry": pe.name}
 
 

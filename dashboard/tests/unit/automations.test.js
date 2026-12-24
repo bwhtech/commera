@@ -161,9 +161,17 @@ test('commerce events and starter template catalog stay aligned with backend tem
   )
   assert.equal(EVENT_LABELS['commera.store_order_placed'], 'Order placed')
   assert.equal(EVENT_LABELS['commera.order_placed'], 'Order placed from abandoned checkout')
+  assert.equal(EVENT_LABELS['commera.gift_card_issued'], 'Gift card issued')
+  assert.equal(EVENT_LABELS['commera.gift_card_redeemed'], 'Gift card redeemed')
+  assert.equal(EVENT_LABELS['commera.gift_card_expired'], 'Gift card expired')
+  assert.equal(doctypeLabel('Commera Gift Card'), 'Gift card')
   assert.deepEqual(
     runRecordRoute({ reference_doctype: 'Sales Order', reference_name: 'SO-001' }),
     { name: 'OrderDetail', params: { id: 'SO-001' } },
+  )
+  assert.deepEqual(
+    runRecordRoute({ reference_doctype: 'Commera Gift Card', reference_name: 'GC-0001' }),
+    { name: 'GiftCardDetail', params: { id: 'GC-0001' } },
   )
   assert.equal(runRecordRoute({ reference_doctype: 'Commera Abandoned Checkout', reference_name: 'AC-1' }), null)
 

@@ -1,0 +1,140 @@
+{% extends "components/base.html" %}
+{% from "components/account_shell.html" import account_shell with context %}
+{% from "components/macros/empty_state.html" import empty_state %}
+{% from "components/macros/icons.html" import icon %}
+
+{% block body %}
+{% call account_shell("gift_cards", "") %}
+<div class="max-w-5xl">
+	<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+		<h1 class="page-title">{{ _("Gift cards") }}</h1>
+		{% if balance_checker_enabled and gift_cards %}
+		<a href="{{ url('/gift-cards/balance') | e }}" class="button-secondary button-small max-sm:min-h-11">
+			{{ _("Check balance") }}
+		</a>
+		{% endif %}
+	</div>
+
+	{% if not gift_cards_enabled %}
+	{% call empty_state(_("Gift cards unavailable"), _("Gift cards are not enabled for this store."), "gift") %}
+	<a href="{{ url('/products') | e }}" class="button-primary">{{ _("Start shopping") }}</a>
+	{% endcall %}
+	{% elif gift_cards %}
+	<ul class="flex flex-col gap-4">
+		{% for card in gift_cards %}
+		{% set is_partially_spent = card.initial_value and (card.available_balance < card.initial_value) %}
+		{% set remaining_pct = ((card.available_balance / card.initial_value) * 100) | round(1) if card.initial_value else 0 %}
+		{% set remaining_pct = 0 if remaining_pct < 0 else (100 if remaining_pct > 100 else remaining_pct) %}
+		<li class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
+			<div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+				<div class="flex min-w-0 flex-col gap-2">
+					<div class="flex flex-wrap items-center gap-2.5">
+						<span class="text-sm font-medium text-ink-gray-9">
+							{% if card.last_characters %}
+							<bdi dir="ltr">•••• <span class="font-mono tabular">{{ card.last_characters | e }}</span></bdi>
+							{% else %}
+							<bdi dir="ltr" class="font-mono tabular">{{ card.masked_code | e }}</bdi>
+							{% endif %}
+						</span>
+						<span class="{{ card.status_view.badge_class }} inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap">
+							<span class="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true"></span>
+							{{ card.status_view.label }}
+						</span>
+					</div>
+					<div class="tabular flex flex-wrap items-baseline gap-x-3 gap-y-1">
+						<p class="text-3xl font-semibold text-ink-gray-9">
+							<bdi>{{ commera.format.money_html(card.available_balance, card.currency) }}</bdi>
+						</p>
+						{% if is_partially_spent %}
+						<p class="text-sm text-ink-gray-6">
+							{{ _("of {0}").format("<bdi>" ~ commera.format.money_html(card.initial_value, card.currency) ~ "</bdi>") }}
+						</p>
+						{% endif %}
+					</div>
+					{% if is_partially_spent %}
+					<div
+						class="h-1 w-48 max-w-full overflow-hidden rounded-full bg-surface-gray-3"
+						role="progressbar"
+						aria-valuenow="{{ card.available_balance }}"
+						aria-valuemin="0"
+						aria-valuemax="{{ card.initial_value }}"
+						aria-label="{{ _('Remaining gift card balance') }}"
+					>
+						<div class="h-full rounded-full bg-brand" style="width: {{ remaining_pct }}%"></div>
+					</div>
+					{% endif %}
+					<p class="flex flex-col gap-0.5 text-sm text-ink-gray-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+						<span>
+							{% if card.formatted_expires_on %}
+							{{ _("Expires {0}").format("<bdi>" ~ (card.formatted_expires_on | e) ~ "</bdi>") }}
+							{% else %}
+							{{ _("Never expires") }}
+							{% endif %}
+						</span>
+						{% if (card.recipient_name or card.recipient_email) and not card.recipient_is_self %}
+						<span class="hidden sm:inline" aria-hidden="true">·</span>
+						<span>{{ _("For {0}").format("<bdi>" ~ ((card.recipient_name or card.recipient_email) | e) ~ "</bdi>") }}</span>
+						{% endif %}
+					</p>
+				</div>
+
+				<div class="flex shrink-0 flex-wrap items-center gap-2">
+					<a href="{{ card.url | e }}" class="button-secondary button-small max-sm:min-h-11">
+						<span>{{ _("View gift card") }}</span>
+						{{ icon("right", "size-4 rtl:-scale-x-100") }}
+					</a>
+				</div>
+			</div>
+
+			{% if card.transactions %}
+			<div x-data="{ open: false }" class="border-t border-outline-gray-2 bg-surface-gray-1/60">
+				<button
+					type="button"
+					@click="open = !open"
+					:aria-expanded="open"
+					class="flex min-h-11 w-full items-center justify-between gap-3 px-5 py-2.5 text-start text-sm font-medium text-ink-gray-7 transition-colors hover:bg-surface-gray-2 hover:text-ink-gray-9 sm:px-6"
+				>
+					<span>{{ _("Recent activity") }} ({{ card.transactions | length }})</span>
+					<span :class="open && 'rotate-180'" class="transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-4") }}</span>
+				</button>
+				<div x-cloak x-show="open" x-collapse.duration.200ms class="border-t border-outline-gray-2 px-5 py-3 sm:px-6">
+					<ul class="divide-y divide-outline-gray-2">
+						{% for tx in card.transactions %}
+						<li class="flex items-center justify-between gap-4 py-2.5 text-sm">
+							<div class="min-w-0">
+								<p class="font-medium text-ink-gray-9">{{ tx.type_label }}</p>
+								<p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-gray-6">
+									{% if tx.formatted_date %}<span>{{ tx.formatted_date }}</span>{% endif %}
+									{% if tx.reference_name %}<span aria-hidden="true">·</span><bdi dir="ltr">{{ tx.reference_name | e }}</bdi>{% endif %}
+								</p>
+							</div>
+							<div class="tabular shrink-0 text-end">
+								<p class="font-medium {{ 'text-ink-green-8' if tx.amount > 0 else 'text-ink-gray-9' }}">
+									<bdi dir="ltr">{{ tx.signed_amount_html }}</bdi>
+								</p>
+								<p class="text-xs text-ink-gray-6">
+									{{ _("Balance: {0}").format("<bdi>" ~ commera.format.money_html(tx.balance_after, tx.currency) ~ "</bdi>") }}
+								</p>
+							</div>
+						</li>
+						{% endfor %}
+					</ul>
+				</div>
+			</div>
+			{% endif %}
+		</li>
+		{% endfor %}
+	</ul>
+	{% else %}
+	<div class="py-4">
+		{% call empty_state(_("No gift cards yet"), _("Gift cards you purchase for yourself or receive will appear here with their live balance and activity."), "gift") %}
+		<a href="{{ url('/products') | e }}" class="button-primary">{{ _("Start shopping") }}</a>
+		{% if balance_checker_enabled %}
+		<a href="{{ url('/gift-cards/balance') | e }}" class="button-secondary">{{ _("Check balance") }}</a>
+		{% endif %}
+		{% endcall %}
+	</div>
+	{% endif %}
+</div>
+{% endcall %}
+{% endblock %}

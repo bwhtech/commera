@@ -14,6 +14,7 @@ from commera.abandoned_checkout.recovery import unsubscribe_recovery_email
 from commera.api.admin import automations
 from commera.automation.actions import (
 	GenerateDiscountCode,
+	IssueGiftCard,
 	SendStoreEmail,
 	SendStoreEmailTemplate,
 	SetCustomerGroup,
@@ -149,6 +150,7 @@ class TestAutomationKit(IntegrationTestCase):
 			"SendStoreEmailTemplate",
 			"SendQuoteReminder",
 			"GenerateDiscountCode",
+			"IssueGiftCard",
 			"SetCustomerGroup",
 		):
 			action = get_action(action_type)
@@ -407,7 +409,7 @@ class TestAutomationKit(IntegrationTestCase):
 	@skipUnless(FRAPPE_CHECKS_FLOW_AUTHORS, "Frappe 16 does not ask an action who may use it")
 	def test_actions_are_not_offered_without_permission_on_what_they_change(self):
 		shopper = self.make_user("kit-shopper@example.com", ["Website Manager"])
-		for action in (GenerateDiscountCode(), SetCustomerGroup()):
+		for action in (GenerateDiscountCode(), IssueGiftCard(), SetCustomerGroup()):
 			with self.subTest(action.action_type):
 				self.assertFalse(action.permitted("Sales Order", shopper))
 

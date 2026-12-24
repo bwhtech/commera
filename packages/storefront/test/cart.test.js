@@ -41,6 +41,28 @@ const cart_writes = [
 		() => cart.remove_discount('SAVE10'),
 		{ code: 'SAVE10' },
 	],
+	['apply_code', () => cart.apply_code('GC-1234'), { code: 'GC-1234' }],
+	['apply_code', () => cart.applyCode('SAVE10'), { code: 'SAVE10' }],
+	[
+		'add_gift_card',
+		() => cart.add_gift_card('7K9P-M4XQ-R8WT-3V2N'),
+		{ code: '7K9P-M4XQ-R8WT-3V2N' },
+	],
+	[
+		'add_gift_card',
+		() => cart.addGiftCard('7K9P-M4XQ-R8WT-3V2N'),
+		{ code: '7K9P-M4XQ-R8WT-3V2N' },
+	],
+	[
+		'remove_gift_card',
+		() => cart.remove_gift_card('GC-2026-00001'),
+		{ gift_card_id: 'GC-2026-00001' },
+	],
+	[
+		'remove_gift_card',
+		() => cart.removeGiftCard('GC-2026-00001'),
+		{ gift_card_id: 'GC-2026-00001' },
+	],
 ];
 
 for (const [method, call, expected_body] of cart_writes) {

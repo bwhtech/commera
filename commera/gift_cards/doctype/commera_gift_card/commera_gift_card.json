@@ -1,0 +1,369 @@
+{
+	"actions": [],
+	"autoname": "GC-.YYYY.-.#####",
+	"creation": "2026-12-24 08:40:00.000000",
+	"doctype": "DocType",
+	"engine": "InnoDB",
+	"field_order": [
+		"last_characters",
+		"status",
+		"source",
+		"column_break_identity",
+		"company",
+		"currency",
+		"code_hash",
+		"code_secret",
+		"public_token",
+		"section_value",
+		"initial_value",
+		"balance",
+		"reserved_amount",
+		"column_break_lifecycle",
+		"expires_on",
+		"frozen_at",
+		"disabled_at",
+		"status_reason",
+		"section_recipient",
+		"customer",
+		"purchaser_email",
+		"send_to_recipient",
+		"recipient_name",
+		"recipient_email",
+		"column_break_recipient",
+		"recipient_message",
+		"send_on",
+		"recipient_timezone_offset",
+		"scheduled_send_at",
+		"notification_sent_at",
+		"notification_delivered_at",
+		"notification_delivery_state",
+		"template_suffix",
+		"section_provenance",
+		"sales_order",
+		"sales_order_item",
+		"item_code",
+		"unit_index",
+		"column_break_accounting",
+		"issue_journal_entry",
+		"breakage_journal_entry",
+		"note"
+	],
+	"fields": [
+		{
+			"fieldname": "last_characters",
+			"fieldtype": "Data",
+			"in_list_view": 1,
+			"label": "Last Characters",
+			"length": 4,
+			"no_copy": 1,
+			"read_only": 1,
+			"search_index": 1
+		},
+		{
+			"default": "Active",
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"label": "Status",
+			"options": "Active\nScheduled\nFrozen\nExhausted\nExpired\nDisabled",
+			"reqd": 1,
+			"search_index": 1
+		},
+		{
+			"default": "Manual",
+			"fieldname": "source",
+			"fieldtype": "Select",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"label": "Source",
+			"options": "Purchased\nManual\nRefund\nBulk Import\nAutomation",
+			"reqd": 1
+		},
+		{
+			"fieldname": "column_break_identity",
+			"fieldtype": "Column Break"
+		},
+		{
+			"fieldname": "company",
+			"fieldtype": "Link",
+			"in_standard_filter": 1,
+			"label": "Company",
+			"options": "Company",
+			"reqd": 1
+		},
+		{
+			"fieldname": "currency",
+			"fieldtype": "Link",
+			"in_list_view": 1,
+			"label": "Currency",
+			"options": "Currency",
+			"reqd": 1
+		},
+		{
+			"fieldname": "code_hash",
+			"fieldtype": "Data",
+			"hidden": 1,
+			"label": "Code Hash",
+			"no_copy": 1,
+			"print_hide": 1,
+			"read_only": 1,
+			"report_hide": 1,
+			"search_index": 1,
+			"unique": 1
+		},
+		{
+			"fieldname": "code_secret",
+			"fieldtype": "Password",
+			"hidden": 1,
+			"label": "Code Secret",
+			"no_copy": 1,
+			"print_hide": 1,
+			"report_hide": 1
+		},
+		{
+			"fieldname": "public_token",
+			"fieldtype": "Data",
+			"hidden": 1,
+			"label": "Public Token",
+			"no_copy": 1,
+			"print_hide": 1,
+			"read_only": 1,
+			"report_hide": 1,
+			"search_index": 1,
+			"unique": 1
+		},
+		{
+			"fieldname": "section_value",
+			"fieldtype": "Section Break",
+			"label": "Value & Lifecycle"
+		},
+		{
+			"fieldname": "initial_value",
+			"fieldtype": "Currency",
+			"in_list_view": 1,
+			"label": "Initial Value",
+			"non_negative": 1,
+			"options": "currency",
+			"reqd": 1
+		},
+		{
+			"default": "0",
+			"fieldname": "balance",
+			"fieldtype": "Currency",
+			"in_list_view": 1,
+			"label": "Balance",
+			"non_negative": 1,
+			"options": "currency"
+		},
+		{
+			"default": "0",
+			"fieldname": "reserved_amount",
+			"fieldtype": "Currency",
+			"label": "Reserved Amount",
+			"non_negative": 1,
+			"options": "currency",
+			"read_only": 1
+		},
+		{
+			"fieldname": "column_break_lifecycle",
+			"fieldtype": "Column Break"
+		},
+		{
+			"fieldname": "expires_on",
+			"fieldtype": "Date",
+			"label": "Expires On",
+			"search_index": 1
+		},
+		{
+			"fieldname": "frozen_at",
+			"fieldtype": "Datetime",
+			"label": "Frozen At",
+			"read_only": 1
+		},
+		{
+			"fieldname": "disabled_at",
+			"fieldtype": "Datetime",
+			"label": "Disabled At",
+			"read_only": 1
+		},
+		{
+			"fieldname": "status_reason",
+			"fieldtype": "Data",
+			"label": "Status Reason"
+		},
+		{
+			"fieldname": "section_recipient",
+			"fieldtype": "Section Break",
+			"label": "Customer & Recipient"
+		},
+		{
+			"fieldname": "customer",
+			"fieldtype": "Link",
+			"in_standard_filter": 1,
+			"label": "Customer",
+			"options": "Customer",
+			"search_index": 1
+		},
+		{
+			"fieldname": "purchaser_email",
+			"fieldtype": "Data",
+			"label": "Purchaser Email",
+			"options": "Email",
+			"search_index": 1
+		},
+		{
+			"default": "0",
+			"fieldname": "send_to_recipient",
+			"fieldtype": "Check",
+			"label": "Send to Recipient"
+		},
+		{
+			"fieldname": "recipient_name",
+			"fieldtype": "Data",
+			"label": "Recipient Name"
+		},
+		{
+			"fieldname": "recipient_email",
+			"fieldtype": "Data",
+			"label": "Recipient Email",
+			"options": "Email",
+			"search_index": 1
+		},
+		{
+			"fieldname": "column_break_recipient",
+			"fieldtype": "Column Break"
+		},
+		{
+			"fieldname": "recipient_message",
+			"fieldtype": "Small Text",
+			"label": "Recipient Message"
+		},
+		{
+			"fieldname": "send_on",
+			"fieldtype": "Date",
+			"label": "Send On"
+		},
+		{
+			"fieldname": "recipient_timezone_offset",
+			"fieldtype": "Int",
+			"label": "Recipient Timezone Offset"
+		},
+		{
+			"fieldname": "scheduled_send_at",
+			"fieldtype": "Datetime",
+			"label": "Scheduled Send At",
+			"search_index": 1
+		},
+		{
+			"fieldname": "notification_sent_at",
+			"fieldtype": "Datetime",
+			"label": "Notification Sent At",
+			"read_only": 1
+		},
+		{
+			"fieldname": "notification_delivered_at",
+			"fieldtype": "Datetime",
+			"label": "Notification Delivered At",
+			"read_only": 1
+		},
+		{
+			"fieldname": "notification_delivery_state",
+			"fieldtype": "Data",
+			"label": "Notification Delivery State",
+			"read_only": 1
+		},
+		{
+			"fieldname": "template_suffix",
+			"fieldtype": "Data",
+			"label": "Template Suffix"
+		},
+		{
+			"fieldname": "section_provenance",
+			"fieldtype": "Section Break",
+			"label": "Provenance & Accounting"
+		},
+		{
+			"fieldname": "sales_order",
+			"fieldtype": "Link",
+			"label": "Sales Order",
+			"options": "Sales Order",
+			"read_only": 1,
+			"search_index": 1
+		},
+		{
+			"fieldname": "sales_order_item",
+			"fieldtype": "Data",
+			"label": "Sales Order Item",
+			"read_only": 1
+		},
+		{
+			"fieldname": "item_code",
+			"fieldtype": "Link",
+			"label": "Item",
+			"options": "Item",
+			"read_only": 1
+		},
+		{
+			"default": "0",
+			"fieldname": "unit_index",
+			"fieldtype": "Int",
+			"label": "Unit Index",
+			"non_negative": 1,
+			"read_only": 1
+		},
+		{
+			"fieldname": "column_break_accounting",
+			"fieldtype": "Column Break"
+		},
+		{
+			"fieldname": "issue_journal_entry",
+			"fieldtype": "Link",
+			"label": "Issue Journal Entry",
+			"options": "Journal Entry",
+			"read_only": 1
+		},
+		{
+			"fieldname": "breakage_journal_entry",
+			"fieldtype": "Link",
+			"label": "Breakage Journal Entry",
+			"options": "Journal Entry",
+			"read_only": 1
+		},
+		{
+			"fieldname": "note",
+			"fieldtype": "Small Text",
+			"label": "Note"
+		}
+	],
+	"links": [],
+	"modified": "2026-12-24 15:10:00.000000",
+	"modified_by": "Administrator",
+	"module": "Gift Cards",
+	"name": "Commera Gift Card",
+	"owner": "Administrator",
+	"permissions": [
+		{
+			"create": 1,
+			"delete": 1,
+			"export": 1,
+			"read": 1,
+			"report": 1,
+			"role": "System Manager",
+			"write": 1
+		},
+		{
+			"create": 1,
+			"export": 1,
+			"read": 1,
+			"report": 1,
+			"role": "Commera Admin",
+			"write": 1
+		}
+	],
+	"search_fields": "last_characters,status,customer,recipient_email,sales_order",
+	"sort_field": "modified",
+	"sort_order": "DESC",
+	"states": [],
+	"track_changes": 1
+}

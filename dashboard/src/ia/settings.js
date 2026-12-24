@@ -102,6 +102,13 @@ export const SETTINGS_TABS = [
     keywords: ['b2b', 'wholesale', 'business', 'trade', 'po number', 'purchase order', 'price list', 'approval'],
   },
   {
+    value: 'gift-cards',
+    group: 'selling',
+    label: __('Gift cards'),
+    icon: 'lucide-gift',
+    keywords: ['gift card', 'gift cards', 'voucher', 'liability', 'expiry', 'expiration', 'balance checker', 'breakage', 'store credit'],
+  },
+  {
     value: 'analytics',
     group: 'connections',
     label: __('Analytics & pixels'),

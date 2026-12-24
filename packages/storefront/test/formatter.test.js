@@ -192,6 +192,8 @@ test('Starter discount and rounding bindings render signed amounts', () => {
 				const render = new Function(
 					'signed_money',
 					'discount',
+					'card',
+					'gift_card_total',
 					'summary',
 					'details',
 					`return (${expression});`,
@@ -200,10 +202,17 @@ test('Starter discount and rounding bindings render signed amounts', () => {
 				const html = render(
 					(amount) => formatter.signed_money(amount, currency),
 					{ amount: 10 },
+					{ amount: 10 },
+					10,
 					summary,
 					summary,
 				);
-				const amount = expression.includes('discount') ? 10 : 0.25;
+				const amount =
+					expression.includes('discount') ||
+					expression.includes('card') ||
+					expression.includes('gift_card_total')
+						? 10
+						: 0.25;
 				const expected =
 					currency === 'INR'
 						? `−${formatter.money(amount, currency)}`

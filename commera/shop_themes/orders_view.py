@@ -8,6 +8,8 @@ from frappe.utils.data import cint, cstr, flt, get_datetime, getdate, now_dateti
 
 from commera.commera_payment_gateways.shopper_payment import get_order_gateway_details
 from commera.discounts.allocations import get_order_discount_rows
+from commera.gift_cards.presentation import format_recipient_summary
+from commera.gift_cards.redemption import get_order_payment_breakdown
 from commera.localization import url as localized_url
 from commera.localization.formatter import Formatter
 from commera.order_access import OWNER_ACCESS, get_shopper_order_condition
@@ -822,12 +824,30 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 			"amount": amount,
 			"is_returned": code in returned_set,
 			"is_return_pending": code in pending_return_set,
+			"recipient_summary": format_recipient_summary(base.get("attributes")),
 		}
 
 	unfulfilled_items = (
 		[]
 		if order["is_cancelled"] or order["stage"]["key"] == "returned"
 		else [hydrate_line(l) for l in unfulfilled_raw]
+	)
+	digital_items = (
+		[]
+		if order["is_cancelled"]
+		else [
+			hydrate_line(
+				{
+					"so_detail": cstr(row.name),
+					"item_code": row.item_code,
+					"qty": row.qty,
+					"rate": row.rate,
+					"amount": row.amount,
+				}
+			)
+			for row in so_doc.items
+			if cint(row.get("commera_is_gift_card"))
+		]
 	)
 
 	packages = []
@@ -1089,6 +1109,20 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 			order.get("customer_name") or order["shipping_address"].get("address_title") or ""
 		)
 
+	payment_breakdown = (
+		{
+			"has_gift_cards": False,
+			"gift_cards": [],
+			"gift_card_total": 0.0,
+			"gateway_payments": [],
+			"gateway_total": 0.0,
+			"remaining_due": 0.0,
+		}
+		if is_limited
+		else get_order_payment_breakdown(so_doc)
+	)
+	digital_qty_total = int(sum(flt(i["qty"]) for i in digital_items))
+
 	return {
 		"order": order,
 		"short_id": short_order_id(order_name),
@@ -1104,6 +1138,8 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		"hold_alert": held_packages[0] if held_packages else None,
 		"hold_is_address": hold_is_address,
 		"packages": packages,
+		"digital_items": digital_items,
+		"digital_count_label": format_item_count(digital_qty_total),
 		"unfulfilled_items": unfulfilled_items,
 		"unfulfilled_count_label": format_item_count(unfulfilled_qty_total),
 		"cancelled_items": cancelled_items,
@@ -1111,6 +1147,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		"discount_rows": discount_rows,
 		"total_amount": total_amount,
 		"payment_summary": payment_summary,
+		"payment_breakdown": payment_breakdown,
 		"delivery_option": delivery_option,
 		"recipient_name": recipient_name,
 		"invoice_url": invoice_url,

@@ -23,8 +23,22 @@
 </span>
 {%- endmacro %}
 
-{% macro submit_button(label, busy="busy") %}
-<button type="submit" :disabled="{{ busy }}" :aria-busy="{{ busy }}" class="button-primary relative max-sm:w-full">{{ label }}{{ spinner(busy, "size-5 text-on-brand") }}</button>
+{% macro submit_button(label, busy="busy", disabled=None, busy_label=None) %}
+<button type="submit" :disabled="{{ disabled or busy }}" :aria-busy="{{ busy }}" class="button-primary relative max-sm:w-full aria-busy:text-transparent">
+	{% if busy_label %}
+	<span class="grid place-items-center [&>span]:col-start-1 [&>span]:row-start-1">
+		<span :aria-hidden="{{ busy }}">{{ label }}</span>
+		<span aria-hidden="true" class="invisible inline-flex items-center gap-2"><span class="size-4 shrink-0"></span><span>{{ busy_label }}</span></span>
+	</span>
+	<span x-cloak x-show="{{ busy }}" class="pointer-events-none absolute inset-0 inline-flex items-center justify-center gap-2 text-on-brand">
+		<svg class="size-4 shrink-0 motion-safe:animate-spin motion-reduce:animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" class="opacity-25"/><path d="M21 12a9 9 0 0 0-9-9"/></svg>
+		<span>{{ busy_label }}</span>
+	</span>
+	{% else %}
+	<span>{{ label }}</span>
+	{{ spinner(busy, "size-5 text-on-brand", overlay=true) }}
+	{% endif %}
+</button>
 {%- endmacro %}
 
 {% macro form_message() %}

@@ -3,11 +3,16 @@
 {{ email.header(brand, _("Order {0}").format(order.name)) }}
 {%- call email.card(first=True) %}
 {{ email.heading(_("{0}, your refund is on its way.").format(first_name) if first_name else _("Your refund is on its way.")) }}
+{%- if refund.is_gift_card %}
+{{ email.intro(_("Your gift card balance has been updated and is ready to use.")) }}
+{{ email.amount_panel(_("Refunded on {0}").format(refund.refunded_on) if refund.refunded_on else _("Refunded"), email_money(refund.amount, order.currency), _("Credited to {0}. Ready to use right away."), refund.method) }}
+{%- else %}
 {{ email.intro(_("We sent the money back. Banks can take a few days to show it.")) }}
 {%- if refund.method %}
 {{ email.amount_panel(_("Refunded on {0}").format(refund.refunded_on) if refund.refunded_on else _("Refunded"), email_money(refund.amount, order.currency), _("Back to {0}. Allow a few days for it to show."), refund.method) }}
 {%- else %}
 {{ email.amount_panel(_("Refunded on {0}").format(refund.refunded_on) if refund.refunded_on else _("Refunded"), email_money(refund.amount, order.currency), _("Allow a few days for it to show."), "") }}
+{%- endif %}
 {%- endif %}
 {%- if order.link %}
 {{ email.button(order.link, _("View your order")) }}

@@ -12,6 +12,7 @@ export function registerCommeraAutomationStyles() {
       SendStoreEmailTemplate: { icon: 'lucide-mail', tone: 'blue' },
       SendQuoteReminder: { icon: 'lucide-mail', tone: 'blue' },
       GenerateDiscountCode: { icon: 'lucide-ticket-percent', tone: 'green' },
+      IssueGiftCard: { icon: 'lucide-gift', tone: 'green' },
       SetCustomerGroup: { icon: 'lucide-users', tone: 'blue' },
     },
     events: {
@@ -25,6 +26,9 @@ export function registerCommeraAutomationStyles() {
       'commera.order_cancelled': { icon: 'lucide-circle-x', tone: 'red' },
       'commera.order_refunded': { icon: 'lucide-rotate-ccw', tone: 'orange' },
       'commera.order_returned': { icon: 'lucide-package-x', tone: 'amber' },
+      'commera.gift_card_issued': { icon: 'lucide-gift', tone: 'green' },
+      'commera.gift_card_redeemed': { icon: 'lucide-credit-card', tone: 'blue' },
+      'commera.gift_card_expired': { icon: 'lucide-clock', tone: 'amber' },
     },
   })
 }

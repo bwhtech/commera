@@ -1,8 +1,15 @@
 <script setup>
-import { ref } from 'vue'
-import { Button, Dialog, toast } from 'frappe-ui'
-import { useMethodAction, trySubmit } from '../data/api'
-import { moneyIn } from '../data/format'
+import { computed, reactive, ref } from 'vue'
+import { Alert, Button, Checkbox, Dialog, FormControl, Switch, TextInput, toast } from 'frappe-ui'
+import { trySubmit, useMethodAction } from '../data/api'
+import { moneyIn, symbolFor } from '../data/format'
+import {
+  applyFullRefund,
+  buildRefundPayload,
+  computeRefundSummary,
+  createRefundAllocation,
+  setPurchasedGiftCardItemIncluded,
+} from '../data/refundAllocation'
 import { __ } from '../data/translation'
 
 const props = defineProps({
@@ -10,57 +17,252 @@ const props = defineProps({
   status: { type: Object, default: () => ({}) },
 })
 
-// Keep the reviewed receipt and amount fixed for this opening of the dialog.
+// Keep the reviewed tender balances fixed for this opening of the dialog.
 const status = props.status
 const money = (amount) => moneyIn(amount, status.currency, status.precision)
+const currencySymbol = computed(() => symbolFor(status.currency))
 
 const open = defineModel('open', { type: Boolean, required: true })
 const emit = defineEmits(['refresh'])
 
-const refundAction = useMethodAction('commera.api.orders.create_refund_payment_entry')
+const allocation = reactive(createRefundAllocation(status))
+const summary = computed(() => computeRefundSummary(allocation, status))
+const giftCards = computed(() => status.gift_cards ?? [])
+const purchasedGiftCards = computed(() => status.purchased_gift_cards ?? [])
+const showTenderInputs = computed(() => summary.value.hasGiftCardTenders || summary.value.isMixedPurchased)
 
+function isPurchasedItemSelected(salesOrderItem) {
+  return (allocation.selectedPurchasedGiftCardItems ?? []).includes(salesOrderItem)
+}
+
+function togglePurchasedItem(salesOrderItem, checked) {
+  setPurchasedGiftCardItemIncluded(allocation, status, salesOrderItem, Boolean(checked))
+}
+
+const refundAsGiftCard = computed({
+  get: () => allocation.mode === 'gift_card',
+  set: (enabled) => {
+    allocation.mode = enabled ? 'gift_card' : 'tenders'
+  },
+})
+
+const refundAction = useMethodAction('commera.api.orders.create_order_refund')
 // Block double clicks even before the request enters its loading state.
 const refunding = ref(false)
 
+function fillMaximum() {
+  applyFullRefund(allocation, status)
+}
+
+function buildSuccessToast(result) {
+  const refundedTotal = result?.total_refunded ?? summary.value.plannedTotal
+  if (result?.issued_gift_card) {
+    return {
+      title: __('Refunded {0} as a new gift card', [money(refundedTotal)]),
+      description: __('Issued gift card {0}.', [result.issued_gift_card.masked_code || result.issued_gift_card.name]),
+    }
+  }
+  const parts = []
+  if (result?.gateway_payment_entry) {
+    parts.push(__('Payment Entry {0}', [result.gateway_payment_entry]))
+  }
+  for (const gcRefund of result?.gift_card_refunds ?? []) {
+    parts.push(__('{0} to {1}', [money(gcRefund.amount), gcRefund.masked_code || gcRefund.gift_card]))
+  }
+  if (!parts.length && result?.payment_entry) {
+    parts.push(__('Payment Entry {0} created.', [result.payment_entry]))
+  }
+  return {
+    title: __('Refund recorded for {0}', [money(refundedTotal)]),
+    description: parts.join(' · '),
+  }
+}
+
 async function refund() {
-  if (refunding.value || !status.version) return
+  if (refunding.value || !status.version || !summary.value.valid) return
   refunding.value = true
   try {
-    const refunded = await trySubmit(refundAction, {
-      order_id: props.orderId,
-      amount: status.refundable_amount,
-      expected_version: status.version,
-    })
+    const payload = buildRefundPayload(props.orderId, allocation, status)
+    const refunded = await trySubmit(refundAction, payload)
     if (!refunded) {
       open.value = false
       emit('refresh')
       return
     }
-    const paymentEntry = refundAction.data
-    if (!paymentEntry) return
+    const result = refundAction.data
+    if (!result) return
 
     open.value = false
-    toast.success(__('Refund recorded for {0}', [money(status.refundable_amount)]), {
-      description: __('Payment Entry {0} created.', [paymentEntry]),
-    })
+    const message = buildSuccessToast(result)
+    toast.success(message.title, message.description ? { description: message.description } : undefined)
     emit('refresh')
   } finally {
     refunding.value = false
   }
 }
+
+const confirmLabel = computed(() => {
+  if (refundAsGiftCard.value) {
+    return __('Issue {0} gift card', [money(summary.value.plannedTotal)])
+  }
+  if (status.manual && !summary.value.hasGiftCardTenders) {
+    return __('Record refund')
+  }
+  return __('Refund {0}', [money(summary.value.plannedTotal)])
+})
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="__('Refund this order')" size="sm" :dismissible="!refunding">
+  <Dialog v-model:open="open" :title="__('Refund this order')" size="md" :dismissible="!refunding">
     <template #default>
-      <div class="space-y-3">
-        <p class="text-p-base text-ink-gray-7">
+      <div class="space-y-4">
+        <p v-if="!refundAsGiftCard && !showTenderInputs" class="text-p-base text-ink-gray-7">
           {{
             status.manual
-              ? __('Only record this after returning {0} to the customer for {1}. This action does not send money or change stock.', [money(status.refundable_amount), orderId])
-              : __('{0} goes back to the customer on {1}, the same way they paid. This cannot be undone from here.', [money(status.refundable_amount), orderId])
+              ? __('Only record this after returning {0} to the customer for {1}. This action does not send money or change stock.', [money(summary.totalCap), orderId])
+              : __('{0} goes back to the customer on {1}, the same way they paid. This cannot be undone from here.', [money(summary.totalCap), orderId])
           }}
         </p>
+
+        <div v-if="summary.isMixedPurchased" class="space-y-2.5 rounded-5 border border-outline-gray-1 p-3.5">
+          <div>
+            <p class="text-sm font-medium text-ink-gray-8">{{ __('Purchased gift cards in this order') }}</p>
+            <p class="text-xs text-ink-gray-5">
+              {{ __('Choose whether to disable and reverse purchased gift cards, or leave them unchecked to refund only physical items.') }}
+            </p>
+          </div>
+          <div class="space-y-2">
+            <div
+              v-for="item in purchasedGiftCards"
+              :key="item.sales_order_item"
+              class="flex items-start justify-between gap-3 rounded-4 bg-surface-gray-1 px-3 py-2 text-sm"
+            >
+              <Checkbox
+                :model-value="isPurchasedItemSelected(item.sales_order_item)"
+                :disabled="refunding || item.is_used"
+                :label="item.title"
+                @update:model-value="togglePurchasedItem(item.sales_order_item, $event)"
+              />
+              <div class="shrink-0 text-end">
+                <p class="font-medium tabular-nums text-ink-gray-9">{{ money(item.amount) }}</p>
+                <p v-if="item.is_used" class="text-xs text-ink-amber-8">
+                  {{ __('Already used') }}
+                </p>
+                <p v-else-if="item.cards?.length" class="font-mono text-xs text-ink-gray-5" dir="ltr">
+                  {{ item.cards.map((card) => card.masked_code).join(', ') }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 rounded-5 border border-outline-gray-1 px-3.5 py-3">
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-ink-gray-8">{{ __('Refund as new gift card') }}</p>
+            <p class="text-xs text-ink-gray-5">
+              {{ __('Issue a new active gift card to the customer instead of returning funds to the original payment method.') }}
+            </p>
+          </div>
+          <Switch
+            size="sm"
+            :aria-label="__('Refund as new gift card')"
+            v-model="refundAsGiftCard"
+            :disabled="refunding"
+          />
+        </div>
+
+        <div v-if="refundAsGiftCard" class="space-y-3 rounded-5 border border-outline-gray-1 bg-surface-gray-1 p-3.5">
+          <FormControl
+            v-model="allocation.giftCardRefundAmount"
+            type="number"
+            min="0.01"
+            :max="summary.effectiveCap"
+            step="0.01"
+            :label="__('Gift card refund amount')"
+            :description="__('Up to {0} refundable on this order.', [money(summary.effectiveCap)])"
+            :error="summary.errors.giftCardRefund"
+            :disabled="refunding"
+          />
+        </div>
+
+        <div v-else-if="showTenderInputs" class="space-y-3 rounded-5 border border-outline-gray-1 p-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-sm font-medium text-ink-gray-8">{{ __('Refund allocation by tender') }}</p>
+            <Button
+              variant="ghost"
+              size="sm"
+              :label="__('Fill max')"
+              :disabled="refunding"
+              @click="fillMaximum"
+            />
+          </div>
+
+          <div v-if="summary.hasGatewayTender" class="space-y-1">
+            <div class="flex items-baseline justify-between gap-2 text-xs">
+              <label for="refund-gateway-amount" class="font-medium text-ink-gray-7">
+                {{ status.manual ? __('Original payment (manual)') : __('Original payment method') }}
+              </label>
+              <span class="tabular-nums text-ink-gray-5">
+                {{ __('Up to {0}', [money(summary.gatewayCap)]) }}
+              </span>
+            </div>
+            <TextInput
+              id="refund-gateway-amount"
+              v-model="allocation.gatewayAmount"
+              type="number"
+              min="0"
+              :max="summary.gatewayCap"
+              step="0.01"
+              :disabled="refunding"
+            >
+              <template v-if="currencySymbol" #prefix>
+                <span class="text-sm text-ink-gray-5">{{ currencySymbol }}</span>
+              </template>
+            </TextInput>
+            <p v-if="summary.errors.gateway" class="text-xs text-ink-red-7">{{ summary.errors.gateway }}</p>
+          </div>
+
+          <div v-for="card in giftCards" :key="card.gift_card" class="space-y-1">
+            <div class="flex items-baseline justify-between gap-2 text-xs">
+              <label :for="`refund-gc-${card.gift_card}`" class="font-medium text-ink-gray-7">
+                {{ __('Gift card') }} <span class="font-mono" dir="ltr">{{ card.masked_code }}</span>
+              </label>
+              <span class="tabular-nums text-ink-gray-5">
+                {{
+                  Number(card.refundable || 0) > 0
+                    ? __('Up to {0}', [money(card.refundable)])
+                    : __('Unavailable for refund')
+                }}
+              </span>
+            </div>
+            <TextInput
+              :id="`refund-gc-${card.gift_card}`"
+              v-model="allocation.giftCardAmounts[card.gift_card]"
+              type="number"
+              min="0"
+              :max="card.refundable"
+              step="0.01"
+              :disabled="refunding || Number(card.refundable || 0) <= 0"
+            >
+              <template v-if="currencySymbol" #prefix>
+                <span class="text-sm text-ink-gray-5">{{ currencySymbol }}</span>
+              </template>
+            </TextInput>
+            <p v-if="summary.errors.giftCards[card.gift_card]" class="text-xs text-ink-red-7">
+              {{ summary.errors.giftCards[card.gift_card] }}
+            </p>
+          </div>
+
+          <div class="flex items-center justify-between border-t border-outline-gray-1 pt-2.5 text-sm">
+            <span class="text-ink-gray-6">{{ __('Total to refund') }}</span>
+            <span class="font-semibold tabular-nums text-ink-gray-9">
+              {{ money(summary.plannedTotal) }}
+              <span class="font-normal text-ink-gray-5">/ {{ money(summary.effectiveCap) }}</span>
+            </span>
+          </div>
+
+          <Alert v-if="summary.errors.total" theme="red" :title="summary.errors.total" />
+        </div>
 
         <p v-if="status.amount_refunded" class="text-p-sm text-ink-gray-5">
           {{ __('{0} has already been refunded on this order.', [money(status.amount_refunded)]) }}
@@ -80,10 +282,10 @@ async function refund() {
         <Button
           class="w-full sm:w-auto"
           variant="solid"
-          theme="red"
-          :label="status.manual ? __('Record refund') : __('Refund {0}', [money(status.refundable_amount)])"
+          :theme="refundAsGiftCard ? 'gray' : 'red'"
+          :label="confirmLabel"
           :loading="refunding"
-          :disabled="refunding || !status.version"
+          :disabled="refunding || !status.version || !summary.valid"
           @click="refund"
         />
       </div>

@@ -17,15 +17,18 @@ from commera.localization import get_localization
 from commera.localization.market_prices import MarketPrices
 from commera.plugin_events import get_listed_items, get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.sdk.lines import LineProducts
-from commera.sdk.types import Cart, CheckoutSummary, NewCartLine, PricedCart
+from commera.sdk.types import AppliedCodeCart, Cart, CheckoutSummary, NewCartLine, PricedCart
 from commera.utils import get_available_stocks, get_quantity_available
 
 __all__ = [
 	"add_discount_code",
+	"add_gift_card",
 	"add_lines",
+	"apply_code",
 	"get_cart",
 	"get_priced_cart",
 	"remove_discount_code",
+	"remove_gift_card",
 	"remove_lines",
 	"set_cart_attributes",
 	"set_cart_fields",
@@ -217,6 +220,25 @@ def remove_discount_code(code: str) -> PricedCart:
 		cart = get_existing_cart()
 		cart.remove_discount_code(code)
 		return save_discount_codes(cart, quotation)
+
+
+def apply_code(code: str) -> AppliedCodeCart:
+	"""Apply either a discount code or a gift card code to the session cart."""
+	from commera.gift_cards.redemption import apply_code_to_session_cart
+
+	return apply_code_to_session_cart(cstr(code).strip())
+
+
+def add_gift_card(code: str) -> PricedCart:
+	from commera.gift_cards.redemption import add_gift_card_to_session_cart
+
+	return add_gift_card_to_session_cart(cstr(code).strip())
+
+
+def remove_gift_card(gift_card_id: str) -> PricedCart:
+	from commera.gift_cards.redemption import remove_gift_card_from_session_cart
+
+	return remove_gift_card_from_session_cart(cstr(gift_card_id).strip())
 
 
 def save_discount_codes(cart: CommeraCart, quotation) -> PricedCart:

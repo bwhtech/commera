@@ -1,0 +1,31 @@
+{% extends "templates/layout.html" %}
+{% set card = gift_card %}
+{% set is_redeemable = status_view.redeemable and card.redeemable %}
+
+{% block body %}
+<div class="mx-auto max-w-xl py-12 text-center">
+	<h1 class="text-2xl font-semibold text-gray-900">{{ _("Gift card") }}</h1>
+	<p class="mt-2 text-sm text-gray-600">{{ status_view.label }}</p>
+	{% if status_view.banner %}
+	<p role="status" class="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">{{ status_view.banner }}</p>
+	{% endif %}
+	<p class="mt-4 text-4xl font-semibold text-gray-900"><bdi>{{ card.formatted_balance }}</bdi></p>
+	{% if card.code and is_redeemable %}
+	<p class="mt-4 font-mono text-xl font-semibold text-gray-900"><bdi dir="ltr">{{ card.code | e }}</bdi></p>
+	{% else %}
+	<p class="mt-4 text-sm font-medium text-gray-700">
+		{% if card.last_four_characters %}
+		<bdi dir="ltr">•••• <span class="font-mono">{{ card.last_four_characters | e }}</span></bdi>
+		{% else %}
+		<bdi dir="ltr" class="font-mono">{{ card.masked_code | e }}</bdi>
+		{% endif %}
+	</p>
+	{% endif %}
+	{% if card.qr_svg and is_redeemable %}
+	<div class="mt-6 flex justify-center"><div class="[&_svg]:size-36">{{ card.qr_svg | safe }}</div></div>
+	{% endif %}
+	<div class="mt-6 print:hidden">
+		<a href="{{ url('/products') | e }}" class="inline-block rounded-lg bg-primary px-6 py-2 text-white">{{ _("Shop now") }}</a>
+	</div>
+</div>
+{% endblock %}

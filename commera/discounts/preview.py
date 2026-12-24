@@ -183,6 +183,10 @@ def get_preview_quotation(
 	use_fast_path = can_fast_price_preview([line["item_code"] for line in lines])
 	price_regular_lines(quotation, prices, set_all_prices=use_fast_path)
 	with system_user_session(), skip_auto_item_price():
+		from commera.gift_cards.checkout import sync_gift_card_flags
+		from commera.gift_cards.redemption import allocate_gift_cards_on_quotation
+
+		sync_gift_card_flags(quotation)
 		if use_fast_path:
 			populate_fast_preview_fields(quotation, prices)
 			if quotation.taxes:
@@ -194,4 +198,5 @@ def get_preview_quotation(
 		apply_code_discounts(quotation)
 		if use_fast_path and not quotation.flags.get("_commera_totals_calculated"):
 			quotation.calculate_taxes_and_totals()
+		allocate_gift_cards_on_quotation(quotation)
 	return quotation

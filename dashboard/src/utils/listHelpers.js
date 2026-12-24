@@ -16,9 +16,18 @@ export function nextSort(current, key, { ascKeys = [] } = {}) {
 }
 
 // `defaultTab` is the unnarrowed tab; any other tab counts as a filter. Missing messages fall back to generic copy.
-export function buildListEmptyState({ tab, search, filters, tabs = [], emptyTabs = {}, messages = {}, defaultTab = 'all' }) {
+export function buildListEmptyState({
+  tab,
+  search,
+  filters,
+  extraFilters = false,
+  tabs = [],
+  emptyTabs = {},
+  messages = {},
+  defaultTab = 'all',
+}) {
   const hasSearch = Boolean(search)
-  const hasFilters = Boolean(filters?.length)
+  const hasFilters = Boolean(filters?.length) || Boolean(extraFilters)
   const isSearched = hasSearch || hasFilters
   const onDefaultTab = !tab || tab === defaultTab
   const isFiltered = isSearched || !onDefaultTab
