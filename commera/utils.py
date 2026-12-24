@@ -115,22 +115,36 @@ def get_product_list_with_total(
 			filters, product_list, page, page_length, sort_by, include_total=include_total
 		)
 
-	ranked_names = search_query.read_or_fall_back(
-		lambda: get_search_engine().search_products(filters, page, page_length, sort_by), lambda: None
-	)
+	total = None
+	if filters.get("options"):
+		ranked_names = search_query.get_matched_products(filters, sort_by)
+		if ranked_names:
+			ranked_names = keep_products_with_options(ranked_names, filters["options"])
+			total = len(ranked_names)
+			ranked_names = ranked_names[(page - 1) * page_length : page * page_length]
+	else:
+		ranked_names = search_query.read_or_fall_back(
+			lambda: get_search_engine().search_products(filters, page, page_length, sort_by), lambda: None
+		)
 	if ranked_names is None:
 		return get_product_list_qb_with_total(
 			filters, product_list, page, page_length, sort_by, include_total=include_total
 		)
 	if not ranked_names:
-		return [], None
+		return [], total
 
 	# Hydrate through the qb select for one card shape, then restore rank: frappe.qb orders by name.
 	cards_by_name = {
 		card["name"]: card
 		for card in get_product_list_qb(product_list=ranked_names, page_length=len(ranked_names))
 	}
-	return [cards_by_name[name] for name in ranked_names if name in cards_by_name], None
+	return [cards_by_name[name] for name in ranked_names if name in cards_by_name], total
+
+
+def keep_products_with_options(ranked_names: list[str], options: dict) -> list[str]:
+	query = filtered_products_query({"options": options}, ranked_names, join_sizes=False, join_item=False)
+	matching = set(query.select(DocType("Style Attribute Variant").name).run(pluck=True))
+	return [name for name in ranked_names if name in matching]
 
 
 def get_product_list_qb(filters=None, product_list=None, page=1, page_length=30, sort_by="default"):
@@ -376,6 +390,7 @@ def searches_a_secondary_market(filters, prices) -> bool:
 def filtered_products_query(filters=None, product_list=None, *, join_sizes=True, join_item=True):
 	"""Products matching every filter but the price filters. When `join_sizes=False`, sizes are checked via
 	EXISTS so Style Attribute Variant stays one row per product (no GROUP BY / temp table)."""
+	from commera.option_filters import sells_options
 	from commera.product_collections import variant_in_categories
 
 	style_attribute_variant = DocType("Style Attribute Variant")
@@ -416,6 +431,8 @@ def filtered_products_query(filters=None, product_list=None, *, join_sizes=True,
 					)
 				)
 				query = query.where(ExistsCriterion(size_exists))
+		if filters.get("options"):
+			query = query.where(sells_options(style_attribute_variant, filters["options"]))
 		if filters.get("brands"):
 			query = query.where(item.brand.isin(filters["brands"]))
 		if filters.get("search"):
