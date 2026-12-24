@@ -370,10 +370,10 @@ def delete_product(item_template: str | int):
 
 
 @frappe.whitelist(methods=["POST"])
-def set_restock_level(item_template: str | int, level: int | str):
-	"""The stock level this product reads as low at, written to Item.safety_stock on every size."""
+def set_restock_level(item_template: str | int, level: int | str, item_codes: list | str | None = None):
+	"""The stock level a product reads as low at: on every size, or only on `item_codes`."""
 	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
-	return set_product_restock_level(item_template, level)
+	return set_product_restock_level(item_template, level, frappe.parse_json(item_codes))
 
 
 @frappe.whitelist(methods=["POST"])

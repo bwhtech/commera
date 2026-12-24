@@ -6,7 +6,7 @@ from frappe import _
 from frappe.utils import add_days, create_batch, nowdate
 from frappe.utils.data import cstr, flt
 
-from commera.catalog.listing import get_restock_level, get_size_stock
+from commera.catalog.listing import get_low_stock_levels, get_shared_level, get_size_stock
 from commera.catalog.options import get_current_options, get_variant_values, sort_by_size_order
 from commera.catalog.pricing import get_size_prices
 from commera.catalog.publish import get_publish_blockers
@@ -86,7 +86,7 @@ def build_product_detail(item_template: str) -> dict:
 	prices_by_item_code = get_size_prices(item_codes)
 	stock_by_item_code = get_size_stock(item_codes)
 	specs_by_item_code = get_shipping_specs(item_codes)
-	restock_level = get_restock_level(item_codes)
+	low_stock_levels = get_low_stock_levels(item_codes)
 
 	sizes_by_variant = {}
 	for row in sizes:
@@ -105,6 +105,7 @@ def build_product_detail(item_template: str) -> dict:
 				"sale_rate": price.get("sale_rate"),
 				"stock": stock.get("stock", 0),
 				"committed": stock.get("committed", 0),
+				"restock_level": low_stock_levels.get(cstr(row.item_code)),
 				**{key: specs.get(key) for key in SPEC_KEYS},
 			}
 		)
@@ -138,7 +139,7 @@ def build_product_detail(item_template: str) -> dict:
 		"description": template.description,
 		"disabled": bool(template.disabled),
 		"updated": template.modified,
-		"restock_level": restock_level,
+		"restock_level": get_shared_level(low_stock_levels),
 		"option_attribute": option_attribute,
 		"options": [{"attribute": attribute, "values": values} for attribute, values in options],
 		"can_edit_options": bool(template.has_variants and configurators)
