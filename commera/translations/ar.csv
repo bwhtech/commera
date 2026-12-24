@@ -1651,7 +1651,7 @@ See options,عرض الخيارات
 Bulk edit variants,تعديل المتغيّرات بالجملة
 Add to collection,إضافة إلى مجموعة
 Adds this quantity to each of the {0} sizes under this product. There is no way to set stock to an exact number here.,يضيف هذه الكمية إلى كل مقاس من مقاسات هذا المنتج البالغة {0}. لا يمكن ضبط المخزون على رقم محدد من هنا.
-Set the low-stock level,تحديد مستوى المخزون المنخفض
+Set low-stock level,تحديد مستوى المخزون المنخفض
 Every size of this product reads as Low stock on the Stock screen at or below this number. Nobody is notified.,كل مقاس من هذا المنتج يظهر كمخزون منخفض في شاشة المخزون عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
 Low-stock level,مستوى المخزون المنخفض
 Low stock now reads at {0} or below,يظهر المخزون المنخفض الآن عند {0} أو أقل
@@ -5065,3 +5065,6 @@ Trying again…,جارٍ إعادة المحاولة…
 Retrying…,جارٍ إعادة الإرسال…
 "Nobody sees it here, but its Studio link still works.",لا يراها أحد هنا، لكن رابطها في Studio يظل يعمل.
 Show an app from Studio. Its published pages become the plugin's pages.,اعرض تطبيقًا من Studio. تصبح صفحاته المنشورة صفحات الإضافة.
+{0} reads as Low stock at or below this number. Nobody is notified.,يظهر {0} كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
+Every variant of {0} reads as Low stock at or below this number. Nobody is notified.,كل متغيّر من {0} يظهر كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
+Choose variants of this product.,اختر متغيّرات من هذا المنتج.
