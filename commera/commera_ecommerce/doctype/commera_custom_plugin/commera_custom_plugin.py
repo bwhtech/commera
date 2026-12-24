@@ -52,6 +52,9 @@ class CommeraCustomPlugin(Document):
 			hidden_pages = None
 		if not isinstance(hidden_pages, list) or not all(isinstance(page, str) for page in hidden_pages):
 			frappe.throw(_("Hidden Pages must be a list of Studio Page names."))
+		if isinstance(self.hidden_pages, list):
+			# Frappe 16 refuses to save a list in a JSON field.
+			self.hidden_pages = frappe.as_json(self.hidden_pages)
 
 	def validate_studio_app(self):
 		check_studio_islands()

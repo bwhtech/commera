@@ -37,6 +37,9 @@ class CustomPluginTestCase(IntegrationTestCase):
 			raise unittest.SkipTest("Frappe has no Studio islands")
 
 	def setUp(self):
+		# Frappe 16 rolls back after each class, not after each test.
+		frappe.db.savepoint("custom_plugin_test")
+		self.addCleanup(frappe.db.rollback, save_point="custom_plugin_test")
 		# A site with plugins of its own would add them to every boot.
 		frappe.db.delete("Commera Custom Plugin")
 		add_commera_roles()
