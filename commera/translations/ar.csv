@@ -1148,7 +1148,6 @@ Failed,فشل
 "Plugins installed alongside Commera, and what they add to it.",الإضافات المثبّتة مع Commera، وما تضيفه إليه.
 Installed plugins are only listed for a System Manager.,لا تُعرض الإضافات المثبّتة إلا لمدير النظام.
 Plugins could not be loaded,تعذّر تحميل الإضافات
-No app plugins installed,لا توجد إضافات تطبيقات مثبّتة
 Plugins built for Commera show up here once they are installed on this site.,تظهر هنا الإضافات المصممة لـ Commera بمجرد تثبيتها على هذا الموقع.
 {0} not loaded,لم تُحمَّل {0}
 {0} failed,فشلت {0}
@@ -4972,12 +4971,7 @@ Plugin deleted,تم حذف الإضافة
 Back to plugins,العودة إلى الإضافات
 Open plugin,فتح الإضافة
 Show in the dashboard,إظهار في لوحة التحكم
-"While this is off, the plugin is hidden from everyone. Its Studio app does not change.",عند إيقاف هذا الخيار تختفي الإضافة عن الجميع. لا يتغير تطبيق Studio الخاص بها.
-Commera Admins and System Managers always see it.,يراها مسؤولو Commera ومديرو النظام دائمًا.
-"Until you turn this on, only Commera Admins and System Managers see it, so you do not see it either.",إلى أن تفعّل هذا الخيار، يراها مسؤولو Commera ومديرو النظام فقط، لذلك لن تراها أنت أيضًا.
-Any signed-in user can still open the published app at its own Studio address.,يظل بإمكان أي مستخدم سجّل دخوله فتح التطبيق المنشور عبر عنوانه الخاص في Studio.
 Pages in the sidebar,الصفحات في الشريط الجانبي
-A hidden page still opens from a link in the plugin or at its address.,تظل الصفحة المخفية تُفتح من رابط داخل الإضافة أو عبر عنوانها.
 The pages you publish in Studio are listed here.,تظهر هنا الصفحات التي تنشرها في Studio.
 Show {0} in the sidebar,إظهار {0} في الشريط الجانبي
 Custom plugins could not be loaded,تعذّر تحميل الإضافات المخصّصة
@@ -4990,8 +4984,6 @@ Opening Studio…,جارٍ فتح Studio…
 Link app,ربط التطبيق
 Create and open Studio,إنشاء الإضافة وفتح Studio
 How to add the plugin,طريقة إنشاء الإضافة
-Show an app that you already have in Studio. Its published pages become the pages of the plugin.,اعرض تطبيقًا لديك بالفعل في Studio. تصبح صفحاته المنشورة صفحات الإضافة.
-Commera makes a Studio app with one starter page. The plugin stays a draft until you publish the app in Studio.,ينشئ Commera تطبيق Studio بصفحة أولية واحدة. تبقى الإضافة مسودة حتى تنشر التطبيق في Studio.
 No Studio apps to link,لا توجد تطبيقات Studio لربطها
 "Every app you can link is already a plugin, or Studio has no apps yet.",كل تطبيق يمكنك ربطه هو إضافة بالفعل، أو لا توجد تطبيقات في Studio بعد.
 Studio app,تطبيق Studio
@@ -5000,24 +4992,16 @@ What people see in the sidebar and in search.,ما يراه المستخدمون
 Returns tracker,متتبّع المرتجعات
 "Change icon, now {0}",تغيير الأيقونة، الحالية {0}
 Icons,الأيقونات
-The sidebar shows your changes on the next page load.,يعرض الشريط الجانبي تغييراتك عند تحميل الصفحة التالي.
 Building,قيد البناء
 Build failed,فشل البناء
-"Build its pages in Studio, then publish them there. The plugin goes live when Studio finishes publishing.",أنشئ صفحاتها في Studio، ثم انشرها هناك. تصبح الإضافة متاحة عندما ينتهي Studio من النشر.
 Getting the pages ready,جارٍ تجهيز الصفحات
-"This app is being built for the dashboard. It usually takes less than a minute, and this screen updates by itself.",يجري بناء هذا التطبيق للوحة التحكم. يستغرق ذلك عادةً أقل من دقيقة، وتتحدّث هذه الشاشة تلقائيًا.
-This plugin can't open in the dashboard,لا يمكن فتح هذه الإضافة في لوحة التحكم
-"Open it in Studio and publish it again. If Studio shows an error, fix it first.",افتحها في Studio وانشرها مرة أخرى. إذا أظهر Studio خطأ، فأصلحه أولًا.
-"Publish as Island is off in Studio. Turn it on in the settings of the Studio app, then publish the app again.",خيار Publish as Island متوقف في Studio. فعّله في إعدادات تطبيق Studio، ثم انشر التطبيق مرة أخرى.
 No published pages,لا توجد صفحات منشورة
 1 page in the sidebar,صفحة واحدة في الشريط الجانبي
 {0} pages in the sidebar,الصفحات في الشريط الجانبي: {0}
 1 published page,صفحة منشورة واحدة
 {0} published pages,الصفحات المنشورة: {0}
-{0} · Shared with Commera Users,{0} · مشتركة مع مستخدمي Commera
 Add new plugin,إنشاء إضافة جديدة
 Open plugin settings,فتح إعدادات الإضافات
-This plugin is being built for the dashboard. It usually takes less than a minute.,يجري بناء هذه الإضافة للوحة التحكم. يستغرق ذلك عادةً أقل من دقيقة.
 "This is part of a Commera plugin, so only someone with access to the store dashboard can change it.",هذا جزء من إضافة في Commera، لذا لا يمكن تغييره إلا لمن لديه صلاحية الوصول إلى لوحة تحكم المتجر.
 Sales report,تقرير المبيعات
 Customer report,تقرير العملاء
@@ -5025,3 +5009,59 @@ This report needs Frappe Insights,يحتاج هذا التقرير إلى Frappe
 "Install or update the Insights app on this site. Your sales, storefront, inventory, and customer dashboards then show here.",ثبّت تطبيق Insights على هذا الموقع أو حدّثه، لتظهر هنا لوحات المبيعات وواجهة المتجر والمخزون والعملاء.
 Ask your site administrator to install or update the Insights app. Your dashboards then show here.,اطلب من مسؤول الموقع تثبيت تطبيق Insights أو تحديثه، لتظهر لوحاتك هنا.
 This dashboard did not load,لم يتم تحميل لوحة المعلومات هذه
+This usually takes less than a minute. The page opens by itself.,يستغرق هذا عادةً أقل من دقيقة. تُفتح الصفحة تلقائيًا.
+Technical details,التفاصيل التقنية
+"Adds scripts or blocks to your store pages, such as a popup or a banner.",تضيف نصوصًا برمجية أو كتلًا إلى صفحات متجرك، مثل نافذة منبثقة أو لافتة.
+Not loaded,لم يُحمّل
+1 addition,عنصر واحد
+{0} additions,العناصر: {0}
+App plugins could not be loaded,تعذّر تحميل إضافات التطبيقات
+Name and icon,الاسم والأيقونة
+"While this is off, nobody sees it here.",عند إيقاف هذا الخيار لا يراها أحد هنا.
+Edit in Studio,تعديل في Studio
+Start a Studio app with one page. It stays a draft until you publish it.,ابدأ تطبيق Studio بصفحة واحدة. يبقى مسودة حتى تنشره.
+e.g. Returns tracker,مثال: متتبّع المرتجعات
+Which deliveries to show,عمليات الإرسال المراد عرضها
+Deliveries could not be loaded,تعذّر تحميل عمليات الإرسال
+No failed deliveries,لا توجد عمليات إرسال فاشلة
+Build its pages in Studio and publish them. The plugin then goes live by itself.,أنشئ صفحاتها في Studio وانشرها. تصبح الإضافة مُفعّلة تلقائيًا بعد ذلك.
+This usually takes less than a minute. The screen updates by itself.,يستغرق هذا عادةً أقل من دقيقة. تتحدّث الشاشة تلقائيًا.
+This plugin can't open,لا يمكن فتح هذه الإضافة
+"Go to Studio and publish it again. If Studio shows an error, fix that first.",انتقل إلى Studio وانشرها مرة أخرى. إذا عرض Studio خطأً فأصلحه أولًا.
+"Publish as Island is off in Studio. Turn it on in the app's settings, then publish the app again.",خيار Publish as Island متوقف في Studio. شغّله في إعدادات التطبيق، ثم انشر التطبيق مرة أخرى.
+1 failed delivery,عملية إرسال فاشلة واحدة
+{0} failed deliveries,عمليات إرسال فاشلة: {0}
+1 addition could not be loaded,تعذّر تحميل عنصر واحد
+{0} additions could not be loaded,عناصر تعذّر تحميلها: {0}
+Ask the developer of this app for a fix.,اطلب من مطوّر هذا التطبيق حلًا.
+No app plugins yet,لا توجد إضافات تطبيقات بعد
+An app that adds to the dashboard shows up here once it is installed.,يظهر هنا أي تطبيق يضيف إلى لوحة التحكم بعد تثبيته.
+This applies once the plugin is live.,يسري هذا عندما تصبح الإضافة مُفعّلة.
+Admins see it either way.,يراها المسؤولون في الحالتين.
+This is taking longer than usual. The page still opens by itself.,يستغرق هذا وقتًا أطول من المعتاد. ستُفتح الصفحة تلقائيًا.
+{0} can't open,تعذّر فتح {0}
+Shipment dispatched,تم إرسال الشحنة
+Order updated,تم تحديث الطلب
+Product updated,تم تحديث المنتج
+Stock changed,تغيّر المخزون
+Collection updated,تم تحديث المجموعة
+Page updated,تم تحديث الصفحة
+Menu updated,تم تحديث القائمة
+Cart created,تم إنشاء السلة
+Discount used,تم استخدام الخصم
+What Commera told this plugin about your store.,ما أبلغه Commera لهذه الإضافة عن متجرك.
+Changes in your store show up here.,تظهر هنا التغييرات في متجرك.
+Nothing on the dashboard. It may still act on changes in your store.,لا شيء في لوحة التحكم. قد تستجيب مع ذلك للتغييرات في متجرك.
+"While this is off, only admins see it. You don't.",عند إيقاف هذا الخيار لا يراها إلا المسؤولون. أنت لا تراها.
+These apply once the plugin is live.,تسري هذه عندما تصبح الإضافة مُفعّلة.
+Off hides a page from the sidebar. Anyone signed in can still open its Studio link.,الإيقاف يخفي الصفحة من الشريط الجانبي. يظل بإمكان أي مستخدم سجّل دخوله فتح رابطها في Studio.
+Nobody sees it here.,لا يراها أحد هنا.
+Reload to update the sidebar.,أعد التحميل لتحديث الشريط الجانبي.
+1 not loaded,عنصر لم يُحمّل
+Shared,مشتركة
+This applies once it shows in the dashboard.,يسري هذا عند ظهورها في لوحة التحكم.
+These apply once the plugin shows in the dashboard.,تسري هذه عند ظهور الإضافة في لوحة التحكم.
+Trying again…,جارٍ إعادة المحاولة…
+Retrying…,جارٍ إعادة الإرسال…
+"Nobody sees it here, but its Studio link still works.",لا يراها أحد هنا، لكن رابطها في Studio يظل يعمل.
+Show an app from Studio. Its published pages become the plugin's pages.,اعرض تطبيقًا من Studio. تصبح صفحاته المنشورة صفحات الإضافة.

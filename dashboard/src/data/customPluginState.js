@@ -18,30 +18,32 @@ export function stateNotice(plugin) {
     return {
       theme: 'blue',
       title: __('Not published yet'),
-      description: __('Build its pages in Studio, then publish them there. The plugin goes live when Studio finishes publishing.'),
+      description: __('Build its pages in Studio and publish them. The plugin then goes live by itself.'),
     }
   }
   if (plugin.state === 'building') {
     return {
       theme: 'blue',
       title: __('Getting the pages ready'),
-      description: __('This app is being built for the dashboard. It usually takes less than a minute, and this screen updates by itself.'),
+      description: __('This usually takes less than a minute. The screen updates by itself.'),
     }
   }
   if (plugin.state !== 'build_failed') return null
   return {
     theme: 'red',
-    title: __("This plugin can't open in the dashboard"),
+    title: __("This plugin can't open"),
     description: plugin.is_island
-      ? __('Open it in Studio and publish it again. If Studio shows an error, fix it first.')
-      : __('Publish as Island is off in Studio. Turn it on in the settings of the Studio app, then publish the app again.'),
+      ? __('Go to Studio and publish it again. If Studio shows an error, fix that first.')
+      : __("Publish as Island is off in Studio. Turn it on in the app's settings, then publish the app again."),
   }
 }
 
+// The parts of one line, in order.
 export function pluginSummary(plugin) {
-  if (!plugin.pages.length) return __('No published pages')
-  const pages = plugin.state === 'live' ? sidebarPageCount(plugin) : publishedPageCount(plugin)
-  return plugin.share_with_users ? __('{0} · Shared with Commera Users', [pages]) : pages
+  if (!plugin.pages.length) return [__('No published pages')]
+  if (plugin.state !== 'live') return [publishedPageCount(plugin)]
+  const pages = sidebarPageCount(plugin)
+  return plugin.share_with_users ? [pages, __('Shared')] : [pages]
 }
 
 function sidebarPageCount(plugin) {

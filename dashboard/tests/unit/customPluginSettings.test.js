@@ -33,11 +33,12 @@ test('a failed build names the switch only when the switch is the cause', () => 
 })
 
 test('the summary counts the pages that the sidebar lists, or the published ones while it lists none', () => {
-  assert.equal(pluginSummary({ ...plugin, pages: [] }), 'No published pages')
-  assert.equal(pluginSummary(plugin), '2 pages in the sidebar')
-  assert.equal(pluginSummary({ ...plugin, state: 'off' }), '2 published pages')
-  assert.equal(pluginSummary({ ...plugin, hidden_pages: ['page-2', 'page-deleted'] }), '1 page in the sidebar')
-  assert.equal(pluginSummary({ ...plugin, share_with_users: true }), '2 pages in the sidebar · Shared with Commera Users')
+  assert.deepEqual(pluginSummary({ ...plugin, pages: [] }), ['No published pages'])
+  assert.deepEqual(pluginSummary(plugin), ['2 pages in the sidebar'])
+  assert.deepEqual(pluginSummary({ ...plugin, state: 'off' }), ['2 published pages'])
+  assert.deepEqual(pluginSummary({ ...plugin, hidden_pages: ['page-2', 'page-deleted'] }), ['1 page in the sidebar'])
+  assert.deepEqual(pluginSummary({ ...plugin, share_with_users: true }), ['2 pages in the sidebar', 'Shared'])
+  assert.deepEqual(pluginSummary({ ...plugin, share_with_users: true, state: 'build_failed' }), ['2 published pages'])
 })
 
 test('hiding a page adds its name once, and showing it removes only that name', () => {

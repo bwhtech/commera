@@ -100,3 +100,24 @@ test('a plugin without an icon goes by the name of the icon it shows', async () 
   assert.deepEqual([iconName(null), lucideIcon(null)], ['blocks', 'lucide-blocks'])
   assert.equal(iconName('shopping-bag'), 'shopping bag')
 })
+
+test('a part the server skipped is an addition that did not load, so the count matches the rows', async () => {
+  const { pluginAdditions, unloadedAdditions } = await loadPluginNav({ apps: {}, entries: [] })
+  const app = {
+    entries: [
+      { name: 'tracking', label: 'Tracking', place: 'order/cards' },
+      { name: 'label', label: 'Print label', place: 'order/actions', error: 'Not built.' },
+    ],
+    problems: ['order/cards/stock-map: Reason: it has no module.', "manifest.json: isn't valid."],
+  }
+
+  assert.equal(pluginAdditions(app).length, 4)
+  assert.deepEqual(
+    unloadedAdditions(app).map(({ label, place, error }) => [label, place, error]),
+    [
+      ['Print label', 'order/actions', 'Not built.'],
+      ['Stock map', 'order/cards', 'Reason: it has no module.'],
+      ['manifest.json', '', "isn't valid."],
+    ],
+  )
+})

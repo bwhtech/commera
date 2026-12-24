@@ -202,6 +202,24 @@ export function pluginCommands() {
   }))
 }
 
+// All that an app ships for the dashboard, with the parts the server skipped, so every failure has a row.
+export function pluginAdditions(app) {
+  return [...app.entries, ...app.problems.map(skippedAddition)]
+}
+
+export function unloadedAdditions(app) {
+  return pluginAdditions(app).filter((addition) => addition.error)
+}
+
+// The server words a skipped part as "order/cards/map: reason".
+function skippedAddition(problem) {
+  const [subject, ...reason] = problem.split(': ')
+  const [name, ...place] = subject.split('/').reverse()
+  const words = name.replaceAll('-', ' ')
+  const label = place.length && words ? words.charAt(0).toUpperCase() + words.slice(1) : subject
+  return { name, label, place: place.reverse().join('/'), error: reason.join(': ') }
+}
+
 const PLACE_LABELS = {
   pages: __('Page'),
   sidebar: __('Sidebar action'),

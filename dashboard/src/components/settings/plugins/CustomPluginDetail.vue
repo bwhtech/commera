@@ -2,8 +2,8 @@
 import { computed, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Alert, Badge, Button, Dropdown, SettingsBody, SettingsRow, Switch, TextInput, dialog, toast } from 'frappe-ui'
-import ResponsiveButton from '../../ResponsiveButton.vue'
-import SettingsPanelHeader from '../SettingsPanelHeader.vue'
+import StackedSettingsRow from '../StackedSettingsRow.vue'
+import PluginHeader from './PluginHeader.vue'
 import PluginIconPicker from './PluginIconPicker.vue'
 import { useAdminAction } from '../../../data/api'
 import { isAdmin } from '../../../data/boot'
@@ -37,6 +37,33 @@ watch(
 
 const badge = computed(() => stateBadge(props.plugin))
 const notice = computed(() => stateNotice(props.plugin))
+// The next step is in Studio, so the notice carries the button.
+const needsStudio = computed(() => ['draft', 'build_failed'].includes(props.plugin.state))
+const studioAction = computed(() => ({
+  label: __('Open in Studio'),
+  iconLeft: 'lucide-external-link',
+  variant: 'solid',
+  theme: 'gray',
+  href: props.plugin.studio_url,
+}))
+
+const audience = computed(() => {
+  if (!values.value.enabled) return __('This applies once it shows in the dashboard.')
+  if (props.plugin.state !== 'live') return __('This applies once the plugin is live.')
+  return isAdmin ? __('Admins see it either way.') : __("While this is off, only admins see it. You don't.")
+})
+
+const pagesHelp = computed(() => {
+  if (!props.plugin.pages.length) return __('The pages you publish in Studio are listed here.')
+  if (!values.value.enabled) return __('These apply once the plugin shows in the dashboard.')
+  if (props.plugin.state !== 'live') return __('These apply once the plugin is live.')
+  return __('Off hides a page from the sidebar. Anyone signed in can still open its Studio link.')
+})
+// A published app stays open in Studio, so "off" must not read as closed to everyone.
+const enabledHelp = computed(() => {
+  if (values.value.enabled) return __('While this is off, nobody sees it here.')
+  return props.plugin.pages.length ? __('Nobody sees it here, but its Studio link still works.') : __('Nobody sees it here.')
+})
 
 function save(field, value, label) {
   return commit(field, value, label, () => emit('changed'))
@@ -80,98 +107,90 @@ const menu = [{ label: __('Delete plugin'), icon: 'lucide-trash-2', theme: 'red'
 </script>
 
 <template>
-  <!-- The default slot, not #actions: frappe-ui's header drops #actions once a default slot is given. -->
-  <SettingsPanelHeader>
-    <div class="flex min-w-0 items-center gap-2">
-      <Button variant="ghost" icon="lucide-arrow-left rtl:-scale-x-100" :label="__('Back to plugins')" @click="emit('back')" />
-      <h2 class="min-w-0 truncate text-lg font-semibold text-ink-gray-8" :title="plugin.title">{{ plugin.title }}</h2>
-      <Badge class="shrink-0" variant="subtle" v-bind="badge" />
-      <div class="ms-auto flex shrink-0 items-center gap-2">
-        <ResponsiveButton
-          :variant="notice ? 'solid' : 'subtle'"
-          :label="__('Open in Studio')"
-          icon="lucide-external-link"
-          :href="plugin.studio_url"
-        />
-        <ResponsiveButton
-          v-if="plugin.can_open"
-          variant="solid"
-          :label="__('Open plugin')"
-          icon="lucide-arrow-right rtl:-scale-x-100"
-          icon-position="right"
-          @click="openPlugin"
-        />
-        <Dropdown :options="menu" align="end">
-          <Button icon="lucide-ellipsis" :label="__('More actions')" />
-        </Dropdown>
-      </div>
-    </div>
-  </SettingsPanelHeader>
+  <PluginHeader :title="plugin.title" @back="emit('back')">
+    <template #suffix><Badge class="shrink-0" variant="subtle" v-bind="badge" /></template>
+    <template #actions>
+      <Button
+        v-if="plugin.can_open"
+        variant="solid"
+        theme="gray"
+        :label="__('Open plugin')"
+        icon-right="lucide-arrow-right rtl:-scale-x-100"
+        @click="openPlugin"
+      />
+      <Dropdown :options="menu" align="end">
+        <Button class="touch-target" icon="lucide-ellipsis" :label="__('More actions')" />
+      </Dropdown>
+    </template>
+  </PluginHeader>
 
-  <SettingsBody v-scroll-fade>
-    <Alert v-if="notice" class="mb-2 !bg-surface-gray-2" v-bind="notice" />
+  <SettingsBody v-scroll-fade class="text-balance">
+    <Alert
+      v-if="notice"
+      class="mb-2 !bg-surface-gray-2"
+      v-bind="notice"
+      :primary-action="needsStudio ? studioAction : undefined"
+    />
 
-    <div class="divide-y divide-outline-gray-1">
-      <SettingsRow
-        :title="__('Show in the dashboard')"
-        :description="__('While this is off, the plugin is hidden from everyone. Its Studio app does not change.')"
-      >
+    <div class="divide-y divide-outline-gray-1 border-b border-outline-gray-1">
+      <StackedSettingsRow :class="{ '!pt-2': !notice }" :title="__('Name and icon')">
+        <div class="flex items-center gap-2">
+          <PluginIconPicker :model-value="values.icon" @update:model-value="(icon) => save('icon', icon, __('Icon'))" />
+          <TextInput
+            class="min-w-0 flex-1"
+            size="md"
+            maxlength="140"
+            :model-value="values.title"
+            @update:model-value="(title) => set('title', title)"
+            @change="saveTitle"
+          />
+        </div>
+      </StackedSettingsRow>
+      <SettingsRow :title="__('Show in the dashboard')" :description="enabledHelp">
         <Switch
+          class="touch-target"
           size="sm"
           :model-value="values.enabled"
           @update:model-value="(isOn) => save('enabled', isOn, __('Show in the dashboard'))"
         />
       </SettingsRow>
-      <SettingsRow :title="__('Share with Commera Users')">
-        <template #description>
-          {{
-            isAdmin
-              ? __('Commera Admins and System Managers always see it.')
-              : __('Until you turn this on, only Commera Admins and System Managers see it, so you do not see it either.')
-          }}
-          {{ __('Any signed-in user can still open the published app at its own Studio address.') }}
-        </template>
+      <SettingsRow :title="__('Share with Commera Users')" :description="audience">
         <Switch
+          class="touch-target"
           size="sm"
           :model-value="values.share_with_users"
           @update:model-value="(isOn) => save('share_with_users', isOn, __('Share with Commera Users'))"
         />
       </SettingsRow>
-      <SettingsRow :title="__('Name')">
-        <TextInput
-          class="w-full sm:w-72"
-          maxlength="140"
-          :model-value="values.title"
-          @update:model-value="(title) => set('title', title)"
-          @change="saveTitle"
-        />
-      </SettingsRow>
-      <SettingsRow :title="__('Icon')">
-        <PluginIconPicker :model-value="values.icon" @update:model-value="(icon) => save('icon', icon, __('Icon'))" />
-      </SettingsRow>
     </div>
 
-    <section class="mt-8">
-      <h3 class="text-base font-medium text-ink-gray-8">{{ __('Pages in the sidebar') }}</h3>
-      <p class="mt-1 text-p-sm text-ink-gray-5">
-        {{
-          plugin.pages.length
-            ? __('A hidden page still opens from a link in the plugin or at its address.')
-            : __('The pages you publish in Studio are listed here.')
-        }}
-      </p>
+    <section v-if="plugin.pages.length || !needsStudio" class="mt-6 sm:mt-8">
+      <div class="flex min-h-7 flex-wrap items-center justify-between gap-2">
+        <h3 class="text-base font-semibold text-ink-gray-8">{{ __('Pages in the sidebar') }}</h3>
+        <Button
+          v-if="!needsStudio"
+          class="touch-target"
+          size="sm"
+          :label="__('Edit in Studio')"
+          icon-left="lucide-external-link"
+          :href="plugin.studio_url"
+        />
+      </div>
+      <p class="mt-1 text-p-base text-ink-gray-6">{{ pagesHelp }}</p>
       <ul v-if="plugin.pages.length" class="mt-3 divide-y divide-outline-gray-1 border-y border-outline-gray-1">
-        <li v-for="page in plugin.pages" :key="page.name" class="flex items-center justify-between gap-4 py-2.5">
-          <div class="min-w-0">
-            <p class="truncate text-base text-ink-gray-8">{{ page.title }}</p>
-            <p class="mt-0.5 truncate text-sm text-ink-gray-5" dir="ltr">{{ page.route }}</p>
-          </div>
-          <Switch
-            size="sm"
-            :aria-label="__('Show {0} in the sidebar', [page.title])"
-            :model-value="!values.hidden_pages.includes(page.name)"
-            @update:model-value="(isShown) => setPageShown(page, isShown)"
-          />
+        <li v-for="page in plugin.pages" :key="page.name">
+          <label class="flex cursor-pointer items-center justify-between gap-4 py-2.5">
+            <span class="min-w-0">
+              <span class="block break-words text-base text-ink-gray-8">{{ page.title }}</span>
+              <span class="mt-0.5 block break-words text-sm text-ink-gray-6"><bdi dir="ltr">{{ page.route }}</bdi></span>
+            </span>
+            <Switch
+              size="sm"
+              :aria-label="__('Show {0} in the sidebar', [page.title])"
+              :model-value="!values.hidden_pages.includes(page.name)"
+              @update:model-value="(isShown) => setPageShown(page, isShown)"
+            />
+          </label>
         </li>
       </ul>
     </section>

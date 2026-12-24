@@ -1,5 +1,5 @@
 // Shared entry point for dashboard API reads/writes under commera.api.admin.* (useCall + toast).
-import { watch } from 'vue'
+import { shallowRef, watch } from 'vue'
 import { toast, useCall } from 'frappe-ui'
 import { errorMessage } from './errors'
 
@@ -65,6 +65,28 @@ export function newRequestKey() {
 
 export function toastUnlessDuplicate(error) {
   if (error?.type !== 'DuplicateEntryError') toast.error(errorMessage(error))
+}
+
+// For a read whose first failure shows inline: only a later one toasts, because old data still fills the screen.
+export function useInlineRead(path, options = {}) {
+  const request = useAdminRead(path, {
+    immediate: false,
+    quiet: true,
+    onError: (error) => request.data && toast.error(errorMessage(error)),
+    ...options,
+  })
+  return request
+}
+
+// A retry clears request.error at once. This keeps it until the retry ends, so its notice does not flicker.
+export function useSettledError(request) {
+  const settled = shallowRef(null)
+  watch(
+    () => [request.error, request.loading],
+    ([error, loading]) => (error || !loading) && (settled.value = error),
+    { immediate: true },
+  )
+  return settled
 }
 
 export async function trySubmit(action, params) {
