@@ -29,6 +29,13 @@ try:
 except ImportError:
 	from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
 
+try:
+	from erpnext.stock.doctype.delivery_note.mapper import make_sales_return as make_delivery_note_return
+except ImportError:
+	from erpnext.stock.doctype.delivery_note.delivery_note import (
+		make_sales_return as make_delivery_note_return,
+	)
+
 
 # ERPNext 16 keeps these checks on the document; the validator class exists from 17.
 try:

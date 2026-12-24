@@ -1,12 +1,13 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Button, Skeleton, Tooltip, dialog, toast } from 'frappe-ui'
+import { Button, Skeleton, dialog, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
 import PageBody from '../components/PageBody.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AttributeValuesDialog from '../components/AttributeValuesDialog.vue'
 import SwatchDot from '../components/SwatchDot.vue'
 import { useAdminRead, useAdminAction, trySubmit } from '../data/api'
+import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
 import { useCreateQuery } from '../utils/useCreateQuery'
 
@@ -25,9 +26,8 @@ function addAttribute() {
     ],
     onConfirm: async ({ values }) => {
       const created = await trySubmit(createAction, { name: values.name, values: values.values })
-      // A failure already toasted inside useAdminAction — this is also where the abbreviation
-      // guard would fire if it ever could here (see catalog.check_abbreviations_are_distinct);
-      // it can't in practice, because create_attribute auto-generates every abbreviation fresh.
+      // A failure already toasted inside useAdminAction; the abbreviation guard cannot fire here,
+      // because create_attribute generates every abbreviation fresh.
       if (!created) return
       toast.success(__('"{0}" created', [values.name]))
       attributesRequest.reload()
@@ -54,8 +54,17 @@ function editAttribute(attribute) {
   </AppPageHeader>
 
   <PageBody width="narrow">
+    <EmptyState
+      v-if="attributesRequest.error && !attributesRequest.data"
+      icon="lucide-triangle-alert"
+      :title="__('Options could not be loaded')"
+      :description="errorMessage(attributesRequest.error)"
+    >
+      <Button :label="__('Try again')" variant="subtle" theme="gray" :loading="attributesRequest.loading" @click="attributesRequest.reload()" />
+    </EmptyState>
+
     <div
-      v-if="attributesRequest.loading"
+      v-else-if="attributesRequest.loading && !attributesRequest.data"
       class="divide-y divide-outline-gray-1 border-y border-outline-gray-1"
     >
       <div v-for="row in 4" :key="row" class="flex items-start gap-4 py-4">
@@ -72,15 +81,13 @@ function editAttribute(attribute) {
     </div>
 
     <div v-else-if="attributes.length" class="divide-y divide-outline-gray-1 border-y border-outline-gray-1">
-      <div
+      <!-- The whole row is the one button: a button nested inside a button-like row is invalid. -->
+      <button
         v-for="attribute in attributes"
         :key="attribute.name"
-        class="flex cursor-pointer items-start gap-4 rounded-4 px-2 py-4 hover:bg-surface-gray-2"
-        role="button"
-        tabindex="0"
-        :aria-label="__('Edit {0}', [attribute.name])"
+        type="button"
+        class="flex w-full items-start gap-4 rounded-4 px-2 py-4 text-start hover:bg-surface-gray-2 focus-visible:bg-surface-gray-2 focus-visible:outline-none"
         @click="editAttribute(attribute)"
-        @keyup.enter="editAttribute(attribute)"
       >
         <div class="min-w-0 flex-1">
           <p class="text-base text-ink-gray-8">{{ attribute.name }}</p>
@@ -102,22 +109,17 @@ function editAttribute(attribute) {
             </span>
           </div>
         </div>
-        <Tooltip :text="__('Edit')">
-          <Button
-            icon="lucide-pencil"
-            variant="ghost"
-            :aria-label="__('Edit {0}', [attribute.name])"
-            @click.stop="editAttribute(attribute)"
-          />
-        </Tooltip>
-      </div>
+        <span class="flex size-7 shrink-0 items-center justify-center text-ink-gray-6" aria-hidden="true">
+          <span class="lucide-pencil size-4" />
+        </span>
+      </button>
     </div>
 
     <EmptyState
       v-else
       icon="lucide-swatch-book"
       :title="__('No options yet')"
-      :description="__('Options are the choices a shopper picks, like size, colour or format.')"
+      :description="__('Options are the choices a shopper picks, like size, colour, or format.')"
     >
       <Button :label="__('New option')" icon-left="lucide-plus" variant="solid" theme="gray" @click="addAttribute" />
     </EmptyState>

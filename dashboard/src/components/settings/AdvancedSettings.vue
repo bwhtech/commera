@@ -4,7 +4,9 @@ import { Alert, Button, SettingsBody } from 'frappe-ui'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import SettingsFieldRows from './SettingsFieldRows.vue'
 import SettingsSkeleton from './SettingsSkeleton.vue'
+import EmptyState from '../EmptyState.vue'
 import { useAdminAction, useAdminRead } from '../../data/api'
+import { errorMessage } from '../../data/errors'
 import { useSettingsAutosave } from '../../data/useSettingsAutosave'
 import { confirmInstallDemoData, installDemoDataAction } from '../../data/demoData'
 
@@ -58,7 +60,18 @@ async function commitField(fieldname, value, label) {
       :description="__('Changing one can break your storefront, so edit only what you recognise.')"
     />
 
-    <SettingsSkeleton v-if="advanced.loading && !advanced.data" class="mt-2" :rows="6" />
+    <EmptyState
+      v-if="advanced.error && !advanced.data"
+      compact
+      class="mt-2"
+      icon="lucide-triangle-alert"
+      :title="__('Advanced settings could not be loaded')"
+      :description="errorMessage(advanced.error)"
+    >
+      <Button :label="__('Try again')" :loading="advanced.loading" @click="advanced.reload()" />
+    </EmptyState>
+
+    <SettingsSkeleton v-else-if="advanced.loading && !advanced.data" class="mt-2" :rows="6" />
 
     <template v-else-if="advanced.data">
       <div class="mt-2 divide-y divide-outline-gray-1">
@@ -95,7 +108,7 @@ async function commitField(fieldname, value, label) {
       <div v-if="advanced.data.can_install_demo_data" class="mt-8 border-t border-outline-gray-1 pt-6">
         <h3 class="text-base font-medium text-ink-gray-8">{{ __('Demo data') }}</h3>
         <p class="mt-1 text-p-sm text-ink-gray-5">
-          {{ __('Fills an empty store with a demo catalogue, menu, footer and banners so you can see how the storefront looks before you add your own products.') }}
+          {{ __('Fills an empty store with a demo catalogue, menu, footer, and banners so you can see how the storefront looks before you add your own products.') }}
         </p>
         <Button
           class="mt-3"

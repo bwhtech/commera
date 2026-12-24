@@ -10,7 +10,7 @@ import {
 } from '@framework/ui/ActivityTimeline'
 import { DotIcon } from '@framework/ui/components/ActivityTimeline/icons.ts'
 import { CommentComposer } from '@framework/ui/components/Composer'
-import { useMethodAction, useMethodRead } from '../data/api'
+import { useMethodAction, useMethodRead, wasAborted } from '../data/api'
 import { bootValue } from '../data/boot'
 import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
@@ -77,14 +77,19 @@ const reload = () => timelineRequest.reload()
 const paginate = reactive({
   hasNextPage: computed(() => hasMoreEmails.value),
   isFetchingNextPage: computed(() => moreEmailsAction.loading),
+  // A page that lands after the record changed belongs to the old record, so it is dropped.
   async fetchNextPage() {
     if (moreEmailsAction.loading || !hasMoreEmails.value) return
+    const { doctype, name } = props
     const loadedEmailCount = activities.value.filter((row) => row.type === 'email' && !row.from_record).length
-    const response = await moreEmailsAction.submit({
-      doctype: props.doctype,
-      name: props.name,
-      start: loadedEmailCount,
-    })
+    let response
+    try {
+      response = await moreEmailsAction.submit({ doctype, name, start: loadedEmailCount })
+    } catch (error) {
+      if (!wasAborted(error)) toast.error(errorMessage(error))
+      return
+    }
+    if (doctype !== props.doctype || name !== props.name) return
     if (response?.activities?.length) olderEmails.value = [...olderEmails.value, ...response.activities]
     hasMoreEmails.value = Boolean(response?.has_more_emails)
   },

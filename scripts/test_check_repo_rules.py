@@ -29,12 +29,15 @@ class TestCheckRepoRules(unittest.TestCase):
 				"docs/plans/roadmap.md": "# plan",
 				"docs/feature-plan.md": "# plan",
 				"archives/old.md": "# old",
+				"mockups/checkout.html": "<html>",
+				"docs/research/competitors.md": "# notes",
 				"appearance.pdf": "%PDF",
 				"docs/themes/localization.md": "# ok",
+				"website/src/mockups.ts": "// ok",
 			}
 		)
 		errors = rules.check_no_tracked_plans_or_pr_media(root)
-		self.assertEqual(len(errors), 5)
+		self.assertEqual(len(errors), 7)
 		self.assertFalse(any("localization.md" in e for e in errors))
 
 	def test_blocks_enqueue_reserved_kwarg_collision(self):

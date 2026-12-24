@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr
 
-from commera.cart_stock import get_cart_price
+from commera.cart_stock import get_cart_prices
 from commera.guest import is_guest, is_guest_checkout_enabled
 from commera.localization import url
 from commera.localization.market_prices import MarketPrices
@@ -72,7 +72,7 @@ def get_cart_lines(
 	}
 	variant_by_name = get_variants(variant_names)
 	products = LineProducts(list(size_row_by_item_code))
-	prices = MarketPrices.current()
+	price_by_item_code = get_cart_prices(list(size_row_by_item_code), MarketPrices.current())
 
 	lines = []
 	for item_code, requested_qty in requested_quantities.items():
@@ -94,7 +94,7 @@ def get_cart_lines(
 				)
 			)
 
-		default_price, price = get_cart_price(item_code, prices)
+		default_price, price = price_by_item_code[item_code]
 		if price is None and not keep_unavailable:
 			notices.append(_("{0} is not available in this market.").format(size_row.item_name))
 			continue

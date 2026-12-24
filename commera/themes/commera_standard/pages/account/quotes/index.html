@@ -107,11 +107,11 @@
 							<p class="tabular whitespace-nowrap text-md font-medium text-ink-gray-9">
 								{% if quote.status == "Requested" %}<span class="me-1 text-xs font-normal text-ink-gray-5">{{ _("Est.") }}</span>{% endif %}{{ commera.format.money_html(quote.grand_total, quote.currency) }}
 							</p>
-							<span class="text-ink-gray-5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 sm:hidden" aria-hidden="true">{{ icon("right", "size-4") }}</span>
+							<span class="text-ink-gray-5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5 sm:hidden" aria-hidden="true">{{ icon("right", "size-4") }}</span>
 						</div>
 					</div>
 
-					<span class="hidden text-ink-gray-5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 sm:inline-flex" aria-hidden="true">{{ icon("right", "size-4") }}</span>
+					<span class="hidden text-ink-gray-5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5 sm:inline-flex" aria-hidden="true">{{ icon("right", "size-4") }}</span>
 				</a>
 			</li>
 			{% endfor %}
@@ -122,10 +122,14 @@
 		<div class="mt-8">{{ pagination(view.page, total_pages, page_url) }}</div>
 		{% endif %}
 		{% else %}
-		{{ empty_state(_("No quotes in this view"), _("Try another filter to see your quotes."), _("View all quotes"), quotes_url) }}
+		{% call empty_state(_("No quotes in this view"), _("Try another filter to see your quotes."), "package") %}
+		<a href="{{ quotes_url | e }}" class="button-secondary">{{ _("View all quotes") }}</a>
+		{% endcall %}
 		{% endif %}
 	{% else %}
-		{{ empty_state(_("No quotes yet"), _("Add items to your cart and request a quote for custom pricing."), _("Continue shopping"), url("/products")) }}
+		{% call empty_state(_("No quotes yet"), _("Add items to your cart and request a quote for custom pricing."), "package") %}
+		<a href="{{ url('/products') | e }}" class="button-primary">{{ _("Continue shopping") }}</a>
+		{% endcall %}
 	{% endif %}
 </div>
 {% endcall %}

@@ -39,17 +39,17 @@ def send(event: CommeraEvent):
 			save_result(event, device, result)
 			if result["status"] == "retry":
 				errors.append(result["error"])
-	if errors:
-		# The event queue rolls back a handler that raises, which would drop the logs.
+		# A later batch that fails must not roll back the logs of phones already notified.
 		# nosemgrep: frappe-manual-commit  # deliveries run in jobs and record each attempt on its own
 		frappe.db.commit()
+	if errors:
 		raise PushDeliveryError("; ".join(dict.fromkeys(errors)))
 
 
 def schedule_low_stock_check(sales_order: str):
 	"""A `commera_order_confirmed` handler: a cash on delivery order takes no stock until it is confirmed."""
 	if is_cloud_on() and has_devices():
-		frappe.enqueue(fire_low_stock, sales_order=sales_order)
+		frappe.enqueue(fire_low_stock, sales_order=sales_order, enqueue_after_commit=True)
 
 
 def fire_low_stock(sales_order: str):
@@ -118,11 +118,23 @@ def can_notify(user: str) -> bool:
 
 def send_batch(devices: list, message: dict) -> list[dict]:
 	try:
-		return call_cloud("/v1/push/send", {"tokens": [device.token for device in devices], **message})[
-			"results"
-		]
+		response = call_cloud("/v1/push/send", {"tokens": [device.token for device in devices], **message})
+		return get_batch_results(response, len(devices))
 	except (requests.RequestException, frappe.ValidationError) as exception:
-		return [{"status": "retry", "error": str(exception)}] * len(devices)
+		error = str(exception)
+	except (ValueError, KeyError, TypeError):
+		error = "Commera Cloud sent an unexpected push response"
+	return [{"status": "retry", "error": error}] * len(devices)
+
+
+def get_batch_results(response: dict, count: int) -> list[dict]:
+	results = response["results"]
+	if not isinstance(results, list) or len(results) != count:
+		raise ValueError("push results do not match the tokens sent")
+	for result in results:
+		if result["status"] not in LOG_STATUSES:
+			raise ValueError(f"unknown push status {result['status']!r}")
+	return results
 
 
 def save_result(event: CommeraEvent, device, result: dict):

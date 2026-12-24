@@ -60,7 +60,7 @@ export const FEATURES = {
 		intro: AI_INTRO,
 		art: 'Flow smiles beside a green approval key and two orange sparkles.',
 		og: {
-			subtitle: ['Inbuilt AI assistant, MCP server', 'and WebMCP storefront support.'],
+			subtitle: ['Inbuilt AI assistant, MCP server,', 'and WebMCP storefront support.'],
 			illustration: 'flow.svg',
 			illustrationLeft: 675,
 			alt: 'Flow smiles beside a green approval button and three sparkles.',

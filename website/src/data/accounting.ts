@@ -7,7 +7,7 @@ export const LEDGER_FLOW = {
 	id: 'erpnext-backend',
 	badge: 'Powered by ERPNext',
 	title: 'You make customers happy, we handle the Ledger.',
-	copy: 'You don’t need an ERP integration or a separate accounting software. Everything you need is right here, right when you need it.',
+	copy: 'You don’t need an ERP integration or separate accounting software. Everything you need is right here, right when you need it.',
 	width: 1800,
 	height: 1075,
 	tabs: [
@@ -52,7 +52,7 @@ export const LEDGER_FLOW = {
 
 export const REPORTS_SHOWCASE = {
 	id: 'financial-reports',
-	title: 'Real financial statements, in realtime.',
+	title: 'Real financial statements, in real time.',
 	copy: 'Always stay on top of your financials with best-in-class reporting.',
 	width: 1800,
 	height: 1075,

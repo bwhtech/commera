@@ -1,7 +1,7 @@
 {
 	"name": "commera",
 	"version": "1.0.0",
-	"description": "ShoeArena Frontend",
+	"description": "Commera: an open-source ecommerce app for ERPNext, with a storefront, a merchant dashboard, and a plugin kit",
 	"main": "index.js",
 	"scripts": {
 		"postinstall": "yarn tailwind:build",
@@ -17,14 +17,14 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/BuildWithHussain/commera.git"
+		"url": "git+https://github.com/bwhtech/commera.git"
 	},
 	"author": "BWH Studios",
-	"license": "ISC",
+	"license": "AGPL-3.0-or-later",
 	"bugs": {
-		"url": "https://github.com/BuildWithHussain/commera/issues"
+		"url": "https://github.com/bwhtech/commera/issues"
 	},
-	"homepage": "https://github.com/BuildWithHussain/commera#readme",
+	"homepage": "https://github.com/bwhtech/commera#readme",
 	"dependencies": {
 		"@tailwindcss/cli": "^4.0.14",
 		"tailwindcss": "^4.0.14"

@@ -11,7 +11,7 @@
 
 {{ price_notice(get_b2b_context(), "mt-3") }}
 <form id="listing-filters" action="{{ (listing_path or url('/products')) | e }}" x-data="listing_filters" @submit.prevent="apply()" @change="apply()">
-	{% if query %}<input type="hidden" name="search" value="{{ query }}">{% endif %}
+	{% if query %}<input type="hidden" name="search" value="{{ query | e }}">{% endif %}
 	{% if collection %}<input type="hidden" name="category" value="{{ collection.handle }}">{% endif %}
 	{% for key in ("sizes", "colors") if selected[key] %}<input type="hidden" name="{{ key }}" value="{{ selected[key] | join(",") | e }}">{% endfor %}
 	{% if section.settings.show_filters %}

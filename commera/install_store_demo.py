@@ -6,7 +6,7 @@ import math
 import frappe
 from erpnext.setup.utils import get_exchange_rate
 from frappe.permissions import add_permission, update_permission_property
-from frappe.utils.data import cint, flt
+from frappe.utils.data import cint, flt, get_currency_precision
 
 from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import add_default_menus
 from commera.install_analytics_demo_data import (
@@ -340,12 +340,14 @@ def save_shipping_rule(profile):
 		profile["free_shipping_above"],
 		frappe.get_cached_value("Company", company, "default_currency"),
 	)
+	# As the admin's price steps save them: the charged band ends one smallest unit before free begins.
+	smallest_unit = 10 ** -(get_currency_precision() or 2)
 	rule.conditions = []
 	rule.append(
 		"conditions",
 		{
 			"from_value": 0,
-			"to_value": profile["free_shipping_above"],
+			"to_value": flt(profile["free_shipping_above"] - smallest_unit),
 			"shipping_amount": profile["flat_shipping_charge"],
 			"shipping_service": delivery_option,
 		},

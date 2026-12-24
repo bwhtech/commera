@@ -210,6 +210,7 @@ class TestPlacedAndFailedPaymentEmails(IntegrationTestCase):
 	create_pending_payment_request = (
 		test_payment_hooks.TestPaymentHookIdempotency.create_pending_payment_request
 	)
+	address_in_checkout = test_payment_hooks.TestPaymentHookIdempotency.address_in_checkout
 	place_cod_order_for_cart = test_payment_hooks.TestPaymentHookIdempotency.place_cod_order_for_cart
 	submitted_sales_orders = test_payment_hooks.TestPaymentHookIdempotency.submitted_sales_orders
 	get_queued_emails = test_customer_emails.TestCustomerEmails.get_queued_emails

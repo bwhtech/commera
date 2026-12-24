@@ -99,8 +99,19 @@
 	.commera-print .invoice-totals { align-self: start; }
 	.commera-print .tax-hint { margin-top: 10px; font-size: 12px; line-height: 1.5; color: var(--ink-gray-5); }
 	.commera-print .tax-hint + .tax-hint { margin-top: 4px; }
+	/* Right-to-left prints mirror the physical sides: PDF engines lack logical properties. */
+	.commera-print[dir="rtl"] .doc-kind, .commera-print[dir="rtl"] .hero .doc-number,
+	.commera-print[dir="rtl"] .footer .links { text-align: left; }
+	.commera-print[dir="rtl"] .items th, .commera-print[dir="rtl"] .tax-table th { text-align: right; }
+	.commera-print[dir="rtl"] .items .r, .commera-print[dir="rtl"] .tax-table .r { text-align: left; padding-left: 0; padding-right: 12px; }
+	.commera-print[dir="rtl"] .totals td:last-child { text-align: left; }
+	.commera-print[dir="rtl"] .fact { padding-right: 0; padding-left: 14px; }
+	.commera-print[dir="rtl"] .fact + .fact { padding-left: 14px; padding-right: 14px; border-left: 0; border-right: 1px solid var(--outline-gray-1); }
+	.commera-print[dir="rtl"] .product .meta .sku { margin-left: 0; padding-left: 0; border-left: 0; margin-right: 12px; padding-right: 12px; border-right: 1px solid var(--outline-gray-2); }
+	.commera-print[dir="rtl"] .product .meta .sku:first-child { margin-right: 0; padding-right: 0; border-right: 0; }
 	{% block styles %}{% endblock %}
 </style>
-<div class="commera-print">
+{%- set rtl = (frappe.lang or "").split("-")[0].lower() in ("ar", "he", "fa", "ur") %}
+<div class="commera-print" dir="{{ 'rtl' if rtl else 'ltr' }}">
 {% block body %}{% endblock %}
 </div>

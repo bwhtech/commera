@@ -199,7 +199,7 @@ function translate(language) {
 
       <div v-if="hasTranslations" class="mt-6 divide-y divide-outline-gray-1 pb-6">
         <SettingsRow :title="__('Translations')" :description="__('{0} fields to translate or update', [translationWork])">
-          <Button icon-right="lucide-arrow-right" :label="__('Open translations')" @click="openTranslations" />
+          <Button icon-right="lucide-arrow-right rtl:-scale-x-100" :label="__('Open translations')" @click="openTranslations" />
         </SettingsRow>
       </div>
     </template>

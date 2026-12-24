@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe.rate_limiter import rate_limit
 
 from commera.orders.payments import (
 	can_record_payment,
@@ -16,7 +17,8 @@ from commera.orders.refunds import (
 from commera.utils import validate_document_access
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=30, seconds=60 * 60, user_based=True)
 def cancel_order(order_id: str):
 	return cancel_shopper_order(order_id)
 

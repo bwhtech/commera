@@ -91,7 +91,15 @@ def get_abandoned_checkouts(
 		row.pop("recovery_token", None)
 	return {
 		"items": rows,
-		"total": frappe.db.count(ABANDONED_CHECKOUT_DOCTYPE, filters=filters),
+		# Same filters, search, and permissions as the page, so the pager matches what it lists.
+		"total": cint(
+			frappe.get_list(
+				ABANDONED_CHECKOUT_DOCTYPE,
+				filters=filters,
+				or_filters=or_filters,
+				fields=[{"COUNT": "*", "as": "count"}],
+			)[0].count
+		),
 	}
 
 

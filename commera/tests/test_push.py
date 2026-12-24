@@ -28,9 +28,13 @@ class TestPush(IntegrationTestCase):
 		create_user(STAFF, COMMERA_USER)
 		create_user(OUTSIDER, "Purchase User")
 		frappe.db.set_value("User", STAFF, "enabled", 1)
+		# A rolled-back test can leave the staff user's roles cached as they were before the rollback.
+		frappe.clear_cache(user=STAFF)
 		self.enterContext(patch("commera.push.is_cloud_on", return_value=True))
 		self.enterContext(patch("commera.push.get_store_name", return_value="Acme"))
 		self.cloud = self.enterContext(patch("commera.push.call_cloud", side_effect=self.reply))
+		# send commits each batch's logs, which would commit the test's fixtures with them.
+		self.commit = self.enterContext(patch.object(frappe.db, "commit"))
 		self.statuses = {}
 
 	def reply(self, path, data):
@@ -71,8 +75,7 @@ class TestPush(IntegrationTestCase):
 		return fire_event.call_args_list
 
 	def send_and_retry_later(self):
-		# send commits its logs before it raises, which would commit the test's fixtures with them.
-		with patch.object(frappe.db, "commit"), self.assertRaises(push.PushDeliveryError):
+		with self.assertRaises(push.PushDeliveryError):
 			self.send()
 
 	def sent_tokens(self) -> list[str]:
@@ -136,7 +139,9 @@ class TestPush(IntegrationTestCase):
 
 			self.register("one")
 			push.schedule_low_stock_check("ZZ-SO-1")
-			enqueue.assert_called_once_with(push.fire_low_stock, sales_order="ZZ-SO-1")
+			enqueue.assert_called_once_with(
+				push.fire_low_stock, sales_order="ZZ-SO-1", enqueue_after_commit=True
+			)
 		self.assertIn("commera.push.schedule_low_stock_check", get_handlers())
 
 	def test_a_retry_only_reaches_the_phones_that_failed(self):
@@ -188,6 +193,32 @@ class TestPush(IntegrationTestCase):
 		with patch("commera.push.TOKENS_PER_CALL", 1):
 			self.send()
 		self.assertEqual(self.cloud.call_count, 2)
+
+	def test_a_malformed_reply_retries_its_batch_and_keeps_the_logs_already_sent(self):
+		self.register("one")
+		self.register("two")
+		malformed_replies = (
+			{"results": []},
+			{"results": [{"token": "two"}]},
+			{"results": [{"status": "unknown"}]},
+			{"results": None},
+			{},
+		)
+		for malformed in malformed_replies:
+			with self.subTest(malformed=malformed):
+				frappe.db.delete(push.LOG_DOCTYPE)
+				self.commit.reset_mock()
+				self.cloud.reset_mock()
+
+				def reply_then_break(path, data, malformed=malformed):
+					return self.reply(path, data) if self.cloud.call_count == 1 else malformed
+
+				self.cloud.side_effect = reply_then_break
+				with patch("commera.push.TOKENS_PER_CALL", 1):
+					self.send_and_retry_later()
+
+				self.assertCountEqual(self.get_statuses(), [("Sent", 1), ("Retrying", 1)])
+				self.assertEqual(self.commit.call_count, 2, "each batch commits its own logs")
 
 	def test_staff_who_lost_access_get_nothing(self):
 		self.register("one")

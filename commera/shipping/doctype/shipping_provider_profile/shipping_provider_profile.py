@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from commera.shipping.base_class import ShippingProviderBase
 from commera.shipping.cache import clear_rates_cache
 from commera.shipping.providers import get_available_shipping_providers, get_provider, get_provider_class
+from commera.storefront_cache import bump_shop
 
 PROVIDER_FIELD = "custom_shipping_provider"
 
@@ -19,6 +20,7 @@ class ShippingProviderProfile(Document):
 	def on_update(self):
 		get_available_shipping_providers.clear_cache()
 		clear_rates_cache(self.name)
+		bump_shop()
 
 	def after_rename(self, old, new, merge=False):
 		# Rename updates Link fields only: Quotation and Sales Order hold the name in a Data field.
@@ -39,6 +41,7 @@ class ShippingProviderProfile(Document):
 	def on_trash(self):
 		get_available_shipping_providers.clear_cache()
 		clear_rates_cache(self.name)
+		bump_shop()
 
 	def get_controller(self) -> ShippingProviderBase:
 		return get_provider(self.name)

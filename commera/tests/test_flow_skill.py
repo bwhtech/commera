@@ -1,7 +1,10 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
 import importlib.util
+import inspect
+import re
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import frappe
@@ -48,6 +51,8 @@ THEME_API_ARGS = {
 	"commera.api.admin.theme_files.check_theme": {"theme": "Commera Standard"},
 }
 SKILLS = ("commera/commera", "commera/commera-themes")
+API_CALL = re.compile(r"`(\w+)\.(\w+)\(([^`]*)\)`")
+STANDARD_FIELDS = {"name", "creation", "modified", "owner", "docstatus", "idx"}
 DETAIL_APIS = (
 	"commera.api.admin.catalog.get_product",
 	"commera.api.admin.orders.get_order",
@@ -131,6 +136,86 @@ class TestFlowSkill(IntegrationTestCase):
 				writes_before = frappe.db.transaction_writes
 				frappe.get_attr(path)(**args)
 				self.assertEqual(frappe.db.transaction_writes, writes_before)
+
+
+def split_top_level(text: str) -> list[str]:
+	parts, depth, current = [], 0, ""
+	for char in text:
+		if char in "[{(":
+			depth += 1
+		elif char in "]})":
+			depth -= 1
+		if char == "," and not depth:
+			parts.append(current)
+			current = ""
+		else:
+			current += char
+	return [part.strip() for part in [*parts, current] if part.strip()]
+
+
+def skill_api_calls(text: str) -> list[tuple[str, list[str]]]:
+	"""Every `module.function(args)` the skill names, as a dotted path and its argument names."""
+	return [
+		(f"commera.api.admin.{module}.{function}", [arg.split("=")[0] for arg in split_top_level(args)])
+		for module, function, args in API_CALL.findall(text)
+	]
+
+
+def skill_read_records_rows(text: str) -> list[tuple[str, list[str]]]:
+	"""The DocType and fields of each row in the skill's `read_records` table."""
+	section = text.split("With `read_records`:", 1)[1].split("## Write", 1)[0]
+	rows = []
+	for line in section.splitlines():
+		cells = line.split("|")
+		if len(cells) < 3 or "`" not in cells[2]:
+			continue
+		doctype = re.search(r"`([^`]+)`", cells[2]).group(1)
+		filters, _sep, fields = cells[2].rpartition(":")
+		filter_keys = re.findall(r'"(\w+)":', filters)
+		rows.append((doctype, filter_keys + re.findall(r"`(\w+)`", fields)))
+	return rows
+
+
+class TestSkillMatchesTheCode(IntegrationTestCase):
+	"""The skill names real APIs, arguments, and fields, so schema or API drift fails here."""
+
+	def setUp(self):
+		skill = Path(frappe.get_app_path("commera")).parent / "skills" / "commera" / "SKILL.md"
+		self.text = skill.read_text()
+
+	def test_every_api_the_skill_names_is_whitelisted_with_those_arguments(self):
+		calls = skill_api_calls(self.text)
+		self.assertGreater(len(calls), 30)
+		for path, args in calls:
+			with self.subTest(path):
+				function = frappe.get_attr(path)
+				self.assertIn(function, frappe.whitelisted, f"{path} is not whitelisted")
+				params = inspect.signature(function).parameters
+				self.assertFalse(set(args) - set(params), f"{path} has no argument {set(args) - set(params)}")
+
+	def test_every_read_records_field_exists_on_its_doctype(self):
+		rows = skill_read_records_rows(self.text)
+		self.assertIn("Commera Collection", [doctype for doctype, _fields in rows])
+		for doctype, fields in rows:
+			with self.subTest(doctype):
+				meta = frappe.get_meta(doctype)
+				missing = [
+					field for field in fields if field not in STANDARD_FIELDS and not meta.has_field(field)
+				]
+				self.assertFalse(missing, f"{doctype} has no field {missing}")
+
+	def test_the_skill_lists_every_core_fulfilment_api(self):
+		paths = {path for path, _args in skill_api_calls(self.text)}
+		for name in (
+			"orders.fulfil_order",
+			"fulfilment.mark_processing",
+			"fulfilment.fulfil_items",
+			"fulfilment.split_package",
+			"fulfilment.hold_package",
+			"fulfilment.set_package_tracking",
+			"fulfilment.mark_package_delivered",
+		):
+			self.assertIn(f"commera.api.admin.{name}", paths)
 
 
 class TestFlowPanelSocket(IntegrationTestCase):

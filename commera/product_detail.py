@@ -49,7 +49,8 @@ def get_product_detail(route, selected_size=None, selected_variant=None):
 		"product": product,
 		"images": images,
 		"available_sizes": available_sizes,
-		"selected_size": selected_size or (selected_item or {}).get("size"),
+		# The size actually shown: an unknown ?size= falls back to the first size.
+		"selected_size": (selected_item or {}).get("size"),
 		"selected_item": selected_item,
 		"default_price": default_price,
 		"sale_price": sale_price,

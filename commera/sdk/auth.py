@@ -5,6 +5,8 @@ from frappe.utils.data import cstr
 from commera.sdk.account import get_profile
 from commera.sdk.types import CustomerProfile
 from commera.shopper_auth import (
+	LOGIN,
+	SIGNUP,
 	create_shopper_user,
 	enqueue_shopper_otp,
 	start_shopper_session,
@@ -14,9 +16,6 @@ from commera.shopper_auth import (
 )
 
 __all__ = ["log_in", "log_out", "send_login_code", "send_signup_code", "sign_up"]
-
-LOGIN = "login"
-SIGNUP = "signup"
 
 
 def send_login_code(email: str) -> None:
@@ -36,7 +35,7 @@ def log_in(email: str, code: str) -> CustomerProfile:
 def send_signup_code(email: str, first_name: str, last_name: str | None = None) -> None:
 	email = get_clean_email(email)
 	validate_user_names(first_name, last_name)
-	enqueue_shopper_otp(email, signup=True, purpose=SIGNUP)
+	enqueue_shopper_otp(email, signup=True, purpose=SIGNUP, sign_in_existing=True)
 
 
 def sign_up(email: str, first_name: str, code: str, last_name: str | None = None) -> CustomerProfile:

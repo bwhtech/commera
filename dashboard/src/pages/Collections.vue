@@ -91,9 +91,11 @@ useCreateQuery(addCollection)
 async function deleteCollection(item) {
   const confirmed = await askConfirm({
     title: __('Delete "{0}"?', [item.title]),
-    message: item.count
-      ? __('Its {0} products stay in your store and keep their other collections.', [item.count])
-      : __('Shoppers following a link to this collection will see no products.'),
+    message: item.count === 1
+      ? __('Its 1 product stays in your store and keeps its other collections.')
+      : item.count
+        ? __('Its {0} products stay in your store and keep their other collections.', [item.count])
+        : __('Shoppers following a link to this collection will see no products.'),
     confirmLabel: __('Delete collection'),
     cancelLabel: __('Cancel'),
   })

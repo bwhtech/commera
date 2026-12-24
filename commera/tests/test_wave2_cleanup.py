@@ -106,7 +106,7 @@ class TestUpwardImportsAndWave1Leftovers(IntegrationTestCase):
 		self.assertNotIn("commera.api.payments", wholesale_imports)
 
 		permalink_imports = _imported_commera_modules("commera/www/cart/permalink.py")
-		self.assertIn("commera.cart_stock.get_cart_price", permalink_imports)
+		self.assertIn("commera.cart_stock.get_cart_prices", permalink_imports)
 		self.assertNotIn("commera.api.cart", permalink_imports)
 
 

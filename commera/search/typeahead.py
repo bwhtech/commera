@@ -7,6 +7,7 @@ import frappe
 from frappe.utils import cint, cstr
 
 from commera.localization import url
+from commera.localization.market_prices import MarketPrices
 from commera.search.engine_cache import get_search_engine
 from commera.search.query import build_product_cards, read_or_fall_back
 from commera.shop_data import get_storefront_menu, translate_categories
@@ -38,7 +39,8 @@ def get_typeahead(query: str, limit: int = DEFAULT_LIMIT) -> Typeahead:
 	if not query:
 		return result
 
-	if get_search_engine().can_rank(query):
+	# The index holds retail prices only: a wholesale buyer's typeahead prices through frappe.qb.
+	if not MarketPrices.current().wholesale and get_search_engine().can_rank(query):
 		ranked = read_or_fall_back(lambda: rank(query, limit), lambda: None)
 		if ranked is not None:
 			return {"query": query, **ranked}

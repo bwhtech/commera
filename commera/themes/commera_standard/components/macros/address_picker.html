@@ -111,7 +111,7 @@
 					<span dir="auto" class="min-w-0 truncate font-medium">{{ (address.recipient_name or address.address_line1) | e }}</span>
 					{% if address.address_type in address_type_labels %}<span class="shrink-0 text-base text-ink-gray-6">{{ address_type_labels[address.address_type] }}</span>{% endif %}
 				</span>
-				<span class="text-ink-gray-6"><bdi>{{ [address.address_line1, address.address_line2, address.city, address.state, address.pincode, address.country] | select | join(", ") }}</bdi></span>
+				<span class="text-ink-gray-6"><bdi>{{ [address.address_line1, address.address_line2, address.city, address.state, address.pincode, address.country] | select | join(", ") | e }}</bdi></span>
 			</span>
 		</label>
 		{% endfor %}

@@ -56,7 +56,8 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro order_summary(total="cart?.total", unavailable="false") -%}
+{# `plugin_fees`: off where the caller lists the fees itself, as checkout does from its own summary. #}
+{% macro order_summary(total="cart?.total", unavailable="false", plugin_fees=true) -%}
 <div x-data="order_summary" class="tabular flex flex-col gap-3 text-md">
 	<div class="flex justify-between gap-3">
 		<span class="min-w-0 [overflow-wrap:anywhere]" title="{{ _("Subtotal") }}">{{ _("Subtotal") }}</span>
@@ -68,12 +69,14 @@
 			<span dir="ltr" class="shrink-0 whitespace-nowrap" x-html="signed_money(-discount.amount)"></span>
 		</div>
 	</template>
+	{% if plugin_fees %}
 	<template x-for="(fee, index) in cart?.plugin_fees ?? []" :key="index">
 		<div class="flex justify-between gap-3">
 			<span class="min-w-0 [overflow-wrap:anywhere]" :title="fee.description"><bdi x-text="fee.description"></bdi></span>
 			<span class="shrink-0 whitespace-nowrap" x-html="money(fee.amount)"></span>
 		</div>
 	</template>
+	{% endif %}
 	{% if caller is defined %}{{ caller() }}{% endif %}
 
 	<form @submit.prevent="apply_code()" class="mt-2 flex flex-wrap gap-2">

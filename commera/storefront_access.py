@@ -1,9 +1,10 @@
 import frappe
+from frappe import _
 from frappe.website.utils import build_response
 
 from commera.builder_themes.pages import is_builder_theme_path
 from commera.localization import StorefrontLanguages, get_request_path, strip_language_prefix
-from commera.localization.routing import is_page_path
+from commera.localization.routing import get_api_method, is_page_path
 from commera.roles import has_app_permission
 
 SETTINGS_DOCTYPE = "Commera Settings"
@@ -27,6 +28,33 @@ STOREFRONT_SEGMENTS = frozenset(
 		"llms.txt",
 		"llms-full.txt",
 		"feeds",
+	}
+)
+
+# The guest APIs that serve the storefront. A private store answers them for staff only.
+STOREFRONT_API_PREFIXES = (
+	"commera.api.storefront.",
+	"commera.api.cart.",
+	"commera.api.search.",
+	"commera.api.server_cart.",
+	"commera.api.payments.",
+	"commera.api.checkout.",
+	"commera.api.shipping.",
+	"commera.api.signup.",
+	"commera.api.reviews.",
+)
+STOREFRONT_API_METHODS = frozenset(
+	{"commera.api.utils.notify_user_product", "commera.api.utils.get_search_results"}
+)
+# Staff sign in to preview the store, and a shopper who paid before it closed sees the payment land.
+OPEN_STOREFRONT_API_METHODS = frozenset(
+	{
+		"commera.api.storefront.auth.send_login_code",
+		"commera.api.storefront.auth.log_in",
+		"commera.api.storefront.auth.log_out",
+		"commera.api.signup.send_login_otp",
+		"commera.api.signup.verify_login_otp",
+		"commera.api.payments.confirm_payment",
 	}
 )
 
@@ -56,6 +84,20 @@ def is_storefront_published() -> bool:
 def is_storefront_hidden() -> bool:
 	"""The storefront is unpublished and this user may not see it yet."""
 	return not is_storefront_published() and (frappe.session.user == "Guest" or not has_app_permission())
+
+
+def is_storefront_api(method: str) -> bool:
+	if method in OPEN_STOREFRONT_API_METHODS:
+		return False
+	return method in STOREFRONT_API_METHODS or method.startswith(STOREFRONT_API_PREFIXES)
+
+
+def block_private_storefront_api():
+	"""auth_hooks hook: a private store's pages show "coming soon", so its storefront APIs refuse too.
+	Runs after the API key check, so staff who preview the store with a key pass."""
+	method = get_api_method()
+	if method and is_storefront_api(method) and is_storefront_hidden():
+		frappe.throw(_("We're getting the store ready. Check back soon."), frappe.PermissionError)
 
 
 def is_storefront_path(path: str) -> bool:
