@@ -26,6 +26,7 @@ TRANSLATIONS_DIR = APP_ROOT / "commera" / "translations"
 SOURCES = (
 	"commera/themes/commera_standard",
 	"commera/templates/macros/language_switcher.html",
+	"commera/public/js/commera-builder.js",
 	"commera/sdk",
 	"commera/api",
 	"commera/orders",

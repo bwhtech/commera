@@ -17,7 +17,9 @@
 	</a>
 
 	{% if not quote %}
-		{{ empty_state(_("Quote not available"), quote_error or _("This quote could not be found."), _("Back to quotes"), quotes_url) }}
+		{% call empty_state(_("Quote not available"), quote_error or _("This quote could not be found."), "package") %}
+		<a href="{{ quotes_url | e }}" class="button-primary">{{ _("Back to quotes") }}</a>
+		{% endcall %}
 	{% else %}
 		{% set summary = quote.summary or {} %}
 		{% set checkout = quote.checkout or {} %}

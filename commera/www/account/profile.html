@@ -61,11 +61,17 @@ x-data=
 
 </form>
 <script>
+    // 7 to 15 digits (E.164), with an optional leading + and spaces, hyphens, dots, or parentheses.
+    function is_valid_phone(value) {
+        const digits = String(value || '').replace(/\D/g, '');
+        return /^\+?[\d\s().-]+$/.test(String(value || '').trim()) && digits.length >= 7 && digits.length <= 15;
+    }
+
     function validate_profile(state, refs) {
         const data = form_to_object(refs.profile_form);
         state.errors = [];
 
-        if (!data.mobile_number || !/^(\+?\d{1,3}[-.\s]?)?(\(?\d{3}\)?[-.\s]?)?\d{3}[-.\s]?\d{4}$/.test(data.mobile_number)) {
+        if (!data.mobile_number || !is_valid_phone(data.mobile_number)) {
             state.errors.push('Please enter a valid phone number.');
         }
 

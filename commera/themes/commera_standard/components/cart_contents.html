@@ -44,7 +44,7 @@
 		</li>
 	</template>
 	<li class="py-5">
-		<a href="{{ url('/products') | e }}" @click="$store.cart.open = false" class="group inline-flex h-10 items-center gap-1.5 text-base font-medium text-ink-gray-8 link">{{ _("Continue shopping") }}<span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100">{{ icon("right", "size-4") }}</span></a>
+		<a href="{{ url('/products') | e }}" @click="$store.cart.open = false" class="group inline-flex h-10 items-center gap-1.5 text-base font-medium text-ink-gray-8 link">{{ _("Continue shopping") }}<span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-4") }}</span></a>
 	</li>
 </ul>
 

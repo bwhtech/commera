@@ -277,6 +277,9 @@ class TestB2BQuotes(IntegrationTestCase):
 		self.assertFalse(frappe.db.get_value("Quotation", sent["name"], "custom_reviewed_checkout"))
 
 	def render_quote(self, name):
+		return self.render_account_page("/account/quotes/detail", "pages/account/quotes/detail.html", id=name)
+
+	def render_account_page(self, path, template_path, **form):
 		from werkzeug.test import EnvironBuilder
 		from werkzeug.wrappers import Request
 
@@ -284,17 +287,36 @@ class TestB2BQuotes(IntegrationTestCase):
 		from commera.shop_themes.theme_resolver import ThemePageRenderer
 
 		theme = get_theme_context("Commera Standard")
-		path = "/account/quotes/detail"
 		request = Request(EnvironBuilder(path=path).get_environ())
 		with (
 			patch.object(frappe.local, "request", request, create=True),
-			patch.dict(frappe.local.form_dict, id=name),
+			patch.dict(frappe.local.form_dict, form),
 			render_theme_context(theme),
 		):
 			renderer = ThemePageRenderer(path.strip("/"))
 			renderer.theme_dirs = theme["dirs"]
-			renderer.template_path = "pages/account/quotes/detail.html"
+			renderer.template_path = template_path
 			return renderer.render().get_data(as_text=True)
+
+	def test_a_missing_quote_links_back_to_the_quotes(self):
+		self.make_approved_buyer()
+		html = self.render_quote(f"ZZ-MISSING-{frappe.generate_hash(length=6)}")
+		self.assertIn("Quote not available", html)
+		self.assertIn("Back to quotes</a>", html)
+
+	def test_a_buyer_without_quotes_is_sent_shopping(self):
+		self.make_approved_buyer()
+		html = self.render_account_page("/account/quotes", "pages/account/quotes/index.html")
+		self.assertIn("No quotes yet", html)
+		self.assertIn("Continue shopping</a>", html)
+
+	def test_an_empty_filter_offers_every_quote(self):
+		self.make_approved_buyer()
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		b2b_api.request_quote()
+		html = self.render_account_page("/account/quotes", "pages/account/quotes/index.html", status="closed")
+		self.assertIn("No quotes in this view", html)
+		self.assertIn("View all quotes</a>", html)
 
 	def test_standard_offers_an_address_form_on_the_quote(self):
 		sent, _customer = self.quote_without_address()

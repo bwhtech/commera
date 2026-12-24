@@ -4967,3 +4967,11 @@ Edit discounted price of {0},تعديل السعر بعد الخصم لـ {0}
 Enter a quantity above zero.,أدخل كمية أكبر من صفر.
 Adjustment recorded for 1 line,تم تسجيل التسوية لسطر واحد
 Its 1 product stays in your store and keeps its other collections.,يبقى منتجها الوحيد في متجرك ويحتفظ بمجموعاته الأخرى.
+All available stock is already in your cart.,كل الكمية المتوفرة موجودة في سلتك بالفعل.
+This product is not available.,هذا المنتج غير متوفر.
+Could not add this to your cart.,تعذّرت إضافة هذا إلى سلتك.
+Could not open checkout.,تعذّر فتح صفحة الدفع.
+Added to cart,أُضيف إلى السلة
+Added to cart.,أُضيف إلى السلة.
+The profile image must be an uploaded file or an https:// URL.,يجب أن تكون صورة الملف الشخصي ملفًا مرفوعًا أو رابطًا يبدأ بـ https://.
+{0} has no variants with attribute values to import.,لا يحتوي {0} على متغيّرات بقيم سمات لاستيرادها.
