@@ -4914,6 +4914,8 @@ Your store is ready,متجرك جاهز
 Your store is live,متجرك منشور الآن
 Publish your store so customers can browse and place orders.,انشر متجرك ليتمكن العملاء من التصفح وتقديم الطلبات.
 Anyone with your store link can browse products and place orders.,يمكن لأي شخص لديه رابط متجرك تصفح المنتجات وتقديم الطلبات.
+Open in Commera,افتح في Commera
+{0} has no file {1},لا يحتوي {0} على الملف {1}
 Partially returned,تم الإرجاع جزئيًا
 Refund recorded for {0},سُجّل رد مبلغ {0}
 Only record this after returning {0} to the customer for {1}. This action does not send money or change stock.,سجّل العملية فقط بعد إعادة {0} إلى العميل للطلب {1}. لا يؤدي هذا الإجراء إلى إرسال الأموال أو تغيير المخزون.

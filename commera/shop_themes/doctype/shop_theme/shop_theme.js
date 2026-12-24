@@ -1,6 +1,21 @@
 frappe.ui.form.on('Shop Theme', {
 	refresh(frm) {
-		if (frm.is_new() || frm.doc.theme_settings) {
+		frm.set_df_property(
+			'is_standard',
+			'read_only',
+			frappe.boot.developer_mode ? 0 : 1,
+		);
+		if (frm.is_new()) {
+			return;
+		}
+		if (frm.doc.__onload?.is_in_desk) {
+			frm.add_custom_button(__('Theme Files'), () =>
+				open_theme_files(frm.doc.name),
+			);
+		}
+		frm.sidebar.clear_user_actions();
+		frm.add_web_link(`/${frm.doc.route}`, __('Open in Commera'));
+		if (frm.doc.theme_settings) {
 			return;
 		}
 
@@ -8,6 +23,13 @@ frappe.ui.form.on('Shop Theme', {
 		add_scaffold_button(frm, settings_doctype);
 	},
 });
+
+function open_theme_files(theme) {
+	const treeview = frappe.views.trees['Shop Theme File'];
+	if (treeview) treeview.page.fields_dict.theme.set_value(theme);
+	frappe.route_options = { theme };
+	frappe.set_route('Tree', 'Shop Theme File');
+}
 
 async function add_scaffold_button(frm, settings_doctype) {
 	const exists = await frappe.db.exists('DocType', settings_doctype);

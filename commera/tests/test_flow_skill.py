@@ -35,7 +35,19 @@ READ_APIS = (
 	"commera.api.admin.analytics.get_revenue_report",
 	"commera.api.admin.analytics.get_inventory_report",
 	"commera.api.admin.analytics.get_storefront_report",
+	"commera.api.admin.theme_files.get_theme_files",
+	"commera.api.admin.theme_files.get_theme_file",
+	"commera.api.admin.theme_files.check_theme",
 )
+THEME_API_ARGS = {
+	"commera.api.admin.theme_files.get_theme_files": {"theme": "Commera Standard"},
+	"commera.api.admin.theme_files.get_theme_file": {
+		"theme": "Commera Standard",
+		"path": "sections/hero.html",
+	},
+	"commera.api.admin.theme_files.check_theme": {"theme": "Commera Standard"},
+}
+SKILLS = ("commera/commera", "commera/commera-themes")
 DETAIL_APIS = (
 	"commera.api.admin.catalog.get_product",
 	"commera.api.admin.orders.get_order",
@@ -52,12 +64,15 @@ class TestFlowSkill(IntegrationTestCase):
 		frappe.db.rollback()
 
 	def test_the_skill_syncs_as_a_flow_skill(self):
-		self.assertIn("commera/commera", sync_skills())
-		self.assertEqual(frappe.db.get_value("Flow Skill", "commera/commera", "app"), "commera")
+		synced = sync_skills()
+		for skill in SKILLS:
+			self.assertIn(skill, synced)
+			self.assertEqual(frappe.db.get_value("Flow Skill", skill, "app"), "commera")
 
 	def test_the_skill_is_user_invocable_and_visible_in_flow(self):
 		enable_commera_flow_skill()
-		self.assertEqual(frappe.db.get_value("Flow Skill", "commera/commera", "user_invocable"), 1)
+		for skill in SKILLS:
+			self.assertEqual(frappe.db.get_value("Flow Skill", skill, "user_invocable"), 1)
 		frappe.get_doc(
 			{
 				"doctype": "Flow Model",
@@ -70,7 +85,7 @@ class TestFlowSkill(IntegrationTestCase):
 		invocable = [
 			row["name"] for row in frappe.get_doc("Flow Agent", ASSISTANT_AGENT_NAME).invocable_skills()
 		]
-		self.assertIn("commera/commera", invocable)
+		self.assertLessEqual(set(SKILLS), set(invocable))
 
 	def test_reads_run_without_approval_and_writes_still_ask(self):
 		for path in READ_APIS:
@@ -88,7 +103,7 @@ class TestFlowSkill(IntegrationTestCase):
 			if path in DETAIL_APIS:
 				continue
 			with self.subTest(path):
-				call_api(method=path, ctx=ctx)
+				call_api(method=path, args=THEME_API_ARGS.get(path), ctx=ctx)
 
 	def test_detail_apis_never_write(self):
 		item_template = create_product(

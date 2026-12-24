@@ -4,12 +4,14 @@ import shutil
 from contextlib import contextmanager
 from pathlib import Path
 from string import Template
+from urllib.parse import quote
 
 import frappe
 from frappe.model.document import Document
 from frappe.modules.utils import export_module_json
 
 from commera.builder_themes.pages import is_builder_installed
+from commera.shop_themes.theme_records import clear_records_cache, get_record_dir, has_records
 
 # frappe.scrub() does not strip path separators, so it is not a sanitiser.
 THEME_NAME_PATTERN = re.compile(r"^[A-Za-z0-9 _-]+$")
@@ -22,12 +24,23 @@ THEME_FOLDERS = {
 	"Classic": ("pages", "components/includes", "components/macros", "styles"),
 	"Sections": ("pages", "sections", "layouts"),
 }
+DESK_THEME_FOLDERS = (
+	"pages",
+	"sections",
+	"layouts",
+	"components",
+	"components/macros",
+	"styles",
+	"images",
+	"fonts",
+)
 SECTIONS_ONLY_FOLDERS = ("sections", "layouts")
 THEME_STARTER_DIR = Path(__file__).parents[3] / "scaffold" / "starter" / "theme"
 STARTER_TEXT_SUFFIXES = (".css", ".html", ".js", ".json", ".md", ".py", ".txt")
 
 THEME_CONTEXT_CACHE_KEY = "shop_theme_context"
 STYLE_TAB = "style_tab"
+THEMES_ROUTE = "commera/storefront/theme"
 PREVIEW_THEME_PARAM = "preview_theme"
 SHIPPED_PREVIEW_FILES = {"light": "preview.webp", "dark": "preview-dark.webp"}
 
@@ -37,16 +50,26 @@ class ShopTheme(Document):
 	def is_builder_theme(self):
 		return self.theme_type == BUILDER_THEME_TYPE
 
+	@property
+	def route(self):
+		if self.theme_type != "Sections":
+			return THEMES_ROUTE
+		return f"{THEMES_ROUTE}/{quote(self.name or '', safe='')}/editor"
+
 	def validate(self):
 		validate_theme_name(self.theme_name)
 		self.validate_unique_slug()
 		if self.is_builder_theme:
 			self.validate_builder_theme()
 			return
-		if self.is_new():
+		if self.is_in_desk():
+			self.validate_desk_theme()
+		elif self.is_new():
 			self.validate_theme_folder_can_exist()
 			if self.can_scaffold() and not os.path.isdir(self.get_folder()):
 				self.is_standard = 1
+		elif self.has_desk_files():
+			self.validate_move_to_app()
 		if self.use_as_starter:
 			self.validate_starter()
 		if self.theme_type == "Classic":
@@ -54,6 +77,33 @@ class ShopTheme(Document):
 		if self.parent_theme:
 			self.validate_no_circular_inheritance()
 			self.validate_parent_theme_type()
+
+	def onload(self):
+		self.set_onload("is_in_desk", self.is_in_desk())
+
+	def is_in_desk(self):
+		return self.theme_type == "Sections" and not self.is_standard and not os.path.isdir(self.get_folder())
+
+	def has_desk_files(self):
+		return bool(frappe.db.exists("Shop Theme File", {"theme": self.name}))
+
+	def validate_desk_theme(self):
+		if not self.parent_theme and (self.is_new() or self.has_value_changed("parent_theme")):
+			frappe.throw(frappe._("A theme kept in Desk needs a parent theme"))
+
+	def validate_move_to_app(self):
+		if self.theme_type != "Sections":
+			frappe.throw(frappe._("Only a Sections theme can keep its files in Desk"))
+		if not frappe.conf.developer_mode:
+			frappe.throw(frappe._("Turn on developer mode to move a theme into an app"))
+		if not self.module:
+			frappe.throw(frappe._("Choose a module of the app that gets the theme's files"))
+		if paths := frappe.get_all("Shop Theme File", {"theme": self.name, "enabled": 0}, pluck="path"):
+			frappe.throw(
+				frappe._(
+					"Enable or delete these files first, an app cannot keep them turned off: {0}"
+				).format(", ".join(paths))
+			)
 
 	def validate_builder_theme(self):
 		"""Builder themes keep their pages in Frappe Builder: no folder, and a file theme to inherit the rest from."""
@@ -122,6 +172,9 @@ class ShopTheme(Document):
 				)
 
 	def after_insert(self):
+		if self.is_in_desk():
+			self.add_first_files()
+			return
 		# A read-only apps volume would otherwise break the insert itself.
 		if self.is_builder_theme or not self.can_scaffold():
 			return
@@ -134,6 +187,27 @@ class ShopTheme(Document):
 			settings_doctype = f"{self.theme_name} Settings"
 			copy_starter_settings_doctype(settings_doctype, starter.theme_settings, self.module).insert()
 			self.db_set("theme_settings", settings_doctype)
+
+	def add_first_files(self):
+		from commera.shop_themes.section_text import without_source_hashes
+		from commera.shop_themes.sections import get_page_layout
+		from commera.shop_themes.theme_css import INPUT_CSS, get_default_input_css
+
+		for folder in DESK_THEME_FOLDERS:
+			frappe.new_doc("Shop Theme File", theme=self.name, path=folder, is_group=1).insert()
+
+		starter_dir = THEME_STARTER_DIR / "sections"
+		files = {
+			str(path.relative_to(starter_dir)): path.read_text()
+			for path in sorted((starter_dir / "sections").iterdir())
+		}
+		home_layout = get_page_layout(get_theme_context(self.parent_theme), "index")
+		files["layouts/index.json"] = frappe.as_json(without_source_hashes(home_layout))
+		files[INPUT_CSS] = get_default_input_css(self.parent_theme)
+		for path, content in files.items():
+			frappe.get_doc(
+				{"doctype": "Shop Theme File", "theme": self.name, "path": path, "content": content}
+			).insert()
 
 	def get_starter(self):
 		if self.parent_theme:
@@ -180,12 +254,18 @@ class ShopTheme(Document):
 				rename_theme_export_dir(self.module, old_slug, new_slug)
 
 		self.db_set("theme_name", new_name)
+		clear_records_cache()
 
 		if frappe.conf.developer_mode and self.is_standard and self.module:
 			self.theme_name = new_name
 			export_module_json(self, is_standard=True, module=self.module)
 
 	def on_update(self):
+		if self.is_standard and self.has_desk_files():
+			from commera.shop_themes.theme_export import move_theme_to_app
+
+			move_theme_to_app(self)
+
 		if not frappe.conf.developer_mode:
 			return
 
@@ -199,6 +279,7 @@ class ShopTheme(Document):
 		clear_theme_cache()
 
 	def on_trash(self):
+		self.delete_desk_files()
 		# A standard theme's folders are app source; deleting the record must never rmtree them.
 		if not frappe.conf.developer_mode or self.is_standard:
 			return
@@ -210,6 +291,11 @@ class ShopTheme(Document):
 		for path in paths:
 			if os.path.isdir(path):
 				shutil.rmtree(path)
+
+	def delete_desk_files(self):
+		files = frappe.get_all("Shop Theme File", {"theme": self.name}, pluck="name", order_by="lft desc")
+		for name in files:
+			frappe.delete_doc("Shop Theme File", name)
 
 	def validate_no_circular_inheritance(self):
 		visited = {self.name}
@@ -475,6 +561,8 @@ def build_theme_context(theme_name):
 	for name in names:
 		app = get_theme_app(name)
 		apps[name] = app
+		if has_records(name):
+			dirs.append(get_record_dir(name))
 		theme_dir = os.path.join(frappe.get_app_path(app), "themes", frappe.scrub(name))
 		if os.path.isdir(theme_dir):
 			dirs.append(theme_dir)

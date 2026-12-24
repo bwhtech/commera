@@ -549,6 +549,10 @@ doc_events = {
 	"Shop Theme Settings": {
 		"on_update": "commera.storefront_cache.bump_theme",
 	},
+	"Shop Theme File": {
+		"on_update": "commera.storefront_cache.bump_theme",
+		"on_trash": "commera.storefront_cache.bump_theme",
+	},
 	"Theme Layout": {
 		"on_update": "commera.storefront_cache.bump_theme",
 		"on_trash": "commera.storefront_cache.bump_theme",
