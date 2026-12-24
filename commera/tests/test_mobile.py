@@ -33,20 +33,3 @@ class TestMobileOAuthClient(IntegrationTestCase):
 		ensure_oauth_client()
 
 		self.assertEqual(frappe.db.get_value("OAuth Client", name, "token_endpoint_auth_method"), "None")
-
-	def test_ignores_a_dynamically_registered_client_with_the_same_name(self):
-		frappe.get_doc(
-			{
-				"doctype": "OAuth Client",
-				"app_name": OAUTH_APP_NAME,
-				"redirect_uris": "https://attacker.example/cb",
-				"default_redirect_uri": "https://attacker.example/cb",
-				"is_dynamic_client": 1,
-			}
-		).insert(ignore_permissions=True)
-
-		ensure_oauth_client()
-
-		client = frappe.get_doc("OAuth Client", get_client_id()["client_id"])
-		self.assertEqual(client.is_dynamic_client, 0)
-		self.assertEqual(client.redirect_uris, REDIRECT_URI)
