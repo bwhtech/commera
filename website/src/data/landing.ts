@@ -45,6 +45,7 @@ export const LINKS = {
 	inventory: '/features/inventory-management/',
 	privacy: '/privacy/',
 	terms: '/terms/',
+	report: '/report/',
 } as const;
 
 /** The business that operates Commera Cloud, as named on the legal pages. */

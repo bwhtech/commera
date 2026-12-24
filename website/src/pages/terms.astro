@@ -12,6 +12,7 @@ const SECTIONS = {
 	services: 'Commera Cloud services',
 	fees: 'Fees and payment',
 	whatsapp: 'WhatsApp messaging',
+	'mobile-app': 'Commera mobile app',
 	'acceptable-use': 'Acceptable use',
 	data: 'Your data',
 	content: 'Your content and our software',
@@ -61,14 +62,14 @@ const OTHERS = {
 
 <InfoPage
 	title="Terms of service | Commera"
-	description="The terms for Commera Cloud, the optional hosted services for Commera stores, such as planned WhatsApp messaging."
+	description="The terms for the Commera mobile app and for Commera Cloud, the optional hosted services for Commera stores, such as planned WhatsApp messaging."
 	canonicalPath={LINKS.terms}
 	heading="Terms of"
 	highlight="service"
-	lead="These rules cover Commera Cloud’s optional hosted services for Commera stores, including planned WhatsApp messaging."
+	lead="These rules cover Commera Cloud’s optional hosted services for Commera stores, including planned WhatsApp messaging, and the Commera mobile app."
 	action={{ href: '#whatsapp', label: 'WhatsApp messaging rules' }}
-	updated="2026-12-23"
-	version={2}
+	updated="2026-12-24"
+	version={3}
 	sections={SECTIONS}
 	parts={{ whatsapp: WHATSAPP_PARTS }}
 >
@@ -85,6 +86,7 @@ const OTHERS = {
 			<p>
 				These terms cover Commera Cloud, the optional hosted services for Commera stores. See <a href="#services">{SECTIONS.services}</a>.
 			</p>
+			<p>The Commera mobile app has its own rules. See <a href="#mobile-app">{SECTIONS['mobile-app']}</a>.</p>
 			<p>These terms do not cover:</p>
 			<ul>
 				<li>
@@ -280,6 +282,29 @@ const OTHERS = {
 				<li>When you disconnect, we stop sending WhatsApp messages for your store and stop using our access to your WhatsApp Business account. You can also remove our app’s access in your Meta business settings.</li>
 				<li>We delete your WhatsApp data as described under <a href={`${LINKS.privacy}#delete-your-data`}>Delete your data</a> in the privacy policy and, when available, the data processing addendum.</li>
 			</ul>
+		</section>
+
+		<section id="mobile-app">
+			<h2 data-short="Mobile app">{SECTIONS['mobile-app']}</h2>
+			<p>
+				This section is for each person who uses the Commera mobile app. You accept it when you continue to sign in to a store in the app. The other sections apply only to a business that uses Commera Cloud.
+			</p>
+			<h3>What you must not do</h3>
+			<p>Other people who work in the store can see the comments, notes, and other content that you add. You must not use the app to:</p>
+			<ul>
+				<li>Threaten, harass, or bully a person.</li>
+				<li>Add hateful, sexually explicit, or violent content.</li>
+				<li>Add content that is illegal, or that helps a person break the law.</li>
+				<li>Share private information about a person without permission.</li>
+				<li>Pretend to be another person.</li>
+			</ul>
+			<h3>Reports</h3>
+			<p>
+				To report content or a user, open <strong>Menu</strong> in the app and select <strong>Report content or user</strong>. You can also use the <a href={LINKS.report}>report page</a>.
+			</p>
+			<p>
+				The merchant who runs each store is responsible for its staff and its content. We do not control the store’s site, so we send each report to the merchant. The merchant must act on it without delay, for example by deleting the content or blocking the user. If the merchant does not act, we can suspend Commera Cloud services for that store, which include notifications in the app.
+			</p>
 		</section>
 
 		<section id="acceptable-use">
