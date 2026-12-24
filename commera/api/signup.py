@@ -8,6 +8,10 @@ from frappe.utils import cstr
 
 from commera.core import get_user_by_email, send_otp
 from commera.shopper_auth import (
+	CHECKOUT,
+	LOGIN,
+	SIGNUP,
+	can_receive_otp,
 	create_shopper_user,
 	enqueue_shopper_otp,
 	get_placeholder_first_name,
@@ -22,17 +26,19 @@ from commera.shopper_auth import (
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=30, seconds=60 * 60)
 def send_signup_otp(email: str, first_name: str, last_name: str):
+	email = cstr(email).strip().lower()
 	validate_single_email(email)
 	validate_user_names(first_name, last_name)
-	enqueue_shopper_otp(email, signup=True)
+	enqueue_shopper_otp(email, signup=True, purpose=SIGNUP)
 
 
 # Guest login queues delivery for every valid email; only enabled shoppers get a code.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=30, seconds=60 * 60)
 def send_login_otp(email: str):
+	email = cstr(email).strip().lower()
 	validate_single_email(email)
-	enqueue_shopper_otp(email, signup=False)
+	enqueue_shopper_otp(email, signup=False, purpose=LOGIN)
 
 
 # Pre-login by definition; the OTP proves the caller owns the address.
@@ -40,8 +46,9 @@ def send_login_otp(email: str):
 # Keyed on the caller IP plus the email, so each address gets its own attempt budget per caller.
 @rate_limit(key="email", limit=5, seconds=60 * 5)
 def verify_signup_otp(email: str, first_name: str, last_name: str, otp: str):
+	email = cstr(email).strip().lower()
 	validate_user_names(first_name, last_name)
-	verify_otp(email, otp)
+	verify_otp(email, otp, SIGNUP)
 	user_name = create_shopper_user(email, first_name, last_name)
 	start_shopper_session(user_name)
 
@@ -50,21 +57,23 @@ def verify_signup_otp(email: str, first_name: str, last_name: str, otp: str):
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(key="email", limit=5, seconds=60 * 5)
 def verify_login_otp(email: str, otp: str):
-	verify_otp(email, otp)
+	email = cstr(email).strip().lower()
+	verify_otp(email, otp, LOGIN)
 	user = get_user_by_email(email)
 	if not user:
 		frappe.throw(_("Invalid login ID"))
 	start_shopper_session(user)
 
 
-# Pre-login by definition; writes nothing but the cached OTP, and is rate limited. It answers the same
-# whether or not the email has an account, so checkout never tells a stranger who shops here.
+# Pre-login by definition; writes nothing but the cached OTP, and is rate limited. It answers the same for
+# new, shopper, disabled, and staff emails, so checkout never tells a stranger who has an account here.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=30, seconds=60 * 60)
 def send_checkout_otp(email: str):
 	email = cstr(email).strip().lower()
 	validate_single_email(email)
-	send_otp(email)
+	if can_receive_otp(email):
+		send_otp(email, CHECKOUT)
 
 
 # Pre-login by definition; the OTP proves the caller owns the address.
@@ -72,7 +81,7 @@ def send_checkout_otp(email: str):
 @rate_limit(key="email", limit=5, seconds=60 * 5)
 def verify_checkout_otp(email: str, otp: str):
 	email = cstr(email).strip().lower()
-	verify_otp(email, otp)
+	verify_otp(email, otp, CHECKOUT)
 
 	account = frappe.db.get_value("User", {"email": email}, ["name", "enabled"], as_dict=True)
 	if account is None:

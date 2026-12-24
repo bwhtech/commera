@@ -220,9 +220,10 @@ const actions = computed(() => [
 ])
 
 // Layout drafts auto-save on leave; theme settings ask first, and a failed layout save asks too.
+// Another theme counts as leaving; a page or preview change in the query does not.
 useUnsavedGuard({
   dirty: () => hasUnsavedChanges.value || themeSettingsDirty.value,
-  guardUpdate: false,
+  skipUpdate: (to, from) => to.params.theme === from.params.theme,
   onLeave: async () => {
     if (
       themeSettingsDirty.value &&

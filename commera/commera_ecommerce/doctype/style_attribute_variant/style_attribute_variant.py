@@ -89,7 +89,17 @@ class StyleAttributeVariant(Document):
 	def before_save(self):
 		if not self.route:
 			self.route = self.scrub(self.name)
+		if self.is_new() or self.has_value_changed("route"):
+			self.route = self.get_unique_route(self.route)
 		self.update_item_group()
+
+	def get_unique_route(self, route: str) -> str:
+		"""`route`, or `route-2`, `route-3`, ... when another product already serves it."""
+		candidate, suffix = route, 1
+		while frappe.db.exists(self.doctype, {"route": candidate, "name": ["!=", self.name]}):
+			suffix += 1
+			candidate = f"{route}-{suffix}"
+		return candidate
 
 	def scrub(self, text):
 		return cleanup_page_name(text).replace("_", "-")

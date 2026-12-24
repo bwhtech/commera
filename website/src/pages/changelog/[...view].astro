@@ -8,8 +8,10 @@ import '../../styles/releases.css';
 import { LINKS } from '../../data/landing';
 import { ogImagePath } from '../../data/og';
 
+// The spotlight and archive layouts are design drafts, so only the dev server builds them.
 export function getStaticPaths() {
-	return [undefined, 'spotlight', 'archive'].map((view) => ({ params: { view } }));
+	const views = import.meta.env.DEV ? [undefined, 'spotlight', 'archive'] : [undefined];
+	return views.map((view) => ({ params: { view } }));
 }
 
 const view = Astro.params.view ?? 'timeline';
@@ -60,20 +62,17 @@ const variants = [
 			{releases.map((release, i) => <Release release={release} latest={i === 0} view={view} />)}
 		</div>
 	</div>
-	<Viewer />
-	<aside class="tweaks" aria-label="Design options" hidden={!import.meta.env.DEV && view === 'timeline'}>
-		<button popovertarget="layouts"><Icon id="layers" size={16} /> Tweak</button>
-		<nav id="layouts" popover aria-label="Changelog layouts">
-			{variants.map(({ label, href }) => (
-				<a href={href + '?tweak'} aria-current={label.toLowerCase() === view ? 'true' : undefined}>
-					{label} {label.toLowerCase() === view && <Icon id="check" size={16} />}
-				</a>
-			))}
-		</nav>
-	</aside>
-	<script>
-		if (new URLSearchParams(location.search).has('tweak')) {
-			document.querySelector('.tweaks')?.removeAttribute('hidden');
-		}
-	</script>
+	<Viewer slot="dialogs" />
+	{import.meta.env.DEV && (
+		<aside class="tweaks" aria-label="Design options">
+			<button popovertarget="layouts"><Icon id="layers" size={16} /> Tweak</button>
+			<nav id="layouts" popover aria-label="Changelog layouts">
+				{variants.map(({ label, href }) => (
+					<a href={href} aria-current={label.toLowerCase() === view ? 'true' : undefined}>
+						{label} {label.toLowerCase() === view && <Icon id="check" size={16} />}
+					</a>
+				))}
+			</nav>
+		</aside>
+	)}
 </Layout>

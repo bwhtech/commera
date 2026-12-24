@@ -12,6 +12,7 @@ from commera.localization.resolver import get_localization
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_render_theme_context, is_within_directory
 from commera.shop_themes.jinja_helpers import find_theme_asset_url
 from commera.shop_themes.layout_cache import get_published_layouts
+from commera.shop_themes.theme_records import get_record, get_themes_with_record, is_record_path, list_records
 from commera.shop_themes.theme_resolver import _is_dev_reload, find_theme_file
 
 TEXT_TYPES = frozenset({"text", "textarea", "url", "image"})
@@ -32,6 +33,8 @@ def get_theme_json(theme_dirs, relative_path):
 	path = find_theme_file(theme_dirs, relative_path)
 	if not path:
 		return None
+	if is_record_path(path):
+		return frappe.parse_json(get_record(path).content)
 
 	cached = theme_json_files.get(path)
 	if not _is_dev_reload() and cached is not None:
@@ -50,6 +53,9 @@ def get_theme_json(theme_dirs, relative_path):
 def list_theme_files(theme_dirs, folder):
 	names = set()
 	for theme_dir in theme_dirs:
+		if is_record_path(theme_dir):
+			names.update(list_records(theme_dir, folder, ".json"))
+			continue
 		folder_path = os.path.join(theme_dir, folder)
 		if os.path.isdir(folder_path):
 			names.update(
@@ -82,6 +88,10 @@ def resolve_inherited_layout(theme_names, theme_dirs, page, published_layouts):
 	# section_text imports this module.
 	from commera.shop_themes.section_text import apply_overlays, is_overlay
 
+	relative_path = f"layouts/{page}.json"
+	desk_themes = get_themes_with_record(theme_dirs, relative_path)
+	if any(name not in theme_names for name in desk_themes):
+		theme_names = ()
 	overlays = []
 	for name in theme_names:
 		layout = published_layouts[name]
@@ -89,7 +99,9 @@ def resolve_inherited_layout(theme_names, theme_dirs, page, published_layouts):
 			return apply_overlays(theme_dirs, layout, overlays[::-1])
 		if layout:
 			overlays.append(layout)
-	return apply_overlays(theme_dirs, get_theme_json(theme_dirs, f"layouts/{page}.json"), overlays[::-1])
+		if name in desk_themes:
+			break
+	return apply_overlays(theme_dirs, get_theme_json(theme_dirs, relative_path), overlays[::-1])
 
 
 def get_page_layout(theme_context, page):
@@ -265,7 +277,13 @@ def render_section(environment, theme_context, saved_section, section_context, e
 			get_editor_attributes("data-commera-section", section.id, editor_mode),
 			Markup(html),
 		)
-	except Exception:
+	except Exception as error:
+		failures = getattr(frappe.local, "theme_section_failures", None)
+		if failures is not None:
+			failures.append(
+				{"section": saved_section.get("type"), "error": f"{type(error).__name__}: {error}"}
+			)
+			return ""
 		frappe.log_error(title=_("Theme section {0} failed to render").format(saved_section.get("type")))
 		return ""
 

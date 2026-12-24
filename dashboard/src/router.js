@@ -62,7 +62,7 @@ const routes = [
   {
     path: '/storefront/theme/:theme/editor',
     name: 'StorefrontThemeEditor',
-    component: () => import('./pages/storefront/ThemeLayoutEditor.vue'),
+    component: () => import('./pages/storefront/ThemeEditorRoute.vue'),
     meta: { fullscreen: true },
   },
   { path: '/storefront/navigation', redirect: '/storefront/menus' },

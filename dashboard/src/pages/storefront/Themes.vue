@@ -74,7 +74,9 @@ function confirmActivate(theme) {
       icon="lucide-triangle-alert"
       :title="__('Could not load themes')"
       :description="errorMessage(loadError)"
-    />
+    >
+      <Button :label="__('Try again')" variant="subtle" theme="gray" :loading="loading" @click="load()" />
+    </EmptyState>
 
     <EmptyState
       v-else-if="!themes.length"

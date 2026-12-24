@@ -22,7 +22,7 @@ from commera.doc_events.payment_entry import (
 	read_order_gateway_requests,
 	refund_gateway,
 )
-from commera.orders.cancellation import validate_can_cancel
+from commera.orders.cancellation import validate_can_cancel, validate_shoppers_order
 from commera.orders.payments import (
 	REFUND_ORDER_REMARK_PREFIX,
 	convert_amount,
@@ -42,6 +42,8 @@ from commera.plugin_events import fire_order_refunded
 
 
 def cancel_shopper_order(order_id: str):
+	# Before any lock: another shopper's order would wait on its rows and reveal its status.
+	validate_shoppers_order(order_id)
 	with latest_committed_reads():
 		gateway_requests = lock_receipt_gateway_requests(order_id)
 		quotations = frappe.db.get_values(
@@ -177,6 +179,8 @@ def get_refund_plan(
 			if refund_status["pending"]:
 				frappe.throw(_("A refund is pending for this order. Try cancelling again when it settles."))
 			if refund_status["fully_refunded"]:
+				return None
+			if not refund_status["can_refund"] and is_nothing_due(order_id):
 				return None
 			if refund_status["refundable_amount"] < refund_status["remaining_captured"]:
 				frappe.throw(_("This order cannot be fully refunded online. Contact the store to cancel it."))
@@ -667,6 +671,13 @@ def receipt_refund_limit(payment, captures, balance, order_currency, order_rate)
 		)
 		mode_remaining = min(mode_remaining - gateway_used, gateway_remaining)
 	return min(cash - used - gateway_used, mode_remaining) / conversion, conversion
+
+
+def is_nothing_due(order_id: str) -> bool:
+	"""A fully discounted order took no payment, so cancelling it refunds nothing."""
+	order = frappe.get_doc("Sales Order", order_id)
+	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
+	return flt(get_charge_amount(order), precision) == 0
 
 
 def get_refund_status(

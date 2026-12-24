@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { Skeleton } from 'frappe-ui'
+import { Button, Skeleton } from 'frappe-ui'
 import { AreaChart, DonutChart, FunnelChart } from 'frappe-ui/charts'
 import { List, ListCell, ListHeader, ListHeaderCell, ListRow, ListRows } from 'frappe-ui/list'
 import ReportHeader from '../../components/ReportHeader.vue'
@@ -9,6 +9,7 @@ import PageBody from '../../components/PageBody.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import ListSkeleton from '../../components/ListSkeleton.vue'
 import { useAdminRead } from '../../data/api'
+import { errorMessage } from '../../data/errors'
 import { hasValues, reportParams, REPORT_RANGES } from '../../data/analytics'
 import { count } from '../../data/format'
 import { ia } from '../../ia/store'
@@ -109,87 +110,100 @@ const stats = computed(() => {
       :loading="reportRequest.loading && !report"
     />
 
-    <!-- The skeleton, the empty state and the plot share one height, so a card keeps its size while it
-         loads and when a new range empties it or fills it. -->
-    <section class="mt-6 rounded-5 border border-outline-gray-1 p-4">
-      <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Sessions over time') }}</h2>
-      <Skeleton v-if="reportRequest.loading && !sessionsByMonth.length" class="h-72 w-full rounded-4" />
-      <EmptyState
-        v-else-if="!hasValues(sessionsByMonth, 'sessions')"
-        class="h-72"
-        compact
-        icon="lucide-chart-line"
-        :title="__('No sessions in this period')"
-        :description="__('Try a wider date range.')"
-      />
-      <div v-else class="h-72">
-        <AreaChart :data="sessionsByMonth" x="label" :y="['sessions']" palette="categorical" />
-      </div>
-    </section>
+    <!-- A failed read is not an empty period: say so once, with a retry, instead of empty charts. -->
+    <EmptyState
+      v-if="reportRequest.error && !report"
+      class="mt-6"
+      icon="lucide-triangle-alert"
+      :title="__('Storefront report could not be loaded')"
+      :description="errorMessage(reportRequest.error)"
+    >
+      <Button :label="__('Try again')" variant="subtle" theme="gray" :loading="reportRequest.loading" @click="reportRequest.reload()" />
+    </EmptyState>
 
-    <!-- The funnel gets three fifths: an even split leaves a stage too narrow for the label "Checkout". -->
-    <div class="mt-6 grid gap-6 lg:grid-cols-5">
-      <section class="rounded-5 border border-outline-gray-1 p-4 lg:col-span-2">
-        <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Where they come from') }}</h2>
-        <Skeleton v-if="reportRequest.loading && !channels.length" class="h-64 w-full rounded-4" />
+    <template v-else>
+      <!-- The skeleton, the empty state and the plot share one height, so a card keeps its size while it
+           loads and when a new range empties it or fills it. -->
+      <section class="mt-6 rounded-5 border border-outline-gray-1 p-4">
+        <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Sessions over time') }}</h2>
+        <Skeleton v-if="reportRequest.loading && !sessionsByMonth.length" class="h-72 w-full rounded-4" />
         <EmptyState
-          v-else-if="!hasValues(channels, 'sessions')"
-          class="h-64"
+          v-else-if="!hasValues(sessionsByMonth, 'sessions')"
+          class="h-72"
           compact
-          icon="lucide-chart-pie"
-          :title="__('No traffic sources yet')"
-          :description="__('Channels appear once shoppers reach the storefront.')"
+          icon="lucide-chart-line"
+          :title="__('No sessions in this period')"
+          :description="__('Try a wider date range.')"
         />
-        <div v-else class="h-64">
-          <DonutChart :data="channels" category="channel" value="sessions" />
+        <div v-else class="h-72">
+          <AreaChart :data="sessionsByMonth" x="label" :y="['sessions']" palette="categorical" />
         </div>
       </section>
-      <section class="rounded-5 border border-outline-gray-1 p-4 lg:col-span-3">
-        <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Checkout funnel') }}</h2>
-        <Skeleton v-if="reportRequest.loading && !funnel.length" class="h-64 w-full rounded-4" />
-        <EmptyState
-          v-else-if="!hasValues(funnel, 'count')"
-          class="h-64"
-          compact
-          icon="lucide-filter"
-          :title="__('No checkout activity yet')"
-          :description="__('The funnel fills in once shoppers start browsing.')"
-        />
-        <div v-else class="h-64">
-          <FunnelChart :data="funnel" category="stage" value="count" />
+
+      <!-- The funnel gets three fifths: an even split leaves a stage too narrow for the label "Checkout". -->
+      <div class="mt-6 grid gap-6 lg:grid-cols-5">
+        <section class="rounded-5 border border-outline-gray-1 p-4 lg:col-span-2">
+          <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Where they come from') }}</h2>
+          <Skeleton v-if="reportRequest.loading && !channels.length" class="h-64 w-full rounded-4" />
+          <EmptyState
+            v-else-if="!hasValues(channels, 'sessions')"
+            class="h-64"
+            compact
+            icon="lucide-chart-pie"
+            :title="__('No traffic sources yet')"
+            :description="__('Channels appear once shoppers reach the storefront.')"
+          />
+          <div v-else class="h-64">
+            <DonutChart :data="channels" category="channel" value="sessions" />
+          </div>
+        </section>
+        <section class="rounded-5 border border-outline-gray-1 p-4 lg:col-span-3">
+          <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Checkout funnel') }}</h2>
+          <Skeleton v-if="reportRequest.loading && !funnel.length" class="h-64 w-full rounded-4" />
+          <EmptyState
+            v-else-if="!hasValues(funnel, 'count')"
+            class="h-64"
+            compact
+            icon="lucide-filter"
+            :title="__('No checkout activity yet')"
+            :description="__('The funnel fills in once shoppers start browsing.')"
+          />
+          <div v-else class="h-64">
+            <FunnelChart :data="funnel" category="stage" value="count" />
+          </div>
+        </section>
+      </div>
+
+      <section class="mt-6 rounded-5 border border-outline-gray-1">
+        <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('Top pages') }}</h2>
+        <p class="px-4 text-sm text-ink-gray-5">
+          {{ __("Landing sessions per page. The storefront doesn't record a separate page-view count.") }}
+        </p>
+        <div class="px-2 pb-2">
+          <List :columns="['minmax(0,1fr)', '8rem', '8rem']" :row-height="Math.max(ia.density, 44)">
+            <ListHeader>
+              <ListHeaderCell>{{ __('Page') }}</ListHeaderCell>
+              <ListHeaderCell>{{ __('Landing sessions') }}</ListHeaderCell>
+              <ListHeaderCell>{{ __('Conversion') }}</ListHeaderCell>
+            </ListHeader>
+            <ListSkeleton v-if="reportRequest.loading && !topPages.length" :columns="3" />
+            <ListRows v-else :items="topPages" row-key="page" v-slot="{ item }">
+              <ListRow :value="item.page">
+                <ListCell><span class="truncate text-base text-ink-gray-8">{{ item.page }}</span></ListCell>
+                <ListCell><span class="text-base text-ink-gray-6 tabular-nums">{{ count(item.views) }}</span></ListCell>
+                <ListCell><span class="text-base text-ink-gray-6 tabular-nums">{{ item.conversion }}%</span></ListCell>
+              </ListRow>
+            </ListRows>
+          </List>
+          <EmptyState
+            v-if="!reportRequest.loading && !topPages.length"
+            compact
+            icon="lucide-file-text"
+            :title="__('No page views yet')"
+            :description="__('Sessions appear once shoppers browse the storefront.')"
+          />
         </div>
       </section>
-    </div>
-
-    <section class="mt-6 rounded-5 border border-outline-gray-1">
-      <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('Top pages') }}</h2>
-      <p class="px-4 text-sm text-ink-gray-5">
-        {{ __("Landing sessions per page. The storefront doesn't record a separate page-view count.") }}
-      </p>
-      <div class="px-2 pb-2">
-        <List :columns="['minmax(0,1fr)', '8rem', '8rem']" :row-height="Math.max(ia.density, 44)">
-          <ListHeader>
-            <ListHeaderCell>{{ __('Page') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Landing sessions') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Conversion') }}</ListHeaderCell>
-          </ListHeader>
-          <ListSkeleton v-if="reportRequest.loading && !topPages.length" :columns="3" />
-          <ListRows v-else :items="topPages" row-key="page" v-slot="{ item }">
-            <ListRow :value="item.page">
-              <ListCell><span class="truncate text-base text-ink-gray-8">{{ item.page }}</span></ListCell>
-              <ListCell><span class="text-base text-ink-gray-6 tabular-nums">{{ count(item.views) }}</span></ListCell>
-              <ListCell><span class="text-base text-ink-gray-6 tabular-nums">{{ item.conversion }}%</span></ListCell>
-            </ListRow>
-          </ListRows>
-        </List>
-        <EmptyState
-          v-if="!reportRequest.loading && !topPages.length"
-          compact
-          icon="lucide-file-text"
-          :title="__('No page views yet')"
-          :description="__('Sessions appear once shoppers browse the storefront.')"
-        />
-      </div>
-    </section>
+    </template>
   </PageBody>
 </template>

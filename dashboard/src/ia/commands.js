@@ -6,7 +6,7 @@ import { openSettings } from './settingsRoute.js'
 
 export const EXTRA_DESTINATIONS = [
   { section: 'catalog', label: __('Adjustments'), icon: 'lucide-clipboard-list', to: '/inventory/adjustments', keywords: ['stock', 'inventory', 'history'] },
-  { section: 'catalog', label: __('Bulk edit prices'), icon: 'lucide-indian-rupee', to: '/pricing', keywords: ['price', 'margin', 'reprice'] },
+  { section: 'catalog', label: __('Bulk edit prices'), icon: 'lucide-tag', to: '/pricing', keywords: ['price', 'margin', 'reprice'] },
 ]
 
 function goTo(item, suffix) {

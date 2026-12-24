@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 
 from commera import order_access, seo
+from commera.localization.resolver import get_request_path
 from commera.sdk import account
 from commera.sdk.format import url
 
@@ -17,15 +18,24 @@ def get_context(context):
 	details = None
 
 	if frappe.session.user == "Guest":
-		request = getattr(frappe.local, "request", None)
-		return_to = request.full_path.removesuffix("?") if request else url("/account/orders/confirmation")
-		context.login_url = f"{url('/account/login')}?{urlencode({'redirect-to': return_to})}"
+		context.login_url = get_login_url()
 	else:
 		order, details = get_owned_order_summary(frappe.form_dict.get("order_id"))
 
 	context.confirmation_config = {"order": order, "details": details}
 	context.seo = seo.build_page_seo({"noindex": 1}, display_name=_("Order confirmed"))
 	return context
+
+
+def get_login_url() -> str:
+	"""Sign-in that returns to this page as the browser asked for it, language prefix and query kept."""
+	request = getattr(frappe.local, "request", None)
+	return_to = get_request_path() if request else ""
+	if not return_to:
+		return_to = url("/account/orders/confirmation")
+	elif query := request.query_string.decode():
+		return_to = f"{return_to}?{query}"
+	return f"{url('/account/login')}?{urlencode({'redirect-to': return_to})}"
 
 
 def get_owned_order_summary(order_id):

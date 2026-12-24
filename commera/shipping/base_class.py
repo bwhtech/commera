@@ -72,6 +72,7 @@ class ShippingProviderBase(ABC):
 		raise NotImplementedError(f"{self.get_provider_name()} cannot track shipments")
 
 	def handle_webhook(self, payload: bytes, headers: dict) -> dict:
+		"""`headers` has lowercase names. Read them with get_header, which matches any case."""
 		raise NotImplementedError(f"{self.get_provider_name()} sends no webhooks")
 
 	def schedule_pickup(self, shipment_ref: str, pickup_date: str | None = None) -> dict:
@@ -95,3 +96,9 @@ class ShippingProviderBase(ABC):
 
 	def get_provider_name(self) -> str:
 		return self.label or self.__class__.__name__
+
+
+def get_header(headers: dict, name: str) -> str | None:
+	"""A request header by name in any case: HTTP/2 sends names in lowercase, HTTP/1.1 in any case."""
+	name = name.lower()
+	return next((value for key, value in headers.items() if key.lower() == name), None)

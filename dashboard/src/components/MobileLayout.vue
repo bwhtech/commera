@@ -20,6 +20,9 @@ const tabs = isAdmin
   : navItems.filter((item) => item.to).slice(0, TAB_TARGETS.length)
 const tabTargets = tabs.map((tab) => tab.to)
 
+// Built once in setup: it creates a request, which a computed would recreate on every recompute.
+const accountMenu = useAccountMenu()
+
 // The sheet is one flat list per section: a parent row (Analytics) is a
 // disclosure rather than a destination, so its reports stand in for it.
 const moreSections = computed(() => [
@@ -34,7 +37,7 @@ const moreSections = computed(() => [
     }))
     .filter((section) => section.items.length),
   // A phone never renders the sidebar, so its store menu has no other way in.
-  { id: 'account', label: __('Account'), items: useAccountMenu() },
+  { id: 'account', label: __('Account'), items: accountMenu },
 ])
 
 const rowClass =

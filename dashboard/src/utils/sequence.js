@@ -1,8 +1,5 @@
-// Every request a screen sends for "the current thing" takes a ticket, and only the newest ticket
-// may write its answer. frappe-ui's `useCall` aborts the request in flight when the same call
-// starts again, but two different calls (a page switch and a reload, a dialog's open and its
-// reopen) do not abort each other, so whichever answer lands last would otherwise win.
-// `cancel()` retires every ticket, for a dialog closing or a screen moving on.
+// Only the newest ticket may write its answer: two different calls do not abort each other, so
+// the last to land would otherwise win. `cancel()` retires every ticket when a screen moves on.
 export function createSequence() {
   let latest = 0
   return {
@@ -16,9 +13,8 @@ export function createSequence() {
   }
 }
 
-// Callers that arrive while `run` is in flight share its promise instead of starting another:
-// two panels asking for the same store on one open must not send two reads of one shared
-// request, where the second aborts the first and the first reports the abort as a failure.
+// Callers that arrive while `run` is in flight share its promise: a second read of one shared
+// request would abort the first, which would then report the abort as a failure.
 export function singleFlight(run) {
   let inFlight = null
   return () => {
@@ -26,5 +22,16 @@ export function singleFlight(run) {
       inFlight = null
     })
     return inFlight
+  }
+}
+
+// Writes through one shared request run one after another: `useCall` aborts the request in
+// flight when it starts again, and the server may still apply the write it aborted.
+export function createWriteQueue() {
+  let tail = Promise.resolve()
+  return (write) => {
+    const result = tail.then(write)
+    tail = result.catch(() => {})
+    return result
   }
 }

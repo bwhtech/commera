@@ -15,14 +15,19 @@
 {%- set table = 'align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"' -%}
 
 {% macro layout(preview, language, lookbook=False) -%}
+{#- Regional codes such as ar-SA are right to left too. -#}
+{%- set rtl = (language or "").split("-")[0].lower() in ("ar", "he", "fa", "ur") -%}
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html dir="{{ 'rtl' if language in ('ar', 'he', 'fa', 'ur') else 'ltr' }}" lang="{{ language | e }}">
+<html dir="{{ 'rtl' if rtl else 'ltr' }}" lang="{{ language | e }}">
 <head>
 <meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <meta name="x-apple-disable-message-reformatting"/>
+{%- if rtl %}
+<style>td[align="right"], p[style*="text-align:right"] { text-align: left !important; }</style>
+{%- endif %}
 </head>
-<body style="background-color:{{ '#ffffff' if lookbook else '#f8f8f8' }};margin:0;padding:0">
+<body dir="{{ 'rtl' if rtl else 'ltr' }}" style="background-color:{{ '#ffffff' if lookbook else '#f8f8f8' }};margin:0;padding:0;direction:{{ 'rtl' if rtl else 'ltr' }};text-align:{{ 'right' if rtl else 'left' }}">
 <div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0">{{ preview | e }}</div>
 <table {{ table }}><tr><td style="background-color:{{ '#ffffff' if lookbook else '#f8f8f8' }};margin:0;padding:{{ '40px 20px' if lookbook else '32px 12px' }};font-family:{{ font }}">
 <table {{ table }} style="max-width:{{ 560 if lookbook else 600 }}px;width:100%;margin:0 auto;padding:0"><tr><td>

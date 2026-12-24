@@ -1,6 +1,8 @@
 # Copyright (c) 2025, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+import re
+
 import frappe
 from frappe.model.document import Document
 from frappe.utils import get_url_to_form
@@ -28,10 +30,32 @@ from commera.search.result_card import (
 	MIN_RESULT_FIELDS,
 	RESULT_CARD_CATALOG,
 )
+from commera.search.sync import enqueue_upsert_many
 from commera.search.translations import search_languages_changed
-from commera.storefront_cache import bump_prices_and_shop
+from commera.storefront_cache import bump_catalog, bump_prices_and_shop
 from commera.storefront_plugins import clear_storefront_plugin_cache, get_enabled_storefront_apps
 from commera.utils import get_store_currency
+
+# Theme colors land inside a <style> block, where HTML escaping is no defence: only a hex value is safe.
+HEX_COLOR = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+THEME_COLOR_DEFAULTS = {
+	"primary_color": "#b91c1c",
+	"primary_hover_color": "#991b1b",
+	"link_color": "#7f1d1d",
+	"link_hover_color": "#991b1b",
+	"accent_color": "#b91c1c",
+	"border_accent_color": "#b91c1c",
+	"button_bg_color": "#b91c1c",
+	"strikethrough_color": "#b91c1c",
+	"badge_bg_color": "#b91c1c",
+	"heading_accent_color": "#991b1b",
+	"brand_text_color": "#b91c1c",
+	"secondary_accent_color": "#991b1b",
+	"form_accent_color": "#b91c1c",
+	"focus_ring_color": "#b91c1c",
+	"footer_bg_color": "#111827",
+	"footer_text_color": "#ffffff",
+}
 
 MAX_CONTENT_FIELDS = 15
 
@@ -168,10 +192,22 @@ class CommeraSettings(Document):
 		self.validate_search_result_fields()
 		self.validate_search_engine()
 		self.validate_storefront_languages()
+		self.validate_theme_colors()
 		validate_markets_for_store(self)
 		validate_store_tax_template(self)
 		validate_customer_emails(self)
 		sync_headless_oauth_client(self)
+
+	def validate_theme_colors(self):
+		for fieldname in THEME_COLOR_DEFAULTS:
+			value = self.get(fieldname)
+			if value and not HEX_COLOR.match(value):
+				frappe.throw(
+					frappe._("{0} must be a hex color, such as #b91c1c.").format(
+						self.meta.get_label(fieldname)
+					),
+					frappe.ValidationError,
+				)
 
 	def validate_price_list_currencies(self):
 		currency = get_store_currency(self.company)
@@ -363,13 +399,24 @@ class CommeraSettings(Document):
 	@frappe.whitelist(methods=["POST"])
 	def sync_item_group_mapping_to_ecommerce_items(self):
 		self.check_permission("write")
+		changed = []
 		for mapping in self.ecommerce_item_group_mapping:
+			names = frappe.get_all(
+				"Style Attribute Variant", filters={"item_group": mapping.original_item_group}, pluck="name"
+			)
+			if not names:
+				continue
 			frappe.db.set_value(
 				"Style Attribute Variant",
 				{"item_group": mapping.original_item_group},
 				"item_group",
 				mapping.ecommerce_item_group,
 			)
+			changed += names
+		# set_value fires no doc events: refresh cached pages and the search index here.
+		if changed:
+			bump_catalog()
+			enqueue_upsert_many("Style Attribute Variant", changed)
 
 	def onload(self):
 		from commera.install_store_demo import can_install_demo
@@ -421,26 +468,27 @@ class CommeraSettings(Document):
 
 	def generate_theme_css(self):
 		"""Generate CSS custom properties from color scheme settings"""
+		color = self.get_theme_colors()
 		return f"""
 		<style>
 		:root {{
-			--ls-primary: {self.primary_color or "#b91c1c"};
-			--ls-primary-hover: {self.primary_hover_color or "#991b1b"};
-			--ls-link: {self.link_color or "#7f1d1d"};
-			--ls-link-hover: {self.link_hover_color or "#991b1b"};
-			--ls-accent: {self.accent_color or "#b91c1c"};
-			--ls-border-accent: {self.border_accent_color or "#b91c1c"};
-			--ls-button-bg: {self.button_bg_color or "#b91c1c"};
-			--ls-strikethrough: {self.strikethrough_color or "#b91c1c"};
-			--ls-badge-bg: {self.badge_bg_color or "#b91c1c"};
-			--ls-heading-accent: {self.heading_accent_color or "#991b1b"};
-			--ls-brand-text: {self.brand_text_color or "#b91c1c"};
-			--ls-secondary-accent: {self.secondary_accent_color or "#991b1b"};
-			--ls-form-accent: {self.form_accent_color or "#b91c1c"};
-			--ls-focus-ring: {self.focus_ring_color or "#b91c1c"};
-			--ls-carousel-dot: {self.accent_color or "#b91c1c"};
-			--ls-footer-bg: {self.footer_bg_color or "#111827"};
-			--ls-footer-text: {self.footer_text_color or "#ffffff"};
+			--ls-primary: {color['primary_color']};
+			--ls-primary-hover: {color['primary_hover_color']};
+			--ls-link: {color['link_color']};
+			--ls-link-hover: {color['link_hover_color']};
+			--ls-accent: {color['accent_color']};
+			--ls-border-accent: {color['border_accent_color']};
+			--ls-button-bg: {color['button_bg_color']};
+			--ls-strikethrough: {color['strikethrough_color']};
+			--ls-badge-bg: {color['badge_bg_color']};
+			--ls-heading-accent: {color['heading_accent_color']};
+			--ls-brand-text: {color['brand_text_color']};
+			--ls-secondary-accent: {color['secondary_accent_color']};
+			--ls-form-accent: {color['form_accent_color']};
+			--ls-focus-ring: {color['focus_ring_color']};
+			--ls-carousel-dot: {color['accent_color']};
+			--ls-footer-bg: {color['footer_bg_color']};
+			--ls-footer-text: {color['footer_text_color']};
 		}}
 
 		/* Primary color utilities */
@@ -479,6 +527,13 @@ class CommeraSettings(Document):
 		.text-footer {{ color: var(--ls-footer-text) !important; }}
 		</style>
 		"""
+
+	def get_theme_colors(self) -> dict[str, str]:
+		"""Each theme color, or its default when the stored value is not a hex color."""
+		return {
+			fieldname: value if (value := self.get(fieldname)) and HEX_COLOR.match(value) else default
+			for fieldname, default in THEME_COLOR_DEFAULTS.items()
+		}
 
 
 def generate_configurators_for_all_templates(attribute: str, log_name: str):

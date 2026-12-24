@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-
 import frappe
 from frappe.query_builder import Case, Order
-from frappe.query_builder.functions import Cast_, Count, Sum
+from frappe.query_builder.functions import Coalesce, Count, Min, Sum
 from frappe.utils.data import add_days, cint, date_diff, flt, getdate
+from pypika.terms import PseudoColumn
 
 from commera.analytics import facebook, ga4
 from commera.orders.queries import is_webshop_order
@@ -160,22 +159,21 @@ def get_period_kpis(from_date, to_date):
 	start, end = get_window(from_date, to_date)
 	total_sales, orders, customers, returning_customers = read_period_order_kpis(start, end)
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
-	rows = (
+	sessions, purchase_sessions = (
 		frappe.qb.from_(analytics_event)
-		.select(analytics_event.event, analytics_event.session_id)
+		.select(distinct_sessions(analytics_event), sessions_with(analytics_event, "purchase"))
 		.where(in_window(analytics_event.creation, start, end))
 		.where(analytics_event.session_id.isnotnull())
 		.run()
-	)
-	sessions = set()
-	purchases = set()
-	for event, session_id in rows:
-		sessions.add(session_id)
-		if event == "purchase":
-			purchases.add(session_id)
+	)[0]
 	return format_period_kpis(
-		total_sales, orders, customers, returning_customers, len(sessions), len(purchases)
+		total_sales, orders, customers, returning_customers, cint(sessions), cint(purchase_sessions)
 	)
+
+
+def sessions_with(analytics_event, event):
+	"""How many sessions logged `event`, counted in the database."""
+	return Count(Case().when(analytics_event.event == event, analytics_event.session_id)).distinct()
 
 
 def get_funnel(from_date: str, to_date: str, device: str | None = None):
@@ -185,77 +183,67 @@ def get_funnel(from_date: str, to_date: str, device: str | None = None):
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
 	query = (
 		frappe.qb.from_(analytics_event)
-		.select(analytics_event.event, analytics_event.session_id)
+		.select(
+			distinct_sessions(analytics_event),
+			*(sessions_with(analytics_event, event) for _key, _label, event in FUNNEL_STAGES),
+		)
 		.where(in_window(analytics_event.creation, start, end))
 		.where(analytics_event.session_id.isnotnull())
 	)
 	if device:
 		query = query.where(analytics_event.device == device)
-	total_sessions = set()
-	stage_sessions: dict[str, set] = defaultdict(set)
-	tracked = {event for _key, _label, event in FUNNEL_STAGES}
-	for event, session_id in query.run():
-		total_sessions.add(session_id)
-		if event in tracked:
-			stage_sessions[event].add(session_id)
-	stages = [{"key": "sessions", "label": "Sessions", "count": len(total_sessions)}]
-	for key, label, event in FUNNEL_STAGES:
-		stages.append({"key": key, "label": label, "count": len(stage_sessions.get(event, ()))})
+	total, *stage_counts = query.run()[0]
+	stages = [{"key": "sessions", "label": "Sessions", "count": cint(total)}]
+	for (key, label, _event), count in zip(FUNNEL_STAGES, stage_counts, strict=True):
+		stages.append({"key": key, "label": label, "count": cint(count)})
 	return {"stages": stages}
 
 
 def get_landing_pages(from_date: str, to_date: str, limit: int = 8):
+	"""Sessions by the page they first viewed, and how many of them bought. Page views that tie for
+	first count for every path they name."""
 	start, end = get_window(from_date, to_date)
 	analytics_event = frappe.qb.DocType("Storefront Analytics Event")
-	purchased = {
-		row[0]
-		for row in (
-			frappe.qb.from_(analytics_event)
-			.select(analytics_event.session_id)
-			.distinct()
-			.where(analytics_event.event == "purchase")
-			.where(in_window(analytics_event.creation, start, end))
-			.where(analytics_event.session_id.isnotnull())
-			.run()
-		)
-	}
-	char_type = "TEXT" if frappe.db.db_type == "postgres" else "CHAR"
-	pv_rows = (
+	in_period = in_window(analytics_event.creation, start, end) & analytics_event.session_id.isnotnull()
+	purchased = (
 		frappe.qb.from_(analytics_event)
-		.select(analytics_event.session_id, Cast_(analytics_event.creation, char_type), analytics_event.path)
-		.where(analytics_event.event == "page_view")
-		.where(in_window(analytics_event.creation, start, end))
-		.where(analytics_event.session_id.isnotnull())
-		.orderby(analytics_event.creation, order=Order.asc)
-		.run()
+		.select(analytics_event.session_id)
+		.where(analytics_event.event == "purchase")
+		.where(in_period)
 	)
-	first_ts: dict[str, str] = {}
-	landing_paths: dict[str, set[str]] = {}
-	for session_id, ts_str, raw_path in pv_rows:
-		prev = first_ts.get(session_id)
-		if prev is None:
-			first_ts[session_id] = ts_str
-			landing_paths[session_id] = {"/" if raw_path is None else raw_path}
-		elif ts_str == prev:
-			landing_paths[session_id].add("/" if raw_path is None else raw_path)
-
-	sessions_by_path: dict[str, int] = defaultdict(int)
-	purchases_by_path: dict[str, int] = defaultdict(int)
-	for session_id, paths in landing_paths.items():
-		is_buyer = session_id in purchased
-		for path in paths:
-			sessions_by_path[path] += 1
-			if is_buyer:
-				purchases_by_path[path] += 1
-
-	ranked = sorted(sessions_by_path.items(), key=lambda kv: kv[1], reverse=True)[: cint(limit) or 8]
+	first_view = (
+		frappe.qb.from_(analytics_event)
+		.select(analytics_event.session_id, Min(analytics_event.creation).as_("first_creation"))
+		.where(analytics_event.event == "page_view")
+		.where(in_period)
+		.groupby(analytics_event.session_id)
+	).as_("first_view")
+	landing = frappe.qb.DocType("Storefront Analytics Event").as_("landing")
+	path = Coalesce(landing.path, "/")
+	rows = (
+		frappe.qb.from_(landing)
+		.join(first_view)
+		.on((landing.session_id == first_view.session_id) & (landing.creation == first_view.first_creation))
+		.select(
+			path.as_("landing_path"),
+			Count(landing.session_id).distinct().as_("sessions"),
+			Count(Case().when(landing.session_id.isin(purchased), landing.session_id))
+			.distinct()
+			.as_("purchases"),
+		)
+		.where(landing.event == "page_view")
+		.groupby(path)
+		.orderby(PseudoColumn("sessions"), order=Order.desc)
+		.orderby(PseudoColumn("landing_path"))
+		.limit(cint(limit) or 8)
+	).run(as_dict=True)
 	return [
 		{
-			"path": path,
-			"sessions": count,
-			"conversion_rate": get_rate(purchases_by_path.get(path, 0), count),
+			"path": row.landing_path,
+			"sessions": cint(row.sessions),
+			"conversion_rate": get_rate(cint(row.purchases), cint(row.sessions)),
 		}
-		for path, count in ranked
+		for row in rows
 	]
 
 

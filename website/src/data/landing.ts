@@ -29,7 +29,7 @@ export const SHOP_IMAGE = {
 
 export const LINKS = {
 	site: 'https://commera.app/',
-	plans: 'https://frappe.io/cloud/pricing',
+	plans: 'https://frappe.io/cloud/new/pricing',
 	helpdesk: 'https://frappe.io/helpdesk',
 	signup: 'https://dashboard.frappe.io/r/b97f2b75c8?product=commera&utm_source=commera.app',
 	storefront: 'https://demo.commera.app',
@@ -45,6 +45,8 @@ export const LINKS = {
 	inventory: '/features/inventory-management/',
 	privacy: '/privacy/',
 	terms: '/terms/',
+	report: '/report/',
+	reportApi: 'https://uat.commera.app/api/method/commera_report',
 } as const;
 
 /** The business that operates Commera Cloud, as named on the legal pages. */
@@ -271,7 +273,7 @@ export const BUILT_IN_ESSENTIALS = [
 	{
 		icon: 'seo',
 		title: 'SEO & Google Shopping',
-		copy: 'Sitemaps, dynamic OG cards, llms.txt and a live Google Merchant feed.',
+		copy: 'Sitemaps, dynamic OG cards, llms.txt, and a live Google Merchant feed.',
 	},
 	{
 		icon: 'search',

@@ -7,6 +7,7 @@ from erpnext.accounts.doctype.journal_entry.journal_entry import get_default_ban
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from erpnext.accounts.general_ledger import get_debit_credit_allowance
 from frappe import _
+from frappe.query_builder import Order
 from frappe.translate import print_language
 from frappe.utils import getdate
 from frappe.utils.data import cstr, flt
@@ -141,16 +142,25 @@ def invoice_cod_order(sales_order_name: str):
 		or sales_order.status == "Closed"
 	):
 		return
-	if frappe.db.exists("Sales Invoice Item", {"sales_order": sales_order.name, "docstatus": ["<", 2]}):
-		return
-
-	with print_language(sales_order.language), system_user_session(), skip_auto_item_price():
-		create_sales_invoice(
-			sales_order,
-			COD_PAYMENT_MODE,
-			flt(sales_order.rounded_total or sales_order.grand_total),
-			sales_order.name,
+	# Locked as committed: two recomputes of a delivered order must not both book the cash.
+	with latest_committed_reads():
+		frappe.db.get_value("Sales Order", sales_order.name, "name", for_update=True)
+		invoiced = frappe.db.get_values(
+			"Sales Invoice Item",
+			{"sales_order": sales_order.name, "docstatus": ["<", 2]},
+			"name",
+			limit=1,
+			for_update=True,
 		)
+		if invoiced:
+			return
+		with print_language(sales_order.language), system_user_session(), skip_auto_item_price():
+			create_sales_invoice(
+				sales_order,
+				COD_PAYMENT_MODE,
+				flt(sales_order.rounded_total or sales_order.grand_total),
+				sales_order.name,
+			)
 	fire_event("order_paid", "Sales Order", sales_order.name)
 
 
@@ -329,3 +339,32 @@ def submit_order_payment_entry(order, invoices, paid_amount: float, display_meth
 		payment_entry.insert()
 		payment_entry.submit()
 		return payment_entry
+
+
+def build_order_invoices_query():
+	"""Submitted Sales Invoices joined to the Sales Order they were raised against, nothing selected yet.
+	A payment's reference points at the invoice, never the order - so this walks Sales Invoice Item.sales_order."""
+	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
+	sales_invoice = frappe.qb.DocType("Sales Invoice")
+	return (
+		frappe.qb.from_(sales_invoice_item)
+		.join(sales_invoice)
+		.on(sales_invoice_item.parent == sales_invoice.name)
+		.where(sales_invoice.docstatus == 1)
+	)
+
+
+def read_order_invoices(order_name: str | int) -> list:
+	"""Submitted Sales Invoices for one order, newest first; credit notes excluded - the return mapper copies
+	`sales_order` onto them too. `creation` is selected: Postgres rejects a DISTINCT ordered by a column it lacks."""
+	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
+	sales_invoice = frappe.qb.DocType("Sales Invoice")
+	rows = (
+		build_order_invoices_query()
+		.select(sales_invoice.name, sales_invoice.creation)
+		.distinct()
+		.where(sales_invoice_item.sales_order == order_name)
+		.where(sales_invoice.is_return == 0)
+		.orderby(sales_invoice.creation, order=Order.desc)
+	).run(as_dict=True)
+	return [cstr(row.name) for row in rows]

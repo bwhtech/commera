@@ -3,8 +3,9 @@
 
 import frappe
 from frappe import _
-from frappe.utils import cstr, flt
+from frappe.utils import cint, cstr, flt
 
+from commera.compat import make_delivery_note_return
 from commera.core import latest_committed_reads, system_user_session
 from commera.order_access import is_shoppers_order
 from commera.orders.delivery_dates import read_delivery_dates
@@ -132,34 +133,93 @@ def eligible_quantities(rows):
 	return {code: sum(qty for _, qty in lines) for code, lines in remaining_lines(rows).items()}
 
 
+RETURN_CLEARED_FIELDS = (
+	"custom_fulfilment_status",
+	"custom_fulfilment_on_hold",
+	"custom_hold_reason",
+	"custom_hold_note",
+	"custom_held_at",
+	"custom_tracking_carrier",
+	"custom_tracking_number",
+	"custom_tracking_url",
+	"custom_fulfilled_at",
+	"custom_delivered_at",
+	"custom_label_printed_at",
+	"custom_tracking_ref",
+	"custom_pickup_ref",
+	"custom_label_url",
+)
+
+
 def make_return_note(original_dn, item_map: dict, sales_order_id):
-	return_dn = frappe.copy_doc(original_dn)
-	return_dn.docstatus = 0
-	return_dn.set("is_return", 1)
-	return_dn.set("return_against", original_dn.name)
-	return_dn.set("items", [])
-	for item in original_dn.items:
-		if item.name in item_map and str(item.against_sales_order) == str(sales_order_id):
-			meta = item_map[item.name]
-			return_dn.append(
-				"items",
-				{
-					"item_code": item.item_code,
-					"qty": -get_return_qty(item, meta.get("qty")),
-					"against_sales_order": item.against_sales_order,
-					"so_detail": item.so_detail,
-					"dn_detail": item.name,
-					"uom": item.uom,
-					"conversion_factor": item.conversion_factor,
-					"price_list_rate": item.price_list_rate,
-					"rate": item.rate,
-					"warehouse": item.warehouse,
-					"is_free_item": item.is_free_item,
-					"custom_reason_for_return": meta.get("reason"),
-					"custom_return_remarks": meta.get("comment"),
-				},
-			)
+	"""ERPNext's mapper negates the order discount; the shopper's return refunds no shipping or COD charge."""
+	return_dn = make_delivery_note_return(original_dn.name)
+	delivered = {row.name: row for row in original_dn.items}
+	kept = []
+	for item in return_dn.items:
+		meta = item_map.get(item.dn_detail)
+		if meta is None or str(item.against_sales_order) != str(sales_order_id):
+			continue
+		item.qty = -get_return_qty(delivered[item.dn_detail], meta.get("qty"))
+		item.stock_qty = flt(item.qty) * (flt(item.conversion_factor) or 1)
+		item.custom_reason_for_return = meta.get("reason")
+		item.custom_return_remarks = meta.get("comment")
+		kept.append(item)
+	keep_returned_items(return_dn, kept)
+	strip_cart_charges(return_dn)
+	share_order_discount(return_dn, original_dn)
+	for field in RETURN_CLEARED_FIELDS:
+		if return_dn.meta.has_field(field):
+			return_dn.set(field, None)
+	return_dn.run_method("calculate_taxes_and_totals")
 	return return_dn
+
+
+def keep_returned_items(return_dn, kept: list):
+	"""Drop unreturned lines and the bundle parts that belong to them."""
+	new_idx = {item.idx: position for position, item in enumerate(kept, start=1)}
+	packed = [row for row in return_dn.get("packed_items") or [] if row.parent_detail_docname in new_idx]
+	for row in packed:
+		row.parent_detail_docname = new_idx[row.parent_detail_docname]
+	for position, item in enumerate(kept, start=1):
+		item.idx = position
+	return_dn.set("items", kept)
+	return_dn.set("packed_items", packed)
+
+
+def strip_cart_charges(return_dn):
+	"""As on credit notes: fixed charges (shipping, COD, and fees) are not refunded with the goods."""
+	charges = {row.idx for row in return_dn.taxes if row.charge_type == "Actual"}
+	# A tax worked out on a charge row keeps that row, at zero, so its reference still holds.
+	referenced = {cint(row.row_id) for row in return_dn.taxes if row.idx not in charges and row.row_id}
+	taxes = []
+	for row in return_dn.taxes:
+		if row.idx in charges and row.idx not in referenced:
+			continue
+		if row.idx in charges:
+			row.tax_amount = 0
+			row.set_by_shipping_rule = 0
+		taxes.append(row)
+	positions = {row.idx: position for position, row in enumerate(taxes, start=1)}
+	for row in taxes:
+		row.idx = positions[row.idx]
+		if row.row_id:
+			row.row_id = str(positions[cint(row.row_id)])
+	return_dn.set("taxes", taxes)
+	return_dn.shipping_rule = None
+
+
+def share_order_discount(return_dn, original_dn):
+	"""ERPNext reverses the whole order discount; a partial return takes its lines' share.
+	A Commera code discount is shared out on validate instead."""
+	if not flt(original_dn.discount_amount) or flt(original_dn.get("custom_code_order_discount")):
+		return
+	return_dn.run_method("calculate_taxes_and_totals")
+	share = abs(flt(return_dn.total)) / flt(original_dn.total) if flt(original_dn.total) else 0
+	return_dn.additional_discount_percentage = 0
+	return_dn.discount_amount = -flt(
+		flt(original_dn.discount_amount) * share, return_dn.precision("discount_amount")
+	)
 
 
 def get_return_qty(delivered_item, requested_qty) -> float:

@@ -145,7 +145,7 @@ export function pluginNavItems() {
   return [...byApp.entries()]
     .map(([app, appRows]) =>
       appRows.length === 1
-        ? { ...navItem(appRows[0]), icon: appIcon(app) }
+        ? { ...navItem(appRows[0]), icon: appRows[0].icon ? lucideIcon(appRows[0].icon) : appIcon(app) }
         : {
             label: appTitle(app),
             icon: appIcon(app),

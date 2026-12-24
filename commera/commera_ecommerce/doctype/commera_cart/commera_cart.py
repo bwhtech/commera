@@ -78,6 +78,13 @@ class CommeraCart(Document):
 				rows = [row for row in self.lines if row.item_code == item_code]
 				change_quantity_from_the_end(self, rows, available - qty)
 
+	def cap_at_limits(self):
+		"""Keep the cart within its line and quantity limits: lines past the limit go, newest first."""
+		max_line_quantity = get_max_line_quantity()
+		for row in self.lines:
+			row.qty = min(cint(row.qty), max_line_quantity)
+		self.lines = self.lines[:MAX_CART_LINES]
+
 	def after_insert(self):
 		# Most guest carts never reach checkout, so the event is only logged when an app listens for it.
 		if get_handlers("commera_events", "cart_created"):
@@ -210,12 +217,14 @@ class CommeraCart(Document):
 		unavailable = self.get_unavailable_items()
 		payable_lines = self.get_payable_lines(unavailable)
 		quotation = self.get_quotation_preview(payable_lines)
-		items_by_row = dict(zip([row.name for row in payable_lines], quotation.items, strict=True))
+		items_by_row = dict(zip([row.name for row in payable_lines], get_paid_items(quotation), strict=True))
 		if other_lines := [row for row in self.lines if row.name not in items_by_row]:
 			plain_quotation = get_preview_quotation(
 				get_preview_lines(other_lines), user=self.user, flags={"commera_discounts": []}
 			)
-			items_by_row.update(zip([row.name for row in other_lines], plain_quotation.items, strict=True))
+			items_by_row.update(
+				zip([row.name for row in other_lines], get_paid_items(plain_quotation), strict=True)
+			)
 
 		summary = get_charge_summary(quotation)
 		inclusive = any(tax.get("included") for tax in summary["taxes"])
@@ -286,6 +295,11 @@ class CommeraCart(Document):
 		self.plugin_fields = frappe.as_json(
 			{**frappe.parse_json(self.plugin_fields or "{}"), **values}, indent=None
 		)
+
+
+def get_paid_items(quotation) -> list:
+	"""The quotation's lines for the cart's own rows: an ERPNext pricing rule may add free items."""
+	return [item for item in quotation.items if not item.is_free_item]
 
 
 def get_preview_lines(rows: list) -> list[dict]:
@@ -549,6 +563,7 @@ def merge_carts(guest_cart: CommeraCart, account_cart: CommeraCart):
 			for row in guest_cart.lines
 		]
 	)
+	account_cart.cap_at_limits()
 	account_cart.cap_at_stock()
 	account_cart.set_attributes(parse_attributes(guest_cart.attributes))
 	for code in get_discount_codes(guest_cart):

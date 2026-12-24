@@ -1,6 +1,7 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { refDebounced } from '@vueuse/core'
 import { Icon, KeyboardShortcut, useKeyboardShortcut } from 'frappe-ui'
 import {
   CommandPalette,
@@ -22,7 +23,7 @@ import { CREATE_COMMANDS, navigationCommands } from '../ia/commands'
 import { pluginCommands, pluginPageCommands } from '../ia/plugins'
 import { customerRoute, orderRoute, productRoute } from '../ia/routes'
 import { openImport } from '../data/importFlow'
-import { isAdmin } from '../data/boot'
+import { b2bEnabled, isAdmin } from '../data/boot'
 import { usePluginRun } from '../data/recordPlugins'
 import { __ } from '../data/translation'
 
@@ -39,29 +40,22 @@ useKeyboardShortcut({
 })
 
 const needle = computed(() => query.value.trim())
+const settledNeedle = refDebounced(needle, 200)
+
+// Four reads per search, so they wait for typing to pause. Clearing the box keeps the last term,
+// so an empty query sends nothing: it shows no records anyway.
+const searchTerm = ref('')
+watch(settledNeedle, (term) => {
+  if (term) searchTerm.value = term
+})
 
 // `immediate: false`: the palette is always in the DOM, so an eager fetch would hit the backend
-// on every page load. No debounce, matching Products.vue and Customers.vue.
-const productsRequest = useAdminRead('catalog.get_products', {
-  params: () => ({ search: needle.value || undefined, page_length: LIMIT }),
-  immediate: false,
-  refetch: true,
-})
-const ordersRequest = useAdminRead('orders.get_orders', {
-  params: () => ({ search: needle.value || undefined, page_length: LIMIT }),
-  immediate: false,
-  refetch: true,
-})
-const customersRequest = useAdminRead('customers.get_customers', {
-  params: () => ({ search: needle.value || undefined, page_length: LIMIT }),
-  immediate: false,
-  refetch: true,
-})
-const collectionsRequest = useAdminRead('catalog.list_collections', {
-  params: () => ({ search: needle.value || undefined, page_length: LIMIT }),
-  immediate: false,
-  refetch: true,
-})
+// on every page load.
+const searchParams = () => ({ search: searchTerm.value, page_length: LIMIT })
+const productsRequest = useAdminRead('catalog.get_products', { params: searchParams, immediate: false, refetch: true })
+const ordersRequest = useAdminRead('orders.get_orders', { params: searchParams, immediate: false, refetch: true })
+const customersRequest = useAdminRead('customers.get_customers', { params: searchParams, immediate: false, refetch: true })
+const collectionsRequest = useAdminRead('catalog.list_collections', { params: searchParams, immediate: false, refetch: true })
 
 // Records only appear once there is something to match; with an empty query the
 // palette is a short list of what you most likely came for.
@@ -74,6 +68,7 @@ const collectionHits = computed(() => (needle.value ? (collectionsRequest.data?.
 // "nothing matches" between letters.
 const searching = computed(
   () =>
+    needle.value !== settledNeedle.value ||
     productsRequest.loading ||
     ordersRequest.loading ||
     customersRequest.loading ||
@@ -103,7 +98,12 @@ function withRun(command) {
   return { ...command, run: command.run ?? (() => router.push(command.to)) }
 }
 
-const GO_TO = [...navigationCommands(sections), ...pluginPageCommands()].map(withRun)
+// Quotes is a destination only while B2B is on, as in the sidebar.
+const GO_TO = computed(() =>
+  [...navigationCommands(sections), ...pluginPageCommands()]
+    .filter((command) => command.to !== '/quotes' || b2bEnabled.value)
+    .map(withRun),
+)
 
 const CREATE = [
   ...(isAdmin ? CREATE_COMMANDS.map(withRun) : []),
@@ -140,12 +140,12 @@ async function startPlugin(entry) {
 
 const PLUGINS = pluginCommands().map((command) => ({ ...command, suffix: command.appTitle, run: () => startPlugin(command.entry) }))
 
-const ALL = [
-  { label: __('Go to'), commands: GO_TO },
+const ALL = computed(() => [
+  { label: __('Go to'), commands: GO_TO.value },
   { label: __('Create'), commands: CREATE },
   { label: __('Settings'), commands: SETTINGS },
   { label: __('Plugins'), commands: PLUGINS },
-]
+])
 
 // Before you type, the palette is a short menu — the five destinations worth a
 // shortcut. Dumping every command into an empty query is what made it a wall.
@@ -154,20 +154,22 @@ const SUGGESTED_SETTING_IDS = ['settings', 'appearance', 'settings-payments']
 const SUGGESTED_GO_TO = ['/', '/orders', '/customers', '/products', '/inventory']
 const SUGGESTED_CREATE_IDS = ['new-product', 'import']
 
-const SUGGESTED = [
-  { label: __('Jump to'), commands: SUGGESTED_GO_TO.map((to) => GO_TO.find((command) => command.to === to)).filter(Boolean) },
-  { label: __('Create'), commands: CREATE.filter((command) => SUGGESTED_CREATE_IDS.includes(command.id)) },
-  { label: __('Settings'), commands: SETTINGS.filter((command) => SUGGESTED_SETTING_IDS.includes(command.id)) },
-].filter((group) => group.commands.length)
+const SUGGESTED = computed(() =>
+  [
+    { label: __('Jump to'), commands: SUGGESTED_GO_TO.map((to) => GO_TO.value.find((command) => command.to === to)).filter(Boolean) },
+    { label: __('Create'), commands: CREATE.filter((command) => SUGGESTED_CREATE_IDS.includes(command.id)) },
+    { label: __('Settings'), commands: SETTINGS.filter((command) => SUGGESTED_SETTING_IDS.includes(command.id)) },
+  ].filter((group) => group.commands.length),
+)
 
 // The palette's own filter is off so the record rows can be ranked by hand;
 // the command rows therefore have to filter here.
 const commandGroups = computed(() => {
-  if (!needle.value) return SUGGESTED
+  if (!needle.value) return SUGGESTED.value
   // `needle` itself must stay as typed: it is the `search` param on four API calls
   // and the words quoted back in the empty state.
   const lowerNeedle = needle.value.toLowerCase()
-  return ALL.map((group) => ({
+  return ALL.value.map((group) => ({
     label: group.label,
     commands: group.commands.filter((command) =>
       [command.label, command.suffix ?? '', ...command.keywords].some((text) => text.toLowerCase().includes(lowerNeedle)),
@@ -182,7 +184,7 @@ function onSelect(value) {
   if (value.kind === 'order') return router.push(orderRoute(value.id))
   if (value.kind === 'customer') return router.push(customerRoute(value.id))
   if (value.kind === 'collection') return router.push({ name: 'CollectionDetail', params: { id: value.id } })
-  ALL.flatMap((group) => group.commands).find((command) => command.id === value.id)?.run()
+  ALL.value.flatMap((group) => group.commands).find((command) => command.id === value.id)?.run()
 }
 </script>
 
@@ -195,7 +197,7 @@ function onSelect(value) {
     :title="__('Search Commera')"
     @select="onSelect"
   >
-    <CommandPaletteInput :placeholder="__('Search products, orders and customers, or type a command…')" />
+    <CommandPaletteInput :placeholder="__('Search products, orders, and customers, or type a command…')" />
 
     <!-- One scroll region, capped: the list never grows past the fold. -->
     <CommandPaletteList class="max-h-[21rem] py-1.5">

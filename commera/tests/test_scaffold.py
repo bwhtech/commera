@@ -556,10 +556,17 @@ class IntegrationTestThemeScaffold(IntegrationTestCase):
 			[field.fieldname for field in starter_settings.fields],
 		)
 
-	def test_a_desk_sections_theme_without_a_parent_gets_its_own_settings(self):
+	def test_a_standard_sections_theme_without_a_parent_gets_its_own_settings(self):
 		frappe.get_doc({"doctype": "Module Def", "module_name": self.module, "app_name": APP}).insert()
 		theme = frappe.new_doc("Shop Theme")
-		theme.update({"theme_name": "Scaffold Check", "theme_type": "Sections", "module": self.module})
+		theme.update(
+			{
+				"theme_name": "Scaffold Check",
+				"theme_type": "Sections",
+				"module": self.module,
+				"is_standard": 1,
+			}
+		)
 		with patch.dict(frappe.conf, {"developer_mode": 1}):
 			theme.insert()
 
@@ -608,7 +615,14 @@ class IntegrationTestThemeScaffold(IntegrationTestCase):
 
 	def insert_desk_theme(self, theme_name):
 		theme = frappe.new_doc("Shop Theme")
-		theme.update({"theme_name": theme_name, "theme_type": "Sections", "module": self.module})
+		theme.update(
+			{
+				"theme_name": theme_name,
+				"theme_type": "Sections",
+				"module": self.module,
+				"is_standard": 1,
+			}
+		)
 		with patch.dict(frappe.conf, {"developer_mode": 1}):
 			theme.insert()
 		return theme

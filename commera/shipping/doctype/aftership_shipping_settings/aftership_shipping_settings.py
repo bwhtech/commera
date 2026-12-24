@@ -13,7 +13,7 @@ from frappe.model.document import Document
 from frappe.utils import get_request_session
 from frappe.utils.data import cint, cstr, flt
 
-from commera.shipping.base_class import RateRequest, ShippingProviderBase
+from commera.shipping.base_class import RateRequest, ShippingProviderBase, get_header
 from commera.shipping.units import billable_weight, to_system_datetime
 from commera.shipping.utils import get_provider_profile
 
@@ -260,7 +260,7 @@ class AfterShipShippingSettings(Document, ShippingProviderBase):
 		if not secret:
 			frappe.throw(_("Webhook secret is not configured in AfterShip Shipping Settings"))
 
-		signature = headers.get(AFTERSHIP_SIGNATURE_HEADER)
+		signature = get_header(headers, AFTERSHIP_SIGNATURE_HEADER)
 		if not signature:
 			frappe.throw(_("Missing {0} header").format(AFTERSHIP_SIGNATURE_HEADER))
 

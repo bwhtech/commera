@@ -53,7 +53,7 @@
                     <div x-show="otp_sent" id="tabpanelOTP" role="tabpanel" aria-label="OTP Verification">
                         <h3 class="text-center mb-4 font-medium">Enter the verification code sent to your email</h3>
                         <form @submit.prevent="verify_otp($data,$refs)">
-                            <div class="flex justify-between mb-6">
+                            <div dir="ltr" class="flex justify-between mb-6">
                                 <input type="text" x-model="otp[0]" x-ref="otp0"
                                     @input="handle_digit_input($data,$refs,$event, 0)"
                                     @keydown.backspace="handle_backspace($refs,$event, 0)"
