@@ -43,30 +43,16 @@ Start with the built-in **Commera Standard** theme. Shape every page, from your 
 	</tr>
 </table>
 
-## Get paid with local providers
+## Get paid and ship with local providers
 
-Turn on as many as you need from the dashboard. Each one keeps its own keys.
+Let shoppers see delivery costs at checkout and pay with a card, a wallet, or a local payment method.
 
-<p align="center">
-	<img src=".github/logos/stripe.svg" alt="Stripe: cards and wallets, worldwide" width="276">
-	<img src=".github/logos/razorpay.svg" alt="Razorpay: cards, UPI, netbanking, and wallets in India" width="276">
-	<img src=".github/logos/telr.svg" alt="Telr: cards and local methods across the GCC" width="276">
-	<img src=".github/logos/tabby.svg" alt="Tabby: four-part instalments in the Middle East" width="276">
-	<img src=".github/logos/mpesa.svg" alt="M-Pesa: mobile money" width="276">
-	<img src=".github/logos/cash-on-delivery.svg" alt="Cash on delivery: with an optional fee you can waive on larger orders" width="276">
-</p>
+<picture>
+	<source media="(max-width: 600px)" srcset=".github/integrations-mobile.png">
+	<img src=".github/integrations.png" alt="Built-in payments: Stripe, Razorpay, Telr, Tabby, and M-Pesa. Built-in shipping: Shiprocket for rates and labels, and AfterShip for live tracking." width="100%">
+</picture>
 
-## Ship with the carriers you use
-
-Show live carrier rates at checkout, print labels, and track every package.
-
-<p align="center">
-	<img src=".github/logos/shiprocket.svg" alt="Shiprocket: rates, labels, and pincode checks for India" width="276">
-	<img src=".github/logos/aftership.svg" alt="AfterShip: labels and tracking across carriers worldwide" width="276">
-	<img src=".github/logos/own-delivery.svg" alt="Your own delivery: set your own delivery options, or offer store pickup" width="276">
-</p>
-
-Need your local bank or regional courier? [Build a plugin](https://docs.bwh.tech/commera/build-a-plugin/overview).
+You can also take cash on delivery, set your own delivery options, and offer store pickup. Need your local bank or regional courier? [Build a plugin](https://docs.bwh.tech/commera/build-a-plugin/overview).
 
 ## Know what to ship next
 
