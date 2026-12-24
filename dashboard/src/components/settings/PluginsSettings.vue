@@ -53,10 +53,27 @@ const deliveriesRequest = useAdminRead('plugins.get_plugin_deliveries', {
   }),
   immediate: false,
 })
-const deliveries = computed(() => deliveriesRequest.data?.rows ?? [])
+// Rows still on screen from another plugin are not this plugin's deliveries.
+const loadedApp = ref(null)
+const deliveriesReady = computed(() => loadedApp.value === configuring.value && Boolean(deliveriesRequest.data))
+const deliveries = computed(() => (deliveriesReady.value ? (deliveriesRequest.data.rows ?? []) : []))
 
-watch([configuring, deliveryStatus, pageSize], () => (page.value = 1))
-watch([configuring, deliveryStatus, page, pageSize], () => configuring.value && deliveriesRequest.reload())
+async function loadDeliveries() {
+  const app = configuring.value
+  await deliveriesRequest.reload()
+  if (configuring.value === app) loadedApp.value = app
+}
+
+// A new plugin, filter, or page size starts again on page 1; that page change reloads once.
+watch([configuring, deliveryStatus, page, pageSize], ([app, status, nextPage, size], previous = []) => {
+  const [previousApp, previousStatus, , previousSize] = previous
+  const filtersChanged = app !== previousApp || status !== previousStatus || size !== previousSize
+  if (filtersChanged && nextPage !== 1) {
+    page.value = 1
+    return
+  }
+  if (app) loadDeliveries()
+})
 
 function openPlugin(app) {
   deliveryStatus.value = app.failed_deliveries ? 'Failed' : 'all'
@@ -69,7 +86,7 @@ function pluginCount(app) {
 }
 
 const { retrying: retryingDelivery, retry: retryDeliveries } = useDeliveryRetry(() => {
-  deliveriesRequest.reload()
+  loadDeliveries()
   pluginsRequest.reload()
 })
 
@@ -220,7 +237,17 @@ async function setStorefront(enabled) {
         </div>
         <p class="mt-1 text-p-sm text-ink-gray-5">{{ __('Each time an order changes, Commera tells the plugin. A failed send can be retried.') }}</p>
 
-        <div v-if="deliveriesRequest.loading && !deliveriesRequest.data" class="mt-3 space-y-3" aria-hidden="true">
+        <EmptyState
+          v-if="deliveriesRequest.error && !deliveriesRequest.loading"
+          compact
+          icon="lucide-triangle-alert"
+          :title="__('Deliveries could not be loaded')"
+          :description="errorMessage(deliveriesRequest.error)"
+        >
+          <Button :label="__('Try again')" @click="loadDeliveries()" />
+        </EmptyState>
+
+        <div v-else-if="!deliveriesReady" class="mt-3 space-y-3" aria-hidden="true">
           <Skeleton v-for="row in 3" :key="row" class="h-10 w-full rounded-4" />
         </div>
 

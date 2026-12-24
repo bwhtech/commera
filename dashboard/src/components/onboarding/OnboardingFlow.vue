@@ -140,9 +140,9 @@ function storeSetupValues() {
 }
 
 // What Continue writes before moving on. A step missing here has nothing of its own to save.
+// The store step goes through startBuild instead.
 const SAVES = {
   you: () => saveProfile(draft),
-  store: async () => (await startStoreSetup(storeSetupValues())) && saveBrand(draft),
 }
 
 const missing = computed(() =>
@@ -167,9 +167,20 @@ async function next() {
   if (saved) goToStep(flow.index + 1)
 }
 
+// Only a refused setup goes back to the store step: once setup runs, a failed logo save
+// (already toasted) must not send the merchant back to start a second setup.
 async function startBuild() {
+  saving.value = true
   goToStep(STEP_INDEX.done)
-  if (!(await SAVES.store())) goToStep(STEP_INDEX.store)
+  try {
+    if (!(await startStoreSetup(storeSetupValues()))) {
+      goToStep(STEP_INDEX.store)
+      return
+    }
+    await saveBrand(draft)
+  } finally {
+    saving.value = false
+  }
 }
 
 async function retrySetup() {
@@ -180,7 +191,7 @@ async function retrySetup() {
 }
 
 async function finish() {
-  if (!isReady.value) return
+  if (!isReady.value || finishing.value) return
   finishing.value = true
   const completed = await completeOnboarding()
   if (!completed) {

@@ -16,6 +16,7 @@ import { __ } from '../../data/translation'
 import { ia } from '../../ia/store'
 import { askConfirm } from '../../utils/confirmDialog'
 import { useCreateQuery } from '../../utils/useCreateQuery'
+import { createWriteQueue } from '../../utils/sequence'
 
 const router = useRouter()
 
@@ -135,6 +136,9 @@ function shiftCounts(published) {
   tabCounts.value.unpublished += published ? -1 : 1
 }
 
+// Switches on different rows share one request, so their writes wait their turn.
+const queueWrite = createWriteQueue()
+
 async function togglePublished(item) {
   if (pendingRows.value.has(item.name)) return
   const previous = item.published
@@ -143,7 +147,7 @@ async function togglePublished(item) {
   item.published = next
   shiftCounts(next)
   try {
-    const saved = await savePage({ name: item.name, published: next })
+    const saved = await queueWrite(() => savePage({ name: item.name, published: next }))
     if (!saved) {
       item.published = previous
       shiftCounts(previous)

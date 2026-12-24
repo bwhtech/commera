@@ -557,7 +557,7 @@ Create,إنشاء
 Plugins,الإضافات
 Jump to,انتقال سريع
 Search Commera,ابحث في Commera
-"Search products, orders and customers, or type a command…",ابحث في المنتجات والطلبات والعملاء، أو اكتب أمرًا…
+"Search products, orders, and customers, or type a command…",ابحث في المنتجات والطلبات والعملاء، أو اكتب أمرًا…
 Navigate,تنقّل
 Open,فتح
 Expand {0},توسيع {0}
@@ -978,7 +978,7 @@ Qty,الكمية
 Managed in Desk,تُدار في Desk
 "These are lists rather than single values, so they are still edited on the Commera Settings form.",هذه قوائم وليست قيمًا مفردة، لذا ما زالت تُعدَّل في نموذج إعدادات Commera.
 Demo data,البيانات التجريبية
-"Fills an empty store with a demo catalogue, menu, footer and banners so you can see how the storefront looks before you add your own products.",يملأ متجرًا فارغًا بكتالوج تجريبي وقائمة وتذييل ولافتات لترى شكل واجهة المتجر قبل أن تضيف منتجاتك.
+"Fills an empty store with a demo catalogue, menu, footer, and banners so you can see how the storefront looks before you add your own products.",يملأ متجرًا فارغًا بكتالوج تجريبي وقائمة وتذييل ولافتات لترى شكل واجهة المتجر قبل أن تضيف منتجاتك.
 Commera settings,إعدادات Commera
 General,عام
 Emails,رسائل البريد الإلكتروني
@@ -1785,7 +1785,6 @@ No pages are available to you yet,لا توجد صفحات متاحة لك بع�
 Ask your store admin to give you access to an app.,اطلب من مسؤول المتجر منحك صلاحية الوصول إلى تطبيق.
 There is nothing at this address,لا يوجد شيء على هذا العنوان
 {0} is not a screen in Commera.,{0} ليست شاشة في Commera.
-Go to Overview,الانتقال إلى النظرة العامة
 Print invoice,طباعة الفاتورة
 Refund,استرداد المبلغ
 Fulfilment created,تم إنشاء التجهيز
@@ -1815,7 +1814,7 @@ Try a different filter or search term.,جرّب فلترًا أو كلمة بح�
 All types,كل الأنواع
 Raise price on 1 item,رفع سعر صنف واحد
 Raise price on {0} items,رفع سعر {0} أصناف
-"Raises Price and Discounted price by this percentage, rounded to the nearest paisa.",يرفع السعر والسعر بعد الخصم بهذه النسبة، مقرّبًا إلى أقرب بيسة.
+"Raises Price and Discounted price by this percentage, rounded to two decimal places.",يرفع السعر والسعر بعد الخصم بهذه النسبة، مقرّبًا إلى منزلتين عشريتين.
 Raise by %,الرفع بنسبة %
 1 item repriced,أُعيد تسعير صنف واحد
 {0} items repriced,أُعيد تسعير {0} أصناف
@@ -2444,7 +2443,7 @@ The preview could not be drawn,تعذر عرض المعاينة
 "Check the template it uses, then try again.",تحقق من القالب الذي يستخدمه، ثم حاول مرة أخرى.
 Subject,الموضوع
 Preview of {0},معاينة {0}
-"What your store emails shoppers. Open one to preview it, send yourself a test or pick its template.",ما يرسله متجرك إلى المتسوقين. افتح رسالة لمعاينتها أو إرسال اختبار لنفسك أو اختيار قالبها.
+"What your store emails shoppers. Open one to preview it, send yourself a test, or pick its template.",ما يرسله متجرك إلى المتسوقين. افتح رسالة لمعاينتها أو إرسال اختبار لنفسك أو اختيار قالبها.
 Your emails still go out. This panel just cannot say which ones.,ما زالت رسائلك تُرسل. هذه اللوحة فقط لا تستطيع تحديدها.
 Always on,مفعّل دائمًا
 Custom template,قالب مخصص
@@ -3148,7 +3147,7 @@ Per paid order,لكل طلب مدفوع
 Customer since {0},عميل منذ {0}
 Email customer,راسل العميل
 {0} has not ordered yet,لم يطلب {0} شيئًا بعد
-"Their orders, spending and favourite products will show here.",ستظهر هنا طلباته وإنفاقه ومنتجاته المفضلة.
+"Their orders, spending, and favourite products will show here.",ستظهر هنا طلباته وإنفاقه ومنتجاته المفضلة.
 Spent by month,الإنفاق حسب الشهر
 Most bought,الأكثر شراءً
 No comments or emails yet.,لا توجد تعليقات أو رسائل بعد.
@@ -3169,7 +3168,7 @@ Orders waiting for their payment show up here.,تظهر هنا الطلبات ا
 Nothing on its way,لا شيء في الطريق
 Orders that have left your store show up here.,تظهر هنا الطلبات التي غادرت متجرك.
 No closed orders,لا توجد طلبات مغلقة
-"Delivered, returned and cancelled orders show up here.",تظهر هنا الطلبات المسلَّمة والمرتجعة والملغاة.
+"Delivered, returned, and cancelled orders show up here.",تظهر هنا الطلبات المسلَّمة والمرتجعة والملغاة.
 Payment method,طريقة الدفع
 "No orders match ""{0}""","لا توجد طلبات تطابق ""{0}"""
 No orders match these filters,لا توجد طلبات تطابق عوامل التصفية هذه
@@ -3678,7 +3677,7 @@ Current Theme,القالب الحالي
 Theme Library,مكتبة القوالب
 New option,خيار جديد
 Options are shared across products. Any product can turn one into a variant option.,الخيارات مشتركة بين المنتجات. ويمكن لأي منتج أن يحوّل أحدها إلى خيار للمتغيّرات.
-"Options are the choices a shopper picks, like size, colour or format.","الخيارات هي الاختيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة."
+"Options are the choices a shopper picks, like size, colour, or format.",الخيارات هي الاختيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة.
 Default Products Per Page,العدد الافتراضي للمنتجات في كل صفحة
 No info pages match “{0}”,لا توجد صفحات معلومات تطابق «{0}»
 No published info pages,لا توجد صفحات معلومات منشورة
@@ -4954,3 +4953,17 @@ Every variant of {0} reads as Low stock at or below this number. Nobody is notif
 Choose variants of this product.,اختر متغيّرات من هذا المنتج.
 "{0} must be a hex color, such as #b91c1c.",يجب أن يكون {0} رمزًا سداسيًا للون، مثل #b91c1c.
 "The payment was already captured, so this order keeps its discount past the limit: {0}",تم تحصيل الدفعة بالفعل، لذا يحتفظ هذا الطلب بخصمه رغم تجاوز الحد: {0}
+{0} couldn't run,تعذّر تشغيل {0}
+Analytics settings could not be loaded,تعذّر تحميل إعدادات التحليلات
+Deliveries could not be loaded,تعذّر تحميل عمليات الإرسال
+Options could not be loaded,تعذّر تحميل الخيارات
+Store details could not be loaded,تعذّر تحميل بيانات المتجر
+Business details could not be loaded,تعذّر تحميل بيانات النشاط التجاري
+Advanced settings could not be loaded,تعذّر تحميل الإعدادات المتقدمة
+Revenue report could not be loaded,تعذّر تحميل تقرير الإيرادات
+Storefront report could not be loaded,تعذّر تحميل تقرير واجهة المتجر
+Price updated for {0} (1 size),تم تحديث سعر {0} (مقاس واحد)
+Edit discounted price of {0},تعديل السعر بعد الخصم لـ {0}
+Enter a quantity above zero.,أدخل كمية أكبر من صفر.
+Adjustment recorded for 1 line,تم تسجيل التسوية لسطر واحد
+Its 1 product stays in your store and keeps its other collections.,يبقى منتجها الوحيد في متجرك ويحتفظ بمجموعاته الأخرى.

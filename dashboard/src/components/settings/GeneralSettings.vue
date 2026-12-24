@@ -7,6 +7,7 @@ import SettingsLinkControl from './SettingsLinkControl.vue'
 import EmptyState from '../EmptyState.vue'
 import SkeletonText from '../SkeletonText.vue'
 import { useAdminAction, useAdminRead } from '../../data/api'
+import { errorMessage } from '../../data/errors'
 import { storeCategory } from '../../data/boot'
 import { CATEGORIES } from '../../ia/onboarding'
 import { __ } from '../../data/translation'
@@ -104,10 +105,18 @@ const companyLink = computed(() =>
   />
 
   <SettingsBody v-scroll-fade>
-    <!-- The rows' titles and descriptions are known before the read lands, so they render at once and
-         only the inputs wait. A generic skeleton guessed every row had a description, and the panel
-         shrank 20px under the cursor when the phone row, which has none, arrived. -->
-    <div class="divide-y divide-outline-gray-1">
+    <!-- Titles render at once and only inputs wait: a generic skeleton shrank the panel 20px when the
+         phone row arrived. A failed read shows no blank inputs that would save over stored values. -->
+    <EmptyState
+      v-if="store.error && !store.data"
+      compact
+      icon="lucide-triangle-alert"
+      :title="__('Store details could not be loaded')"
+      :description="errorMessage(store.error)"
+    >
+      <Button :label="__('Try again')" :loading="store.loading" @click="store.reload()" />
+    </EmptyState>
+    <div v-else class="divide-y divide-outline-gray-1">
       <SettingsRow :title="__('Store name')" :description="__('Shown across your storefront and in the browser tab.')">
         <Skeleton v-if="storeLoading" class="h-7 w-full rounded-4 sm:w-72" />
         <StoreField
@@ -208,7 +217,16 @@ const companyLink = computed(() =>
       <!-- Gated on isFinished, not on data: an in-flight request has no data either, and saying
            there is no company while still asking for one states the opposite of the truth. -->
       <EmptyState
-        v-if="company.isFinished && store.data && !company.data"
+        v-if="company.error && !company.data"
+        compact
+        icon="lucide-triangle-alert"
+        :title="__('Business details could not be loaded')"
+        :description="errorMessage(company.error)"
+      >
+        <Button :label="__('Try again')" :loading="company.loading" @click="company.reload()" />
+      </EmptyState>
+      <EmptyState
+        v-else-if="company.isFinished && store.data && !company.data"
         compact
         icon="lucide-building-2"
         :title="__('No business is set for this store yet')"

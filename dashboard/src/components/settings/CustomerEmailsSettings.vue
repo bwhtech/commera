@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { Badge, Button, SettingsBody, Switch, Tooltip, toast } from 'frappe-ui'
 import CustomerEmailDetail from './CustomerEmailDetail.vue'
 import EmptyState from '../EmptyState.vue'
@@ -9,6 +9,7 @@ import { useAdminRead } from '../../data/api'
 import { customerEmailActions, pendingCustomerEmail } from '../../data/customerEmails'
 import { __ } from '../../data/translation'
 import { onSettingsClose } from '../../ia/settings'
+import { createWriteQueue } from '../../utils/sequence'
 
 const props = defineProps({
   active: { type: Boolean, default: false },
@@ -17,7 +18,9 @@ const props = defineProps({
 const listRequest = useAdminRead('customer_emails.get_customer_emails', { immediate: false })
 const emails = ref([])
 const openEmail = ref(null)
-const savingEmail = ref(null)
+const savingEmails = reactive(new Set())
+// Switches on different emails share one request, so their writes wait their turn.
+const queueWrite = createWriteQueue()
 
 onSettingsClose(() => {
   openEmail.value = null
@@ -61,9 +64,14 @@ function applyRow(row) {
 }
 
 async function setEnabled(email, enabled) {
-  savingEmail.value = email.email
-  const row = await customerEmailActions.call('set_email_enabled', { email: email.email, enabled })
-  savingEmail.value = null
+  if (savingEmails.has(email.email)) return
+  savingEmails.add(email.email)
+  let row
+  try {
+    row = await queueWrite(() => customerEmailActions.call('set_email_enabled', { email: email.email, enabled }))
+  } finally {
+    savingEmails.delete(email.email)
+  }
   if (!row) return
   applyRow(row)
   toast.success(enabled ? __('{0} is on', [row.label]) : __('{0} is off', [row.label]))
@@ -82,7 +90,7 @@ async function setEnabled(email, enabled) {
   <template v-else>
     <SettingsPanelHeader
       :title="__('Emails')"
-      :description="__('What your store emails shoppers. Open one to preview it, send yourself a test or pick its template.')"
+      :description="__('What your store emails shoppers. Open one to preview it, send yourself a test, or pick its template.')"
     />
 
     <SettingsBody v-scroll-fade>
@@ -123,7 +131,7 @@ async function setEnabled(email, enabled) {
               v-else
               :model-value="email.enabled"
               size="sm"
-              :disabled="savingEmail === email.email"
+              :disabled="savingEmails.has(email.email)"
               :aria-label="__('Send {0}', [email.label])"
               @update:model-value="setEnabled(email, $event)"
             />
