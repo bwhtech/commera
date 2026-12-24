@@ -208,7 +208,6 @@ function addStock(rows) {
                   <EditableStock
                     :size="size"
                     :title="sizeTitle(variant, size)"
-                    :level="product.restock_level"
                     @saved="emit('saved')"
                   />
                 </div>

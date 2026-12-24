@@ -635,10 +635,7 @@ def get_low_stock_levels(item_codes) -> dict:
 	return levels
 
 
-def get_restock_level(item_codes):
+def get_shared_level(low_stock_levels: dict) -> int | None:
 	"""The level this product is called low at, or None when its sizes do not share one."""
-	if not item_codes:
-		return None
-
-	levels = set(get_low_stock_levels(item_codes).values())
+	levels = set(low_stock_levels.values())
 	return levels.pop() if len(levels) == 1 else None

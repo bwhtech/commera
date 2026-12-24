@@ -19,9 +19,7 @@ import { useListQuery } from '../../utils/useListQuery'
 const { range, compare } = useListQuery({ range: 'Last 12 months', compare: true })
 if (!Object.hasOwn(REPORT_RANGES, range.value)) range.value = 'Last 12 months'
 
-// Same convention orders.get_overview and the Home screen use: a draft Cash-on-Delivery order is
-// still real revenue (see commera.api.admin.orders.is_webshop_order), so this never disagrees with
-// what the Orders list or the Home KPI strip report for the same window.
+// A draft Cash on Delivery order counts as revenue (is_webshop_order), as on Home and the Orders list.
 const reportRequest = useAdminRead('analytics.get_revenue_report', {
   params: () => reportParams(range.value),
   refetch: true,
@@ -78,11 +76,11 @@ const noRevenueState = {
 </script>
 
 <template>
-  <ReportHeader :title="__('Revenue')" v-model:range="range" v-model:compare="compare" />
+  <ReportHeader :title="__('Sales')" v-model:range="range" v-model:compare="compare" />
 
   <PageBody width="narrow">
     <div>
-      <h1 class="text-2xl text-ink-gray-9">{{ __('Revenue') }}</h1>
+      <h1 class="text-2xl text-ink-gray-9">{{ __('Sales') }}</h1>
       <p class="mt-1 text-p-base text-ink-gray-6">
         {{ __('{0} · Order value includes unconfirmed orders. Refunds follow the order date.', [reportRequest.data?.period?.label ?? __(range)]) }}
       </p>
@@ -189,9 +187,7 @@ const noRevenueState = {
               <ListCell><span class="text-base text-ink-gray-6 tabular-nums">{{ item.orders }}</span></ListCell>
               <ListCell><span class="text-base text-ink-gray-6 tabular-nums">{{ money(item.discounts) }}</span></ListCell>
               <ListCell>
-                <!-- Red is a warning, and a month that refunded nothing has nothing to warn about —
-                     twelve rows of ₹0 in red read as twelve problems on a store that never took a
-                     payment. -->
+                <!-- Red is a warning, so a month with no refunds stays gray. -->
                 <span
                   class="text-base tabular-nums"
                   :class="item.refunds ? 'text-ink-red-6' : 'text-ink-gray-6'"

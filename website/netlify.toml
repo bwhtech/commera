@@ -165,3 +165,14 @@
   to = "/changelog/:splat"
   status = 301
   force = true
+
+# Keep previously shared image URLs working.
+[[redirects]]
+  from = "/assets/commera-social.png"
+  to = "/og/home.png"
+  status = 301
+
+[[redirects]]
+  from = "/assets/releases/social.png"
+  to = "/og/changelog.png"
+  status = 301

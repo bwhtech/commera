@@ -1,5 +1,6 @@
 import { toast } from 'frappe-ui'
 import { askConfirm, askValue } from '../utils/confirmDialog'
+import { DEFAULT_LOW_STOCK_LEVEL } from '../data/format'
 import { __ } from '../data/translation'
 
 // Secondary product actions for More actions; server writes live in data/productActions.js and arrive via handlers.
@@ -19,6 +20,28 @@ export async function copyProductLink(url) {
   } catch {
     toast.error(__('Could not copy the link'), { description: url })
   }
+}
+
+// `level` is null when the sizes differ; `save(level)` resolves falsy on a refusal, which keeps the dialog open.
+export function askLowStockLevel({ message, level, save, onSaved, returnFocus }) {
+  askValue({
+    title: __('Set low-stock level'),
+    message,
+    label: __('Low-stock level'),
+    type: 'number',
+    value: String(level ?? ''),
+    confirmLabel: __('Save'),
+    returnFocus,
+    submit: async (value) => {
+      // Truncate to match server cint(level); the server reads 0 as "use the store default".
+      const newLevel = Math.max(0, Math.trunc(Number(value) || 0))
+      if (!(await save(newLevel))) return false
+
+      toast.success(__('Low stock now reads at {0} or below', [newLevel || DEFAULT_LOW_STOCK_LEVEL]))
+      onSaved?.()
+      return true
+    },
+  })
 }
 
 export function buildProductActions(product, router, handlers = {}) {
@@ -51,29 +74,17 @@ export function buildProductActions(product, router, handlers = {}) {
       items: [
         {
           key: 'restock',
-          label: __('Set the low-stock level'),
+          label: __('Set low-stock level'),
           icon: 'lucide-bell',
           onClick: () =>
-            askValue({
-              title: __('Set the low-stock level'),
+            askLowStockLevel({
               message: __(
                 'Every size of this product reads as Low stock on the Stock screen at or below this number. Nobody is notified.',
               ),
-              label: __('Low-stock level'),
-              type: 'number',
-              value: String(product.restock_level ?? ''),
-              confirmLabel: __('Save'),
+              level: product.restock_level,
+              save: (level) => handlers.onSetRestockLevel?.(level),
+              onSaved: () => handlers.onReload?.(),
               returnFocus: handlers.returnFocus,
-              submit: async (value) => {
-                // Truncate to match server cint(level) so the toast reports what was stored.
-                const level = Math.max(0, Math.trunc(Number(value) || 0))
-                const saved = await handlers.onSetRestockLevel?.(level)
-                if (!saved) return false
-
-                toast.success(__('Low stock now reads at {0} or below', [level]))
-                handlers.onReload?.()
-                return true
-              },
             }),
         },
       ],
