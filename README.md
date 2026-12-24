@@ -114,32 +114,11 @@ Commera runs on [ERPNext](https://github.com/frappe/erpnext), so your stock and 
 
 ## Get started
 
-### Managed hosting
-
-The quickest way to open your store. The hosting provider looks after the server and backups. Plans start at $25 a month.
+Managed hosting is the quickest way to open your store. The hosting provider looks after the server and backups. Plans start at $25 a month.
 
 **[Start your store](https://dashboard.frappe.io/r/b97f2b75c8?product=commera&utm_source=github)** · [Compare plans](https://frappe.io/cloud/pricing) · [Book a setup call](https://cal.com/rl0007/commera-onboarding)
 
-### Self-hosting
-
-You need a [bench](https://github.com/frappe/bench) on Frappe 16.65 or later.
-
-```bash
-bench get-app erpnext --branch version-16
-bench get-app builder
-bench get-app https://github.com/bwhtech/commera --branch version-16
-bench --site your.site install-app erpnext builder commera
-bench --site your.site migrate
-```
-
-The last step adds the storefront themes. Then open `/commera` on your site and follow the [setup guide](https://docs.bwh.tech/commera/set-up-your-store/welcome).
-
-<details>
-<summary><b>Moving from Frappe Webshop</b></summary>
-
-Installing Commera on a site that runs [Webshop](https://github.com/frappe/webshop) switches off Webshop and its Payments app right away, so the shop is offline until you publish your Commera store. Your data stays. Bring it across from Products → Import → Webshop. To avoid the downtime, set Commera up on a copy of the site first.
-
-</details>
+Prefer your own server? Commera is free to self-host. [Read the docs](https://docs.bwh.tech/commera).
 
 ## Build on Commera
 
