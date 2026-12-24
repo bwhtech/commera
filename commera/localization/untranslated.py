@@ -1,5 +1,5 @@
-"""Find UI strings in the starter theme, SDK, API, storefront package and dashboard
-with missing translations or broken markup in an app translation file."""
+"""Find UI strings in the starter theme, shopper emails and pages, SDK, API, storefront package,
+and dashboard with missing translations or broken markup in an app translation file."""
 
 import os
 import re
@@ -25,8 +25,15 @@ TRANSLATIONS_DIR = APP_ROOT / "commera" / "translations"
 # Paths are relative to the app root. The starter theme also renders the shared language switcher.
 SOURCES = (
 	"commera/themes/commera_standard",
-	"commera/templates/macros/language_switcher.html",
 	"commera/public/js/commera-builder.js",
+	"commera/templates/emails",
+	"commera/templates/print",
+	"commera/templates/partials",
+	"commera/templates/macros",
+	"commera/templates/includes",
+	"commera/www/account",
+	"commera/notifications.py",
+	"commera/print_views.py",
 	"commera/sdk",
 	"commera/api",
 	"commera/orders",
@@ -48,6 +55,11 @@ SOURCES = (
 	"packages/storefront",
 	"packages/plugin-kit",
 	"dashboard/src",
+)
+# Older shopper templates also pass data, such as a brand or an option value, to `commera.t()`.
+DATA_TRANSLATION_SOURCES = (
+	"commera/templates/",
+	"commera/www/account/",
 )
 SKIPPED_DIRS = {"node_modules", "test", "tests", "dist", "__pycache__"}
 EXTENSIONS = (".py", ".js", ".vue", ".html")
@@ -129,17 +141,21 @@ def get_source_files() -> list[Path]:
 def extract_messages(path: Path) -> list[Message]:
 	"""Frappe's own extractors, as `bench get-untranslated` runs them, plus `t()` calls."""
 	code = path.read_text(encoding="utf-8")
+	shown_path = str(path.relative_to(APP_ROOT) if path.is_relative_to(APP_ROOT) else path)
 	if path.suffix == ".py":
 		found = extract_messages_from_python_code(code)
 	else:
 		found = [tuple(row) for row in extract_messages_from_code(code)]
 		try:
-			found += extract_client_t_messages(code, markup=path.suffix != ".js")
+			found += extract_client_t_messages(
+				code,
+				markup=path.suffix != ".js",
+				allow_dynamic=shown_path.startswith(DATA_TRANSLATION_SOURCES),
+			)
 		except ValueError as error:
 			raise ValueError(f"{path}: {error}") from error
 	if path.suffix == ".js":
 		found += extract_messages_from_javascript_code(code)
-	shown_path = str(path.relative_to(APP_ROOT) if path.is_relative_to(APP_ROOT) else path)
 	return [Message(text, context, shown_path, line) for line, text, context in found]
 
 
