@@ -46,6 +46,7 @@ export const LINKS = {
 	privacy: '/privacy/',
 	terms: '/terms/',
 	report: '/report/',
+	reportApi: 'https://uat.commera.app/api/method/commera_report',
 } as const;
 
 /** The business that operates Commera Cloud, as named on the legal pages. */
