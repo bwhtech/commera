@@ -17,7 +17,7 @@ from commera.core import COD_PAYMENT_MODE
 from commera.customizations import create_customizations
 from commera.indexes import ensure_performance_indexes
 from commera.localization import StorefrontLanguages
-from commera.mobile_oauth import ensure_oauth_client
+from commera.mobile import ensure_oauth_client
 from commera.naming import add_naming_series
 from commera.notifications import seed_customer_emails
 from commera.plugin_events import add_plugin_user, validate_plugins

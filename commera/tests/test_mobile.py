@@ -1,8 +1,8 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.admin.mobile import get_client_id
-from commera.mobile_oauth import OAUTH_APP_NAME, REDIRECT_URI, ensure_oauth_client
+from commera.api.mobile import get_client_id
+from commera.mobile import OAUTH_APP_NAME, REDIRECT_URI, ensure_oauth_client
 
 
 class TestMobileOAuthClient(IntegrationTestCase):
