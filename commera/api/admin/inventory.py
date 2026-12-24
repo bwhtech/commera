@@ -230,6 +230,8 @@ def receive_stock(
 ):
 	"""Take stock in across any mix of products in one receipt. A rate is optional per line: Style Attribute
 	Variant.receive_stock() falls back to the item's own valuation where none is given."""
+	# Checked before the request key is claimed, so a refused call leaves no result to replay.
+	frappe.has_permission("Stock Entry", ptype="create", throw=True)
 	return run_once_per_request_key(
 		"inventory.receive_stock",
 		request_key,

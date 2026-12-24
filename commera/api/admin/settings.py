@@ -1,7 +1,10 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+from urllib.parse import urlsplit
+
 import frappe
+from frappe import _
 from frappe.contacts.doctype.address.address import get_address_display, get_default_address
 from frappe.integrations.utils import make_get_request
 from frappe.utils.data import cint, cstr, flt, getdate
@@ -9,6 +12,7 @@ from frappe.utils.data import cint, cstr, flt, getdate
 from commera.b2b.settings import B2B_SETTINGS_FIELDS
 from commera.data.product_taxonomy import CATEGORY_OPTIONS
 from commera.install_store_demo import can_install_demo
+from commera.roles import has_app_permission
 from commera.store_options import add_store_options
 from commera.utils import (
 	PICKUP_ADDRESS_FIELDS,
@@ -496,9 +500,10 @@ def format_geocoding_match(result: dict) -> dict:
 PROFILE_FIELDS = ("first_name", "last_name", "user_image")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_profile():
 	"""The signed-in user's own profile. Always self-scoped - this is not user administration."""
+	check_profile_access()
 	user = frappe.get_cached_doc("User", frappe.session.user)
 	return {
 		"name": user.name,
@@ -511,12 +516,32 @@ def get_profile():
 
 
 @frappe.whitelist(methods=["POST"])
-def save_profile(**kwargs):
-	"""Edit your own profile only; changing anyone else's is User administration's job."""
+def save_profile(first_name: str | None = None, last_name: str | None = None, user_image: str | None = None):
+	"""Edit your own profile only; changing anyone else's is User administration's job. None leaves a field."""
+	check_profile_access()
+	values = {"first_name": first_name, "last_name": last_name, "user_image": user_image}
+	if user_image:
+		validate_user_image(user_image)
 	user = frappe.get_doc("User", frappe.session.user)
 	for field in PROFILE_FIELDS:
-		if field in kwargs:
-			user.set(field, kwargs[field])
+		if values[field] is not None:
+			user.set(field, cstr(values[field]).strip())
 	user.save(ignore_permissions=True)
 
 	return get_profile()
+
+
+def check_profile_access():
+	# Website users have their own account pages; this one belongs to the merchant dashboard.
+	if not has_app_permission():
+		raise frappe.PermissionError
+
+
+def validate_user_image(user_image: str):
+	"""A public file of this site or an https URL: never a private file, javascript:, or data: URL."""
+	image = cstr(user_image).strip()
+	parts = urlsplit(image)
+	is_site_file = not parts.scheme and not parts.netloc and image.startswith("/files/") and ".." not in image
+	is_web_image = parts.scheme == "https" and bool(parts.netloc)
+	if not (is_site_file or is_web_image):
+		frappe.throw(_("The profile image must be an uploaded file or an https:// URL."))
