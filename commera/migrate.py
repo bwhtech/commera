@@ -272,7 +272,19 @@ def seed_default_storefront_language():
 	seed_storefront_languages(default, (default,))
 
 
-COMMERA_FLOW_SKILLS = ("commera/commera", "commera/commera-themes", "commera/custom-plugins")
+COMMERA_FLOW_SKILLS = (
+	"commera/commera",
+	"commera/commera-themes",
+	"commera/custom-plugins",
+	"commera/discounts",
+	"commera/marketing",
+	"commera/markets-languages",
+	"commera/orders",
+	"commera/products",
+	"commera/store-setup",
+	"commera/storefront-content",
+	"commera/wholesale",
+)
 
 
 def enable_commera_flow_skill(*names: str):

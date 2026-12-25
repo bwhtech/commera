@@ -50,6 +50,7 @@ def market_validation_response(action):
 
 # Not GET-only: the dashboard reads it through createAdminCaller, which POSTs.
 @frappe.whitelist()
+@frappe.read_only()
 def get_markets() -> list[dict]:
 	"""The primary market first, then the other markets in the order they were made."""
 	require_store_admin()
@@ -58,6 +59,7 @@ def get_markets() -> list[dict]:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_market_choices() -> dict:
 	require_store_admin()
 	return {

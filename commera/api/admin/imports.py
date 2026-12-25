@@ -402,6 +402,7 @@ def get_orphan_image_errors(parsed_rows, file_urls_by_key, used_image_keys):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def validate_import(
 	file_url: str,
 	column_mapping: dict | str | None = None,

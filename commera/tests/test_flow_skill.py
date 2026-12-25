@@ -11,8 +11,9 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.catalog import create_product
-from commera.api.admin.discounts import save_discount
-from commera.migrate import enable_commera_flow_skill
+from commera.api.admin.discounts import EDITABLE_FIELDS, TABLES, save_discount
+from commera.api.admin.orders import ORDER_TABS
+from commera.migrate import COMMERA_FLOW_SKILLS, enable_commera_flow_skill
 from commera.plugins.custom import get_custom_plugins, has_studio_islands
 from commera.tests.test_admin_orders import ITEM_GROUP, make_test_sales_order
 from commera.www import commera as dashboard
@@ -51,9 +52,11 @@ THEME_API_ARGS = {
 	},
 	"commera.api.admin.theme_files.check_theme": {"theme": "Commera Standard"},
 }
-SKILLS = ("commera/commera", "commera/commera-themes", "commera/custom-plugins")
-API_CALL = re.compile(r"`(\w+)\.(\w+)\(([^`]*)\)`")
-STANDARD_FIELDS = {"name", "creation", "modified", "owner", "docstatus", "idx"}
+SKILLS_FOLDER = Path(frappe.get_app_path("commera")).parent / "skills"
+SKILLS = tuple(f"commera/{path.parent.name}" for path in sorted(SKILLS_FOLDER.glob("*/SKILL.md")))
+API_CALL = re.compile(r"`(?!commera\.format\.)((?:commera\.)?[\w.]+)\.(\w+)\(([^`]*)\)`")
+READ_NAMES = ("get_", "list_", "search_", "test_discount", "preview_", "validate_", "match_")
+ASKS_FIRST = ("commera.api.admin.imports.match_import_images",)
 DETAIL_APIS = (
 	"commera.api.admin.catalog.get_product",
 	"commera.api.admin.orders.get_order",
@@ -96,12 +99,10 @@ class TestFlowSkill(IntegrationTestCase):
 	def test_reads_run_without_approval_and_writes_still_ask(self):
 		for path in READ_APIS:
 			self.assertFalse(call_api.requires_confirmation({"method": path}), path)
-		for path in (
-			"commera.api.admin.catalog.create_product",
-			"commera.api.admin.catalog.set_variant_price",
-			"commera.api.admin.orders.fulfil_order",
-		):
-			self.assertTrue(call_api.requires_confirmation({"method": path}), path)
+		for path, _args in skill_api_calls(read_skill_texts()):
+			with self.subTest(path):
+				is_read = path.rpartition(".")[2].startswith(READ_NAMES) and path not in ASKS_FIRST
+				self.assertEqual(call_api.requires_confirmation({"method": path}), not is_read)
 
 	def test_list_and_report_apis_run_in_a_read_only_transaction(self):
 		ctx = ToolContext(session_id="test", agent="test", user=frappe.session.user, read_only=True)
@@ -205,36 +206,37 @@ def split_top_level(text: str) -> list[str]:
 def skill_api_calls(text: str) -> list[tuple[str, list[str]]]:
 	"""Every `module.function(args)` the skill names, as a dotted path and its argument names."""
 	return [
-		(f"commera.api.admin.{module}.{function}", [arg.split("=")[0] for arg in split_top_level(args)])
+		(
+			f"{module if module.startswith('commera.') else f'commera.api.admin.{module}'}.{function}",
+			[arg.split("=")[0] for arg in split_top_level(args) if arg != "..."],
+		)
 		for module, function, args in API_CALL.findall(text)
 	]
 
 
-def skill_read_records_rows(text: str) -> list[tuple[str, list[str]]]:
-	"""The DocType and fields of each row in the skill's `read_records` table."""
-	section = text.split("With `read_records`:", 1)[1].split("## Write", 1)[0]
-	rows = []
-	for line in section.splitlines():
-		cells = line.split("|")
-		if len(cells) < 3 or "`" not in cells[2]:
-			continue
-		doctype = re.search(r"`([^`]+)`", cells[2]).group(1)
-		filters, _sep, fields = cells[2].rpartition(":")
-		filter_keys = re.findall(r'"(\w+)":', filters)
-		rows.append((doctype, filter_keys + re.findall(r"`(\w+)`", fields)))
-	return rows
+def read_skill_texts() -> str:
+	return "\n".join(path.read_text() for path in sorted(SKILLS_FOLDER.glob("*/*.md")))
 
 
 class TestSkillMatchesTheCode(IntegrationTestCase):
 	"""The skill names real APIs, arguments, and fields, so schema or API drift fails here."""
 
 	def setUp(self):
-		skill = Path(frappe.get_app_path("commera")).parent / "skills" / "commera" / "SKILL.md"
-		self.text = skill.read_text()
+		self.text = read_skill_texts()
+
+	def test_every_shipped_skill_is_enabled_on_install(self):
+		self.assertEqual(set(SKILLS), set(COMMERA_FLOW_SKILLS))
+
+	def test_every_file_and_skill_a_skill_points_to_exists(self):
+		for path in SKILLS_FOLDER.glob("*/*.md"):
+			for target in re.findall(r"\]\((\w[\w-]*\.md)\)", path.read_text()):
+				self.assertTrue((path.parent / target).is_file(), f"{path} links to {target}")
+		for name in re.findall(r"`(commera/[\w-]+)`", self.text):
+			self.assertIn(name, SKILLS)
 
 	def test_every_api_the_skill_names_is_whitelisted_with_those_arguments(self):
 		calls = skill_api_calls(self.text)
-		self.assertGreater(len(calls), 30)
+		self.assertGreater(len(calls), 100)
 		for path, args in calls:
 			with self.subTest(path):
 				function = frappe.get_attr(path)
@@ -242,21 +244,17 @@ class TestSkillMatchesTheCode(IntegrationTestCase):
 				params = inspect.signature(function).parameters
 				self.assertFalse(set(args) - set(params), f"{path} has no argument {set(args) - set(params)}")
 
-	def test_every_read_records_field_exists_on_its_doctype(self):
-		rows = skill_read_records_rows(self.text)
-		self.assertIn("Commera Collection", [doctype for doctype, _fields in rows])
-		for doctype, fields in rows:
-			with self.subTest(doctype):
-				meta = frappe.get_meta(doctype)
-				missing = [
-					field for field in fields if field not in STANDARD_FIELDS and not meta.has_field(field)
-				]
-				self.assertFalse(missing, f"{doctype} has no field {missing}")
+	def test_the_order_tabs_and_discount_fields_the_skills_name_are_accepted(self):
+		for status in ("to_ship", "unpaid", "shipped", "closed"):
+			self.assertIn(status, ORDER_TABS)
+		discounts = (SKILLS_FOLDER / "discounts" / "SKILL.md").read_text().split("## Fields", 1)[1]
+		named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)`", discounts.split("## Change", 1)[0]))
+		child_fields = {field for fields in TABLES.values() for field in fields}
+		self.assertFalse(named - set(EDITABLE_FIELDS) - set(TABLES) - child_fields)
 
 	def test_the_skill_lists_every_core_fulfilment_api(self):
 		paths = {path for path, _args in skill_api_calls(self.text)}
 		for name in (
-			"orders.fulfil_order",
 			"fulfilment.mark_processing",
 			"fulfilment.fulfil_items",
 			"fulfilment.split_package",

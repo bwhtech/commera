@@ -21,6 +21,7 @@ SETTINGS_DOCTYPE = "Commera Settings"
 
 # Not GET-only: the dashboard reads it through createAdminCaller, which POSTs.
 @frappe.whitelist()
+@frappe.read_only()
 def get_storefront_languages() -> dict:
 	require_store_admin()
 	return LanguageSettings(frappe.get_cached_doc(SETTINGS_DOCTYPE)).as_dict()

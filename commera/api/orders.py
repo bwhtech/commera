@@ -35,6 +35,7 @@ def create_refund_payment_entry(
 
 
 @frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 def get_sales_order_refund_status(order_id: str):
 	validate_document_access("Sales Order", order_id)
 	status = get_refund_status(order_id, permitted_payments=payment_read_scope())

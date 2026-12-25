@@ -115,6 +115,7 @@ def get_payment_integration(slug: str):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_payment_integrations():
 	"""Every gateway the store can offer, whether it is live, and the fields behind its dialog."""
 	frappe.only_for("System Manager")

@@ -404,6 +404,7 @@ def format_address(address) -> str | None:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_customer(customer: str):
 	"""Everything one customer's profile screen needs, in one call."""
 	frappe.has_permission("Customer", doc=customer, ptype="read", throw=True)
