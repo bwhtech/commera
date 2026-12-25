@@ -1,0 +1,115 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "icon",
+  "column_break_title",
+  "studio_app",
+  "section_break_dashboard",
+  "enabled",
+  "share_with_users",
+  "column_break_dashboard",
+  "hidden_pages"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title",
+   "reqd": 1
+  },
+  {
+   "description": "A Lucide icon name from Commera's plugin icon set, such as repeat or truck.",
+   "fieldname": "icon",
+   "fieldtype": "Data",
+   "label": "Icon"
+  },
+  {
+   "fieldname": "column_break_title",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The app whose published pages this plugin shows. Commera turns on Publish as Island for it.",
+   "fieldname": "studio_app",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Studio App",
+   "options": "Studio App",
+   "reqd": 1,
+   "set_only_once": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "section_break_dashboard",
+   "fieldtype": "Section Break",
+   "label": "Dashboard"
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "default": "0",
+   "description": "Commera Admins and System Managers always see the plugin.",
+   "fieldname": "share_with_users",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Share with Commera Users"
+  },
+  {
+   "fieldname": "column_break_dashboard",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "A list of Studio Page names to leave out of the sidebar. They still open by address.",
+   "fieldname": "hidden_pages",
+   "fieldtype": "JSON",
+   "label": "Hidden Pages"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-23 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Commera Ecommerce",
+ "name": "Commera Custom Plugin",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Studio User",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

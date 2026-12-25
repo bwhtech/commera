@@ -76,4 +76,5 @@ commera.patches.set_taxonomy_category_hsn
 commera.patches.seed_abandoned_checkout_recovery
 commera.patches.narrow_wholesale_quote_reminders
 commera.patches.grant_commera_admin_dashboard_reads
+commera.patches.enable_custom_plugins_flow_skill
 commera.patches.remove_summer_demo_banner

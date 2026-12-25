@@ -13,6 +13,7 @@ from frappe.tests import IntegrationTestCase
 from commera.api.admin.catalog import create_product
 from commera.api.admin.discounts import save_discount
 from commera.migrate import enable_commera_flow_skill
+from commera.plugins.custom import get_custom_plugins, has_studio_islands
 from commera.tests.test_admin_orders import ITEM_GROUP, make_test_sales_order
 from commera.www import commera as dashboard
 
@@ -21,7 +22,7 @@ if HAS_FLOW:
 	from frappe.flow.assistant.assistant import ASSISTANT_AGENT_NAME, sync_builtin_assistant
 	from frappe.flow.doctype.flow_skill.flow_skill import sync_skills
 	from frappe.flow.lib.tool import ToolContext
-	from frappe.flow.tools.builtins import call_api
+	from frappe.flow.tools.builtins import call_api, create, delete, update
 
 READ_APIS = (
 	"commera.api.admin.catalog.get_products",
@@ -50,7 +51,7 @@ THEME_API_ARGS = {
 	},
 	"commera.api.admin.theme_files.check_theme": {"theme": "Commera Standard"},
 }
-SKILLS = ("commera/commera", "commera/commera-themes")
+SKILLS = ("commera/commera", "commera/commera-themes", "commera/custom-plugins")
 API_CALL = re.compile(r"`(\w+)\.(\w+)\(([^`]*)\)`")
 STANDARD_FIELDS = {"name", "creation", "modified", "owner", "docstatus", "idx"}
 DETAIL_APIS = (
@@ -136,6 +137,54 @@ class TestFlowSkill(IntegrationTestCase):
 				writes_before = frappe.db.transaction_writes
 				frappe.get_attr(path)(**args)
 				self.assertEqual(frappe.db.transaction_writes, writes_before)
+
+	def test_the_custom_plugin_steps_run_with_flow_tools(self):
+		if not has_studio_islands():
+			self.skipTest("Frappe has no Studio islands")
+		ctx = ToolContext(session_id="test", agent="test", user=frappe.session.user)
+		app = f"zz-flow-{frappe.generate_hash(length=6)}"
+
+		create(
+			doctype="Studio App",
+			records=[
+				{
+					"app_title": "ZZ Flow Tracker",
+					"app_name": app,
+					"route": f"plugin-{app}",
+					"publish_as_island": 1,
+					"show_on_desktop": 0,
+				}
+			],
+			ctx=ctx,
+		)
+		page = create(
+			doctype="Studio Page",
+			records=[{"studio_app": app, "page_title": "Tracker", "route": "/tracker"}],
+			ctx=ctx,
+		)["created"][0]
+		plugin = create(
+			doctype="Commera Custom Plugin",
+			records=[{"title": "ZZ Flow Tracker", "icon": "repeat", "studio_app": app}],
+			ctx=ctx,
+		)["created"][0]
+		self.assertEqual(self.get_plugin(plugin).state, "draft")
+		self.assertEqual(frappe.db.get_value("Studio App", app, "app_home"), page)
+
+		update(
+			doctype="Commera Custom Plugin",
+			names=[plugin],
+			values={"share_with_users": 1, "hidden_pages": [page], "enabled": 0},
+			ctx=ctx,
+		)
+		changed = self.get_plugin(plugin)
+		self.assertEqual((changed.state, changed.hidden_pages), ("off", [page]))
+		self.assertTrue(changed.share_with_users)
+
+		delete(doctype="Commera Custom Plugin", names=[plugin], ctx=ctx)
+		self.assertTrue(frappe.db.exists("Studio App", app))
+
+	def get_plugin(self, name):
+		return next(plugin for plugin in get_custom_plugins() if plugin.name == name)
 
 
 def split_top_level(text: str) -> list[str]:

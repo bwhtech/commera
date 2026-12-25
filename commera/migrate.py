@@ -272,11 +272,11 @@ def seed_default_storefront_language():
 	seed_storefront_languages(default, (default,))
 
 
-COMMERA_FLOW_SKILLS = ("commera/commera", "commera/commera-themes")
+COMMERA_FLOW_SKILLS = ("commera/commera", "commera/commera-themes", "commera/custom-plugins")
 
 
-def enable_commera_flow_skill():
-	"""Mark Commera's shipped Flow Skill as user-invocable so it appears in Flow's skill picker."""
+def enable_commera_flow_skill(*names: str):
+	"""Mark shipped Flow Skills, or all of them, as user-invocable so they appear in Flow's skill picker."""
 	if not frappe.db.exists("DocType", "Flow Skill"):
 		return
 	try:
@@ -284,7 +284,8 @@ def enable_commera_flow_skill():
 	except ImportError:
 		return
 
-	filters = {"name": ("in", COMMERA_FLOW_SKILLS)}
-	if frappe.db.count("Flow Skill", filters) < len(COMMERA_FLOW_SKILLS):
+	names = names or COMMERA_FLOW_SKILLS
+	filters = {"name": ("in", names)}
+	if frappe.db.count("Flow Skill", filters) < len(names):
 		sync_skills()
 	frappe.db.set_value("Flow Skill", {**filters, "user_invocable": 0}, "user_invocable", 1)
