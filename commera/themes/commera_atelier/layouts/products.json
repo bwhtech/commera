@@ -1,0 +1,13 @@
+{
+	"sections": [
+		{
+			"id": "main",
+			"type": "main_collection",
+			"hidden": false,
+			"settings": {
+				"columns": "3"
+			},
+			"blocks": []
+		}
+	]
+}

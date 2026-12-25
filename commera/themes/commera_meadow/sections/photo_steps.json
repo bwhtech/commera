@@ -1,0 +1,38 @@
+{
+	"name": "Numbered steps with photo",
+	"category": "Text",
+	"settings": [
+		{
+			"id": "image",
+			"type": "image",
+			"label": "Image",
+			"default": ""
+		},
+		{
+			"id": "title",
+			"type": "text",
+			"label": "Title",
+			"default": "How to look after leather"
+		}
+	],
+	"blocks": {
+		"step": {
+			"name": "Step",
+			"settings": [
+				{
+					"id": "title",
+					"type": "text",
+					"label": "Title",
+					"default": "Step title"
+				},
+				{
+					"id": "text",
+					"type": "textarea",
+					"label": "Text",
+					"default": "Tell shoppers what to do."
+				}
+			]
+		}
+	},
+	"max_blocks": 6
+}

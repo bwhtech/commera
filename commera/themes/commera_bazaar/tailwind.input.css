@@ -1,0 +1,110 @@
+@import "../commera_standard/tailwind.input.css";
+@import "./styles/tokens.css";
+@source "../commera_standard";
+
+@font-face {
+	font-family: "Albert Sans";
+	font-weight: 400 800;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_bazaar/fonts/albert-sans-latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+	font-family: "Albert Sans";
+	font-weight: 400 800;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_bazaar/fonts/albert-sans-latin-ext.woff2") format("woff2");
+	unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+
+@theme inline {
+	--font-sans: "Commera Currency Signs", "Albert Sans", InterVar, "Inter Variable", Inter, sans-serif;
+	--font-heading: "Commera Currency Signs", "Albert Sans", InterVar, "Inter Variable", Inter, sans-serif;
+	--color-brand: var(--cobalt-fill);
+	--color-brand-hover: var(--cobalt-fill-hover);
+	--color-on-brand: var(--on-cobalt);
+	--color-cobalt: var(--cobalt);
+	--color-sale: var(--sale);
+	--color-sale-fill: var(--sale-fill);
+	--radius-lg: calc(0.25rem * var(--corner-scale));
+	--radius-xl: calc(0.25rem * var(--corner-scale));
+	--radius-2xl: calc(0.25rem * var(--corner-scale));
+}
+
+@utility product-rail {
+	@apply -mx-5 flex snap-x snap-mandatory gap-2 overflow-x-auto px-5 [scrollbar-width:none] *:w-[44%] *:shrink-0 *:snap-start *:scroll-ms-5 md:mx-0 md:grid md:grid-cols-3 md:gap-3 md:overflow-visible md:px-0 md:*:w-auto lg:grid-cols-5 [&::-webkit-scrollbar]:hidden;
+}
+
+@utility panel {
+	@apply rounded-lg border border-outline-gray-2 bg-surface-base;
+}
+
+@layer base {
+	:root {
+		--section-gap: clamp(2.25rem, 3.4vw, 3.25rem);
+	}
+	body {
+		font-size: 14px;
+	}
+	h1,
+	h2 {
+		font-weight: 700;
+	}
+}
+
+.section-title {
+	font-size: clamp(1.375rem, 1.9vw, 1.75rem);
+	line-height: 1.2;
+	letter-spacing: -0.015em;
+}
+.page-title {
+	font-size: clamp(1.625rem, 2.2vw, 2rem);
+	line-height: 1.2;
+	letter-spacing: -0.015em;
+}
+:is(.button-primary, .button-secondary, .chip, .pill, .icon-button, .field) {
+	border-radius: var(--radius-lg);
+}
+:is(.button-primary, .button-secondary) {
+	font-weight: 700;
+}
+.pill {
+	min-height: 2.75rem;
+}
+.chip {
+	min-width: 3rem;
+	min-height: 2.75rem;
+	font-weight: 500;
+	&:is([aria-current="page"], [aria-pressed="true"]) {
+		border-color: var(--cobalt);
+		color: var(--cobalt);
+		--tw-ring-color: var(--cobalt);
+	}
+}
+.product-card .tabular > .font-semibold,
+.on-sale {
+	color: var(--sale);
+}
+:is(header, footer, nav) .uppercase.tracking-widest {
+	font-size: 1.5rem;
+	font-weight: 800;
+	letter-spacing: -0.03em;
+	text-transform: none;
+}
+header > div:first-child {
+	border-color: var(--outline-gray-2);
+}
+header :is(a, button).text-md {
+	font-weight: 600;
+}
+
+footer.section-x {
+	--surface-base: var(--footer);
+	--surface-gray-3: oklch(1 0 0 / 0.1);
+	--ink-gray-6: oklch(0.8 0 0);
+	--ink-gray-8: oklch(0.92 0 0);
+	--ink-gray-9: oklch(0.99 0 0);
+	--outline-gray-2: oklch(1 0 0 / 0.18);
+	background-color: var(--footer);
+	color: var(--ink-gray-9);
+}

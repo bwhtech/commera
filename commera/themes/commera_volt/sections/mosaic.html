@@ -1,0 +1,27 @@
+{% from "components/macros/icons.html" import icon %}
+{% if section.blocks %}
+<section class="section-x section-top">
+	{% if section.settings.title %}<h2 class="section-title mb-6 md:mb-10"><bdi>{{ section.settings.title }}</bdi></h2>{% endif %}
+	<div class="grid grid-flow-dense auto-rows-[minmax(13rem,auto)] grid-cols-2 gap-3 md:gap-5 lg:auto-rows-[minmax(21rem,auto)] lg:grid-cols-4">
+		{% for tile in section.blocks %}
+		{% set settings = tile.settings %}
+		{% set tag = "a" if settings.url or settings.link_label else "div" %}
+		{% set span = {"large": "col-span-2 row-span-2", "wide": "col-span-2"}.get(settings.size, "") %}
+		{% set tone = "bg-coal text-white" if settings.image else {"dark": "bg-coal text-on-coal", "light": "bg-panel text-ink-gray-9"}.get(settings.color, "bg-volt text-on-volt") %}
+		<{{ tag }}{% if tag == "a" %} href="{{ url(settings.url or '/products') | e }}"{% endif %} class="group relative isolate flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl p-4 md:p-7 {{ 'justify-end' if settings.image and settings.text_position != 'top' else 'justify-between' }} {{ span }} {{ tone }}"{{ tile.editor_attributes }}>
+			{% if settings.image %}
+			<img src="{{ settings.image }}" alt="{{ settings.alt }}" loading="lazy" decoding="async" class="absolute inset-0 -z-20 size-full object-cover transition-transform duration-400 ease-out group-hover:scale-[1.03]">
+			{% if settings.heading or settings.text or settings.link_label %}<div aria-hidden="true" class="absolute inset-x-0 -z-10 h-3/4 from-black/85 via-black/45 via-45% to-transparent {{ 'top-0 bg-linear-to-b' if settings.text_position == 'top' else 'bottom-0 bg-linear-to-t' }}"></div>{% endif %}
+			{% endif %}
+			<div>
+				{% if settings.heading %}<h2 class="{{ 'display-3' if settings.size not in ('large', 'wide') else 'display-2' }} max-w-[16ch] [overflow-wrap:anywhere]"><bdi>{{ settings.heading }}</bdi></h2>{% endif %}
+				{% if settings.text %}<p dir="auto" class="mt-2.5 max-w-[40ch] text-p-lg md:text-p-2xl">{{ settings.text }}</p>{% endif %}
+			</div>
+			{% if settings.link_label %}
+			<p class="inline-flex items-center gap-1.5 text-md font-bold decoration-2 underline-offset-4 group-hover:underline md:text-xl"><bdi>{{ settings.link_label }}</bdi><span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-4") }}</span></p>
+			{% endif %}
+		</{{ tag }}>
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

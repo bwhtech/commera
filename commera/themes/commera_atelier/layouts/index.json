@@ -1,0 +1,170 @@
+{
+	"sections": [
+		{
+			"id": "hero",
+			"type": "photo_hero",
+			"hidden": false,
+			"settings": {
+				"image": "images/duffel.webp"
+			},
+			"blocks": []
+		},
+		{
+			"id": "statement",
+			"type": "brand_statement",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		},
+		{
+			"id": "products",
+			"type": "product_tabs",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "tab-1",
+					"type": "tab",
+					"settings": {}
+				},
+				{
+					"id": "tab-2",
+					"type": "tab",
+					"settings": {}
+				},
+				{
+					"id": "tab-3",
+					"type": "tab",
+					"settings": {}
+				}
+			]
+		},
+		{
+			"id": "collections",
+			"type": "collection_mosaic",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "tile-1",
+					"type": "tile",
+					"settings": {}
+				},
+				{
+					"id": "tile-2",
+					"type": "tile",
+					"settings": {}
+				},
+				{
+					"id": "tile-3",
+					"type": "tile",
+					"settings": {}
+				}
+			]
+		},
+		{
+			"id": "marquee",
+			"type": "marquee",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "item-1",
+					"type": "item",
+					"settings": {
+						"text": "Full-grain leather",
+						"image": "images/leather.webp"
+					}
+				},
+				{
+					"id": "item-2",
+					"type": "item",
+					"settings": {
+						"text": "Steel, silver, and brass",
+						"image": "images/watch.webp"
+					}
+				},
+				{
+					"id": "item-3",
+					"type": "item",
+					"settings": {
+						"text": "Made to age well"
+					}
+				}
+			]
+		},
+		{
+			"id": "editorial",
+			"type": "overlapping_images",
+			"hidden": false,
+			"settings": {
+				"image": "images/necklace.webp",
+				"second_image": "images/leather.webp"
+			},
+			"blocks": []
+		},
+		{
+			"id": "banner",
+			"type": "photo_banner",
+			"hidden": false,
+			"settings": {
+				"image": "images/glove.webp"
+			},
+			"blocks": []
+		},
+		{
+			"id": "services",
+			"type": "service_columns",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "column-1",
+					"type": "column",
+					"settings": {
+						"icon": "truck",
+						"title": "Delivery",
+						"text": "Options and costs are shown at checkout."
+					}
+				},
+				{
+					"id": "column-2",
+					"type": "column",
+					"settings": {
+						"icon": "rotate_ccw",
+						"title": "Returns",
+						"text": "Changed your mind? Write to us and we will explain what to do next."
+					}
+				},
+				{
+					"id": "column-3",
+					"type": "column",
+					"settings": {
+						"icon": "star",
+						"title": "Care",
+						"text": "Wipe leather with a soft, dry cloth, and keep it away from heat."
+					}
+				},
+				{
+					"id": "column-4",
+					"type": "column",
+					"settings": {
+						"icon": "help",
+						"title": "Questions",
+						"text": "Ask us about sizes, materials, or a gift. We are glad to help."
+					}
+				}
+			]
+		},
+		{
+			"id": "newsletter",
+			"type": "newsletter",
+			"hidden": false,
+			"settings": {
+				"heading": "Letters from the shop",
+				"text": "New pieces and care notes, now and then."
+			},
+			"blocks": []
+		}
+	]
+}

@@ -1,0 +1,188 @@
+{
+	"sections": [
+		{
+			"id": "hero",
+			"type": "shape_hero",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		},
+		{
+			"id": "benefits",
+			"type": "benefits",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "benefits-1",
+					"type": "benefit",
+					"settings": {
+						"icon": "heart",
+						"title": "Easy to love",
+						"text": "Simple shapes and controls you learn in a minute."
+					}
+				},
+				{
+					"id": "benefits-2",
+					"type": "benefit",
+					"settings": {
+						"icon": "package",
+						"title": "Ready to go",
+						"text": "Open the box, set it up, and start."
+					}
+				},
+				{
+					"id": "benefits-3",
+					"type": "benefit",
+					"settings": {
+						"icon": "clock",
+						"title": "Made to keep",
+						"text": "Solid materials that suit daily use."
+					}
+				},
+				{
+					"id": "benefits-4",
+					"type": "benefit",
+					"settings": {
+						"icon": "help",
+						"title": "Here to help",
+						"text": "Ask us anything before or after you buy."
+					}
+				}
+			]
+		},
+		{
+			"id": "spotlight",
+			"type": "product_spotlight",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		},
+		{
+			"id": "steps",
+			"type": "steps",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "steps-1",
+					"type": "step",
+					"settings": {
+						"title": "Pick your favourite",
+						"text": "Look through the range and choose the one that fits your day."
+					}
+				},
+				{
+					"id": "steps-2",
+					"type": "step",
+					"settings": {
+						"title": "Choose the details",
+						"text": "Select a colour or a size, then add it to your cart."
+					}
+				},
+				{
+					"id": "steps-3",
+					"type": "step",
+					"settings": {
+						"title": "Make it yours",
+						"text": "Open the box and use it often. That is what it is for."
+					}
+				}
+			]
+		},
+		{
+			"id": "comparison",
+			"type": "comparison",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "comparison-1",
+					"type": "row",
+					"settings": {
+						"label": "A small, chosen range",
+						"ours": true,
+						"others": false
+					}
+				},
+				{
+					"id": "comparison-2",
+					"type": "row",
+					"settings": {
+						"label": "Clear product details",
+						"ours": true,
+						"others": true
+					}
+				},
+				{
+					"id": "comparison-3",
+					"type": "row",
+					"settings": {
+						"label": "One place to ask questions",
+						"ours": true,
+						"others": false
+					}
+				},
+				{
+					"id": "comparison-4",
+					"type": "row",
+					"settings": {
+						"label": "Thousands of products",
+						"ours": false,
+						"others": true
+					}
+				}
+			]
+		},
+		{
+			"id": "more",
+			"type": "featured_products",
+			"hidden": false,
+			"settings": {
+				"title": "More to love"
+			},
+			"blocks": []
+		},
+		{
+			"id": "faq",
+			"type": "faq",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "faq-1",
+					"type": "question",
+					"settings": {
+						"question": "How do I choose the right one?",
+						"answer": "Start with how you will use it. Each product page lists the details that matter, and you can write to us if you are not sure."
+					}
+				},
+				{
+					"id": "faq-2",
+					"type": "question",
+					"settings": {
+						"question": "Where can I see delivery options?",
+						"answer": "Delivery options and costs for your address are shown at checkout, before you pay."
+					}
+				},
+				{
+					"id": "faq-3",
+					"type": "question",
+					"settings": {
+						"question": "Can I change my order?",
+						"answer": "Contact us soon after you order and we will tell you what is possible."
+					}
+				}
+			]
+		},
+		{
+			"id": "newsletter",
+			"type": "newsletter",
+			"hidden": false,
+			"settings": {
+				"heading": "Small shop, short emails"
+			},
+			"blocks": []
+		}
+	]
+}

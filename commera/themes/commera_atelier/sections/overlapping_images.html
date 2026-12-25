@@ -1,0 +1,21 @@
+{% from "components/macros/image.html" import image with context %}
+{% set photos = [section.settings.image, section.settings.second_image] | select | list %}
+{% set images_first = section.settings.image_position == "start" %}
+<section class="section-x section-top">
+	<div class="grid items-center gap-x-12 gap-y-10 {{ 'lg:grid-cols-12' if photos }}">
+		{% if photos %}
+		<div class="{{ 'lg:col-span-7' if images_first else 'lg:order-last lg:col-span-7 lg:col-start-6' }} {{ 'relative pb-16 md:pb-24' if photos | length == 2 }}">
+			{{ image(photos[0], section.settings.alt, 1280, "aspect-[4/5] object-cover " ~ (("w-[82%] " ~ ("" if images_first else "ms-auto")) if photos | length == 2 else "w-full")) }}
+			{% if photos | length == 2 %}
+			{{ image(photos[1], "", 800, "absolute bottom-0 aspect-[4/5] w-[38%] object-cover " ~ ("end-0" if images_first else "start-0")) }}
+			{% endif %}
+		</div>
+		{% endif %}
+		<div class="{{ ('lg:col-span-4 lg:col-start-9' if images_first else 'lg:col-span-4 lg:col-start-1 lg:row-start-1') if photos else 'mx-auto max-w-2xl text-center' }}">
+			{% if section.settings.eyebrow %}<p class="eyebrow mb-4"><bdi>{{ section.settings.eyebrow }}</bdi></p>{% endif %}
+			<h2 class="section-title"><bdi>{{ section.settings.heading }}</bdi></h2>
+			{% if section.settings.text %}<p dir="auto" class="mt-5 max-w-[46ch] text-p-md text-ink-gray-7{{ ' mx-auto' if not photos }}">{{ section.settings.text }}</p>{% endif %}
+			{% if section.settings.button_label %}<a href="{{ url(section.settings.button_url or '/products') | e }}" class="button-secondary mt-8"><bdi>{{ section.settings.button_label | e }}</bdi></a>{% endif %}
+		</div>
+	</div>
+</section>

@@ -1,0 +1,41 @@
+{
+	"name": "Service strip",
+	"category": "Text",
+	"settings": [],
+	"blocks": {
+		"item": {
+			"name": "Service",
+			"settings": [
+				{
+					"id": "icon",
+					"type": "select",
+					"label": "Icon",
+					"default": "truck",
+					"options": [
+						"truck",
+						"package",
+						"rotate_ccw",
+						"store",
+						"help",
+						"heart",
+						"check",
+						"none"
+					]
+				},
+				{
+					"id": "title",
+					"type": "text",
+					"label": "Title",
+					"default": "Delivery options"
+				},
+				{
+					"id": "text",
+					"type": "text",
+					"label": "Text",
+					"default": "Shown at checkout"
+				}
+			]
+		}
+	},
+	"max_blocks": 4
+}

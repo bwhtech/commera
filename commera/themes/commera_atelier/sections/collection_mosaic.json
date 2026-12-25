@@ -1,0 +1,50 @@
+{
+	"name": "Collection mosaic",
+	"category": "Collections",
+	"settings": [
+		{
+			"id": "title",
+			"type": "text",
+			"label": "Title",
+			"default": ""
+		},
+		{
+			"id": "link_label",
+			"type": "text",
+			"label": "Link label",
+			"default": "Shop now"
+		}
+	],
+	"blocks": {
+		"tile": {
+			"name": "Tile",
+			"settings": [
+				{
+					"id": "collection",
+					"type": "collection",
+					"label": "Collection",
+					"default": ""
+				},
+				{
+					"id": "title",
+					"type": "text",
+					"label": "Title",
+					"default": ""
+				},
+				{
+					"id": "image",
+					"type": "image",
+					"label": "Image",
+					"default": ""
+				},
+				{
+					"id": "url",
+					"type": "url",
+					"label": "Link",
+					"default": ""
+				}
+			]
+		}
+	},
+	"max_blocks": 3
+}

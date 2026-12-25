@@ -1,0 +1,12 @@
+{
+	"name": "Products from a collection",
+	"category": "Products",
+	"settings": [
+		{ "id": "collection", "type": "collection", "label": "Collection (empty shows the first in your store)", "default": "" },
+		{ "id": "title", "type": "text", "label": "Title (empty shows the collection name)", "default": "" },
+		{ "id": "link_label", "type": "text", "label": "Link label", "default": "View all" },
+		{ "id": "limit", "type": "number", "label": "Number of products (up to 10)", "default": 5 }
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

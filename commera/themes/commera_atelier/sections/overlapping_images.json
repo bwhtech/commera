@@ -1,0 +1,66 @@
+{
+	"name": "Overlapping images",
+	"category": "Banners",
+	"settings": [
+		{
+			"id": "image",
+			"type": "image",
+			"label": "Large image",
+			"default": ""
+		},
+		{
+			"id": "second_image",
+			"type": "image",
+			"label": "Small image",
+			"default": ""
+		},
+		{
+			"id": "alt",
+			"type": "text",
+			"label": "Image description",
+			"default": ""
+		},
+		{
+			"id": "eyebrow",
+			"type": "text",
+			"label": "Small heading",
+			"default": "The finishing touch"
+		},
+		{
+			"id": "heading",
+			"type": "text",
+			"label": "Heading",
+			"default": "One good piece is enough"
+		},
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "A plain knit, a dark coat, and something that catches the light. We choose jewellery and accessories that do their work quietly, so you can wear them on a Tuesday."
+		},
+		{
+			"id": "button_label",
+			"type": "text",
+			"label": "Button label",
+			"default": "See accessories"
+		},
+		{
+			"id": "button_url",
+			"type": "url",
+			"label": "Button link",
+			"default": ""
+		},
+		{
+			"id": "image_position",
+			"type": "select",
+			"label": "Image position",
+			"options": [
+				"start",
+				"end"
+			],
+			"default": "end"
+		}
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

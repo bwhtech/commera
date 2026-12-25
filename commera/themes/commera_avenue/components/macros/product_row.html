@@ -1,0 +1,18 @@
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/product_card.html" import product_card with context %}
+
+{% macro product_row(title, products, link_label="", link_url="") %}
+<section class="section-x section-top">
+	<div class="flex items-center justify-between gap-6">
+		<h2 class="section-title min-w-0 [overflow-wrap:anywhere]"><bdi>{{ title }}</bdi></h2>
+		{% if link_label %}
+		<a href="{{ url(link_url or '/products') | e }}" class="group button-secondary button-small shrink-0 max-md:h-11"><bdi>{{ link_label | e }}</bdi><span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-4") }}</span></a>
+		{% endif %}
+	</div>
+	<div class="-mx-5 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 [scrollbar-width:none] md:-mx-12 md:mt-8 md:gap-5 md:px-12 lg:mx-0 lg:grid lg:grid-cols-5 lg:gap-y-10 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
+		{% for product in products %}
+		<div class="w-[46%] shrink-0 snap-start scroll-ms-5 md:w-[30%] md:scroll-ms-12 lg:w-auto">{{ product_card(product) }}</div>
+		{% endfor %}
+	</div>
+</section>
+{%- endmacro %}

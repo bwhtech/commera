@@ -1,0 +1,75 @@
+{% from "components/macros/wholesale.html" import price_notice %}
+{% from "components/macros/transitions.html" import popover %}
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/pagination.html" import pagination %}
+{% from "components/macros/product_card.html" import product_card with context %}
+{% from "components/macros/colours.html" import load_colours with context %}
+{% set facets = listing.facets %}
+{% set from_handle = "" if query else (subcollection or collection or {}).handle %}
+{% set facet_filters = [] %}
+{% for option in facets.options %}{% set _added = facet_filters.append(("option." ~ option.name, _(option.name), option["values"], selected.options.get(option.name, []))) %}{% endfor %}
+{% set _added = facet_filters.append(("brands", _("Brand"), facets.brands, selected.brands)) %}
+
+{% set colours = {} %}
+{% if listing.products %}{{ load_colours(listing.products, colours) | trim }}{% endif %}
+<form id="listing-filters" action="{{ (listing_path or url('/products')) | e }}" x-data="listing_filters" @submit.prevent="apply()" @change="apply()">
+	{% if query %}<input type="hidden" name="search" value="{{ query | e }}">{% endif %}
+	{% if collection %}<input type="hidden" name="category" value="{{ collection.handle }}">{% endif %}
+	{% for key in ("sizes", "colors") if selected[key] %}<input type="hidden" name="{{ key }}" value="{{ selected[key] | join(",") | e }}">{% endfor %}
+	{% if section.settings.show_filters %}
+	<div class="relative mt-4{{ ' lg:mt-0 lg:pe-80' if not query }}" @click.outside="open = ''" @keydown.escape="close()">
+	<div class="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+		{% for key, label, values, selected_values in facet_filters if values %}
+		<div class="sm:relative">
+			<button type="button" @click="toggle($el.dataset.filter)" data-filter="{{ key | e }}" :aria-expanded="open === $el.dataset.filter" class="pill"><bdi>{{ label | e }}</bdi><span :class="open === $el.closest('button').dataset.filter && 'rotate-180'" class="transition-transform duration-200">{{ icon("down", "size-4") }}</span></button>
+			<div x-cloak data-panel="{{ key | e }}" x-show="open === $el.dataset.panel" {{ popover() }} class="absolute inset-x-0 top-full z-20 mt-2 max-h-80 sm:inset-x-auto sm:start-0 sm:mt-2 sm:w-64 overflow-y-auto popover p-1.5">
+				{% for facet in values %}
+				{% set is_selected = facet.value in selected_values %}
+				{% set is_empty = not facet.count and not is_selected %}
+				<label class="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-md {{ "cursor-not-allowed opacity-45" if is_empty else "text-ink-gray-8 hover:bg-surface-gray-3" }}">
+					<input type="checkbox" name="{{ key | e }}" value="{{ facet.value | e }}" {{ "checked" if is_selected }} {{ "disabled" if is_empty }} class="size-4 shrink-0">
+					<span class="min-w-0 flex-1 [overflow-wrap:anywhere]"><bdi>{{ facet.value }}</bdi></span>
+					<span class="tabular shrink-0 text-base text-ink-gray-6">{{ facet.count }}</span>
+				</label>
+				{% endfor %}
+			</div>
+		</div>
+		{% endfor %}
+		<div class="sm:relative">
+			<button type="button" @click="toggle('price')" data-filter="price" :aria-expanded="open === 'price'" class="pill">{{ _("Price") }}<span :class="open === 'price' && 'rotate-180'" class="transition-transform duration-200">{{ icon("down", "size-4") }}</span></button>
+			<div x-cloak x-show="open === 'price'" {{ popover() }} @change.stop class="absolute inset-x-0 top-full z-20 mt-2 sm:inset-x-auto sm:start-0 sm:mt-2 sm:w-64 popover p-3">
+				<div class="grid grid-cols-2 gap-2">
+					<label class="text-xs font-medium text-ink-gray-7">{{ _("From") }}
+						<input type="number" name="min" min="0" step="any" inputmode="decimal" value="{{ selected.min if selected.min is not none }}" placeholder="{{ commera.format.money(facets.price.min, facets.price.currency) | e }}" class="field mt-1 h-10 font-normal">
+					</label>
+					<label class="text-xs font-medium text-ink-gray-7">{{ _("To") }}
+						<input type="number" name="max" min="0" step="any" inputmode="decimal" value="{{ selected.max if selected.max is not none }}" placeholder="{{ commera.format.money(facets.price.max, facets.price.currency) | e }}" class="field mt-1 h-10 font-normal">
+					</label>
+				</div>
+				<label class="mt-2 flex min-h-10 items-center gap-2 text-md text-ink-gray-8"><input type="checkbox" name="has_discount" value="1" {{ "checked" if selected.has_discount }} class="size-4">{{ _("On sale only") }}</label>
+				<button type="submit" class="button-primary button-small mt-3 w-full">{{ _("Apply") }}</button>
+			</div>
+		</div>
+	</div>
+	</div>
+	{% if chips %}
+	<div class="mt-3 flex flex-wrap items-center gap-2">
+		{% for chip in chips %}
+		<a href="{{ chip.url | e }}" class="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full bg-surface-gray-2 py-1 pe-2 ps-3 text-base text-ink-gray-7 hover:bg-surface-gray-3" aria-label="{{ _('Remove {0}').format(chip.label) | e }}"><span class="min-w-0 [overflow-wrap:anywhere]"><bdi>{% if chip.html %}{{ chip.html }}{% else %}{{ chip.label | e }}{% endif %}</bdi></span>{{ icon("close", "size-3 shrink-0") }}</a>
+		{% endfor %}
+		<a href="{{ reset_url | e }}" class="inline-flex h-10 items-center rounded-lg px-2 text-base text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Reset") }}</a>
+	</div>
+	{% endif %}
+	{% endif %}
+</form>
+{{ price_notice(get_b2b_context(), "mt-4") }}
+
+{% if listing.products %}
+<div class="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 md:gap-x-5 md:gap-y-12 {{ 'md:grid-cols-3 xl:grid-cols-4' if section.settings.columns == '4' else 'md:grid-cols-3' }}">
+	{% for product in listing.products %}
+	{{ product_card(product, loading="eager" if loop.index <= 4 else "lazy", fetchpriority="high" if loop.index <= 2 else "", from_handle=from_handle, colours=colours.get(product.id, ())) }}
+	{% endfor %}
+</div>
+
+{{ pagination(listing.page, last_page, page_url) }}
+{% endif %}

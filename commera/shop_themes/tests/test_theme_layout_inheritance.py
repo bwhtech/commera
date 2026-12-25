@@ -17,12 +17,13 @@ from commera.shop_themes import layout_cache
 from commera.shop_themes.doctype.shop_theme.shop_theme import clear_theme_cache, get_theme_context
 from commera.shop_themes.section_text import OVERLAY, SOURCE_HASHES
 from commera.shop_themes.section_translations import ThemeSectionResource
-from commera.shop_themes.sections import get_page_layout, get_theme_json
+from commera.shop_themes.sections import get_inherited_layout, get_page_layout, get_theme_json
 from commera.tests.test_admin_theme_layout import publish, save_draft
 from commera.tests.test_localization import use_storefront_languages
 
 PARENT = "Commera Standard"
 CHILD = "ZZ Inherit Child"
+SHIPPED_CHILD = "Commera Atelier"
 GRANDCHILD = "ZZ Inherit Grandchild"
 PAGE = "index"
 HERO = f"{PAGE}/hero"
@@ -67,7 +68,7 @@ class TestThemeLayoutInheritance(IntegrationTestCase):
 			).db_insert()
 		clear_theme_cache()
 
-		frappe.db.delete("Theme Layout", {"theme": PARENT, "page": PAGE})
+		frappe.db.delete("Theme Layout", {"theme": ("in", (PARENT, SHIPPED_CHILD)), "page": PAGE})
 
 		self.file_layout = get_theme_json(get_theme_context(PARENT)["dirs"], f"layouts/{PAGE}.json")
 		self.tiles_layout = make_tiles_layout(self.file_layout)
@@ -96,6 +97,27 @@ class TestThemeLayoutInheritance(IntegrationTestCase):
 
 		self.assertEqual(self.rendered_layout(CHILD), self.reordered_layout(2))
 		self.assertEqual(self.rendered_layout(PARENT), self.reordered_layout(1))
+
+	def test_a_childs_own_layout_file_beats_its_parents_published_layout(self):
+		publish(PARENT, PAGE, self.reordered_layout(1))
+		child_context = get_theme_context(SHIPPED_CHILD)
+		child_file = get_theme_json(child_context["dirs"], f"layouts/{PAGE}.json")
+
+		self.assertEqual(get_page_layout(child_context, PAGE), child_file)
+		self.assertEqual(
+			get_inherited_layout(child_context["names"][1:], child_context["dirs"], PAGE), child_file
+		)
+
+		publish(SHIPPED_CHILD, PAGE, child_file | {"sections": child_file["sections"][1:]})
+
+		self.assertEqual(get_page_layout(child_context, PAGE)["sections"], child_file["sections"][1:])
+
+	def test_a_child_without_a_layout_file_keeps_its_parents_published_header(self):
+		header = get_theme_json(get_theme_context(PARENT)["dirs"], "layouts/header_group.json")
+		edited = {"sections": header["sections"][::-1]}
+		publish(PARENT, "header_group", edited)
+
+		self.assertEqual(get_page_layout(get_theme_context(SHIPPED_CHILD), "header_group"), edited)
 
 	def test_a_grandchild_inherits_the_nearest_published_ancestor(self):
 		publish(PARENT, PAGE, self.reordered_layout(1))

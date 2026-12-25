@@ -1,0 +1,26 @@
+{% from "components/macros/breadcrumbs.html" import breadcrumbs %}
+{% if listing is defined %}
+{% set collection_title = collection.title if collection else "" %}
+{% set subcategory_title = subcollection.title if subcollection and subcollection.title != collection_title else "" %}
+{% set title = subcategory_title or collection_title or _("All products") %}
+{% set trail = [{"label": _("Home"), "url": url("/")}] %}
+{% if subcategory_title and collection %}{% set trail = trail + [{"label": collection_title, "url": url("/products?category=" ~ collection.handle)}] %}{% endif %}
+<section x-data class="section-x pb-[var(--section-gap)] pt-4 md:pt-8">
+	{{ breadcrumbs(trail + [{"label": title}]) }}
+	<h1 class="page-title mt-5 md:mt-7"><bdi>{{ title | e }}</bdi></h1>
+	{% if collection and collection.description %}<p dir="auto" class="mt-3 max-w-2xl text-p-lg text-ink-gray-7">{{ collection.description | e }}</p>{% endif %}
+	{% set current = subcollection or collection %}
+	{% set collections = commera.catalog.list_collections(menu_only=False)[:12] if section.settings.show_collections else [] %}
+	{% if collections %}
+	<nav aria-label="{{ _('Collections') }}" class="-mx-5 mt-5 flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none] md:mx-0 md:mt-6 md:flex-wrap md:px-0 [&::-webkit-scrollbar]:hidden">
+		<a href="{{ url('/products') | e }}" {{ 'aria-current="page"' | safe if not current }} class="collection-pill">{{ _("All products") }}</a>
+		{% for entry in collections %}
+		<a href="{{ url('/products?category=' ~ entry.handle | urlencode) | e }}" {{ 'aria-current="page"' | safe if current and current.handle == entry.handle }} class="collection-pill"><bdi>{{ entry.title | e }}</bdi></a>
+		{% endfor %}
+	</nav>
+	{% endif %}
+	<h2 class="sr-only">{{ _("Products") }}</h2>
+	{% set show_browse_all = true %}
+	{% include "components/product_listing.html" %}
+</section>
+{% endif %}

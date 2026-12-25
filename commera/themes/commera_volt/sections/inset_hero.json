@@ -1,0 +1,73 @@
+{
+	"name": "Inset hero",
+	"category": "Banners",
+	"settings": [
+		{
+			"id": "image",
+			"type": "image",
+			"label": "Image",
+			"default": "images/hero-headphones.webp"
+		},
+		{
+			"id": "alt",
+			"type": "text",
+			"label": "Image description",
+			"default": ""
+		},
+		{
+			"id": "image_focus",
+			"type": "select",
+			"label": "Part of the image to keep",
+			"options": [
+				"left",
+				"center",
+				"right"
+			],
+			"default": "right"
+		},
+		{
+			"id": "badge",
+			"type": "text",
+			"label": "Badge",
+			"default": ""
+		},
+		{
+			"id": "heading",
+			"type": "text",
+			"label": "Heading",
+			"default": "Loud and in focus"
+		},
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "Headphones and cameras for people who notice the details."
+		},
+		{
+			"id": "primary_label",
+			"type": "text",
+			"label": "Button label",
+			"default": "Shop all"
+		},
+		{
+			"id": "primary_url",
+			"type": "url",
+			"label": "Button link",
+			"default": ""
+		},
+		{
+			"id": "secondary_label",
+			"type": "text",
+			"label": "Second button label",
+			"default": "New arrivals"
+		},
+		{
+			"id": "secondary_url",
+			"type": "url",
+			"label": "Second button link",
+			"default": "/products?sort_by=new_arrival"
+		}
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

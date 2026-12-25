@@ -1,0 +1,28 @@
+{% from "components/macros/store_collections.html" import store_collections with context %}
+{% from "components/macros/image.html" import image with context %}
+{% set tiles = [] %}
+{% for block in section.blocks %}
+{% set collection = commera.catalog.get_collection(block.settings.collection) if block.settings.collection else (store_collections[loop.index0] if not block.settings.title) %}
+{% set title = block.settings.title or (collection.title if collection else "") %}
+{% if title %}{% set _added = tiles.append({"block": block, "title": title, "image": block.settings.image or (collection.image if collection else ""), "url": block.settings.url or ("/products?category=" ~ (collection.handle | urlencode) if collection else "/products")}) %}{% endif %}
+{% endfor %}
+{% if tiles %}
+<section class="section-x section-top">
+	{% if section.settings.title %}<h2 class="section-title mb-8 text-center md:mb-14"><bdi>{{ section.settings.title }}</bdi></h2>{% endif %}
+	<div class="grid gap-3 md:gap-6 {{ {1: '', 2: 'md:grid-cols-2'}.get(tiles | length, 'grid-cols-2 md:h-[clamp(34rem,56vw,50rem)] md:grid-cols-[2fr_1fr] md:grid-rows-[repeat(2,minmax(0,1fr))]') }}">
+		{% for tile in tiles %}
+		{% set lead = loop.first and tiles | length == 3 %}
+		<a href="{{ url(tile.url) | e }}" class="group relative block overflow-hidden rounded-2xl {{ 'max-md:col-span-2 md:row-span-2' if lead }}"{{ tile.block.editor_attributes }}>
+			{{ image(tile.image, "", 1600 if lead or tiles | length < 3 else 960, "w-full object-cover " ~ ("aspect-[4/5] md:aspect-auto md:h-full" if tiles | length == 3 else "aspect-[4/5] md:aspect-[4/3]")) }}
+			<div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-linear-to-t from-black/80 to-transparent {{ 'via-black/40 via-35%' if lead else 'via-black/60 via-45%' }}"></div>
+			<div class="absolute inset-x-0 bottom-0 p-4 text-white {{ 'md:p-10' if lead else 'md:p-7' }}">
+				<h3 class="display {{ 'text-[clamp(2rem,4vw,3.5rem)]' if lead else 'text-4xl md:text-7xl' }}"><bdi>{{ tile.title | e }}</bdi></h3>
+				{% if section.settings.link_label %}
+				<span class="caps mt-3 inline-block text-[11px] decoration-1 underline-offset-8 group-hover:underline {{ 'max-md:hidden' if not lead }}"><bdi>{{ section.settings.link_label | e }}</bdi></span>
+				{% endif %}
+			</div>
+		</a>
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

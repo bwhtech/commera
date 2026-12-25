@@ -1,0 +1,21 @@
+{% from "components/macros/icons.html" import icon %}
+{% if section.blocks %}
+<section class="section-x section-top">
+	{% if section.settings.title %}<h2 class="section-title mb-6 md:mb-10"><bdi>{{ section.settings.title }}</bdi></h2>{% endif %}
+	<div class="grid gap-3 md:gap-5 {{ {1: 'md:grid-cols-1', 2: 'md:grid-cols-2', 4: 'md:grid-cols-2'}.get(section.blocks | length, 'md:grid-cols-3') }}">
+		{% for tile in section.blocks %}
+		{% set settings = tile.settings %}
+		<a href="{{ url(settings.url or '/products') | e }}" class="group relative isolate flex min-h-[24rem] items-end overflow-hidden rounded-2xl bg-coal p-5 text-white md:min-h-[30rem] md:p-8 lg:min-h-[36rem] lg:p-10"{{ tile.editor_attributes }}>
+			{% if settings.image %}
+			<img src="{{ settings.image }}" alt="{{ settings.alt }}" loading="lazy" decoding="async" class="absolute inset-0 -z-20 size-full object-cover transition-transform duration-400 ease-out group-hover:scale-[1.03]">
+			<div aria-hidden="true" class="absolute inset-x-0 bottom-0 -z-10 h-3/4 bg-linear-to-t from-black/85 via-black/50 via-50% to-transparent"></div>
+			{% endif %}
+			<div>
+				{% if settings.heading %}<h2 class="display-2 max-w-[17ch] [overflow-wrap:anywhere]"><bdi>{{ settings.heading }}</bdi></h2>{% endif %}
+				{% if settings.link_label %}<span class="button-light mt-5 md:mt-6"><bdi>{{ settings.link_label }}</bdi><span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-4") }}</span></span>{% endif %}
+			</div>
+		</a>
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

@@ -1,0 +1,14 @@
+{% from "components/macros/product_card.html" import product_card with context %}
+{% from "components/macros/banner.html" import banner with context %}
+{% from "components/macros/section_heading.html" import section_heading with context %}
+{% set s = section.settings %}
+{% set tile = {"settings": {"image": s.banner_image, "alt": s.banner_alt, "focus": s.banner_focus, "heading": s.banner_heading, "text": s.banner_text, "button_label": s.banner_button_label, "url": s.banner_url}, "editor_attributes": ""} %}
+{% if section.products %}
+<section class="section-x section-top">
+	{{ section_heading(s.title, s.link_label, s.link_url) }}
+	<div class="mt-4 grid grid-cols-2 gap-2 md:mt-5 md:grid-cols-3 md:gap-3 lg:grid-cols-5">
+		{{ banner(tile, "col-span-2 md:max-lg:col-span-3 lg:row-span-2", layout="stack") }}
+		{% for product in section.products %}<div>{{ product_card(product) }}</div>{% endfor %}
+	</div>
+</section>
+{% endif %}

@@ -1,0 +1,16 @@
+{
+	"name": "Collection row",
+	"category": "Collections",
+	"settings": [{ "id": "title", "type": "text", "label": "Title", "default": "" }],
+	"blocks": {
+		"tile": {
+			"name": "Tile",
+			"settings": [
+				{ "id": "collection", "type": "collection", "label": "Collection (empty shows the next one in your store)", "default": "" },
+				{ "id": "title", "type": "text", "label": "Title", "default": "" },
+				{ "id": "image", "type": "image", "label": "Photo", "default": "" }
+			]
+		}
+	},
+	"max_blocks": 5
+}

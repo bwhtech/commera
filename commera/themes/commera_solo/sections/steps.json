@@ -1,0 +1,32 @@
+{
+	"name": "How it works",
+	"category": "Text",
+	"settings": [
+		{
+			"id": "heading",
+			"type": "text",
+			"label": "Heading",
+			"default": "How it works"
+		}
+	],
+	"blocks": {
+		"step": {
+			"name": "Step",
+			"settings": [
+				{
+					"id": "title",
+					"type": "text",
+					"label": "Title",
+					"default": "Pick your favourite"
+				},
+				{
+					"id": "text",
+					"type": "textarea",
+					"label": "Text",
+					"default": ""
+				}
+			]
+		}
+	},
+	"max_blocks": 3
+}

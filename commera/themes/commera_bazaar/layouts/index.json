@@ -1,0 +1,201 @@
+{
+	"sections": [
+		{
+			"id": "hero",
+			"type": "department_hero",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "banner-1",
+					"type": "banner",
+					"settings": {
+						"image": "images/red-knit.webp",
+						"alt": "A woman in a red sweater under a blue sky",
+						"focus": "Right",
+						"heading": "Knits for cold mornings",
+						"text": "Soft layers, warm colors, and sizes XS to XL.",
+						"button_label": "Shop knitwear",
+						"url": "/products?search=knit"
+					}
+				},
+				{
+					"id": "banner-2",
+					"type": "banner",
+					"settings": {
+						"image": "images/dress-rail.webp",
+						"alt": "White dresses on a clothes rail",
+						"focus": "Center",
+						"heading": "Dresses for every day",
+						"text": "",
+						"button_label": "",
+						"url": "/products?search=dress"
+					}
+				},
+				{
+					"id": "banner-3",
+					"type": "banner",
+					"settings": {
+						"image": "images/autumn-boots.webp",
+						"alt": "A person in jeans and boots among fallen leaves",
+						"focus": "Center",
+						"heading": "Trousers for long walks",
+						"text": "",
+						"button_label": "",
+						"url": "/products?search=chino"
+					}
+				}
+			]
+		},
+		{
+			"id": "collections",
+			"type": "collection_circles",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		},
+		{
+			"id": "services",
+			"type": "service_strip",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "service-1",
+					"type": "item",
+					"settings": {
+						"icon": "truck",
+						"title": "Delivery options",
+						"text": "Shown at checkout"
+					}
+				},
+				{
+					"id": "service-2",
+					"type": "item",
+					"settings": {
+						"icon": "rotate_ccw",
+						"title": "Returns",
+						"text": "Ask us how to send an item back"
+					}
+				},
+				{
+					"id": "service-3",
+					"type": "item",
+					"settings": {
+						"icon": "package",
+						"title": "Order updates",
+						"text": "Track your order from your account"
+					}
+				},
+				{
+					"id": "service-4",
+					"type": "item",
+					"settings": {
+						"icon": "help",
+						"title": "Need a hand?",
+						"text": "Contact us about sizes and fit"
+					}
+				}
+			]
+		},
+		{
+			"id": "tabs",
+			"type": "product_tabs",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "tab-1",
+					"type": "tab",
+					"settings": {}
+				},
+				{
+					"id": "tab-2",
+					"type": "tab",
+					"settings": {}
+				},
+				{
+					"id": "tab-3",
+					"type": "tab",
+					"settings": {}
+				},
+				{
+					"id": "tab-4",
+					"type": "tab",
+					"settings": {}
+				},
+				{
+					"id": "tab-5",
+					"type": "tab",
+					"settings": {}
+				}
+			]
+		},
+		{
+			"id": "banners",
+			"type": "banner_pair",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "banner-1",
+					"type": "banner",
+					"settings": {
+						"image": "images/dune-coat.webp",
+						"alt": "A woman in a brown coat walking through dunes",
+						"focus": "Center",
+						"heading": "Coats and jackets",
+						"text": "Wool, rain, and canvas.",
+						"button_label": "Shop outerwear",
+						"url": "/products?search=coat"
+					}
+				},
+				{
+					"id": "banner-2",
+					"type": "banner",
+					"settings": {
+						"image": "images/rose-dress.webp",
+						"alt": "A long rose dress in motion under stone arches",
+						"focus": "Center",
+						"heading": "The dress edit",
+						"text": "Midi, shirt, and evening styles.",
+						"button_label": "Shop dresses",
+						"url": "/products?search=dress"
+					}
+				}
+			]
+		},
+		{
+			"id": "sale",
+			"type": "sale_panel",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		},
+		{
+			"id": "wall",
+			"type": "product_wall",
+			"hidden": false,
+			"settings": {
+				"banner_image": "images/roll-neck.webp",
+				"banner_alt": "A man in a dark sweater leaning on a railing",
+				"banner_focus": "Right"
+			},
+			"blocks": []
+		},
+		{
+			"id": "store-text",
+			"type": "store_text",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		},
+		{
+			"id": "newsletter",
+			"type": "newsletter",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		}
+	]
+}

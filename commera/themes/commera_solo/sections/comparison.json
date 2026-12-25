@@ -1,0 +1,56 @@
+{
+	"name": "Comparison table",
+	"category": "Text",
+	"settings": [
+		{
+			"id": "heading",
+			"type": "text",
+			"label": "Heading",
+			"default": "Fewer products, more care"
+		},
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "A short list means we know every product on it."
+		},
+		{
+			"id": "our_label",
+			"type": "text",
+			"label": "Name of your column",
+			"default": "Our shop"
+		},
+		{
+			"id": "other_label",
+			"type": "text",
+			"label": "Name of the other column",
+			"default": "Big stores"
+		}
+	],
+	"blocks": {
+		"row": {
+			"name": "Row",
+			"settings": [
+				{
+					"id": "label",
+					"type": "text",
+					"label": "Label",
+					"default": "A small, chosen range"
+				},
+				{
+					"id": "ours",
+					"type": "checkbox",
+					"label": "Tick in your column",
+					"default": true
+				},
+				{
+					"id": "others",
+					"type": "checkbox",
+					"label": "Tick in the other column",
+					"default": false
+				}
+			]
+		}
+	},
+	"max_blocks": 8
+}

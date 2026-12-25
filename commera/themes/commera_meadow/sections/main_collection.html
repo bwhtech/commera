@@ -1,0 +1,24 @@
+{% from "components/macros/breadcrumbs.html" import breadcrumbs %}
+{% from "components/macros/image.html" import image with context %}
+{% if listing is defined %}
+{% set collection_title = collection.title if collection else "" %}
+{% set subcategory_title = subcollection.title if subcollection and subcollection.title != collection_title else "" %}
+{% set title = subcategory_title or collection_title or _("All products") %}
+{% set trail = [{"label": _("Home"), "url": url("/")}] %}
+{% if subcategory_title and collection %}{% set trail = trail + [{"label": collection_title, "url": url("/products?category=" ~ collection.handle)}] %}{% endif %}
+{% set photo = (subcollection or {}).image or (collection or {}).image if section.settings.show_image %}
+<section x-data class="section-x pb-[var(--section-gap)] pt-4 md:pt-6">
+	<div class="{{ 'grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-4' if photo else 'pt-4 md:pt-10' }}">
+		<div class="min-w-0{{ ' flex flex-col justify-between gap-8 md:rounded-2xl md:bg-card md:p-8 lg:p-10' if photo }}">
+			{% if section.settings.show_breadcrumbs %}{{ breadcrumbs(trail + [{"label": title}]) }}{% endif %}
+			<div{{ ' class="mt-3 md:mt-4"' | safe if not photo }}>
+				<h1 class="page-title"><bdi>{{ title | e }}</bdi></h1>
+				{% if collection and collection.description %}<p dir="auto" class="mt-4 max-w-[46ch] text-p-md text-ink-gray-6">{{ collection.description | e }}</p>{% endif %}
+			</div>
+		</div>
+		{% if photo %}{{ image(photo, "", 1600, "aspect-[16/10] w-full rounded-2xl object-cover object-center md:aspect-[2/1]", loading="eager") }}{% endif %}
+	</div>
+	{% set show_browse_all = true %}
+	{% include "components/product_listing.html" %}
+</section>
+{% endif %}

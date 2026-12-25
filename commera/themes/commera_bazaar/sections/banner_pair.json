@@ -1,0 +1,62 @@
+{
+	"name": "Banner pair",
+	"category": "Banners",
+	"settings": [],
+	"blocks": {
+		"banner": {
+			"name": "Banner",
+			"settings": [
+				{
+					"id": "image",
+					"type": "image",
+					"label": "Image",
+					"default": ""
+				},
+				{
+					"id": "alt",
+					"type": "text",
+					"label": "Image description",
+					"default": ""
+				},
+				{
+					"id": "focus",
+					"type": "select",
+					"label": "Keep in view",
+					"default": "Center",
+					"options": [
+						"Center",
+						"Top",
+						"Bottom",
+						"Left",
+						"Right"
+					]
+				},
+				{
+					"id": "heading",
+					"type": "text",
+					"label": "Heading",
+					"default": "Shop the edit"
+				},
+				{
+					"id": "text",
+					"type": "text",
+					"label": "Text",
+					"default": ""
+				},
+				{
+					"id": "button_label",
+					"type": "text",
+					"label": "Button label",
+					"default": ""
+				},
+				{
+					"id": "url",
+					"type": "url",
+					"label": "Link",
+					"default": "/products"
+				}
+			]
+		}
+	},
+	"max_blocks": 2
+}

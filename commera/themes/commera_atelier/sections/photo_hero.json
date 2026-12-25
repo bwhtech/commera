@@ -1,0 +1,78 @@
+{
+	"name": "Full-screen photo",
+	"category": "Banners",
+	"settings": [
+		{
+			"id": "image",
+			"type": "image",
+			"label": "Image",
+			"default": ""
+		},
+		{
+			"id": "phone_image",
+			"type": "image",
+			"label": "Image on phones",
+			"default": ""
+		},
+		{
+			"id": "alt",
+			"type": "text",
+			"label": "Image description",
+			"default": ""
+		},
+		{
+			"id": "eyebrow",
+			"type": "text",
+			"label": "Small heading",
+			"default": ""
+		},
+		{
+			"id": "heading",
+			"type": "text",
+			"label": "Heading",
+			"default": "Made to be carried"
+		},
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "Bags, watches, and small leather goods that look better with every year of use."
+		},
+		{
+			"id": "primary_label",
+			"type": "text",
+			"label": "Button label",
+			"default": "Shop the collection"
+		},
+		{
+			"id": "primary_url",
+			"type": "url",
+			"label": "Button link",
+			"default": ""
+		},
+		{
+			"id": "secondary_label",
+			"type": "text",
+			"label": "Second button label",
+			"default": ""
+		},
+		{
+			"id": "secondary_url",
+			"type": "url",
+			"label": "Second button link",
+			"default": ""
+		},
+		{
+			"id": "text_position",
+			"type": "select",
+			"label": "Text position",
+			"options": [
+				"start",
+				"center"
+			],
+			"default": "start"
+		}
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

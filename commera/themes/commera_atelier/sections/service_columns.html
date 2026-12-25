@@ -1,0 +1,16 @@
+{% from "components/macros/icons.html" import icon %}
+{% if section.blocks %}
+<section class="section-x section-top">
+	<div class="grid gap-x-8 gap-y-10 border-t border-outline-gray-2 pt-12 sm:grid-cols-2 {{ {1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3'}.get(section.blocks | length, 'lg:grid-cols-4') }}">
+		{% for column in section.blocks %}
+		<div class="flex gap-5 lg:flex-col"{{ column.editor_attributes }}>
+			{% if column.settings.icon != "none" %}<span class="text-accent">{{ icon(column.settings.icon, "size-6") }}</span>{% endif %}
+			<div class="min-w-0">
+				<h3 class="caps font-sans text-ink-gray-9 [overflow-wrap:anywhere]"><bdi>{{ column.settings.title }}</bdi></h3>
+				{% if column.settings.text %}<p dir="auto" class="mt-2.5 max-w-[34ch] text-p-md text-ink-gray-6">{{ column.settings.text }}</p>{% endif %}
+			</div>
+		</div>
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

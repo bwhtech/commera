@@ -1,0 +1,51 @@
+{
+	"name": "Product spotlight",
+	"category": "Products",
+	"max_products": 1,
+	"settings": [
+		{
+			"id": "eyebrow",
+			"type": "text",
+			"label": "Small text above the title",
+			"default": "Meet the newest"
+		},
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "Take a closer look at the details, the finish, and what comes in the box."
+		},
+		{
+			"id": "button_label",
+			"type": "text",
+			"label": "Button label",
+			"default": "Buy now"
+		},
+		{
+			"id": "source",
+			"type": "select",
+			"label": "Product to show",
+			"options": [
+				"newest",
+				"on_sale",
+				"collection",
+				"hand_picked"
+			],
+			"default": "newest"
+		},
+		{
+			"id": "collection",
+			"type": "collection",
+			"label": "Collection",
+			"default": ""
+		},
+		{
+			"id": "products",
+			"type": "products",
+			"label": "Products",
+			"default": []
+		}
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

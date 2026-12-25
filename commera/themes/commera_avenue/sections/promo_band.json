@@ -1,0 +1,13 @@
+{
+	"name": "Promo band",
+	"category": "Banners",
+	"settings": [
+		{ "id": "heading", "type": "text", "label": "Heading", "default": "Old favourites, new prices" },
+		{ "id": "text", "type": "textarea", "label": "Text", "default": "See everything that is reduced right now, all in one place." },
+		{ "id": "button_label", "type": "text", "label": "Button label", "default": "Shop sale" },
+		{ "id": "button_url", "type": "url", "label": "Button link", "default": "/products?has_discount=1" },
+		{ "id": "colour", "type": "select", "label": "Colour", "options": ["accent", "ink"], "default": "accent" }
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

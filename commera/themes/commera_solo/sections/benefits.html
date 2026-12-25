@@ -1,0 +1,17 @@
+{% from "components/macros/icons.html" import icon %}
+{% if section.blocks %}
+<section class="section-x section-top">
+	{% if section.settings.heading %}
+	<h2 class="section-title mb-10 max-w-[20ch] md:mb-14"><bdi>{{ section.settings.heading }}</bdi></h2>
+	{% endif %}
+	<ul class="grid grid-cols-2 gap-x-5 gap-y-9 md:gap-x-10 {{ 'lg:grid-cols-4' if section.blocks | length > 3 else 'lg:grid-cols-3' }}">
+		{% for block in section.blocks %}
+		<li class="min-w-0"{{ block.editor_attributes }}>
+			<span class="blob grid size-16 place-items-center md:size-18 {{ loop.cycle('bg-butter', 'bg-blush') }} {{ loop.cycle('text-black', 'text-ink-gray-9') }}">{{ icon(block.settings.icon or "check", "size-7") }}</span>
+			<h3 class="mt-5 text-xl font-semibold leading-tight text-ink-gray-9 [overflow-wrap:anywhere] md:text-2xl"><bdi>{{ block.settings.title }}</bdi></h3>
+			{% if block.settings.text %}<p dir="auto" class="mt-2 text-p-md text-ink-gray-6 md:text-p-lg">{{ block.settings.text }}</p>{% endif %}
+		</li>
+		{% endfor %}
+	</ul>
+</section>
+{% endif %}

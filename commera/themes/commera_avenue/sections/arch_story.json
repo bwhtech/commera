@@ -1,0 +1,26 @@
+{
+	"name": "Arch photo with text",
+	"category": "Text",
+	"settings": [
+		{ "id": "image", "type": "image", "label": "Arch photo", "default": "" },
+		{
+			"id": "focus",
+			"type": "select",
+			"label": "Part of the arch photo to keep in view",
+			"options": ["left", "center", "right"],
+			"default": "center"
+		},
+		{ "id": "small_image", "type": "image", "label": "Small photo", "default": "" },
+		{ "id": "heading", "type": "text", "label": "Heading", "default": "Start with one good layer" },
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "A stripe under a coat, a knit over a shirt. Build an outfit from the pieces you already wear most."
+		},
+		{ "id": "button_label", "type": "text", "label": "Button label", "default": "Shop all" },
+		{ "id": "button_url", "type": "url", "label": "Button link", "default": "" }
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

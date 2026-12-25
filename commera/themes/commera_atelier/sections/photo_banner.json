@@ -1,0 +1,61 @@
+{
+	"name": "Photo banner",
+	"category": "Banners",
+	"settings": [
+		{
+			"id": "image",
+			"type": "image",
+			"label": "Image",
+			"default": ""
+		},
+		{
+			"id": "alt",
+			"type": "text",
+			"label": "Image description",
+			"default": ""
+		},
+		{
+			"id": "eyebrow",
+			"type": "text",
+			"label": "Small heading",
+			"default": "Leather care"
+		},
+		{
+			"id": "heading",
+			"type": "text",
+			"label": "Heading",
+			"default": "The marks are yours"
+		},
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "Good leather darkens, softens, and keeps a record of where you have been. A little balm twice a year is all it asks for."
+		},
+		{
+			"id": "button_label",
+			"type": "text",
+			"label": "Button label",
+			"default": "Shop leather"
+		},
+		{
+			"id": "button_url",
+			"type": "url",
+			"label": "Button link",
+			"default": ""
+		},
+		{
+			"id": "text_position",
+			"type": "select",
+			"label": "Text position",
+			"options": [
+				"start",
+				"center",
+				"end"
+			],
+			"default": "end"
+		}
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

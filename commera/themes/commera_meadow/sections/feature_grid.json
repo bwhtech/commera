@@ -1,0 +1,50 @@
+{
+	"name": "Feature tile with products",
+	"category": "Products",
+	"settings": [
+		{
+			"id": "title",
+			"type": "text",
+			"label": "Title",
+			"default": "Fresh on the shelf"
+		},
+		{
+			"id": "link_label",
+			"type": "text",
+			"label": "Link label",
+			"default": "View all"
+		},
+		{
+			"id": "image",
+			"type": "image",
+			"label": "Feature image",
+			"default": ""
+		},
+		{
+			"id": "feature_title",
+			"type": "text",
+			"label": "Feature title",
+			"default": "Made for long walks"
+		},
+		{
+			"id": "feature_collection",
+			"type": "collection",
+			"label": "Feature collection",
+			"default": ""
+		},
+		{
+			"id": "feature_label",
+			"type": "text",
+			"label": "Feature button label",
+			"default": "Take a look"
+		},
+		{
+			"id": "collection",
+			"type": "collection",
+			"label": "Products from",
+			"default": ""
+		}
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

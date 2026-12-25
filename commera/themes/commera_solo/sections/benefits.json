@@ -1,0 +1,50 @@
+{
+	"name": "Benefits",
+	"category": "Text",
+	"settings": [
+		{
+			"id": "heading",
+			"type": "text",
+			"label": "Heading",
+			"default": ""
+		}
+	],
+	"blocks": {
+		"benefit": {
+			"name": "Benefit",
+			"settings": [
+				{
+					"id": "icon",
+					"type": "select",
+					"label": "Icon",
+					"options": [
+						"check",
+						"heart",
+						"star",
+						"package",
+						"truck",
+						"rotate_ccw",
+						"clock",
+						"help",
+						"store",
+						"globe"
+					],
+					"default": "check"
+				},
+				{
+					"id": "title",
+					"type": "text",
+					"label": "Title",
+					"default": "Made to be used"
+				},
+				{
+					"id": "text",
+					"type": "textarea",
+					"label": "Text",
+					"default": ""
+				}
+			]
+		}
+	},
+	"max_blocks": 4
+}

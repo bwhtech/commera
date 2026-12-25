@@ -1,0 +1,29 @@
+{
+	"sections": [
+		{
+			"id": "main",
+			"type": "main_product",
+			"hidden": false,
+			"settings": {
+				"thumbnail_position": "bottom"
+			},
+			"blocks": [
+				{
+					"id": "shipping",
+					"type": "collapsible",
+					"settings": {
+						"title": "Shipping & returns",
+						"text": "Delivery and return options are shown at checkout."
+					}
+				}
+			]
+		},
+		{
+			"id": "recommendations",
+			"type": "product_recommendations",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		}
+	]
+}

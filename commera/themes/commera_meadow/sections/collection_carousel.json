@@ -1,0 +1,38 @@
+{
+	"name": "Collection carousel",
+	"category": "Products",
+	"settings": [
+		{
+			"id": "title",
+			"type": "text",
+			"label": "Title",
+			"default": "Find your thing"
+		}
+	],
+	"blocks": {
+		"card": {
+			"name": "Card",
+			"settings": [
+				{
+					"id": "collection",
+					"type": "collection",
+					"label": "Collection",
+					"default": ""
+				},
+				{
+					"id": "title",
+					"type": "text",
+					"label": "Title",
+					"default": ""
+				},
+				{
+					"id": "image",
+					"type": "image",
+					"label": "Image",
+					"default": ""
+				}
+			]
+		}
+	},
+	"max_blocks": 10
+}

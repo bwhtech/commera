@@ -1,0 +1,10 @@
+{% from "components/macros/banner.html" import banner with context %}
+{% if section.blocks %}
+<section class="section-x section-top">
+	<div class="grid gap-2 md:gap-3{{ " md:grid-cols-2" if section.blocks | length > 1 }}">
+		{% for tile in section.blocks %}
+		{{ banner(tile, layout="side") }}
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

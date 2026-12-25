@@ -1,0 +1,38 @@
+{
+	"name": "Round collections",
+	"category": "Collections",
+	"settings": [
+		{
+			"id": "title",
+			"type": "text",
+			"label": "Title",
+			"default": "Shop by department"
+		}
+	],
+	"blocks": {
+		"tile": {
+			"name": "Collection",
+			"settings": [
+				{
+					"id": "collection",
+					"type": "collection",
+					"label": "Collection",
+					"default": ""
+				},
+				{
+					"id": "title",
+					"type": "text",
+					"label": "Title",
+					"default": ""
+				},
+				{
+					"id": "image",
+					"type": "image",
+					"label": "Image",
+					"default": ""
+				}
+			]
+		}
+	},
+	"max_blocks": 8
+}

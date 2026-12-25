@@ -1,0 +1,22 @@
+{
+	"name": "Featured products",
+	"category": "Products",
+	"max_products": 10,
+	"settings": [
+		{ "id": "title", "type": "text", "label": "Title", "default": "New in" },
+		{ "id": "link_label", "type": "text", "label": "Link label", "default": "View all" },
+		{ "id": "link_url", "type": "url", "label": "Link", "default": "/products?sort_by=new_arrival" },
+		{
+			"id": "source",
+			"type": "select",
+			"label": "Products to show",
+			"options": ["newest", "on_sale", "collection", "hand_picked"],
+			"default": "newest"
+		},
+		{ "id": "collection", "type": "collection", "label": "Collection", "default": "" },
+		{ "id": "products", "type": "products", "label": "Products", "default": [] },
+		{ "id": "limit", "type": "number", "label": "Number of products (up to 10)", "default": 5 }
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

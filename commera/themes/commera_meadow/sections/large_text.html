@@ -1,0 +1,6 @@
+{% if section.settings.text %}
+<section class="section-x section-top">
+	<p dir="auto" class="display max-w-[26ch] text-[2rem] md:max-w-[30ch] md:text-[3.25rem]">{{ section.settings.text }}</p>
+	{% if section.settings.link_label %}<a href="{{ url(section.settings.link_url or '/products') | e }}" class="button-secondary mt-8"><bdi>{{ section.settings.link_label | e }}</bdi></a>{% endif %}
+</section>
+{% endif %}

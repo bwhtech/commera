@@ -1,0 +1,19 @@
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/product_card.html" import product_card with context %}
+{% if section.products %}
+<section class="section-x section-top">
+	<div class="overflow-hidden rounded-lg border-2 border-sale-fill">
+		<div class="flex items-center justify-between gap-6 bg-sale-fill px-4 py-3 text-white md:px-5">
+			<h2 class="section-title min-w-0 [overflow-wrap:anywhere]"><bdi>{{ section.settings.title }}</bdi></h2>
+			{% if section.settings.link_label %}
+			<a href="{{ url(section.settings.link_url or "/products") | e }}" class="group -my-1 inline-flex h-11 shrink-0 items-center gap-1 text-base font-bold hover:underline focus-visible:outline-white"><bdi>{{ section.settings.link_label }}</bdi><span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-4") }}</span></a>
+			{% endif %}
+		</div>
+		<div class="overflow-hidden p-2 max-md:px-5 md:p-3">
+			<div class="product-rail{{ " lg:grid-cols-4" if section.products | length == 4 }}">
+				{% for product in section.products %}<div>{{ product_card(product) }}</div>{% endfor %}
+			</div>
+		</div>
+	</div>
+</section>
+{% endif %}

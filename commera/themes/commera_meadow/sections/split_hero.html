@@ -1,0 +1,22 @@
+{% from "components/macros/image.html" import image with context %}
+{% set photos = [section.settings.image, section.settings.second_image] | select | list %}
+<section class="section-x pt-2 md:pt-4">
+	<div class="grid gap-3 md:gap-4 {{ {0: '', 1: 'md:grid-cols-2'}.get(photos | length, 'md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)]') }}">
+		<div class="flex min-w-0 flex-col justify-between gap-10 rounded-2xl bg-card p-6 md:min-h-[min(40rem,78vh)] md:p-8 lg:p-10">
+			<h1 class="display max-w-[13ch] text-[2.5rem] md:text-[3rem] xl:text-[4rem]"><bdi>{{ section.settings.heading }}</bdi></h1>
+			<div>
+				{% if section.settings.text %}<p dir="auto" class="max-w-[36ch] text-p-xl text-ink-gray-7">{{ section.settings.text }}</p>{% endif %}
+				<div class="mt-6 flex flex-wrap gap-2 empty:hidden">
+					{%- if section.settings.button_label %}<a href="{{ url(section.settings.button_url or '/products') | e }}" class="button-primary"><bdi>{{ section.settings.button_label | e }}</bdi></a>{% endif %}
+					{%- if section.settings.second_button_label %}<a href="{{ url(section.settings.second_button_url or '/products') | e }}" class="button-secondary"><bdi>{{ section.settings.second_button_label | e }}</bdi></a>{% endif -%}
+				</div>
+			</div>
+		</div>
+		{% if photos %}
+		<div class="{{ 'grid grid-cols-[3fr_2fr] gap-3 md:contents' if photos | length == 2 }}">
+			{{ image(photos[0], "", 1280, "h-full w-full min-h-80 rounded-2xl object-cover object-center", loading="eager", fetchpriority="high") }}
+			{% if photos | length == 2 %}<div class="flex flex-col justify-end">{{ image(photos[1], "", 960, "h-[72%] w-full rounded-2xl object-cover object-center", loading="eager") }}</div>{% endif %}
+		</div>
+		{% endif %}
+	</div>
+</section>

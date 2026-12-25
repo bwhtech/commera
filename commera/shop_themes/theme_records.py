@@ -44,14 +44,6 @@ def find_record(record_dir, relative_path):
 	return f"{record_dir}/{relative_path}" if record and record.content else None
 
 
-def get_themes_with_record(theme_dirs, relative_path):
-	return [
-		theme_dir.removeprefix(RECORD_PREFIX)
-		for theme_dir in theme_dirs
-		if is_record_path(theme_dir) and find_record(theme_dir, relative_path)
-	]
-
-
 def get_record(record_path):
 	theme_name, _, relative_path = record_path.removeprefix(RECORD_PREFIX).partition("/")
 	return get_records(theme_name)[relative_path]

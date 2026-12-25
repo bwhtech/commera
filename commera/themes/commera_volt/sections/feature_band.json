@@ -1,0 +1,74 @@
+{
+	"name": "Feature band",
+	"category": "Products",
+	"settings": [
+		{
+			"id": "image",
+			"type": "image",
+			"label": "Product image",
+			"default": "images/toy-camera.webp"
+		},
+		{
+			"id": "alt",
+			"type": "text",
+			"label": "Image description",
+			"default": ""
+		},
+		{
+			"id": "badge",
+			"type": "text",
+			"label": "Badge",
+			"default": ""
+		},
+		{
+			"id": "heading",
+			"type": "textarea",
+			"label": "Heading",
+			"default": "One product, up close"
+		},
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": ""
+		},
+		{
+			"id": "button_label",
+			"type": "text",
+			"label": "Button label",
+			"default": "Shop now"
+		},
+		{
+			"id": "button_url",
+			"type": "url",
+			"label": "Button link",
+			"default": ""
+		}
+	],
+	"blocks": {
+		"figure": {
+			"name": "Figure",
+			"settings": [
+				{
+					"id": "value",
+					"type": "text",
+					"label": "Figure",
+					"default": ""
+				},
+				{
+					"id": "label",
+					"type": "text",
+					"label": "Label",
+					"default": ""
+				},
+				{
+					"id": "text",
+					"type": "textarea",
+					"label": "Text",
+					"default": ""
+				}
+			]
+		}
+	},
+	"max_blocks": 3
+}
