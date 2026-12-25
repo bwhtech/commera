@@ -1,6 +1,6 @@
 import { watch } from 'vue'
 import { settings as settingsState } from './settingsRoute'
-import { isMcpSettingsAvailable } from '../data/boot'
+import { canBuildCustomPlugins, isAdmin, isMcpSettingsAvailable } from '../data/boot'
 import { isCloudBillingAvailable } from '../data/cloudBilling'
 import { isCloudDomainsAvailable } from '../data/cloudDomains'
 import { __ } from '../data/translation'
@@ -18,8 +18,7 @@ export function onSettingsClose(reset) {
   )
 }
 
-// Single source of truth for AppSettingsDialog sidebar nav, router validation, and SearchPalette.
-export const SETTINGS_TABS = [
+const ALL_TABS = [
   {
     value: 'general',
     group: 'store',
@@ -120,7 +119,7 @@ export const SETTINGS_TABS = [
     group: 'connections',
     label: __('Plugins'),
     icon: 'lucide-blocks',
-    keywords: ['plugins', 'apps', 'installed', 'deliveries', 'failed', 'retry'],
+    keywords: ['plugins', 'apps', 'installed', 'deliveries', 'failed', 'retry', ...(canBuildCustomPlugins ? ['custom plugin', 'studio'] : [])],
   },
   {
     value: 'webhooks',
@@ -162,6 +161,9 @@ export const SETTINGS_TABS = [
     keywords: ['developer', 'api', 'reset', 'danger', 'cache', 'debug'],
   },
 ]
+
+// Single source of truth for AppSettingsDialog sidebar nav, router validation, and SearchPalette.
+export const SETTINGS_TABS = isAdmin ? ALL_TABS : ALL_TABS.filter((tab) => tab.value === 'plugins')
 
 export const SETTINGS_NAV_GROUPS = [
   { id: 'store', label: __('Store') },

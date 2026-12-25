@@ -17,7 +17,13 @@ function byOrder(left, right) {
   return leftOrder - rightOrder || String(left.label).localeCompare(String(right.label))
 }
 
-export function lucideIcon(name, fallback = 'blocks') {
+const DEFAULT_ICON = 'blocks'
+
+export function iconName(icon) {
+  return (icon || DEFAULT_ICON).replaceAll('-', ' ')
+}
+
+export function lucideIcon(name, fallback = DEFAULT_ICON) {
   const icon = name || fallback
   return icon.startsWith('lucide-') ? icon : `lucide-${icon}`
 }
@@ -56,8 +62,13 @@ export function appLocation(app, to) {
   return `${resolved.pathname.replace(/\/$/, '')}${resolved.search}${resolved.hash}`
 }
 
+// A page of a custom plugin can have any name, and a record name in a segment can hold a slash.
+export function pluginPath(app, segments = []) {
+  return ['/plugins', ...[...app.split('/'), ...segments].map(encodeURIComponent)].join('/')
+}
+
 export function pageRoute(entry) {
-  return `/plugins/${entry.app}/${entry.name}`
+  return pluginPath(entry.app, entry.name.split('/').filter(Boolean))
 }
 
 export function placeEntries(place) {
@@ -75,6 +86,40 @@ export function findPage(app, name) {
 export function firstPageRoute(app) {
   const [first] = appPages(app)
   return first ? pageRoute(first) : null
+}
+
+// commera/plugins/custom.py keys a custom plugin as custom/<name>, a name no installed app can have.
+export function findCustomPlugin(name) {
+  const app = `custom/${name}`
+  return apps[app] ? { ...apps[app], app } : null
+}
+
+function customPluginAddress(name) {
+  return { name: 'CustomPluginPage', params: { plugin: name, path: [] } }
+}
+
+// Without a listed page, the Studio app picks its home.
+export function customPluginHome(name) {
+  const [first] = appPages(`custom/${name}`)
+  return first?.name ? pageRoute(first) : customPluginAddress(name)
+}
+
+// The plugin's own address can be one of its pages, and a hidden page still opens by address.
+export function customPluginEntry(name) {
+  return findCustomPlugin(name)?.has_root_page ? customPluginAddress(name) : customPluginHome(name)
+}
+
+// `rows` are the sidebar rows of the next page load, from custom_plugins.get_custom_plugins.
+export function isCustomSidebarStale(rows) {
+  const signature = (list) =>
+    list
+      .map((row) => JSON.stringify([row.key, row.label, row.icon ?? null, row.order, row.app_title]))
+      .sort()
+      .join()
+  const shown = placeEntries('pages')
+    .filter((entry) => entry.app.startsWith('custom/'))
+    .map((entry) => ({ ...entry, app_title: appTitle(entry.app) }))
+  return signature(shown) !== signature(rows)
 }
 
 export function firstPluginRoute() {
@@ -104,7 +149,7 @@ export function pluginNavItems() {
         : {
             label: appTitle(app),
             icon: appIcon(app),
-            to: `/plugins/${app}`,
+            to: pluginPath(app),
             children: appRows.map(navItem),
           },
     )
@@ -141,6 +186,7 @@ export function pluginPageCommands() {
     label: entry.label,
     icon: pluginIcon(entry),
     keywords: appKeywords(entry),
+    suffix: entry.label === appTitle(entry.app) ? undefined : appTitle(entry.app),
     to: pageRoute(entry),
   }))
 }
@@ -154,6 +200,24 @@ export function pluginCommands() {
     appTitle: appTitle(entry.app),
     entry,
   }))
+}
+
+// All that an app ships for the dashboard, with the parts the server skipped, so every failure has a row.
+export function pluginAdditions(app) {
+  return [...app.entries, ...app.problems.map(skippedAddition)]
+}
+
+export function unloadedAdditions(app) {
+  return pluginAdditions(app).filter((addition) => addition.error)
+}
+
+// The server words a skipped part as "order/cards/map: reason".
+function skippedAddition(problem) {
+  const [subject, ...reason] = problem.split(': ')
+  const [name, ...place] = subject.split('/').reverse()
+  const words = name.replaceAll('-', ' ')
+  const label = place.length && words ? words.charAt(0).toUpperCase() + words.slice(1) : subject
+  return { name, label, place: place.reverse().join('/'), error: reason.join(': ') }
 }
 
 const PLACE_LABELS = {

@@ -13,6 +13,7 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 
 ## Domain pointers (read only when touching that area)
 
+- **Domain terms**: `GLOSSARY.md`. Use its words in code, UI text, and docs.
 - **Dashboard (`dashboard/src/`)**: read `dashboard/CLAUDE.md`. Key helpers: `useAdminRead`/`useAdminAction` (`dashboard/src/data/api.js`), `createAdminCaller` (`dashboard/src/data/adminCaller.js`), `errorMessage` (`dashboard/src/data/errors.js`), `useSettingsAutosave`.
 - **Analytics dashboards (`commera/commera_ecommerce/insights_workbook/`)**: a standard Frappe Insights workbook, optional at runtime. Edit it in Insights on a developer-mode site (each save rewrites the JSON), or edit the JSON and migrate. Charts read with the reader's permissions, so a new table needs a read right in `ADMIN_PERMISSIONS` plus a patch.
 - **PR review rules & method**: `.github/review/rules.md` and `.github/review/method.md`.
@@ -22,7 +23,7 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 - **Builder toolbar plugin (`commera/builder_plugin/`)**: `commera/builder_plugin/README.md` (`yarn build:builder_plugin`; Builder's CSS loads after the plugin's, so editor utilities override responsive classes).
 - **Currency-sign font (`commera/public/fonts/currency-signs/`)**: `commera/public/fonts/currency-signs/README.md` (U+20C1/U+20C3 only; never reuse U+FDFC).
 - **Marketing website (`website/`, commera.app)**: Astro site that Netlify deploys from `develop`. Read `website/README.md` (changelog entries) and `website/DESIGN.md`; agents use `website/.agents/skills/commera-design/SKILL.md`.
-- **In-app merchant AI skills (Frappe Flow runtime assets)**: `skills/commera/SKILL.md`, and `skills/commera-themes/SKILL.md` for themes kept in Desk (tested by `commera/tests/test_flow_skill.py`).
+- **In-app merchant AI skills (Frappe Flow runtime assets)**: `skills/commera/SKILL.md` for store data, `skills/commera-themes/SKILL.md` for themes kept in Desk, and `skills/custom-plugins/SKILL.md` for building custom plugins (tested by `commera/tests/test_flow_skill.py`).
 
 ## Writing style
 
@@ -32,6 +33,8 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 
 - **Never commit plans, archives, or PR screenshots**: Track work in GitHub issues and attach screenshots in PR descriptions (`scripts/check_repo_rules.py` blocks `docs/implementation/media/`, `plans/`, `archives/`, `*-plan.md`, root PDFs/images).
 - **Why Commera Discounts are not ERPNext Pricing Rules**: ERPNext's Pricing Rule matcher evaluates coupon rules before checking applied coupons — two coupon rules cause `MultiplePricingRuleConflict`, and a prioritized coupon rule cancels automatic Pricing Rules. Keep discounts in `Commera Discount` (`commera/discounts/pricing.py`).
+- **Why a custom plugin is a record, not discovery**: a `Commera Custom Plugin` links to one Studio app. Listing every Studio app published as an island would leave no place for the icon, access, and hidden pages, and would show apps not meant for the dashboard.
+- **Why custom plugins are a second source, not a manifest**: `commera/plugins/registry.py` reads the `manifest.json` an app's build writes. A Studio app made on the site has neither a Frappe app nor a manifest, so `commera/plugins/custom.py` adds entries of the same shape in the boot. They are read on each boot, because Studio publishes without telling Commera.
 - **Payment gateways (`bwh_payments_core`)**: Connectors live in external repo `bwhtech/bwh_payments_core`, must be released to PyPI and pinned in `pyproject.toml`. Never install legacy `bwh_payments` alongside Commera (duplicate DocTypes), and never rename a gateway `label` after live use.
 - **Demo site rebuild order**: Run `bench --site <site> migrate` *before* `commera.install_store_demo.install_store_demo` (`Shop Theme` records sync on migrate, not `install-app`). `MandatoryError: [Item Group, ...]: custom_displayname` during ERPNext setup wizard is expected noise.
 - **Meta analytics `/stats` external boundary**: Meta Graph `/stats` requires the pixel linked to an ad account assigned to the token's system user; dataset-only assignment reads the pixel node but never `/stats`.

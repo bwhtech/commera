@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { INSIGHTS_DASHBOARDS } from './data/analytics'
-import { hasInsights, isAdmin } from './data/boot'
-import { firstPageRoute, firstPluginRoute } from './ia/plugins'
+import { canOpenSettings, hasInsights, isAdmin } from './data/boot'
+import { customPluginEntry, firstPageRoute, firstPluginRoute } from './ia/plugins'
 import { ia } from './ia/store'
 import { SETTINGS_TABS } from './ia/settings'
 import { attachSettingsRouter, DEFAULT_SETTINGS_TAB, failArrival, SETTINGS_ROUTE_NAME } from './ia/settingsRoute'
@@ -104,6 +104,13 @@ const routes = [
       return known ? true : { path: `/settings/${DEFAULT_SETTINGS_TAB}`, replace: true }
     },
   },
+  // Before /plugins/:app, which would take `custom` for an app.
+  { path: '/plugins/custom/:plugin', redirect: (to) => customPluginEntry(to.params.plugin) },
+  {
+    path: '/plugins/custom/:plugin/:path(.*)*',
+    name: 'CustomPluginPage',
+    component: () => import('./pages/CustomPluginPage.vue'),
+  },
   // Like /analytics, an app with several pages is a disclosure in the sidebar, so its own path opens the first page.
   {
     path: '/plugins/:app',
@@ -137,6 +144,7 @@ router.beforeEach((to) => {
 
 router.beforeEach((to) => {
   if (isAdmin || to.path.startsWith('/plugins/')) return true
+  if (canOpenSettings && to.name === SETTINGS_ROUTE_NAME) return true
   const target = firstPluginRoute() ?? '/no-pages'
   return to.path === target ? true : { path: target, replace: true }
 })

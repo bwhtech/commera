@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ConfigProvider } from 'reka-ui'
-import { direction, isMcpSettingsAvailable } from '../../data/boot'
+import { direction, isAdmin, isMcpSettingsAvailable } from '../../data/boot'
 import {
   Button,
   Icon,
@@ -65,7 +65,7 @@ function goBack() {
 watch(
   () => settings.open,
   (isOpen) => {
-    if (!isOpen) return
+    if (!isOpen || !isAdmin) return
     webhookStore.loadOnce()
   },
   { immediate: true },
@@ -75,10 +75,11 @@ watch(
 <template>
   <!-- Reka defaults teleported tabs to ltr; provide direction for layout and keyboard navigation. -->
   <ConfigProvider :dir="direction">
+    <!-- Hidden panels read admin data as they mount, so a builder who is no admin gets only the open one. -->
     <SettingsDialog
       :open="settings.open"
       v-model:tab="tab"
-      :unmount-on-hide="false"
+      :unmount-on-hide="!isAdmin"
       @update:open="setOpen"
     >
       <template #title>{{ __('Commera settings') }}</template>

@@ -1,4 +1,5 @@
 import { openAddProduct } from '../data/addProduct.js'
+import { canBuildCustomPlugins } from '../data/boot.js'
 import { __ } from '../data/translation.js'
 import { createRoute } from '../utils/useCreateQuery.js'
 import { openSettings } from './settingsRoute.js'
@@ -39,4 +40,7 @@ export const CREATE_COMMANDS = [
   { id: 'new-page', label: __('Add new info page'), keywords: ['about', 'policy', 'terms', 'privacy', 'content'], to: '/storefront/pages/new' },
   { id: 'new-theme', label: __('Add new theme'), keywords: ['design', 'builder', 'template'], to: createRoute('/storefront/theme') },
   { id: 'new-language', label: __('Add new language'), keywords: ['translation', 'locale', 'arabic', 'rtl'], run: () => openSettings('languages') },
+  ...(canBuildCustomPlugins
+    ? [{ id: 'new-plugin', label: __('Add new plugin'), keywords: ['custom plugin', 'studio', 'app', 'tool'], run: () => openSettings('plugins') }]
+    : []),
 ].map((command) => ({ icon: 'lucide-plus', ...command, keywords: [...CREATE_KEYWORDS, ...command.keywords] }))
