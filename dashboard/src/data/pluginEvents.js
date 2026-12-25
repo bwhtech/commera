@@ -23,6 +23,13 @@ const EVENT_LABELS = {
   menu_updated: __('Menu updated'),
   cart_created: __('Cart created'),
   discount_used: __('Discount used'),
+  gift_card_issued: __('Gift card issued'),
+  gift_card_updated: __('Gift card updated'),
+  gift_card_redeemed: __('Gift card redeemed'),
+  gift_card_credited: __('Gift card credited'),
+  gift_card_debited: __('Gift card debited'),
+  gift_card_disabled: __('Gift card disabled'),
+  gift_card_expired: __('Gift card expired'),
 }
 
 export function eventLabel(event) {
