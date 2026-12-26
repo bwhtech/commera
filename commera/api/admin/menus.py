@@ -24,6 +24,7 @@ TELEMETRY_MENUS = {"Header": "navbar", "Footer": "footer"}
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_menus():
 	frappe.has_permission(MENU_DOCTYPE, "read", throw=True)
 	return commera_menu.get_menus()
@@ -112,7 +113,12 @@ def delete_menu(name: str):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_editor_data(menu: str):
+	return read_editor_data(menu)
+
+
+def read_editor_data(menu: str) -> dict:
 	frappe.has_permission(MENU_DOCTYPE, "read", throw=True)
 	menu = get_menu(menu)
 	return {
@@ -228,6 +234,6 @@ def get_entry(name):
 
 
 def get_changed_menu(menu):
-	data = get_editor_data(menu)
+	data = read_editor_data(menu)
 	telemetry.capture("menu_edited", {"menu": TELEMETRY_MENUS[data["menu_type"]]}, interval="1d")
 	return data

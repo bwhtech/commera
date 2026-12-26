@@ -98,6 +98,7 @@ def get_store_preview(theme: str | None) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_home():
 	frappe.only_for((COMMERA_ADMIN, PUBLISH_ROLE))
 

@@ -15,6 +15,7 @@ SETTINGS_DOCTYPE = "Commera Settings"
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_tax_settings() -> dict:
 	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
 	return service.get_tax_settings()
@@ -79,12 +80,14 @@ def look_up_store_gstin(gstin: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_product_tax_options(hint: str | None = None) -> dict:
 	frappe.has_permission("Item", ptype="read", throw=True)
 	return service.get_product_tax_options(hint)
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def search_hsn_codes(query: str = "", hint: str | None = None) -> dict:
 	frappe.has_permission("Item", ptype="read", throw=True)
 	return india.search_hsn_codes(query=query, hint=hint)

@@ -177,6 +177,7 @@ def validate_store_details(values):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_store_settings():
 	"""Branding and contact details - the fields a store owner touches most."""
 	return read_settings_fields(STORE_DETAIL_SETTINGS_FIELDS) | read_branding_fields()
@@ -199,6 +200,7 @@ def get_tab_fields(tab: str) -> tuple[str, ...]:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_tab_settings(tab: str):
 	return read_settings_fields(get_tab_fields(tab))
 
@@ -366,8 +368,13 @@ def get_company_profile():
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_locations():
 	"""Every active warehouse, and whether shoppers can collect an order from it."""
+	return read_locations()
+
+
+def read_locations():
 	settings = read_settings_fields(("ecommerce_warehouse", "store_pickup_enabled"))
 
 	warehouses = frappe.get_list(
@@ -418,7 +425,7 @@ def format_pickup_address(address) -> dict | None:
 @frappe.whitelist(methods=["POST"])
 def save_store_pickup(enabled: int):
 	write_settings_fields(("store_pickup_enabled",), {"store_pickup_enabled": enabled})
-	return get_locations()
+	return read_locations()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -426,7 +433,7 @@ def save_warehouse_pickup(warehouse: str, allow_pickup: int):
 	warehouse_doc = frappe.get_doc("Warehouse", warehouse)
 	warehouse_doc.custom_store_pickup = cint(allow_pickup)
 	warehouse_doc.save()
-	return get_locations()
+	return read_locations()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -453,7 +460,7 @@ def save_pickup_address(warehouse: str, values: dict | str):
 		address.insert(set_name=get_untranslated_address_name(address))
 	else:
 		address.save()
-	return get_locations()
+	return read_locations()
 
 
 @frappe.whitelist()

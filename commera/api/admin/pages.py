@@ -81,6 +81,7 @@ def get_page_defaults() -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_pages(search: str | None = None, tab: str = "all") -> dict:
 	"""The Pages list screen in one call."""
 	frappe.has_permission(PAGE_DOCTYPE, ptype="read", throw=True)
@@ -132,8 +133,13 @@ def get_pages(search: str | None = None, tab: str = "all") -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_page(name: str) -> dict:
 	"""Every field the page editor binds to."""
+	return read_page(name)
+
+
+def read_page(name: str) -> dict:
 	frappe.has_permission(PAGE_DOCTYPE, ptype="read", throw=True)
 
 	page = frappe.get_doc(PAGE_DOCTYPE, name)
@@ -199,7 +205,7 @@ def save_page(name: str | None = None, **fields) -> dict:
 	if not name:
 		telemetry.capture("page_created")
 
-	return get_page(page.name)
+	return read_page(page.name)
 
 
 @frappe.whitelist(methods=["POST"])

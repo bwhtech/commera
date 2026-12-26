@@ -45,6 +45,7 @@ def get_shipping_integration(slug: str):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_shipping_integrations():
 	"""Every carrier the store can ship with, whether it is live, and the fields behind its dialog."""
 	frappe.only_for("System Manager")

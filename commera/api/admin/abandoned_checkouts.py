@@ -17,6 +17,7 @@ SETTINGS_DOCTYPE = "Commera Settings"
 
 
 @frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 def get_recovery_settings() -> dict:
 	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
 	return get_abandoned_checkout_flow_config()
@@ -42,6 +43,7 @@ def save_recovery_settings(
 
 
 @frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 def get_abandoned_checkouts(
 	status: str | None = None,
 	search: str | None = None,
