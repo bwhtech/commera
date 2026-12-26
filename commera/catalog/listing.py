@@ -8,7 +8,7 @@ from frappe.query_builder.functions import Count, Sum
 from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 from pypika.analytics import Count as WindowCount
-from pypika.terms import ExistsCriterion, PseudoColumn
+from pypika.terms import ExistsCriterion, PseudoColumn, Star
 
 from commera.catalog.collections import (
 	build_collection_condition,
@@ -528,7 +528,7 @@ def get_template_page(query, sort_by: str, sort_order: str, start: int, page_len
 	"""One page of products sorted by a column of their own, and how many match in all."""
 	templates = (
 		select_templates(query, sort_by, sort_order)
-		.select(WindowCount("*").over().as_("_total_count"))
+		.select(WindowCount(Star()).over().as_("_total_count"))
 		.limit(page_length)
 		.offset(start)
 	).run(as_dict=True)

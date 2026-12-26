@@ -166,6 +166,38 @@ class TestPlainItemProducts(ProductOnboardingTestCase):
 
 		self.assertEqual([line["size"] for line in frappe.parse_json(orders[0]["items"])], ["S"])
 
+	def test_order_page_shows_one_whole_pickup_address_when_the_store_has_two(self):
+		warehouse = frappe.db.get_value("Warehouse", {"is_group": 0, "company": COMPANY})
+		for modified, line, city, pincode in (
+			("2026-01-01", "1 Apple Street", "Pune", "411001"),
+			("2099-01-01", "9 Zebra Road", "Agra", "282001"),
+		):
+			address = frappe.get_doc(
+				{
+					"doctype": "Address",
+					"address_title": f"{line} {self.suffix}",
+					"address_type": "Shop",
+					"address_line1": line,
+					"city": city,
+					"pincode": pincode,
+					"country": "India",
+					"links": [{"link_doctype": "Warehouse", "link_name": warehouse}],
+				}
+			)
+			address.flags.ignore_validate = True
+			address.insert(ignore_permissions=True, ignore_mandatory=True)
+			address.db_set("modified", modified, update_modified=False)
+		sales_order = self.make_sales_order(self.plain_item)
+		frappe.db.set_value("Sales Order", sales_order, "custom_store", warehouse)
+
+		_total, (order,) = get_orders_list([sales_order], owned_only=False)
+
+		self.assertEqual(
+			(order.pickup_address_line_1, order.pickup_city, order.pickup_pincode),
+			("9 Zebra Road", "Agra", "282001"),
+		)
+		self.assertEqual(len(frappe.parse_json(order["items"])), 1)
+
 	def test_a_plain_item_offers_no_options_to_edit(self):
 		self.assertFalse(get_product(self.plain_item)["can_edit_options"])
 

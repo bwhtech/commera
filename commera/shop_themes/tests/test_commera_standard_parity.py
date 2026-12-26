@@ -128,9 +128,16 @@ class IntegrationTestCommeraStandardParity(IntegrationTestCase):
 			"seo": {"title": "About Us", "custom_title": False, "description": "About page", "noindex": 0},
 			"updated_at": "2026-01-01",
 		}
+		real_get_value = frappe.db.get_value
+
+		def stub_og_image(doctype, *args, **kwargs):
+			if doctype == "Shop Web Page":
+				return "/files/about-og.jpg"
+			return real_get_value(doctype, *args, **kwargs)
+
 		with (
 			patch("commera.sdk.shop.get_page", return_value=page),
-			patch("frappe.db.get_value", return_value="/files/about-og.jpg"),
+			patch("frappe.db.get_value", side_effect=stub_og_image),
 		):
 			status, html = self.render("pages/shop_web_page.html", "/en/about-us", route="about-us")
 

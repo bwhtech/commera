@@ -9,6 +9,7 @@ from frappe.utils.data import cint, cstr
 
 from commera import seo, telemetry
 from commera.commera_ecommerce.doctype.commera_settings.editor_input import require_value
+from commera.compat import find_name_ignoring_case
 from commera.shop_pages import PAGE_DOCTYPE, get_page_url, get_page_url_prefix
 
 INVALID_ROUTE_CHARS = re.compile(r"[\s#?\\]|[\x00-\x1f]")
@@ -167,9 +168,8 @@ def save_page(name: str | None = None, **fields) -> dict:
 		# The doc name IS the page title, so retitling is a rename. The route is left alone:
 		# it was published under the old title and renaming must not break the live link.
 		if title and title != cstr(page.name):
-			# MariaDB lookups are case-insensitive, so ignore a match against this page itself
-			# when a merchant is fixing capitalisation or accents.
-			existing = frappe.db.exists(PAGE_DOCTYPE, title)
+			# Match titles case-insensitively across MariaDB and Postgres, ignoring this page itself.
+			existing = find_name_ignoring_case(PAGE_DOCTYPE, title)
 			if existing and existing != page.name:
 				frappe.throw(
 					frappe._("Another info page already uses this title."),
@@ -180,7 +180,7 @@ def save_page(name: str | None = None, **fields) -> dict:
 	else:
 		page = frappe.new_doc(PAGE_DOCTYPE)
 		page.name = require_value(title, frappe._("Page title is required."))
-		if frappe.db.exists(PAGE_DOCTYPE, page.name):
+		if find_name_ignoring_case(PAGE_DOCTYPE, page.name):
 			frappe.throw(
 				frappe._("Another info page already uses this title."),
 				exc=DuplicatePageTitleError,

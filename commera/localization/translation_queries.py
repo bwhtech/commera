@@ -4,7 +4,8 @@ import frappe
 from frappe.query_builder import Criterion, DocType
 from frappe.query_builder.functions import Count, IfNull
 
-from commera.localization.content import DOCTYPE, Sha2
+from commera.compat import sha256_sql
+from commera.localization.content import DOCTYPE
 from commera.localization.resources import IMAGE, DoctypeResource
 
 
@@ -28,7 +29,7 @@ class RecordQuery:
 			)
 			present = IfNull(source, "") != ""
 			missing = IfNull(translation.translated_value, "") == ""
-			outdated = IfNull(translation.source_hash, "") != Sha2(source, 256)
+			outdated = IfNull(translation.source_hash, "") != sha256_sql(source)
 			self.present.append(present)
 			self.translated.append(~missing)
 			self.unfinished.append(

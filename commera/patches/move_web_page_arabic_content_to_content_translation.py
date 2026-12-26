@@ -24,8 +24,11 @@ def execute():
 	frappe.db.delete("Property Setter", {"doc_type": PAGE, "field_name": COLUMN})
 	if exists:
 		frappe.db.drop_columns(PAGE, [COLUMN])
+		if frappe.db.db_type == "postgres":
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		# has_column reads a cached column list that MariaDB DDL leaves stale.
 		frappe.client_cache.delete_value(f"table_columns::tab{PAGE}")
+		frappe.client_cache.delete_keys(f"table_columns::tab{PAGE}")
 		frappe.clear_cache(doctype=PAGE)
 
 

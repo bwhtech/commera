@@ -8,7 +8,13 @@ from frappe.utils.data import cint, cstr
 from pypika import Order
 
 from commera.checkout.addresses import add_customer_address, delete_shopper_address
-from commera.core import get_address_docs, get_party, get_recipient_name, is_shoppers_address
+from commera.core import (
+	get_address_docs,
+	get_party,
+	get_recipient_name,
+	is_shoppers_address,
+	retry_on_deadlock,
+)
 from commera.guest import is_guest
 from commera.order_access import (
 	FULL_ACCESS,
@@ -109,6 +115,7 @@ def list_addresses() -> list[CustomerAddress]:
 	return [get_address_result(address, party) for address in get_address_docs(party)] if party else []
 
 
+@retry_on_deadlock
 def save_address(address: dict) -> CustomerAddress:
 	"""Update the shopper's own address when `name` is set, else add one to their Customer."""
 	values = {fieldname: address.get(fieldname) for fieldname in ADDRESS_FIELDS if fieldname in address}

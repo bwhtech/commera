@@ -482,7 +482,10 @@ class TestFirstAddressRace(IntegrationTestCase):
 			cur_db_name=frappe.conf.db_name,
 		)
 		worker_connection.connect()
-		worker_connection.sql("update `tabContact` set modified = now(6) where user = %s", shopper)
+		worker_connection.sql(
+			"update `tabContact` set modified = %s where `user` = %s", (frappe.utils.now(), shopper)
+		)
+		self.assertEqual(worker_connection._cursor.rowcount, 1)
 		worker_connection.commit()
 		worker_connection.close()
 

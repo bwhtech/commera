@@ -16,7 +16,7 @@ from commera.api.admin.plugins import query_deliveries
 from commera.cart_charges import get_order_charge_lines
 from commera.catalog.publish import get_unpublishable_options
 from commera.compat import make_delivery_note
-from commera.core import latest_committed_reads
+from commera.core import latest_committed_reads, retry_on_deadlock
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
 from commera.gift_cards.codes import mask_gift_card_code
 from commera.gift_cards.refunds import read_gift_card_receipt_map
@@ -611,6 +611,7 @@ def confirm_order(sales_order: str):
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def fulfil_order(sales_order: str):
 	"""Ship what is still outstanding on an order."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)

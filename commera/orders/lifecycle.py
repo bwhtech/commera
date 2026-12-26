@@ -420,7 +420,9 @@ def read_order_lifecycles(order_names: list) -> dict:
 	if not order_names:
 		return {}
 
-	lifecycles = {cstr(name): new_lifecycle() for name in order_names}
+	# Postgres rejects varchar = integer when an autoincrement order name arrives as an int.
+	order_names = [cstr(name) for name in order_names]
+	lifecycles = {name: new_lifecycle() for name in order_names}
 
 	delivery_note_links = frappe.get_all(
 		"Delivery Note Item",

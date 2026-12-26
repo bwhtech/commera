@@ -49,8 +49,12 @@ def execute():
 	frappe.db.delete("Variant Field", {"field_name": ("in", list(FIELDS))})
 	if columns:
 		frappe.db.drop_columns("Item", columns)
+		if frappe.db.db_type == "postgres":
+			# Postgres DDL is transactional; commit so the drop matches MariaDB and fires cache invalidation.
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		# has_column reads a cached column list that MariaDB DDL leaves stale.
 		frappe.client_cache.delete_value("table_columns::tabItem")
+		frappe.client_cache.delete_keys("table_columns::tabItem")
 	if columns or has_arabic_translations():
 		from commera.search.build import enqueue_full_rebuild
 

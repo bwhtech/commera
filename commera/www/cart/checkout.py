@@ -187,14 +187,19 @@ def get_checkout_items(cart_quotation):
 	website_slideshow_item = DocType("Website Slideshow Item")
 	item = DocType("Item")
 	item_variant_attribute = DocType("Item Variant Attribute")
-	query = (
+	first_image_query = (
+		frappe.qb.from_(website_slideshow_item)
+		.where(website_slideshow_item.parent == style_attribute_variant.name)
+		.select(website_slideshow_item.image)
+		.orderby(website_slideshow_item.idx)
+		.limit(1)
+	)
+	rows = (
 		frappe.qb.from_(color_size_item)
 		.left_join(quotation_item)
 		.on(quotation_item.item_code == color_size_item.item_code)
 		.left_join(style_attribute_variant)
 		.on(color_size_item.parent == style_attribute_variant.name)
-		.left_join(website_slideshow_item)
-		.on(website_slideshow_item.parent == style_attribute_variant.name)
 		.left_join(item)
 		.on(item.name == style_attribute_variant.item_style)
 		.left_join(item_variant_attribute)
@@ -204,12 +209,13 @@ def get_checkout_items(cart_quotation):
 		)
 		.where(quotation_item.parent == cart_quotation.name)
 		.select(
+			quotation_item.name.as_("_quotation_item_name"),
 			style_attribute_variant.name,
 			style_attribute_variant.item_style,
 			style_attribute_variant.display_name,
 			item.brand,
 			item.item_name,
-			website_slideshow_item.image.as_("image"),
+			first_image_query.as_("image"),
 			quotation_item.item_code,
 			quotation_item.qty,
 			quotation_item.rate,
@@ -218,9 +224,17 @@ def get_checkout_items(cart_quotation):
 			quotation_item.custom_code_discount,
 			Coalesce(item_variant_attribute.attribute_value, color_size_item.size).as_("size"),
 		)
-		.groupby(quotation_item.name)
+		.orderby(quotation_item.idx, quotation_item.name)
+		.run(as_dict=True)
 	)
-	return set_product_titles(query.run(as_dict=True))
+	deduped = []
+	seen = set()
+	for row in rows:
+		qi_name = row.pop("_quotation_item_name")
+		if qi_name not in seen:
+			seen.add(qi_name)
+			deduped.append(row)
+	return set_product_titles(deduped)
 
 
 def get_store_pickup_addresses():

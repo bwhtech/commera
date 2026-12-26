@@ -99,6 +99,7 @@ def list_shipping_options() -> ShippingOptions:
 
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def set_shipping_option(option_id: str | None = None) -> CheckoutState:
 	return checkout.set_shipping_option(cstr(option_id) or None)
 
@@ -121,6 +122,7 @@ def list_payment_methods() -> list[PaymentMethod]:
 
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def start_payment(
 	payment_method: str = "",
 	expected_total: float | None = None,
