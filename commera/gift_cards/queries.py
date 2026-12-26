@@ -126,6 +126,9 @@ def list_gift_cards(
 		count_query = count_query.where(condition)
 
 	order = frappe.qb.asc if sort_order == "asc" else frappe.qb.desc
+	if sort_by == "expires_on":
+		# MariaDB treats NULL as the lowest value and PostgreSQL as the highest.
+		query = query.orderby(card.expires_on.notnull(), order=order)
 	query = query.orderby(card[CARD_SORT_FIELDS[sort_by]], order=order)
 	if sort_by != "created":
 		query = query.orderby(card.creation, order=order)

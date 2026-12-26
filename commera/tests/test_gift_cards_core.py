@@ -574,6 +574,7 @@ class TestGiftCardRowLocks(IntegrationTestCase):
 	def test_a_locked_card_shows_the_balance_committed_while_this_request_ran(self):
 		from frappe.utils.data import now
 
+		from commera.api.admin.gift_cards import debit_gift_card
 		from commera.gift_cards import ledger
 		from commera.tests.test_server_cart import commit_on_other_connection
 
@@ -595,7 +596,8 @@ class TestGiftCardRowLocks(IntegrationTestCase):
 				card_name,
 			)
 
-		self.assertEqual(ledger.debit(debited, 10, post_gl=0)["gift_card"]["balance"], 50)
+		# PostgreSQL refuses to lock a row changed after the snapshot, so this passes only with a retry.
+		self.assertEqual(debit_gift_card(debited, 10, post_gl=0)["gift_card"]["balance"], 50)
 		with self.assertRaisesRegex(frappe.ValidationError, "exceeds the available balance"):
 			ledger.debit(debited, 55, post_gl=0)
 
@@ -603,6 +605,22 @@ class TestGiftCardRowLocks(IntegrationTestCase):
 			ledger.adjust_reservations({reserved: 80})
 		states = ledger.adjust_reservations({reserved: 25})
 		self.assertEqual((states[reserved].balance, states[reserved].reserved_amount), (60, 25))
+
+	def test_cards_without_an_expiry_sort_as_the_earliest(self):
+		from frappe.utils.data import add_days, today
+
+		from commera.gift_cards import ledger
+		from commera.gift_cards.queries import list_gift_cards
+
+		email = f"zz-{frappe.generate_hash(length=8)}@example.com"
+		later, never, sooner = (
+			ledger.issue(10, expires_on=expires_on, purchaser_email=email, post_gl=0)["gift_card"]["name"]
+			for expires_on in (add_days(today(), 20), None, add_days(today(), 10))
+		)
+		for sort_order, expected in (("asc", [never, sooner, later]), ("desc", [later, sooner, never])):
+			with self.subTest(sort_order=sort_order):
+				listing = list_gift_cards(search=email, sort_by="expires_on", sort_order=sort_order)
+				self.assertEqual([card["name"] for card in listing["gift_cards"]], expected)
 
 	def test_locking_a_missing_card_keeps_its_clear_error(self):
 		from commera.gift_cards import ledger

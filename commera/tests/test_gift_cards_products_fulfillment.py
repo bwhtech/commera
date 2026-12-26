@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils.data import cint, flt
+from frappe.utils.data import cint, flt, today
 
 from commera.cart_stock import validate_stock_available
 from commera.catalog.pricing import upsert_item_prices
+from commera.gift_cards.products import get_active_item_price_rate
 from commera.roles import COMMERA_ADMIN, COMMERA_USER
 from commera.sdk import catalog
 from commera.sdk.types import CatalogItem, Product, ProductCard
@@ -240,6 +241,20 @@ class TestGiftCardProductsAndCatalog(IntegrationTestCase):
 			}
 		).insert()
 		self.assertEqual(flt(equal_price.price_list_rate), 100.0)
+
+		# A price with a start date wins over an undated one.
+		equal_price.db_set("valid_from", None)
+		frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": item_code,
+				"price_list": settings.sale_price_list,
+				"price_list_rate": 110,
+				"selling": 1,
+				"valid_from": today(),
+			}
+		).insert()
+		self.assertEqual(get_active_item_price_rate(item_code, settings.sale_price_list), 110)
 
 		default_price_name = frappe.db.get_value(
 			"Item Price",

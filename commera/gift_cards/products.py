@@ -378,6 +378,8 @@ def get_active_item_price_rate(
 			& ((item_price.valid_from.isnull()) | (item_price.valid_from <= today_date))
 			& ((item_price.valid_upto.isnull()) | (item_price.valid_upto >= today_date))
 		)
+		# PostgreSQL sorts NULL first in descending order, so an undated price would beat a dated one.
+		.orderby(item_price.valid_from.isnull())
 		.orderby(item_price.valid_from, order=frappe.qb.desc)
 		.orderby(item_price.modified, order=frappe.qb.desc)
 		.limit(1)

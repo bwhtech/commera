@@ -298,6 +298,8 @@ def reserve_for_gateway(
 		_bind_holds_to_payment_request(hold_names, payment_request.name)
 		return payment_request
 	except Exception:
+		# PostgreSQL refuses every query after a failed one until the transaction is rolled back.
+		frappe.db.rollback()
 		_release_holds_by_names(hold_names, target_status=HOLD_RELEASED)
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		raise

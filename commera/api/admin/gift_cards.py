@@ -8,6 +8,7 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+from commera.core import retry_on_deadlock
 from commera.gift_cards import breakage, bulk, emails, ledger, products
 from commera.gift_cards.queries import (
 	GIFT_CARD_DOCTYPE,
@@ -112,6 +113,7 @@ def get_gift_card(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def issue_gift_card(
 	initial_value: float,
 	currency: str | None = None,
@@ -154,6 +156,7 @@ def issue_gift_card(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def update_gift_card(
 	name: str,
 	expires_on: str | None = None,
@@ -190,6 +193,7 @@ def update_gift_card(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def credit_gift_card(
 	name: str,
 	amount: float,
@@ -208,6 +212,7 @@ def credit_gift_card(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def debit_gift_card(
 	name: str,
 	amount: float,
@@ -226,18 +231,21 @@ def debit_gift_card(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def freeze_gift_card(name: str, reason: str | None = None) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "write")
 	return ledger.freeze(name, reason=reason)
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def unfreeze_gift_card(name: str) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "write")
 	return ledger.unfreeze(name)
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def disable_gift_card(
 	name: str,
 	reason: str | None = None,
@@ -272,12 +280,14 @@ def create_gift_card_product(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def resend_notification(name: str, target: str = "recipient") -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "write")
 	return emails.resend_gift_card_notification(name, target=target)
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def bulk_issue_gift_cards(
 	mode: str = "generate",
 	count: int | None = None,
@@ -339,6 +349,7 @@ def preview_breakage(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def recognize_breakage(
 	gift_cards: list[str] | str | None = None,
 	as_of_date: str | None = None,

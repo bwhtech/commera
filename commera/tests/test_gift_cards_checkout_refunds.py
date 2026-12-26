@@ -1019,6 +1019,41 @@ class TestGiftCardCheckoutConcurrency(GiftCardCheckoutBase):
 			1,
 		)
 
+	def test_a_database_error_while_creating_the_payment_releases_the_holds(self):
+		self.enable_stripe_gateway()
+		card_name, card_code = self.issue_card(50.0)
+		shopper = self.create_shopper()
+		frappe.set_user(shopper)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		add_gift_card_to_session_cart(card_code)
+		state = checkout_sdk.set_addresses(BILLING_ADDRESS)
+		self.addCleanup(
+			self.cleanup_committed_run,
+			quotations=[(shopper, state["cart"], state["version"])],
+			card_name=card_name,
+			shoppers=[shopper],
+			remove_gateway=True,
+		)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+		# PostgreSQL refuses every later query in a transaction once one query has failed.
+		with (
+			patch(
+				"bwh_payments_core.connectors.stripe.gateway.StripeGateway.create_session",
+				side_effect=lambda *args, **kwargs: frappe.db.sql("SELECT name FROM `tabZZ Missing Table`"),
+			),
+			self.assertRaises(frappe.db.ProgrammingError) as failure,
+		):
+			checkout_sdk.start_payment(TEST_GATEWAY, expected_total=50.0, expected_version=state["version"])
+		self.assertTrue(frappe.db.is_table_missing(failure.exception))
+
+		frappe.set_user("Administrator")
+		self.assertEqual(flt(frappe.db.get_value("Commera Gift Card", card_name, "reserved_amount"), 2), 0.0)
+		self.assertEqual(
+			frappe.get_all("Commera Gift Card Hold", {"gift_card": card_name}, pluck="status"), ["Released"]
+		)
+		self.assertFalse(frappe.db.exists("Gateway Payment Request", {"ref_docname": state["cart"]}))
+
 
 class TestGiftCardRefundsAndGLReconciliation(GiftCardCheckoutBase):
 	def test_split_tender_refund_status_and_shopper_full_cancellation(self):
@@ -1381,6 +1416,8 @@ class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 				side_effect=RuntimeError("stripe timeout"),
 			),
 			patch.object(frappe.db, "commit"),
+			# Without the real commit, a real rollback would also undo the holds under test.
+			patch.object(frappe.db, "rollback"),
 		):
 			with self.assertRaisesRegex(RuntimeError, "stripe timeout"):
 				checkout_sdk.start_payment(
