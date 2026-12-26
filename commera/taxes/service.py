@@ -312,10 +312,12 @@ def save_tax_settings(values: dict) -> dict:
 	return get_tax_settings()
 
 
+def get_new_store_tax_defaults(company: str) -> dict:
+	return {"taxes_enabled": 1, "default_item_tax_template": india.get_nil_rated_template(company)}
+
+
 def add_new_store_tax_defaults(company: str):
-	save_tax_settings(
-		{"taxes_enabled": 1, "default_item_tax_template": india.get_nil_rated_template(company)}
-	)
+	save_tax_settings(get_new_store_tax_defaults(company))
 
 
 def bump_tax_caches():

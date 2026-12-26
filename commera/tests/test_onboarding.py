@@ -471,6 +471,95 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists(DOCTYPE, {"route": "privacy-policy"}))
 		self.assertTrue(frappe.db.exists(DOCTYPE, {"route": "return-policy", "published": 0}))
 
+	def test_post_setup_tasks_enqueue_on_the_short_queue_outside_tests(self):
+		previous = frappe.flags.in_test
+		self.addCleanup(setattr, frappe.flags, "in_test", previous)
+		frappe.flags.in_test = False
+		with patch("frappe.enqueue") as enqueue:
+			onboarding.enqueue_post_setup_tasks()
+
+		enqueue.assert_called_once_with(
+			onboarding.run_post_setup_tasks,
+			queue="short",
+			job_id=onboarding.POST_SETUP_JOB_ID,
+			deduplicate=True,
+			enqueue_after_commit=True,
+			now=False,
+			include_default_pages=True,
+		)
+
+	def test_setup_wizard_hook_defers_cleanup_for_desk_and_skips_during_store_setup(self):
+		with patch("commera.onboarding.enqueue_post_setup_tasks") as enqueue_tasks:
+			onboarding.queue_setup_wizard_post_tasks()
+		enqueue_tasks.assert_called_once_with(include_default_pages=False)
+
+		previous = frappe.flags.get("commera_in_store_setup")
+		self.addCleanup(setattr, frappe.flags, "commera_in_store_setup", previous)
+		frappe.flags.commera_in_store_setup = True
+		with patch("commera.onboarding.enqueue_post_setup_tasks") as enqueue_tasks:
+			onboarding.queue_setup_wizard_post_tasks()
+		enqueue_tasks.assert_not_called()
+
+	def test_failed_store_setup_does_not_enqueue_post_setup_tasks(self):
+		with (
+			patch("commera.onboarding.run_frappe_setup", side_effect=RuntimeError("boom")),
+			patch.object(frappe.db, "rollback"),
+			patch("frappe.log_error"),
+			patch("frappe.publish_realtime"),
+			patch("commera.onboarding.enqueue_post_setup_tasks") as enqueue_tasks,
+		):
+			onboarding.run_store_setup({"company_name": "Zz Missing"})
+
+		enqueue_tasks.assert_not_called()
+		self.assertFalse(frappe.flags.get("commera_in_store_setup"))
+
+	def test_post_setup_tasks_drop_colour_add_plugin_user_and_optional_default_pages(self):
+		from commera.plugin_events import PLUGINS_USER
+		from commera.swatches import DUPLICATE_COLOUR_ATTRIBUTE
+
+		self.addCleanup(frappe.db.rollback)
+		remove_policy_pages()
+		if not frappe.db.exists("Item Attribute", DUPLICATE_COLOUR_ATTRIBUTE):
+			frappe.get_doc(
+				{
+					"doctype": "Item Attribute",
+					"attribute_name": DUPLICATE_COLOUR_ATTRIBUTE,
+					"item_attribute_values": [{"attribute_value": "Red", "abbr": "RED"}],
+				}
+			).insert(ignore_permissions=True)
+		if frappe.db.exists("User", PLUGINS_USER):
+			frappe.delete_doc("User", PLUGINS_USER, ignore_permissions=True, force=True)
+
+		onboarding.run_post_setup_tasks(include_default_pages=False)
+
+		self.assertFalse(frappe.db.exists("Item Attribute", DUPLICATE_COLOUR_ATTRIBUTE))
+		self.assertTrue(frappe.db.exists("User", PLUGINS_USER))
+		self.assertFalse(frappe.db.exists(DOCTYPE, {"route": ["in", list(DEFAULT_PAGES)]}))
+
+		onboarding.run_post_setup_tasks(include_default_pages=True)
+		self.assertEqual(frappe.db.count(DOCTYPE, {"route": ["in", list(DEFAULT_PAGES)]}), 2)
+
+	def test_add_payment_mode_attaches_company_account_on_insert_and_skips_existing(self):
+		from commera.migrate import add_payment_mode
+
+		self.addCleanup(frappe.db.rollback)
+		mode_name = f"Zz Fast Mode {frappe.generate_hash(length=6)}"
+		company = frappe.db.get_single_value(SETTINGS, "company") or TEST_COMPANY
+		cash_account = frappe.get_cached_value("Company", company, "default_cash_account")
+
+		add_payment_mode(mode_name, "Bank", company=company, default_cash_account=cash_account)
+
+		self.assertEqual(
+			frappe.get_all(
+				"Mode of Payment Account",
+				filters={"parent": mode_name, "company": company},
+				pluck="default_account",
+			),
+			[cash_account],
+		)
+		with patch("frappe.get_doc", side_effect=AssertionError("should not reload existing payment mode")):
+			add_payment_mode(mode_name, "Bank", company=company, default_cash_account=cash_account)
+
 
 class SetupStatusAcrossRequestsTestCase(IntegrationTestCase):
 	def setUp(self):

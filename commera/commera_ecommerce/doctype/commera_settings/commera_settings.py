@@ -614,6 +614,8 @@ def validate_price_list_currency(price_list: str, currency: str, label: str):
 
 
 def validate_store_price_list(doc, method=None):
+	if doc.is_new() or not doc.has_value_changed("currency"):
+		return
 	settings = frappe.get_cached_doc("Commera Settings")
 	for fieldname in ("default_price_list", "sale_price_list"):
 		if settings.get(fieldname) == doc.name and doc.currency != get_store_currency(settings.company):

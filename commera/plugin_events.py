@@ -23,6 +23,8 @@ from commera.webhooks import HANDLER as WEBHOOK_HANDLER
 from commera.webhooks import is_subscribed
 
 PLUGINS_USER = "commera-plugins@commera.local"
+# ERPNext strips employee roles from users with no linked Employee, which would re-save on every run.
+EXCLUDED_PLUGIN_ROLES = (*AUTOMATIC_ROLES, "Administrator", "Employee", "Employee Self Service")
 RETRY_DELAYS_IN_MINUTES = (1, 5, 30, 120, 360)
 # Well past the longest queue timeout, so only a worker that died mid-handler leaves a claim this old.
 STALE_CLAIM_MINUTES = 30
@@ -465,6 +467,12 @@ def add_plugin_user(setup_args=None):
 	# Frappe counts any System User as its setup wizard done, then skips the country slide and ERPNext fails.
 	if not frappe.is_setup_complete():
 		return
+
+	desk_roles = frappe.get_all(
+		"Role",
+		filters={"desk_access": 1, "disabled": 0, "name": ["not in", EXCLUDED_PLUGIN_ROLES]},
+		pluck="name",
+	)
 	if not frappe.db.exists("User", PLUGINS_USER):
 		user = frappe.new_doc("User")
 		user.update(
@@ -476,16 +484,18 @@ def add_plugin_user(setup_args=None):
 				"send_welcome_email": 0,
 			}
 		)
+		user.append_roles(*desk_roles)
 		user.insert(ignore_permissions=True, set_name=PLUGINS_USER)
+		return
 
-	desk_roles = frappe.get_all(
-		"Role",
-		filters={"desk_access": 1, "disabled": 0, "name": ["not in", [*AUTOMATIC_ROLES, "Administrator"]]},
-		pluck="name",
+	existing_roles = frappe.get_all(
+		"Has Role", filters={"parent": PLUGINS_USER, "parenttype": "User"}, pluck="role"
 	)
-	missing_roles = set(desk_roles) - set(frappe.get_roles(PLUGINS_USER))
+	missing_roles = set(desk_roles) - set(existing_roles)
 	if missing_roles:
-		frappe.get_doc("User", PLUGINS_USER).add_roles(*missing_roles)
+		user = frappe.get_doc("User", PLUGINS_USER)
+		user.flags.ignore_permissions = True
+		user.add_roles(*missing_roles)
 
 
 def get_settled_cod_orders_query():

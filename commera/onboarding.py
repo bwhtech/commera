@@ -26,6 +26,7 @@ SETUP_QUEUEING_CACHE_KEY = "commera_store_setup_queueing"
 SETUP_STAGE_CACHE_KEY = "commera_store_setup_stage"
 SETUP_QUEUEING_SECONDS = 30
 SETUP_JOB_ID = "commera_store_setup"
+POST_SETUP_JOB_ID = "commera_post_setup_tasks"
 SETUP_JOB_TIMEOUT = 1500
 MAX_ABBR_LENGTH = 5
 STORE_WAREHOUSE_NAME = "commera_store"
@@ -170,6 +171,7 @@ def seed_commera_settings(
 	price_list: str | None = None,
 	sale_price_list: str | None = None,
 	warehouse: str | None = None,
+	tax_defaults: dict | None = None,
 ):
 	"""Fill the mandatory Commera Settings fields, which any later save() would otherwise trip on."""
 	# FOR UPDATE: a plain read returns this job's stale snapshot, which save() refuses once the owner
@@ -179,6 +181,8 @@ def seed_commera_settings(
 	settings.default_price_list = price_list or settings.default_price_list or DEFAULT_PRICE_LIST
 	settings.sale_price_list = sale_price_list or settings.sale_price_list
 	settings.ecommerce_warehouse = warehouse or settings.ecommerce_warehouse or get_company_warehouse(company)
+	if tax_defaults:
+		settings.update(tax_defaults)
 	settings.save(ignore_permissions=True)
 
 
@@ -394,25 +398,61 @@ def is_gst_setup_failed(company: str | None) -> bool:
 	return status == "done" and bool(error) and not india.is_gst_registered(company)
 
 
+def queue_setup_wizard_post_tasks(setup_args=None):
+	"""Defer cleanup and plugin-user setup past setup_complete so the wizard does not block on them."""
+	# run_store_setup enqueues one combined post-setup job after marking setup done.
+	if frappe.flags.get("commera_in_store_setup"):
+		return
+	enqueue_post_setup_tasks(include_default_pages=False)
+
+
+def enqueue_post_setup_tasks(include_default_pages: bool = True):
+	"""Run non-blocking setup tasks on the short queue after commit (synchronously in tests)."""
+	frappe.enqueue(
+		run_post_setup_tasks,
+		queue="short",
+		job_id=POST_SETUP_JOB_ID,
+		deduplicate=True,
+		enqueue_after_commit=True,
+		now=bool(frappe.flags.in_test),
+		include_default_pages=include_default_pages,
+	)
+
+
+def run_post_setup_tasks(include_default_pages: bool = True):
+	from commera.plugin_events import add_plugin_user
+	from commera.swatches import drop_unused_colour_attribute
+
+	drop_unused_colour_attribute()
+	add_plugin_user()
+	if include_default_pages:
+		add_default_pages()
+
+
 def run_store_setup(setup_args: dict, gst_registration: dict | None = None):
 	"""Background job, run as the owner who queued it: setup, then the Commera Settings a store sells with."""
-	from commera.taxes.service import add_new_store_tax_defaults
+	from commera.taxes.service import get_new_store_tax_defaults
 
 	status, error, gst_error = "done", None, None
+	previous_in_store_setup = frappe.flags.get("commera_in_store_setup")
+	frappe.flags.commera_in_store_setup = True
 	try:
 		set_setup_stage("company")
 		run_frappe_setup(setup_args)
 		set_setup_stage("storefront")
 		company = setup_args["company_name"]
 		sale_price_list = get_or_create_selling_price_list(f"{company} Sale", setup_args["currency"])
-		seed_commera_settings(company, sale_price_list=sale_price_list)
+		seed_commera_settings(
+			company,
+			sale_price_list=sale_price_list,
+			tax_defaults=get_new_store_tax_defaults(company),
+		)
 		set_setup_stage("payments")
 		# The COD Mode of Payment was made before the company had a cash account to link.
 		create_payment_modes()
-		add_store_options()
-		add_first_collection(frappe.db.get_single_value("Commera Settings", "store_category"))
-		add_default_pages()
-		add_new_store_tax_defaults(company)
+		store_category = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_category")
+		add_store_options(store_category)
+		add_first_collection(store_category)
 		if gst_registration:
 			frappe.db.savepoint("gst_registration")
 			try:
@@ -426,12 +466,16 @@ def run_store_setup(setup_args: dict, gst_registration: dict | None = None):
 		frappe.log_error(title="Commera store setup failed")
 		message = frappe.response.get("setup_wizard_failure_message") or str(exception)
 		status, error = "failed", _("Store setup failed: {0}").format(message)
+	finally:
+		frappe.flags.commera_in_store_setup = previous_in_store_setup
 
 	set_setup_status(status, error or gst_error)
 	# after_commit: the job runner commits on return, and a client that refetches must see the data.
 	frappe.publish_realtime(
 		SETUP_REALTIME_EVENT, {"status": status, "error": error}, user=frappe.session.user, after_commit=True
 	)
+	if status == "done":
+		enqueue_post_setup_tasks()
 
 
 def needs_password_setup(user: str | None = None) -> bool:

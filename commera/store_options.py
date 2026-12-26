@@ -27,28 +27,36 @@ def add_store_options(category: str | None = None):
 		"Item Attribute", filters={"name": ["in", list(options)]}, fields=["name", "numeric_values"]
 	)
 	attribute_by_key = {attribute.name.casefold(): attribute for attribute in attributes}
-	value_rows = frappe.get_all(
-		"Item Attribute Value",
-		filters={
-			"parent": ["in", [attribute.name for attribute in attributes]],
-			"parenttype": "Item Attribute",
-		},
-		fields=["parent", "attribute_value"],
-	)
 	values_by_attribute = {}
-	for row in value_rows:
-		values_by_attribute.setdefault(row.parent, set()).add(cstr(row.attribute_value).casefold())
-	used_by_value = get_value_usage_counts([attribute.name for attribute in attributes])
+	if attributes:
+		value_rows = frappe.get_all(
+			"Item Attribute Value",
+			filters={
+				"parent": ["in", [attribute.name for attribute in attributes]],
+				"parenttype": "Item Attribute",
+			},
+			fields=["parent", "attribute_value"],
+		)
+		for row in value_rows:
+			values_by_attribute.setdefault(row.parent, set()).add(cstr(row.attribute_value).casefold())
 
+	pending = []
 	for attribute_name, values in options.items():
 		attribute = attribute_by_key.get(attribute_name.casefold())
 		if attribute and attribute.numeric_values:
 			continue
 		existing_values = values_by_attribute.get(attribute.name, set()) if attribute else set()
 		missing_values = [value for value in values if value.casefold() not in existing_values]
-		if not missing_values:
-			continue
+		if missing_values:
+			pending.append((attribute_name, attribute, missing_values))
 
+	if not pending:
+		return
+
+	existing_names = [attribute.name for _name, attribute, _values in pending if attribute]
+	used_by_value = get_value_usage_counts(existing_names) if existing_names else {}
+
+	for attribute_name, attribute, missing_values in pending:
 		if attribute:
 			attribute_doc = frappe.get_doc("Item Attribute", attribute.name)
 		else:

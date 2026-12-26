@@ -157,3 +157,63 @@ class TestStoreOptions(IntegrationTestCase):
 		ensure_attribute_exists(DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, "STD")
 
 		self.assertNotIn(DEFAULT_OPTION_ATTRIBUTE, [row["name"] for row in get_attributes()])
+
+	def test_add_store_options_skips_usage_and_doc_loads_when_values_already_exist(self):
+		add_store_options("")
+
+		with (
+			patch("commera.store_options.get_value_usage_counts", side_effect=AssertionError("unexpected")),
+			patch("frappe.get_doc", side_effect=AssertionError("unexpected")),
+		):
+			add_store_options("")
+
+	def test_after_install_preseeds_every_store_options_and_guards_collection_root(self):
+		from commera import migrate
+
+		for step in (
+			"sync_for",
+			"release_payment_gateways_module",
+			"create_customizations",
+			"ensure_performance_indexes",
+			"create_payment_modes",
+			"add_commera_roles",
+			"add_naming_series",
+			"seed_customer_emails",
+			"ensure_abandoned_checkout_flow",
+			"set_default_invoice_print_format",
+			"populate_search_settings",
+			"ensure_storefront_search_index",
+			"seed_default_storefront_language",
+			"setup_robots_txt",
+			"ensure_oauth_client",
+			"seed_default_routes",
+			"set_live_theme",
+			"seed_menu_when_empty",
+			"add_default_menus",
+			"seed_footer_when_empty",
+			"add_plugin_user",
+			"set_default_app",
+			"enable_commera_flow_skill",
+			"get_offline_profile",
+		):
+			self.enterContext(patch.object(migrate, step))
+
+		with (
+			patch.object(migrate, "get_root_of", return_value=None),
+			patch.object(migrate, "add_store_collections_parent") as add_parent,
+			patch.object(migrate, "add_store_options") as seed_options,
+		):
+			migrate.after_install()
+
+		seed_options.assert_called_once_with("")
+		add_parent.assert_not_called()
+
+		with (
+			patch.object(migrate, "get_root_of", return_value="All Item Groups"),
+			patch.object(migrate, "add_store_collections_parent") as add_parent,
+			patch.object(migrate, "add_store_options") as seed_options,
+		):
+			migrate.after_install()
+
+		seed_options.assert_called_once_with("")
+		add_parent.assert_called_once_with()
