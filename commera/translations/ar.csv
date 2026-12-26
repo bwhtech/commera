@@ -5068,6 +5068,12 @@ Show an app from Studio. Its published pages become the plugin's pages.,اعرض
 {0} reads as Low stock at or below this number. Nobody is notified.,يظهر {0} كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
 Every variant of {0} reads as Low stock at or below this number. Nobody is notified.,كل متغيّر من {0} يظهر كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
 Choose variants of this product.,اختر متغيّرات من هذا المنتج.
+About,حول
+What's new,ما الجديد
+Documentation,التوثيق
+Report an issue,الإبلاغ عن مشكلة
+Copy versions,نسخ الإصدارات
+Copy failed,فشل النسخ
 "{0} must be a hex color, such as #b91c1c.",يجب أن يكون {0} رمزًا سداسيًا للون، مثل #b91c1c.
 "The payment was already captured, so this order keeps its discount past the limit: {0}",تم تحصيل الدفعة بالفعل، لذا يحتفظ هذا الطلب بخصمه رغم تجاوز الحد: {0}
 {0} couldn't run,تعذّر تشغيل {0}

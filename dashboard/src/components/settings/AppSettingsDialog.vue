@@ -12,6 +12,7 @@ import {
   SettingsPanel,
   SettingsSidebar,
 } from 'frappe-ui'
+import AboutSettings from './AboutSettings.vue'
 import AdvancedSettings from './AdvancedSettings.vue'
 import AiAgentsSettings from './AiAgentsSettings.vue'
 import AppsSettings from './AppsSettings.vue'
@@ -208,6 +209,10 @@ watch(
 
         <SettingsPanel value="advanced" class="min-w-0">
           <AdvancedSettings :active="settings.open && settings.tab === 'advanced'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="about" class="min-w-0">
+          <AboutSettings />
         </SettingsPanel>
       </SettingsContent>
     </SettingsDialog>

@@ -153,6 +153,13 @@ const ALL_TABS = [
     icon: 'lucide-sliders-horizontal',
     keywords: ['developer', 'api', 'reset', 'danger', 'cache', 'debug'],
   },
+  {
+    value: 'about',
+    group: 'system',
+    label: __('About'),
+    icon: 'lucide-info',
+    keywords: ['about', 'version', 'changelog', 'release', 'documentation', 'help', 'issue', 'bug', 'erpnext', 'frappe'],
+  },
 ]
 
 // Single source of truth for AppSettingsDialog sidebar nav, router validation, and SearchPalette.
