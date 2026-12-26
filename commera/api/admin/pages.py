@@ -210,6 +210,8 @@ def delete_page(name: str) -> None:
 
 
 def find_page_by_title(title: str) -> str | None:
+	if frappe.db.db_type != "postgres":
+		return frappe.db.exists(PAGE_DOCTYPE, title)
 	page = frappe.qb.DocType(PAGE_DOCTYPE)
 	rows = (
 		frappe.qb.from_(page)

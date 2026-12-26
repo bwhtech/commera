@@ -104,6 +104,8 @@ def find_market_key(market: str | None) -> str | None:
 		return SHOP_WIDE
 	if not frappe.db.table_exists(MARKET_DOCTYPE):
 		return None
+	if frappe.db.db_type != "postgres":
+		return frappe.db.get_value(MARKET_DOCTYPE, market, "name")
 	table = DocType(MARKET_DOCTYPE)
 	rows = (
 		frappe.qb.from_(table)

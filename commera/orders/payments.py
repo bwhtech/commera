@@ -672,7 +672,7 @@ def read_receipt_group_totals(receipts, *, for_update=False):
 		.where(refund_receipt_groups(group, receipts))
 	)
 	if for_update:
-		query = query.for_update()
+		query = query.orderby(group.name).for_update()
 	totals = defaultdict(float)
 	for row in query.run(as_dict=True):
 		totals[refund_receipt_key(row)] += flt(row.base_paid_amount)
