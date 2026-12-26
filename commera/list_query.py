@@ -5,7 +5,7 @@ import operator
 
 import frappe
 from frappe import _
-from frappe.query_builder.functions import Cast
+from frappe.query_builder.functions import Cast_
 from frappe.utils.data import add_days, cstr, flt, get_timespan_date_range, getdate
 
 FILTER_OPERATORS = (
@@ -87,7 +87,7 @@ def build_number_condition(term, operator_name: str, value):
 		pattern = cstr(value)
 		if "%" not in pattern:
 			pattern = f"%{pattern}%"
-		as_text = Cast(term, "CHAR")
+		as_text = Cast_(term, "varchar")
 		return as_text.like(pattern) if operator_name == "like" else as_text.not_like(pattern)
 	if operator_name in TERM_COMPARISONS:
 		return TERM_COMPARISONS[operator_name](term, flt(value))

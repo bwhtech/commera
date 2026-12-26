@@ -80,13 +80,18 @@ def submit_review(variant: str, rating: int, review_title: str | None = None, co
 	review.sales_order = purchase.sales_order if purchase else None
 	review.purchased_item = purchase.item_code if purchase else None
 	review.is_published = 0
+	savepoint = "create_product_review"
+	frappe.db.savepoint(savepoint)
 	try:
 		# Portal shoppers have no create permission on Product Review; the checks above are the gate.
 		review.insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
+		frappe.db.rollback(save_point=savepoint)
 		# The upfront exists() check is TOCTOU under concurrent submits; the primary-key collision
 		# is the real guard, this just keeps the loser's error message friendly.
 		frappe.throw(_("You have already reviewed this product"))
+	else:
+		frappe.db.release_savepoint(savepoint)
 
 	return review.name
 

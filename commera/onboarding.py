@@ -326,13 +326,23 @@ def get_company_warehouse(company: str) -> str | None:
 	return warehouses[0] if warehouses else None
 
 
+def read_committed_setup_status() -> tuple[str | None, str | None]:
+	# Under Postgres REPEATABLE READ, FOR UPDATE raises QueryDeadlockError if another transaction
+	# committed a newer status; top-level onboarding endpoints retry with @retry_on_deadlock.
+	with latest_committed_reads():
+		status = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_setup_status", for_update=True)
+		error = (
+			frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_setup_error", for_update=True)
+			if status == "failed"
+			else None
+		)
+	return status, error
+
+
 def get_setup_status() -> dict:
 	status, error = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_setup_status"), None
 	if status == "running" and not is_job_enqueued(SETUP_JOB_ID) and not is_setup_being_queued():
-		with latest_committed_reads():
-			status = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_setup_status", for_update=True)
-			if status == "failed":
-				error = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_setup_error", for_update=True)
+		status, error = read_committed_setup_status()
 		if status == "running":
 			status, error = "failed", _("Store setup stopped before it finished. Please try again.")
 	elif status != "running" and frappe.is_setup_complete():

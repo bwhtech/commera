@@ -68,8 +68,12 @@ class TestFooterEditor(IntegrationTestCase):
 
 	def test_add_duplicate_title_rejected(self):
 		add_footer_section("Help")
-		with self.assertRaises(frappe.DuplicateEntryError):
-			add_footer_section("Help")
+		frappe.db.savepoint("duplicate_footer_section")
+		try:
+			with self.assertRaises(frappe.DuplicateEntryError):
+				add_footer_section("Help")
+		finally:
+			frappe.db.rollback(save_point="duplicate_footer_section")
 
 	def test_rename_footer_section_updates_mapping(self):
 		add_footer_section("Help")

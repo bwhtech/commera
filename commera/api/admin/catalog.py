@@ -52,7 +52,7 @@ from commera.catalog.publish import get_publish_blockers
 from commera.catalog.variant_jobs import get_variant_job_status as read_variant_job_status
 from commera.catalog.variant_jobs import retry_variant_job_run
 from commera.category_tree import get_choices
-from commera.core import run_once_per_request_key, stock_receipt_payload
+from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
 from commera.data.product_taxonomy import (
 	find_category,
 	get_category_options,
@@ -503,6 +503,7 @@ def save_all_variant_values(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def receive_product_stock(
 	style_attribute_variant: str,
 	received_quantities: dict | str,

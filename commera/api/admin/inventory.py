@@ -225,6 +225,7 @@ def get_ecommerce_warehouse():
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def receive_stock(
 	received_quantities: dict | str, valuation_rates: dict | str | None = None, request_key: str | None = None
 ):

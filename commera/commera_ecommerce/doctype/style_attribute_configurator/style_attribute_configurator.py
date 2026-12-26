@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe.database.database import savepoint
 from frappe.model.document import Document
 
 from commera.product_options import get_product_name, get_size_label
@@ -104,7 +105,7 @@ class StyleAttributeConfigurator(Document):
 			item_template_name = frappe.get_value("Item", self.item_template, "item_name")
 			if not item_template_name:
 				item_template_name = self.item_template
-			try:
+			with savepoint(catch=frappe.exceptions.DuplicateEntryError):
 				frappe.get_doc(
 					{
 						"doctype": "Style Attribute Variant",
@@ -117,8 +118,6 @@ class StyleAttributeConfigurator(Document):
 						"is_published": False,
 					}
 				).insert()
-			except frappe.exceptions.DuplicateEntryError:
-				pass
 
 	def get_option_positions(self, attribute_name_field: str | None) -> dict:
 		template_attributes = frappe.get_all(

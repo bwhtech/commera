@@ -306,7 +306,7 @@ class TestThemeLayoutInheritance(IntegrationTestCase):
 
 		for theme_name in (GRANDCHILD, CHILD, PARENT):
 			self.assertIn(f"'{theme_name}'", query)
-		self.assertTrue(query.endswith("ORDER BY `name` FOR UPDATE"), query)
+		self.assertTrue(query.replace("`", '"').endswith('ORDER BY "name" FOR UPDATE'), query)
 
 		reads = Mock(wraps=theme_layout_api.read_layout_rows)
 		with patch.object(theme_layout_api, "read_layout_rows", reads):

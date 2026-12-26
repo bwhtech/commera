@@ -102,6 +102,7 @@ class TestCustomerList(IntegrationTestCase):
 		self.assertEqual(getdate(rows[self.repeat]["last_order"]), getdate())
 		self.assertIsNone(rows[self.none]["last_order"])
 		self.assertEqual(self.names(sort_by="last_order", sort_order="desc")[-1], self.none)
+		self.assertEqual(self.names(sort_by="last_order", sort_order="asc")[-1], self.none)
 
 	def test_each_row_counts_its_fully_refunded_orders(self):
 		rows = {row["id"]: row for row in self.get()["customers"]}

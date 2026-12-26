@@ -4,6 +4,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
+from commera.core import retry_on_deadlock
 from commera.orders.payments import (
 	can_record_payment,
 	payment_read_scope,
@@ -19,11 +20,13 @@ from commera.utils import validate_document_access
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=60 * 60, user_based=True)
+@retry_on_deadlock
 def cancel_order(order_id: str):
 	return cancel_shopper_order(order_id)
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def create_refund_payment_entry(
 	order_id: str, amount: float | None = None, expected_version: str | None = None
 ) -> str:

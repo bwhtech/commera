@@ -624,13 +624,20 @@ class SetupStatusAcrossRequestsTestCase(IntegrationTestCase):
 		frappe.db.commit()
 
 	def get_status_after_the_job_commits(self, status, error=None):
+		from commera.core import retry_on_deadlock
+
 		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_setup_status", cache=False), "running")
 		run_in_another_request(lambda: onboarding.set_setup_status(status, error))
 		with (
 			patch("commera.onboarding.is_job_enqueued", return_value=False),
 			patch("frappe.is_setup_complete", return_value=False),
 		):
-			return onboarding.get_setup_status()
+			read_status = (
+				retry_on_deadlock(onboarding.get_setup_status)
+				if frappe.db.db_type == "postgres"
+				else onboarding.get_setup_status
+			)
+			return read_status()
 
 	def test_a_job_that_finished_after_the_poll_began_is_done(self):
 		self.assertEqual(self.get_status_after_the_job_commits("done"), {"status": "done", "error": None})

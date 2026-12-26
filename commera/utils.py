@@ -16,7 +16,7 @@ from frappe.utils.caching import request_cache
 from frappe.utils.data import strip_html
 from pypika import Order, Table
 from pypika.analytics import Count as WindowCount
-from pypika.terms import ExistsCriterion, Field, ValueWrapper
+from pypika.terms import ExistsCriterion, Field, Star, ValueWrapper
 
 from commera.core import get_address_docs, get_party
 from commera.guest import is_guest, is_guest_checkout_enabled
@@ -199,11 +199,12 @@ def get_product_list_qb_with_total(
 			discount_expr.as_("discount_percent"),
 		)
 	if include_total:
-		query = query.select(WindowCount("*").over().as_("_commera_total_count"))
+		query = query.select(WindowCount(Star()).over().as_("_commera_total_count"))
 	if sort_by == "price_low":
-		query = query.orderby(card.effective_price, order=Order.asc)
+		# Put unpriced rows last on both MariaDB and Postgres.
+		query = query.orderby(card.effective_price.isnull()).orderby(card.effective_price, order=Order.asc)
 	elif sort_by == "price_high":
-		query = query.orderby(card.effective_price, order=Order.desc)
+		query = query.orderby(card.effective_price.isnull()).orderby(card.effective_price, order=Order.desc)
 	elif sort_by == "name":
 		query = query.orderby(style_attribute_variant.display_name, order=Order.asc)
 	elif sort_by == "new_arrival":
