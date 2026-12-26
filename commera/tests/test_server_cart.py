@@ -969,7 +969,10 @@ class TestOrderedCartSnapshot(IntegrationTestCase):
 
 		from commera.core import retry_on_deadlock
 
-		retry_on_deadlock(clear_ordered_cart)(
+		clear_cart = (
+			retry_on_deadlock(clear_ordered_cart) if frappe.db.db_type == "postgres" else clear_ordered_cart
+		)
+		clear_cart(
 			frappe._dict(custom_guest_cart_key=cart_key, items=[{"item_code": "ZZ-SNAPSHOT-ITEM", "qty": 2}]),
 			None,
 		)

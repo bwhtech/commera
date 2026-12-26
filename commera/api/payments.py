@@ -17,6 +17,7 @@ from commera.guest import get_guest_cart_name, is_guest
 # Guest checkout: refuses any caller without a guest cart cookie, and is rate limited.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def initiate_checkout_with_mode(
 	payment_mode: str = "",
 	delivery_option: str | None = None,
@@ -36,6 +37,7 @@ def initiate_checkout_with_mode(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def generate_quotation_for_cart(cart: dict):
 	quotation = get_cart_quotation()
 	with checkout_write_lock(quotation):

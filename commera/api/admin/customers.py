@@ -155,9 +155,13 @@ def get_customers(
 	if sorts_on_subquery:
 		direction = Order.asc if sort_order == "asc" else Order.desc
 		sort_col = sort_fields[effective_sort_by]
-		if frappe.db.db_type == "postgres" and effective_sort_by == "last_order" and direction == Order.desc:
-			# Postgres sorts NULLs first on DESC; put customers without orders at the end like MariaDB.
-			query = query.orderby(PseudoColumn(f'"{sort_col}" DESC NULLS LAST'))
+		if effective_sort_by == "last_order":
+			# Always place customers without orders last on both MariaDB and Postgres.
+			if frappe.db.db_type == "postgres":
+				order_dir = "ASC" if direction == Order.asc else "DESC"
+				query = query.orderby(PseudoColumn(f'"{sort_col}" {order_dir} NULLS LAST'))
+			else:
+				query = query.orderby(Field(sort_col).isnull()).orderby(Field(sort_col), order=direction)
 		else:
 			query = query.orderby(Field(sort_col), order=direction)
 		query = query.orderby(customer.creation, order=direction)

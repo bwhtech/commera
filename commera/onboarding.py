@@ -12,7 +12,7 @@ from frappe.utils.background_jobs import is_job_enqueued
 from frappe.utils.data import add_days, add_years, cint, get_abbr, getdate
 
 from commera.commera_ecommerce.doctype.shop_web_page.default_pages import add_default_pages
-from commera.core import latest_committed_reads, retry_on_deadlock
+from commera.core import latest_committed_reads
 from commera.migrate import create_payment_modes
 from commera.product_collections import add_first_collection, add_store_collections_parent
 from commera.store_options import add_store_options
@@ -321,10 +321,9 @@ def get_company_warehouse(company: str) -> str | None:
 	return warehouses[0] if warehouses else None
 
 
-@retry_on_deadlock
 def read_committed_setup_status() -> tuple[str | None, str | None]:
-	# Under Postgres REPEATABLE READ, FOR UPDATE raises SerializationFailure when another
-	# transaction committed a newer status; rolling back and retrying opens a fresh snapshot.
+	# Under Postgres REPEATABLE READ, FOR UPDATE raises QueryDeadlockError if another transaction
+	# committed a newer status; top-level onboarding endpoints retry with @retry_on_deadlock.
 	with latest_committed_reads():
 		status = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_setup_status", for_update=True)
 		error = (

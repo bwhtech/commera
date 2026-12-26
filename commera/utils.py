@@ -201,9 +201,9 @@ def get_product_list_qb_with_total(
 	if include_total:
 		query = query.select(WindowCount(Star()).over().as_("_commera_total_count"))
 	if sort_by == "price_low":
-		query = query.orderby(card.effective_price, order=Order.asc)
+		# Put unpriced rows last on both MariaDB and Postgres.
+		query = query.orderby(card.effective_price.isnull()).orderby(card.effective_price, order=Order.asc)
 	elif sort_by == "price_high":
-		# Put unpriced rows last on Postgres, matching MariaDB's DESC NULL ordering.
 		query = query.orderby(card.effective_price.isnull()).orderby(card.effective_price, order=Order.desc)
 	elif sort_by == "name":
 		query = query.orderby(style_attribute_variant.display_name, order=Order.asc)

@@ -102,6 +102,17 @@ class TestMarketCardPrices(CardPriceTestCase):
 				self.assertEqual(self.grid(names, sort_by="price_low"), [mixed, other])
 				self.assertEqual(self.grid(names, sort_by="price_high"), [other, mixed])
 
+	def test_unpriced_products_sort_last_for_both_price_directions(self):
+		mixed, _item_codes = self.make_product("SORTMIXED", MIXED_SIZES)
+		other, _item_codes = self.make_product("SORTOTHER", {"M": (260, None)})
+		unpriced, _item_codes = self.make_product("SORTNONE", {"M": (None, None)})
+		names = [unpriced, other, mixed]
+
+		for market, context in self.in_each_market():
+			with self.subTest(market=market), context():
+				self.assertEqual(self.grid(names, sort_by="price_low"), [mixed, other, unpriced])
+				self.assertEqual(self.grid(names, sort_by="price_high"), [other, mixed, unpriced])
+
 	def test_the_price_facet_spans_the_card_prices(self):
 		self.make_product("FACETMIXED", MIXED_SIZES)
 		self.make_product("FACETOTHER", {"M": (260, None)})

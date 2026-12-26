@@ -1086,7 +1086,12 @@ class TestAdminFulfilment(IntegrationTestCase):
 				self.assertTrue(start_lock.wait(timeout=10))
 				from commera.core import retry_on_deadlock
 
-				return retry_on_deadlock(lambda: get_order_due(lock_sales_order(order.name)))()
+				def read_due():
+					return get_order_due(lock_sales_order(order.name))
+
+				if frappe.db.db_type == "postgres":
+					read_due = retry_on_deadlock(read_due)
+				return read_due()
 			finally:
 				frappe.destroy()
 

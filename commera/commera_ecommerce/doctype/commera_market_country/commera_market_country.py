@@ -30,14 +30,19 @@ class CommeraMarketCountry(Document):
 		return self._run_with_savepoint(super().db_update)
 
 	def _run_with_savepoint(self, action, *args, **kwargs):
-		if frappe.db.db_type != "postgres":
+		if frappe.db.db_type != "postgres" or getattr(self, "_unique_savepoint", None):
 			return action(*args, **kwargs)
 		# Postgres aborts the transaction on UniqueViolation; a savepoint lets the error handler query.
 		savepoint = f"market_country_{frappe.generate_hash(length=8)}"
 		frappe.db.savepoint(savepoint)
 		self._unique_savepoint = savepoint
 		try:
-			return action(*args, **kwargs)
+			result = action(*args, **kwargs)
+		except Exception:
+			raise
+		else:
+			frappe.db.release_savepoint(savepoint)
+			return result
 		finally:
 			self._unique_savepoint = None
 
@@ -48,6 +53,8 @@ class CommeraMarketCountry(Document):
 
 		if savepoint := getattr(self, "_unique_savepoint", None):
 			frappe.db.rollback(save_point=savepoint)
+			frappe.db.release_savepoint(savepoint)
+			self._unique_savepoint = None
 		market = frappe.db.get_value(
 			self.doctype, {"country": self.country, "name": ["!=", self.name]}, "parent"
 		)

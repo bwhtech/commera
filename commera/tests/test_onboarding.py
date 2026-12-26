@@ -492,6 +492,8 @@ class SetupStatusAcrossRequestsTestCase(IntegrationTestCase):
 			patch("commera.onboarding.is_job_enqueued", return_value=False),
 			patch("frappe.is_setup_complete", return_value=False),
 		):
+			if frappe.db.db_type == "postgres":
+				return onboarding_api.get_setup_status()
 			return onboarding.get_setup_status()
 
 	def test_a_job_that_finished_after_the_poll_began_is_done(self):

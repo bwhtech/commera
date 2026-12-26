@@ -655,28 +655,19 @@ def is_mirrored_payout(request, profile, payout):
 	return (Coalesce(mirrored, manual) == 1) | legacy
 
 
-def lock_receipt_group_totals(receipts):
-	"""Sum base_paid_amount per receipt group without FOR UPDATE on an aggregate."""
+def lock_receipt_groups(receipts):
+	"""Lock Receive Payment Entries in name order so Postgres does not run FOR UPDATE on SUM()."""
 	group = frappe.qb.DocType("Payment Entry").as_("group_receipt")
-	query = (
+	(
 		frappe.qb.from_(group)
-		.select(
-			group.reference_no,
-			group.party_type,
-			group.party,
-			group.company,
-			group.base_paid_amount,
-		)
+		.select(group.name)
 		.where(group.docstatus == 1)
 		.where(group.payment_type == "Receive")
 		.where(refund_receipt_groups(group, receipts))
 		.orderby(group.name)
 		.for_update()
+		.run()
 	)
-	totals = defaultdict(float)
-	for row in query.run(as_dict=True):
-		totals[refund_receipt_key(row)] += flt(row.base_paid_amount)
-	return totals
 
 
 def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
@@ -695,7 +686,8 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 	):
 		return {}
 	owner = frappe.qb.DocType("Sales Order").as_("refund_order")
-	group_totals = lock_receipt_group_totals(receipts) if for_update else None
+	if for_update:
+		lock_receipt_groups(receipts)
 	query = (
 		frappe.qb.from_(payout)
 		.select(
@@ -714,13 +706,12 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 			.select(owner.name)
 			.where(refund_order_match(owner, payout))
 			.as_("owner_order"),
+			build_receipt_group_total(payout).as_("group_base_paid"),
 		)
 		.where(payout.payment_type == "Pay")
 		.where(payout.docstatus == 1)
 		.where(receipt_groups)
 	)
-	if not for_update:
-		query = query.select(build_receipt_group_total(payout).as_("group_base_paid"))
 	if permitted_payments is not None:
 		query = query.select(payout.name.isin(permitted_payments).as_("visible"))
 	if for_update:
@@ -741,13 +732,10 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 		)
 	refunds = {}
 	for refund in query.run(as_dict=True):
-		key = refund_receipt_key(refund)
-		if group_totals is not None:
-			refund.group_base_paid = group_totals.get(key, 0.0)
 		refund.original = (
 			get_refund_entry_original(refund, for_update=True) if for_update else refund.original_entry
 		)
-		refunds.setdefault(key, []).append(refund)
+		refunds.setdefault(refund_receipt_key(refund), []).append(refund)
 	return refunds
 
 
