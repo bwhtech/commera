@@ -6,6 +6,7 @@ from frappe.utils.data import cint, cstr, flt
 from commera.cart_charges import get_charge_lines, read_order_taxes
 from commera.commera_payment_gateways.shopper_payment import get_order_gateway_details
 from commera.discounts.allocations import get_allocations
+from commera.gift_cards.redemption import get_gift_card_allocations
 from commera.orders.lifecycle import MAX_PAGE_LENGTH, describe_state, read_orders
 from commera.orders.payments import describe_payment_state, read_paid_orders
 from commera.plugin_events import read_shipping_addresses, validate_plugin_fieldnames
@@ -132,6 +133,8 @@ def get_order_result(
 			for line in order.lines
 		],
 		"discounts": get_allocations(order),
+		"gift_card_amount": flt(order.get("commera_gift_card_amount")),
+		"applied_gift_cards": get_gift_card_allocations(order),
 		"attributes": frappe.parse_json(order.custom_cart_attributes or "{}"),
 		"tags": order.tags,
 		"plugin_fields": {fieldname: order.get(fieldname) for fieldname in extra_fields},

@@ -28,6 +28,12 @@ export const NAV_ITEMS = {
   },
   customers: { label: __('Customers'), icon: moduleIcon('customers'), to: '/customers', keywords: ['people', 'buyers', 'shoppers'] },
   discounts: { label: __('Discounts'), icon: moduleIcon('discounts'), to: '/discounts', keywords: ['coupon', 'code', 'promo', 'offer'] },
+  giftCards: {
+    label: __('Gift cards'),
+    icon: moduleIcon('gift-cards'),
+    to: '/gift-cards',
+    keywords: ['gift card', 'gift cards', 'voucher', 'store credit', 'balance'],
+  },
   automations: {
     label: __('Automations'),
     icon: moduleIcon('automations'),
@@ -57,6 +63,7 @@ export const CORE_SECTIONS = [
       NAV_ITEMS.quotes,
       NAV_ITEMS.customers,
       NAV_ITEMS.discounts,
+      NAV_ITEMS.giftCards,
       NAV_ITEMS.automations,
       NAV_ITEMS.analytics,
     ],

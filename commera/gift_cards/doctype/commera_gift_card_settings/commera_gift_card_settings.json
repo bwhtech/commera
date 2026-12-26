@@ -1,0 +1,169 @@
+{
+	"actions": [],
+	"creation": "2026-12-24 08:40:00.000000",
+	"doctype": "DocType",
+	"engine": "InnoDB",
+	"field_order": [
+		"enabled",
+		"section_accounting",
+		"liability_account",
+		"promotional_expense_account",
+		"column_break_accounting",
+		"breakage_income_account",
+		"tax_exempt_item_tax_template",
+		"section_expiry",
+		"default_expiry_policy",
+		"default_expiry_value",
+		"default_expiry_unit",
+		"section_limits",
+		"max_issue_amount",
+		"max_cards_per_order",
+		"column_break_policies",
+		"allow_gift_card_purchase_with_gift_card",
+		"allow_targeted_discounts_on_gift_cards",
+		"post_gl_on_manual_issue",
+		"enable_public_balance_checker"
+	],
+	"fields": [
+		{
+			"default": "0",
+			"fieldname": "enabled",
+			"fieldtype": "Check",
+			"label": "Enable Gift Cards"
+		},
+		{
+			"fieldname": "section_accounting",
+			"fieldtype": "Section Break",
+			"label": "Accounting"
+		},
+		{
+			"fieldname": "liability_account",
+			"fieldtype": "Link",
+			"label": "Gift Card Liability Account",
+			"options": "Account"
+		},
+		{
+			"fieldname": "promotional_expense_account",
+			"fieldtype": "Link",
+			"label": "Promotional Expense Account",
+			"options": "Account"
+		},
+		{
+			"fieldname": "column_break_accounting",
+			"fieldtype": "Column Break"
+		},
+		{
+			"fieldname": "breakage_income_account",
+			"fieldtype": "Link",
+			"label": "Breakage Income Account",
+			"options": "Account"
+		},
+		{
+			"fieldname": "tax_exempt_item_tax_template",
+			"fieldtype": "Link",
+			"label": "Tax-Exempt Item Tax Template",
+			"options": "Item Tax Template"
+		},
+		{
+			"fieldname": "section_expiry",
+			"fieldtype": "Section Break",
+			"label": "Default Expiry"
+		},
+		{
+			"default": "Never",
+			"fieldname": "default_expiry_policy",
+			"fieldtype": "Select",
+			"label": "Default Expiry Policy",
+			"options": "Never\nAfter Duration"
+		},
+		{
+			"default": "0",
+			"depends_on": "eval:doc.default_expiry_policy == 'After Duration'",
+			"fieldname": "default_expiry_value",
+			"fieldtype": "Int",
+			"label": "Default Expiry Value",
+			"non_negative": 1
+		},
+		{
+			"default": "Years",
+			"depends_on": "eval:doc.default_expiry_policy == 'After Duration'",
+			"fieldname": "default_expiry_unit",
+			"fieldtype": "Select",
+			"label": "Default Expiry Unit",
+			"options": "Days\nMonths\nYears"
+		},
+		{
+			"fieldname": "section_limits",
+			"fieldtype": "Section Break",
+			"label": "Limits & Policies"
+		},
+		{
+			"default": "0",
+			"description": "Maximum value allowed for a single manually issued gift card. 0 means no limit.",
+			"fieldname": "max_issue_amount",
+			"fieldtype": "Currency",
+			"label": "Maximum Issue Amount",
+			"non_negative": 1
+		},
+		{
+			"default": "5",
+			"fieldname": "max_cards_per_order",
+			"fieldtype": "Int",
+			"label": "Maximum Gift Cards Per Order",
+			"non_negative": 1
+		},
+		{
+			"fieldname": "column_break_policies",
+			"fieldtype": "Column Break"
+		},
+		{
+			"default": "0",
+			"fieldname": "allow_gift_card_purchase_with_gift_card",
+			"fieldtype": "Check",
+			"label": "Allow Buying Gift Cards With Gift Cards"
+		},
+		{
+			"default": "0",
+			"fieldname": "allow_targeted_discounts_on_gift_cards",
+			"fieldtype": "Check",
+			"label": "Allow Targeted Discounts on Gift Cards"
+		},
+		{
+			"default": "1",
+			"fieldname": "post_gl_on_manual_issue",
+			"fieldtype": "Check",
+			"label": "Post General Ledger Entry on Manual Issue"
+		},
+		{
+			"default": "1",
+			"fieldname": "enable_public_balance_checker",
+			"fieldtype": "Check",
+			"label": "Enable Public Balance Checker"
+		}
+	],
+	"issingle": 1,
+	"links": [],
+	"modified": "2026-12-24 08:40:00.000000",
+	"modified_by": "Administrator",
+	"module": "Gift Cards",
+	"name": "Commera Gift Card Settings",
+	"owner": "Administrator",
+	"permissions": [
+		{
+			"create": 1,
+			"delete": 1,
+			"read": 1,
+			"role": "System Manager",
+			"write": 1
+		},
+		{
+			"create": 1,
+			"read": 1,
+			"role": "Commera Admin",
+			"write": 1
+		}
+	],
+	"sort_field": "modified",
+	"sort_order": "DESC",
+	"states": []
+}

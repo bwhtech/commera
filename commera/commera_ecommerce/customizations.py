@@ -666,6 +666,7 @@ CUSTOM_FIELDS = {
 			"Preparing for Shipment\n"
 			"Partially Shipped\n"
 			"Shipped\n"
+			"Fulfilled\n"
 			"Delivered\n"
 			"Partially Returned\n"
 			"Cancelled\n"

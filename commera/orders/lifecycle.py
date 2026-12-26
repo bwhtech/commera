@@ -57,6 +57,10 @@ ORDER_FIELDS = (
 	"company_address",
 	"po_no",
 	"commera_b2b_quote",
+	"commera_contains_gift_card",
+	"commera_digital_only",
+	"commera_gift_card_amount",
+	"commera_gift_card_allocations",
 	"modified",
 )
 
@@ -143,7 +147,11 @@ def get_unshipped_orders(names=None):
 		.left_join(line)
 		.on((line.so_detail == item.name) & (line.docstatus == 1) & (line.qty > 0))
 		.select(item.parent)
-		.where((item.delivered_by_supplier == 0) & item.parent.isin(names or get_returned_orders()))
+		.where(
+			(item.delivered_by_supplier == 0)
+			& (item.commera_is_gift_card == 0)
+			& item.parent.isin(names or get_returned_orders())
+		)
 		.groupby(item.parent, item.name, item.qty)
 		.having(Coalesce(Sum(line.qty), 0) < item.qty)
 	)
@@ -251,6 +259,13 @@ def pick_stage(order, lifecycle) -> str:
 		if lifecycle.get("all_packages_delivered"):
 			return "delivered"
 		return "fulfilled"
+	if order.get("custom_ecommerce_status") == "Fulfilled":
+		return "fulfilled"
+	if cint(order.get("commera_contains_gift_card")) and not cint(order.get("commera_digital_only")):
+		if order.get("custom_ecommerce_status") == "Delivered":
+			return "delivered"
+		if order.get("custom_ecommerce_status") == "Shipped":
+			return "shipped"
 	if flt(order.per_delivered) > 0:
 		return "partly_fulfilled"
 	# Below fulfilment: ERPNext refuses a Packing Slip against anything but a draft Delivery Note.
@@ -568,6 +583,7 @@ def read_order_lines(order_names: list[str]) -> dict[str, list]:
 			"qty",
 			"delivered_qty",
 			"delivered_by_supplier",
+			"commera_is_gift_card",
 			"rate",
 			"amount",
 			"image",

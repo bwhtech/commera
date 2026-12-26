@@ -56,6 +56,8 @@ test('storefront pages get catalog and cart tools, checkout gets its own', async
 			'show_product',
 			'get_cart',
 			'update_cart',
+			'apply_gift_card',
+			'remove_gift_card',
 			'clear_cart',
 			'proceed_to_checkout',
 			'list_store_pages',
@@ -63,7 +65,12 @@ test('storefront pages get catalog and cart tools, checkout gets its own', async
 		],
 	);
 	assert.equal(storefront.tools.get('get_cart').annotations.readOnlyHint, true);
-	for (const name of ['update_cart', 'clear_cart']) {
+	for (const name of [
+		'update_cart',
+		'apply_gift_card',
+		'remove_gift_card',
+		'clear_cart',
+	]) {
 		assert.deepEqual(storefront.tools.get(name).annotations, {
 			untrustedContentHint: true,
 		});
@@ -77,6 +84,8 @@ test('storefront pages get catalog and cart tools, checkout gets its own', async
 		[
 			'get_checkout',
 			'update_checkout',
+			'apply_gift_card',
+			'remove_gift_card',
 			'complete_checkout',
 			'navigate_to_storefront',
 			'list_store_pages',
@@ -202,6 +211,54 @@ test('clear_cart removes every line', async () => {
 		line_ids: ['line-1', 'line-2'],
 		_lang: 'ar',
 	});
+});
+
+test('apply_gift_card and remove_gift_card update the cart and return gift card totals', async () => {
+	const applied_cart = {
+		...two_line_cart,
+		applied_gift_cards: [
+			{
+				gift_card: 'GC-2026-00001',
+				masked_code: '•••• •••• •••• 3V2N',
+				last_characters: '3V2N',
+				amount: 50,
+				balance: 50,
+				remaining_balance: 0,
+				currency: 'USD',
+			},
+		],
+		gift_card_total: 50,
+		amount_due: 70,
+	};
+	const cleared_cart = {
+		...two_line_cart,
+		applied_gift_cards: [],
+		gift_card_total: 0,
+		amount_due: 120,
+	};
+	const calls = add_fake_fetch({
+		apply_code: { body: { data: applied_cart } },
+		remove_gift_card: { body: { data: cleared_cart } },
+	});
+
+	const applied = await call_tool('apply_gift_card', {
+		code: '7K9P-M4XQ-R8WT-3V2N',
+	});
+	assert.deepEqual(calls[0].body, {
+		code: '7K9P-M4XQ-R8WT-3V2N',
+		kind: 'gift_card',
+		_lang: 'ar',
+	});
+	assert.deepEqual(applied.structuredContent, { cart: applied_cart });
+
+	const removed = await call_tool('remove_gift_card', {
+		gift_card_id: 'GC-2026-00001',
+	});
+	assert.deepEqual(calls[1].body, {
+		gift_card_id: 'GC-2026-00001',
+		_lang: 'ar',
+	});
+	assert.deepEqual(removed.structuredContent, { cart: cleared_cart });
 });
 
 test('proceed_to_checkout refuses an empty cart', async () => {

@@ -66,7 +66,7 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 			"read_order_invoice_names",
 			"cancel_order_invoices",
 			"resolve_refund_amount",
-			"make_refund_payment_entry",
+			"refund_order",
 			"get_refund_plan",
 			"cancel_failed_refund_entries",
 			"submit_refund_payment_entry",
@@ -156,7 +156,11 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 		self.assertLess(line_count, 80, f"commera/api/orders.py should be thin (<80L), got {line_count}L")
 		self.assertEqual(
 			sorted(_find_whitelisted_functions(orders_api_path)),
-			["cancel_order", "create_refund_payment_entry", "get_sales_order_refund_status"],
+			[
+				"cancel_order",
+				"create_order_refund",
+				"get_sales_order_refund_status",
+			],
 		)
 
 		for rel_path in (

@@ -6,6 +6,7 @@ import { Badge, Breadcrumbs, Button, Dropdown, ScrollArea, Skeleton, toast } fro
 import AppPageHeader from '../components/AppPageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PageBody from '../components/PageBody.vue'
+import StatusBadge from '../components/StatusBadge.vue'
 import OrderPluginFailures from '../components/OrderPluginFailures.vue'
 import PluginActionDialog from '../components/PluginActionDialog.vue'
 import PluginSlot from '../components/PluginSlot.vue'
@@ -34,11 +35,12 @@ import { useAdminAction, useAdminRead, useMethodRead, trySubmit } from '../data/
 import { erpnextLink, printUrl } from '../data/erpnext'
 import { errorMessage } from '../data/errors'
 import { moneyIn, shortDate } from '../data/format'
+import { compactMaskedCode, giftCardStatusKey } from '../data/giftCards'
 import { emailCustomer } from '../data/recordEmail'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
-import { orderRoute } from '../ia/routes'
+import { giftCardRoute, orderRoute } from '../ia/routes'
 import { listRoute, orderNeighbours } from '../utils/useListQuery'
 
 const route = useRoute()
@@ -85,6 +87,20 @@ const itemsByDetail = computed(() => {
 const packages = computed(() => order.value?.packages ?? [])
 const unfulfilledLines = computed(() => order.value?.unfulfilled_lines ?? [])
 const supplierItems = computed(() => (order.value?.items ?? []).filter((item) => item.delivered_by_supplier))
+const giftCardItems = computed(() => (order.value?.items ?? []).filter((item) => item.is_gift_card))
+const issuedGiftCards = computed(() => order.value?.issued_gift_cards ?? [])
+const issuedGiftCardsByLine = computed(() => {
+  const byLine = {}
+  for (const card of issuedGiftCards.value) {
+    if (!card.sales_order_item) continue
+    byLine[card.sales_order_item] ??= []
+    byLine[card.sales_order_item].push(card)
+  }
+  return byLine
+})
+const refundIssuedGiftCards = computed(() =>
+  issuedGiftCards.value.filter((card) => !card.sales_order_item),
+)
 const isConfirmationPending = computed(() => order.value?.state?.key === 'confirmation_pending')
 const isCancelledOrReturned = computed(() => ['cancelled', 'returned'].includes(order.value?.state?.key))
 
@@ -710,6 +726,79 @@ const loadFailure = computed(() =>
                     :qty="item.qty"
                     :currency="order.currency"
                   />
+                </ul>
+              </section>
+
+              <section
+                v-if="giftCardItems?.length && !isCancelledOrReturned"
+                key="gift-card-items"
+                class="overflow-hidden rounded-5 border border-outline-gray-2 bg-surface-base"
+              >
+                <header class="flex min-h-11 items-center gap-2.5 px-4 py-2">
+                  <h2 class="text-base font-semibold text-ink-gray-9">{{ __('Digital gift cards') }}</h2>
+                  <span class="text-sm tabular-nums text-ink-gray-5">
+                    {{ unitsLabel(sumLinesUnits(giftCardItems)) }}
+                  </span>
+                </header>
+                <ul class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
+                  <li
+                    v-for="(item, index) in giftCardItems"
+                    :key="item.so_detail || `${item.item_code}-${index}`"
+                  >
+                    <FulfilmentItemRow :currency="order.currency" :item="item" :qty="item.qty" show-discounts />
+                    <div
+                      v-if="(issuedGiftCardsByLine?.[item.so_detail] ?? []).length"
+                      class="space-y-1.5 border-t border-outline-gray-1 bg-surface-gray-1 px-4 py-2.5"
+                    >
+                      <router-link
+                        v-for="card in issuedGiftCardsByLine[item.so_detail]"
+                        :key="card.name"
+                        :to="giftCardRoute(card.name)"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-4 px-2 py-1 text-sm hover:bg-surface-gray-2"
+                      >
+                        <div class="flex min-w-0 items-center gap-2">
+                          <span class="lucide-gift size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
+                          <span class="font-mono font-medium text-ink-gray-9" dir="ltr">{{ compactMaskedCode(card) }}</span>
+                          <StatusBadge :status="giftCardStatusKey(card.status)" />
+                          <span v-if="card.recipient_email" class="truncate text-ink-gray-6">
+                            · {{ card.recipient_email }}
+                          </span>
+                        </div>
+                        <span class="inline-flex items-center gap-1 tabular-nums text-ink-gray-7">
+                          {{ moneyIn(card.initial_value, card.currency) }}
+                          <span class="lucide-chevron-right size-3.5 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
+                        </span>
+                      </router-link>
+                    </div>
+                  </li>
+                </ul>
+              </section>
+
+              <section
+                v-if="refundIssuedGiftCards?.length"
+                key="refund-gift-cards"
+                class="overflow-hidden rounded-5 border border-outline-gray-2 bg-surface-base"
+              >
+                <header class="flex min-h-11 items-center gap-2.5 px-4 py-2">
+                  <h2 class="text-base font-semibold text-ink-gray-9">{{ __('Refund gift cards issued') }}</h2>
+                </header>
+                <ul class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
+                  <li v-for="card in refundIssuedGiftCards" :key="card.name">
+                    <router-link
+                      :to="giftCardRoute(card.name)"
+                      class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm hover:bg-surface-gray-1"
+                    >
+                      <div class="flex min-w-0 items-center gap-2">
+                        <span class="lucide-gift size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
+                        <span class="font-mono font-medium text-ink-gray-9" dir="ltr">{{ compactMaskedCode(card) }}</span>
+                        <StatusBadge :status="giftCardStatusKey(card.status)" />
+                      </div>
+                      <span class="inline-flex items-center gap-1 tabular-nums text-ink-gray-8">
+                        {{ moneyIn(card.balance, card.currency) }}
+                        <span class="lucide-chevron-right size-3.5 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
+                      </span>
+                    </router-link>
+                  </li>
                 </ul>
               </section>
 

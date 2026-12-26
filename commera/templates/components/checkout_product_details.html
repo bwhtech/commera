@@ -84,8 +84,32 @@
         </div>
         {% endif %}
     </div>
+    <template x-if="charge_summary.gift_card_total > 0">
+        <div class="space-y-3 text-base text-gray-500" data-gift-card-tender>
+            <div class="flex justify-between">
+                <span>{{ _('Order total') }}</span>
+                <span class="font-medium">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}{% if not cart_currency.is_sign %} {% endif %}<span x-text="commera.format.amount(charge_summary.total, {{ cart_currency.config | tojson | forceescape }})"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}</span>
+            </div>
+            <div class="flex justify-between">
+                <span x-text="charge_summary.applied_gift_cards.length > 1 ? {{ _('Gift cards applied') | tojson | forceescape }} : {{ _('Gift card applied') | tojson | forceescape }}"></span>
+                <span class="font-medium text-green-700">{% if cart_currency.is_sign %}<bdi dir="ltr">{{ cart_currency.symbol }}<span x-text="commera.format.amount(-charge_summary.gift_card_total, {{ cart_currency.config | tojson | forceescape }})"></span></bdi>{% else %}&minus;{{ cart_currency.symbol }} <span x-text="commera.format.amount(charge_summary.gift_card_total, {{ cart_currency.config | tojson | forceescape }})"></span>{{ cart_currency.symbol_after }}{% endif %}</span>
+            </div>
+            <template x-for="card in charge_summary.applied_gift_cards" :key="card.gift_card">
+                <div class="flex items-center justify-between gap-3 text-sm" data-gift-card-row>
+                    <span class="flex items-center gap-3">
+                        <bdi dir="ltr" class="font-mono" x-text="card.masked_code"></bdi>
+                        <button type="button" class="cursor-pointer underline hover:text-accent disabled:cursor-not-allowed disabled:opacity-75"
+                            :aria-label="{{ _('Remove gift card ending in {0}') | tojson | forceescape }}.replace('{0}', card.last_characters)"
+                            :disabled="Boolean(removing_gift_card) || payment_status !== 'idle'"
+                            @click="remove_gift_card(card.gift_card)">{{ _('Remove') }}</button>
+                    </span>
+                    <span>{% if cart_currency.is_sign %}<bdi dir="ltr">{{ cart_currency.symbol }}<span x-text="commera.format.amount(-card.amount, {{ cart_currency.config | tojson | forceescape }})"></span></bdi>{% else %}&minus;{{ cart_currency.symbol }} <span x-text="commera.format.amount(card.amount, {{ cart_currency.config | tojson | forceescape }})"></span>{{ cart_currency.symbol_after }}{% endif %}</span>
+                </div>
+            </template>
+        </div>
+    </template>
     <div class="flex justify-between text-base font-bold">
-        <span class="uppercase">{{ _('Total') }}</span>
+        <span class="uppercase" x-text="charge_summary.gift_card_total > 0 ? {{ _('Amount due') | tojson | forceescape }} : {{ _('Total') | tojson | forceescape }}">{{ _('Amount due') if (checkout_summary.gift_card_total or 0) > 0 else _('Total') }}</span>
         <div>{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}{% if not cart_currency.is_sign %}
              {% endif %}<span class="font-medium" x-text="commera.format.amount(checkout_total, {{ cart_currency.config | tojson | forceescape }})"> </span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}
         </div>

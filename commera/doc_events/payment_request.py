@@ -1,13 +1,19 @@
 import frappe
 from bwh_payments_core.currency import to_minor_units
+from bwh_payments_core.engine.payment_request import CLOSED_STATUSES
 from frappe import _
 from frappe.utils.data import cint, flt, fmt_money
 
 from commera import telemetry
 from commera.b2b.quotes import place_quote_paid_order
-from commera.cart_charges import get_charge_amount
 from commera.checkout.payments import place_order
 from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE
+from commera.core import latest_committed_reads
+from commera.gift_cards.redemption import (
+	get_amount_due,
+	lock_for_placement,
+	release_holds_for_payment_request,
+)
 from commera.notifications import send_payment_failed_email
 
 
@@ -23,17 +29,22 @@ def on_payment_request_update(doc, method=None):
 		)
 	capture_payment_failure(doc)
 
+	if doc.status in CLOSED_STATUSES:
+		release_holds_for_payment_request(doc.name)
+		return
+
 	if doc.status != "Paid" or doc.ref_doctype != "Quotation":
 		return
 
 	# Locked under for_update so a replayed webhook and a confirm_payment poll never place twice.
-	row = frappe.db.get_value(
-		"Quotation",
-		doc.ref_docname,
-		["docstatus", "commera_is_b2b_quote", "commera_b2b_sales_order"],
-		as_dict=True,
-		for_update=True,
-	)
+	with latest_committed_reads():
+		row = frappe.db.get_value(
+			"Quotation",
+			doc.ref_docname,
+			["docstatus", "commera_is_b2b_quote", "commera_b2b_sales_order"],
+			as_dict=True,
+			for_update=True,
+		)
 	if not row:
 		return
 	if cint(row.commera_is_b2b_quote):
@@ -53,13 +64,17 @@ def on_payment_request_update(doc, method=None):
 			return
 		quotation = frappe.get_doc("Quotation", doc.ref_docname)
 		validate_charged_amount_matches_cart(quotation, doc)
-		sales_order = place_order(
-			quotation,
-			payment_mode=doc.gateway,
-			gateway_amount=flt(doc.amount),
-			gateway_reference=doc.order_ref,
-			gateway_request=doc,
-		)
+		with lock_for_placement(quotation, payment_request=doc) as settlement:
+			if not settlement.is_ready:
+				return
+			sales_order = place_order(
+				quotation,
+				payment_mode=doc.gateway,
+				gateway_amount=flt(doc.amount),
+				gateway_reference=doc.order_ref,
+				gateway_request=doc,
+				tender_settlement=settlement,
+			)
 
 	# Repointed with db_set rather than save() so this hook does not re-enter on its own write.
 	doc.db_set({"ref_doctype": "Sales Order", "ref_docname": sales_order.name}, update_modified=False)
@@ -79,7 +94,7 @@ def validate_charged_amount_matches_cart(quotation, payment_request):
 	"""Refuse a cart that no longer costs what the gateway charged - ref_docname is a live editable draft."""
 	currency = payment_request.currency_code
 	validate_charged_currency_matches_cart(quotation, currency)
-	cart_amount = get_charge_amount(quotation)
+	cart_amount = get_amount_due(quotation)
 	charged_amount = flt(payment_request.amount)
 	# Minor units, because two float totals that render identically are routinely not `==`.
 	if to_minor_units(cart_amount, currency) == to_minor_units(charged_amount, currency):

@@ -43,7 +43,7 @@ PRICING_SORTS = {"updated": None, "title": None, "price": "default_rate", "disco
 # What the Filter control on the Products screen may narrow by, and the values each row holds for it.
 PRODUCT_FILTER_VALUES = {
 	"collection": lambda product: product["collection_names"],
-	"stock_status": lambda product: [product["stock_status"]],
+	"stock_status": lambda product: [product["stock_status"]] if product["stock_status"] else [],
 }
 STOCK_STATUSES = ("in_stock", "low", "out")
 CONDITION_MATCHERS = {
@@ -290,7 +290,9 @@ def read_top_products(limit: int = TOP_PRODUCTS_LIMIT) -> dict:
 	templates = [row[0] for row in rows]
 	items_by_name = {
 		row.name: row
-		for row in frappe.get_all("Item", filters={"name": ["in", templates]}, fields=["name", "item_name"])
+		for row in frappe.get_all(
+			"Item", filters={"name": ["in", templates]}, fields=["name", "item_name", "is_stock_item"]
+		)
 	}
 
 	configurators = frappe.get_all(
@@ -337,8 +339,11 @@ def read_top_products(limit: int = TOP_PRODUCTS_LIMIT) -> dict:
 				"image": covers.get(row[0]),
 				"units": cint(row[1]),
 				"revenue": flt(row[2]),
-				"stock": sum(
-					stock_by_item_code.get(code, 0) for code in item_codes_by_template.get(row[0], [])
+				"tracks_stock": bool(cint(items_by_name.get(row[0], {}).get("is_stock_item", 1))),
+				"stock": (
+					sum(stock_by_item_code.get(code, 0) for code in item_codes_by_template.get(row[0], []))
+					if cint(items_by_name.get(row[0], {}).get("is_stock_item", 1))
+					else None
 				),
 			}
 			for row in rows
@@ -397,7 +402,13 @@ class ProductSummaries:
 	def get_row(self, template) -> dict:
 		variants = self.variants_by_template.get(template.name, [])
 		item_codes = [code for row in variants for code in self.item_codes_by_variant.get(row.name, [])]
-		quantities = {code: self.stock.get(code, 0) for code in item_codes}
+		tracks_stock = bool(cint(template.get("is_stock_item", 1)))
+		quantities = {code: self.stock.get(code, 0) for code in item_codes} if tracks_stock else {}
+		stock_info = (
+			self.get_stock(quantities)
+			if tracks_stock
+			else {"stock": None, "variants_out": 0, "variants_low": 0, "stock_status": None}
+		)
 		return {
 			"name": template.name,
 			"title": template.item_name,
@@ -407,11 +418,12 @@ class ProductSummaries:
 			"collections": [self.collection_titles[name] for name in self.collections.get(template.name, [])],
 			"collection_names": self.collections.get(template.name, []),
 			"disabled": bool(template.disabled),
+			"tracks_stock": tracks_stock,
 			"updated": template.modified,
 			"variant_count": len(variants),
 			"published_count": sum(1 for row in variants if row.is_published),
 			**self.get_price_range(item_codes),
-			**self.get_stock(quantities),
+			**stock_info,
 			"variants": [
 				{
 					"name": row.name,
@@ -502,7 +514,13 @@ def select_templates(query, sort_by: str, sort_order: str):
 	item = frappe.qb.DocType("Item")
 	order_by = get_list_order_by(PRODUCT_SORT_FIELDS, sort_by, sort_order)
 	return query.select(
-		item.name, item.item_name, item.image, item.item_group, item.disabled, item.modified
+		item.name,
+		item.item_name,
+		item.image,
+		item.item_group,
+		item.disabled,
+		item.is_stock_item,
+		item.modified,
 	).orderby(PseudoColumn(order_by))
 
 

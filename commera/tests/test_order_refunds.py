@@ -14,7 +14,7 @@ from frappe.utils.data import flt
 from commera.api.admin.orders import get_customer_summary, get_order, get_orders, read_paid_orders
 from commera.api.orders import (
 	cancel_order,
-	create_refund_payment_entry,
+	create_order_refund,
 	get_sales_order_refund_status,
 )
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
@@ -43,6 +43,10 @@ except ImportError:
 
 GATEWAY = "ZZ Refund Gateway"
 CASH_ACCOUNT = "Cash - LSD"
+
+
+def create_refund_payment_entry(order_id, amount=None, expected_version=None):
+	return create_order_refund(order_id, amount=amount, expected_version=expected_version)["payment_entry"]
 
 
 class TestOrderRefunds(IntegrationTestCase):
@@ -598,8 +602,10 @@ class TestOrderRefunds(IntegrationTestCase):
 		other_row.docstatus = 1
 		other_row.db_insert()
 
+		# Only a prepaid order plans a refund, so a COD order would pass the assertion below for free.
+		self.assertNotEqual(order.custom_ecommerce_payment_mode, "COD")
 		with (
-			patch("commera.orders.refunds.get_refund_plan") as plan,
+			patch("commera.orders.refunds.get_multi_tender_refund_plan") as plan,
 			self.assertRaisesRegex(frappe.ValidationError, "shares an invoice"),
 		):
 			cancel_order(order.name)

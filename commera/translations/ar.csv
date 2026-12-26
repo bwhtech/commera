@@ -5384,3 +5384,745 @@ The credit is refunded to your original payment method. Questions? Write to us a
 Something missing or wrong in this parcel? Write to us and quote the order number.,هل ينقص شيء من هذا الطرد أو فيه خطأ؟ راسلنا واذكر رقم الطلب.
 We've received your order and our team is getting it ready.,استلمنا طلبك ويعمل فريقنا على تجهيزه.
 Need to change something? Write to us and quote the order number.,تريد تغيير شيء؟ راسلنا واذكر رقم الطلب.
+You do not have permission to access gift cards.,ليس لديك صلاحية للوصول إلى بطاقات الهدايا.
+Set a company in store settings before enabling gift cards.,عيّن شركة في إعدادات المتجر قبل تفعيل بطاقات الهدايا.
+Unsupported gift card payment type: {0}.,نوع دفع بطاقة الهدايا غير مدعوم: {0}.
+Journal entry amount must be greater than zero.,يجب أن يكون مبلغ قيد اليومية أكبر من صفر.
+Could not find a {0} group account for company {1}.,تعذّر العثور على حساب مجموعة {0} للشركة {1}.
+Gift card code must be between {0} and {1} alphanumeric characters.,يجب أن يتراوح رمز بطاقة الهدايا بين {0} و{1} حرفًا أو رقمًا.
+Gift card code may contain only letters and numbers.,يجوز أن يحتوي رمز بطاقة الهدايا على أحرف وأرقام فقط.
+Enter a gift card code.,أدخل رمز بطاقة الهدايا.
+Gift card {0} not found.,بطاقة الهدايا {0} غير موجودة.
+Idempotency key {0} was already used with different gift card details.,تم استخدام مفتاح التكرار {0} مسبقًا مع تفاصيل بطاقة هدايا مختلفة.
+Only active gift cards can be frozen.,لا يمكن تجميد إلا بطاقات الهدايا النشطة.
+Only frozen gift cards can be unfrozen.,لا يمكن إلغاء تجميد إلا بطاقات الهدايا المجمّدة.
+This gift card is already disabled.,بطاقة الهدايا هذه معطّلة بالفعل.
+Cannot disable a gift card with active checkout holds.,لا يمكن تعطيل بطاقة هدايا عليها حجوزات دفع نشطة.
+Expired automatically.,انتهت صلاحيتها تلقائيًا.
+Expired on {0}.,انتهت صلاحيتها في {0}.
+Account {0} does not match with Company {1} in Mode of Account: {2},الحساب {0} لا يطابق الشركة {1} في طريقة الدفع: {2}
+"Row {0}: Account {1} must be an active ledger Liability account with an empty account type, or of type Bank, Cash, or Receivable.","الصف {0}: يجب أن يكون الحساب {1} حساب التزامات تفصيليًا نشطًا بنوع حساب فارغ، أو من نوع بنك أو نقد أو ذمم مدينة."
+Row {0}: Account {1} is disabled.,الصف {0}: الحساب {1} معطّل.
+Cannot sort gift cards by {0}.,لا يمكن فرز بطاقات الهدايا حسب {0}.
+Set a company in store settings before issuing gift cards.,عيّن شركة في إعدادات المتجر قبل إصدار بطاقات الهدايا.
+Initial value must be greater than zero.,يجب أن تكون القيمة الأولية أكبر من صفر.
+Gift card amount cannot exceed the maximum issue limit of {0}.,لا يمكن أن يتجاوز مبلغ بطاقة الهدايا الحد الأقصى للإصدار البالغ {0}.
+Disabled gift cards cannot be updated.,لا يمكن تعديل بطاقات الهدايا المعطّلة.
+Recipient details cannot be changed after the notification has been sent.,لا يمكن تغيير بيانات المستلم بعد إرسال الإشعار.
+Expiry date cannot be in the past.,لا يمكن أن يكون تاريخ انتهاء الصلاحية في الماضي.
+Credit amount must be greater than zero.,يجب أن يكون مبلغ الإضافة أكبر من صفر.
+Cannot credit a disabled gift card.,لا يمكن إضافة رصيد إلى بطاقة هدايا معطّلة.
+Cannot credit an expired gift card.,لا يمكن إضافة رصيد إلى بطاقة هدايا منتهية الصلاحية.
+Debit amount must be greater than zero.,يجب أن يكون مبلغ الخصم أكبر من صفر.
+Only active gift cards can be debited.,لا يمكن الخصم إلا من بطاقات الهدايا النشطة.
+Debit amount exceeds the available balance of {0}.,يتجاوز مبلغ الخصم الرصيد المتاح البالغ {0}.
+A gift card with this code already exists.,توجد بطاقة هدايا بهذا الرمز بالفعل.
+Could not generate a unique gift card code. Please try again.,تعذّر إنشاء رمز فريد لبطاقة الهدايا. يرجى المحاولة مرة أخرى.
+Account {0} must be an active ledger account for {1}.,يجب أن يكون الحساب {0} حساب دفتر أستاذ نشطًا للشركة {1}.
+Account {0} must be a {1} account.,يجب أن يكون الحساب {0} حساب {1}.
+Gift card liability account {0} must have an empty account type.,يجب أن يكون نوع الحساب فارغًا لحساب التزامات بطاقات الهدايا {0}.
+Invalid gift card status: {0}.,حالة بطاقة الهدايا غير صالحة: {0}.
+Invalid gift card source: {0}.,مصدر بطاقة الهدايا غير صالح: {0}.
+Gift card balance cannot be negative.,لا يمكن أن يكون رصيد بطاقة الهدايا سالبًا.
+Reserved amount cannot be negative.,لا يمكن أن يكون المبلغ المحجوز سالبًا.
+Reserved amount cannot exceed the gift card balance.,لا يمكن أن يتجاوز المبلغ المحجوز رصيد بطاقة الهدايا.
+Gift cards with transaction history cannot be deleted. Disable the gift card instead.,لا يمكن حذف بطاقات الهدايا التي تحتوي على سجل معاملات. قم بتعطيل البطاقة بدلًا من ذلك.
+Invalid gift card hold status: {0}.,حالة حجز بطاقة الهدايا غير صالحة: {0}.
+Hold amount must be greater than zero.,يجب أن يكون مبلغ الحجز أكبر من صفر.
+Invalid default expiry policy: {0}.,سياسة انتهاء الصلاحية الافتراضية غير صالحة: {0}.
+Default expiry duration must be greater than zero.,يجب أن تكون مدة انتهاء الصلاحية الافتراضية أكبر من صفر.
+Invalid default expiry unit: {0}.,وحدة انتهاء الصلاحية الافتراضية غير صالحة: {0}.
+Maximum issue amount cannot be negative.,لا يمكن أن يكون الحد الأقصى لمبلغ الإصدار سالبًا.
+Maximum gift cards per order must be at least 1.,يجب أن يكون الحد الأقصى لبطاقات الهدايا في الطلب 1 على الأقل.
+Tax-exempt item tax template {0} must belong to {1}.,يجب أن ينتمي قالب الضريبة المعفى من الضريبة {0} إلى {1}.
+Gift card transactions are immutable and cannot be modified.,معاملات بطاقات الهدايا غير قابلة للتعديل.
+Invalid gift card transaction type: {0}.,نوع معاملة بطاقة الهدايا غير صالح: {0}.
+Balance after transaction cannot be negative.,لا يمكن أن يكون الرصيد بعد المعاملة سالبًا.
+Gift card transactions are immutable and cannot be deleted.,معاملات بطاقات الهدايا غير قابلة للحذف.
+Cash on delivery is not available for orders containing gift cards.,الدفع عند الاستلام غير متاح للطلبات التي تحتوي على بطاقات هدايا.
+Notification target must be recipient or customer.,يجب أن يكون مستلم الإشعار هو المستلم أو العميل.
+Cannot send notification for a disabled gift card.,لا يمكن إرسال إشعار لبطاقة هدايا معطّلة.
+This gift card is scheduled for future delivery and cannot be sent to the recipient yet.,بطاقة الهدايا هذه مجدولة للتسليم في تاريخ مستقبلي ولا يمكن إرسالها إلى المستلم بعد.
+This gift card does not have a recipient email address.,لا تحتوي بطاقة الهدايا هذه على عنوان بريد إلكتروني للمستلم.
+This gift card does not have a customer email address.,لا تحتوي بطاقة الهدايا هذه على عنوان بريد إلكتروني للعميل.
+Alex,أليكس
+Sam,سام
+Wishing you a wonderful birthday!,نتمنى لك عيد ميلاد سعيدًا!
+Enter a product title.,أدخل عنوان المنتج.
+Add at least one gift card denomination.,أضف فئة واحدة على الأقل لبطاقة الهدايا.
+Each gift card denomination must be greater than zero.,يجب أن تكون كل فئة لبطاقة الهدايا أكبر من صفر.
+Gift card expiry days cannot be negative.,لا يمكن أن تكون أيام انتهاء صلاحية بطاقة الهدايا سالبة.
+Compare-at sale pricing is not allowed on gift card products.,لا يُسمح بتسعير التخفيض المقارن على منتجات بطاقات الهدايا.
+Timezone offset must be a whole number of minutes.,يجب أن يكون فرق المنطقة الزمنية عددًا صحيحًا من الدقائق.
+Timezone offset must be between {0} and {1} minutes.,يجب أن يتراوح فرق المنطقة الزمنية بين {0} و{1} دقيقة.
+Line attributes must be a JSON object.,يجب أن تكون سمات البند كائن JSON.
+Enter a recipient email address to send this gift card as a gift.,أدخل عنوان البريد الإلكتروني للمستلم لإرسال بطاقة الهدايا كهدية.
+Recipient name cannot exceed {0} characters.,لا يمكن أن يتجاوز اسم المستلم {0} حرفًا.
+Personal message cannot exceed {0} characters.,لا يمكن أن تتجاوز الرسالة الشخصية {0} حرفًا.
+Enter a valid send date in YYYY-MM-DD format.,أدخل تاريخ إرسال صالحًا بصيغة YYYY-MM-DD.
+Send date cannot be in the past.,لا يمكن أن يكون تاريخ الإرسال في الماضي.
+Send date cannot be more than {0} days in the future.,لا يمكن أن يتجاوز تاريخ الإرسال {0} يومًا في المستقبل.
+Digital orders do not require a delivery option.,لا تتطلب الطلبات الرقمية خيار توصيل.
+Your {store_name} gift card is ready,بطاقة الهدية الخاصة بك من {store_name} جاهزة
+You received a {store_name} gift card,لقد استلمت بطاقة هدية من {store_name}
+Your {store_name} gift card receipt,إيصال بطاقة الهدية الخاصة بك من {store_name}
+Gift card issued,إصدار بطاقة هدية
+Sent to the buyer or customer when a gift card is issued to them.,يُرسل إلى المشتري أو العميل عند إصدار بطاقة هدية له.
+Gift card received,استلام بطاقة هدية
+Sent to a gift recipient with their gift card code and personal message.,يُرسل إلى مستلم الهدية متضمنًا رمز بطاقة الهدية والرسالة الشخصية.
+Gift card receipt,إيصال بطاقة الهدية
+Sent to the buyer confirming a gift card purchased for a recipient.,يُرسل إلى المشتري لتأكيد بطاقة هدية تم شراؤها لمستلم.
+Your {0} gift card for {1} is ready.,بطاقة الهدية الخاصة بك من {0} بقيمة {1} جاهزة.
+"{0}, your gift card is ready.","{0}، بطاقة الهدية الخاصة بك جاهزة."
+Your gift card is ready.,بطاقة الهدية الخاصة بك جاهزة.
+Use the code below at checkout on {0}.,استخدم الرمز أدناه عند إتمام الطلب في {0}.
+Gift card value,قيمة بطاقة الهدية
+Expires,تنتهي الصلاحية
+Never,لا تنتهي أبدًا
+Gift card code,رمز بطاقة الهدية
+View gift card,عرض بطاقة الهدية
+You're receiving this because a gift card was issued for you at {0}.,تتلقى هذا البريد لأنه تم إصدار بطاقة هدية لك في {0}.
+{0} sent you a {1} gift card for {2}.,أرسل إليك {0} بطاقة هدية من {1} بقيمة {2}.
+"{0}, you received a gift card.","{0}، لقد استلمت بطاقة هدية."
+You received a gift card.,لقد استلمت بطاقة هدية.
+{0} sent you a gift card to spend at {1}.,أرسل إليك {0} بطاقة هدية للإنفاق في {1}.
+Personal message,رسالة شخصية
+You're receiving this because someone sent you a gift card from {0}.,تتلقى هذا البريد لأن شخصًا ما أرسل إليك بطاقة هدية من {0}.
+Your {0} gift card receipt for {1}.,إيصال بطاقة الهدية الخاصة بك من {0} بقيمة {1}.
+Your gift card receipt,إيصال بطاقة الهدية الخاصة بك
+We've scheduled your gift card for delivery to {0} on {1}.,لقد جدولنا تسليم بطاقة الهدية الخاصة بك إلى {0} في {1}.
+We've sent your gift card to {0}.,لقد أرسلنا بطاقة الهدية الخاصة بك إلى {0}.
+Recipient,المستلم
+Scheduled for {0},مجدولة ليوم {0}
+Gift card reference,مرجع بطاقة الهدية
+You're receiving this because you purchased a gift card at {0}.,تتلقى هذا البريد لأنك اشتريت بطاقة هدية من {0}.
+Cannot combine refund as gift card with explicit tender amounts.,لا يمكن الجمع بين الاسترداد كبطاقة هدية ومبالغ وسائل الدفع المحددة.
+Gateway refund amount cannot be negative.,لا يمكن أن يكون مبلغ استرداد بوابة الدفع سالبًا.
+Gateway refund amount cannot exceed {0}.,لا يمكن أن يتجاوز مبلغ استرداد بوابة الدفع {0}.
+Gift card refund allocations must be a list.,يجب أن تكون مخصصات استرداد بطاقات الهدايا قائمة.
+Each gift card refund allocation must be an object.,يجب أن يكون كل مخصص لاسترداد بطاقة هدية كائنًا.
+Duplicate gift card {0} in refund allocation.,بطاقة الهدية {0} مكررة في مخصصات الاسترداد.
+Gift card {0} was not redeemed on this order.,لم يتم استبدال بطاقة الهدية {0} في هذا الطلب.
+Gift card {0} refund amount must be between 0 and {1}.,يجب أن يتراوح مبلغ استرداد بطاقة الهدية {0} بين 0 و{1}.
+Requested refund total does not match the sum of tender amounts.,إجمالي الاسترداد المطلوب لا يطابق مجموع مبالغ وسائل الدفع.
+Cash on delivery is not available when paying with a gift card.,الدفع عند الاستلام غير متاح عند الدفع ببطاقة هدية.
+We removed the unavailable gift card and updated your total.,قمنا بإزالة بطاقة الهدية غير المتاحة وتحديث الإجمالي.
+Gift Card Removed,تمت إزالة بطاقة الهدية
+Gift card {0} is no longer active.,لم تعد بطاقة الهدية {0} نشطة.
+Gift card {0} has expired.,انتهت صلاحية بطاقة الهدية {0}.
+Gift card {0} currency does not match the order.,عملة بطاقة الهدية {0} لا تطابق عملة الطلب.
+"Gift card {0} no longer has enough balance ({1} available, {2} needed).","لم يعد في بطاقة الهدية {0} رصيد كافٍ ({1} متاح، {2} مطلوب)."
+Gift card {0} no longer has sufficient balance for redemption.,لم يعد في بطاقة الهدية {0} رصيد كافٍ للاستبدال.
+Redeemed on order {0},تم الاستبدال في الطلب {0}
+Gift card redemption {0} for {1},استبدال بطاقة الهدية {0} للطلب {1}
+Your gift card balance changed. Please review your checkout and try again.,تغيّر رصيد بطاقة الهدية الخاصة بك. يرجى مراجعة صفحة الدفع والمحاولة مرة أخرى.
+Gift Card Updated,تم تحديث بطاقة الهدية
+Gift cards are not enabled for this store.,بطاقات الهدايا غير مفعّلة لهذا المتجر.
+Gift cards cannot be used to purchase gift cards.,لا يمكن استخدام بطاقات الهدايا لشراء بطاقات هدايا.
+You can apply at most {0} gift cards to an order.,يمكنك تطبيق {0} بطاقات هدايا كحد أقصى في الطلب الواحد.
+Gift card code is invalid or unavailable.,رمز بطاقة الهدية غير صالح أو غير متاح.
+This gift card is already applied to your cart.,بطاقة الهدية هذه مطبّقة بالفعل على سلتك.
+This gift card is in {0} and cannot be used for a {1} order.,بطاقة الهدية هذه بعملة {0} ولا يمكن استخدامها لطلب بعملة {1}.
+Enter a discount code or gift card code.,أدخل رمز خصم أو رمز بطاقة هدية.
+Gift card is no longer available.,لم تعد بطاقة الهدية متاحة.
+Gift card currency {0} does not match {1}.,عملة بطاقة الهدية {0} لا تطابق {1}.
+Gift card ({0}),بطاقة هدية ({0})
+Gift Card,بطاقة هدية
+{0} + Gift Card,{0} + بطاقة هدية
+Balance due,الرصيد المستحق
+Your gift card balance has been updated and is ready to use.,تم تحديث رصيد بطاقة الهدية الخاصة بك وهو جاهز للاستخدام.
+Credited to {0}. Ready to use right away.,تمت إضافته إلى {0}. جاهز للاستخدام فورًا.
+Cannot refund this order automatically because gift card {0} has {1} spent and {2} reserved.,لا يمكن استرداد هذا الطلب تلقائيًا لأن بطاقة الهدية {0} تم إنفاق {1} منها وحجز {2}.
+Cannot refund this order automatically because gift card {0} has {1} already spent.,لا يمكن استرداد هذا الطلب تلقائيًا لأن بطاقة الهدية {0} تم إنفاق {1} منها بالفعل.
+Cannot refund this order automatically because gift card {0} has {1} reserved in an active checkout.,لا يمكن استرداد هذا الطلب تلقائيًا لأن بطاقة الهدية {0} محجوز منها {1} في عملية دفع نشطة.
+Cannot refund this order automatically because gift card {0} has already been used.,لا يمكن استرداد هذا الطلب تلقائيًا لأن بطاقة الهدية {0} قد استُخدمت بالفعل.
+Refund credit for order {0},إشعار دائن للاسترداد للطلب {0}
+Refund for order {0},استرداد للطلب {0}
+Enable gift cards in settings before refunding as a gift card.,فعّل بطاقات الهدايا في الإعدادات قبل الاسترداد كبطاقة هدية.
+Refund issued for order {0},تم إصدار استرداد للطلب {0}
+Split-tender gift card shortfall on {0},عجز في رصيد بطاقة الهدية للدفع المقسّم في {0}
+Gift card shortfall after {0} payment: {1} ({2}),عجز في رصيد بطاقة الهدية بعد دفع {0}: {1} ({2})
+"A split-tender {0} payment of {1} settled, but the applied gift card could not be debited.","تمت تسوية دفعة {0} المقسّمة بقيمة {1}، ولكن تعذّر خصم المبلغ من بطاقة الهدية المطبّقة."
+Reason: {0},السبب: {0}
+No order was placed and no gift card balance was taken below zero. Review and refund the gateway payment.,لم يتم إنشاء طلب ولم ينخفض رصيد أي بطاقة هدية إلى ما دون الصفر. راجع دفعة بوابة الدفع واستردها.
+Your gift card balance changed before your payment was confirmed.,تغيّر رصيد بطاقة الهدية الخاصة بك قبل تأكيد دفعتك.
+Our team has been notified and will assist you with your payment.,تم إخطار فريقنا وسيساعدك بشأن دفعتك.
+Gift card product created,تم إنشاء منتج بطاقة الهدية
+Create gift card product,إنشاء منتج بطاقة هدية
+{0} is ready,{0} جاهز
+Published to your storefront with tax-exempt liability accounting configured.,تم النشر على واجهة متجرك مع تهيئة محاسبة الالتزامات المعفاة من الضريبة.
+Saved as a draft with tax-exempt liability accounting configured. Publish it whenever you are ready.,تم الحفظ كمسودة مع تهيئة محاسبة الالتزامات المعفاة من الضريبة. انشره عندما تكون جاهزًا.
+Denominations,الفئات
+Store Gift Card,بطاقة هدية المتجر
+Add denomination,إضافة فئة
+Denomination {0},الفئة {0}
+Remove denomination,إزالة الفئة
+Shoppers choose from these fixed values. Non-stock and 0% tax settings are applied automatically.,يختار المتسوقون من هذه القيم الثابتة. يتم تطبيق إعدادات عدم التخزين وضريبة 0% تلقائيًا.
+Expiry override in days (optional),تخصيص مدة الصلاحية بالأيام (اختياري)
+Use store default,استخدام إعدادات المتجر الافتراضية
+Leave blank or 0 to follow your store default expiration policy.,اتركه فارغًا أو 0 لاتباع سياسة انتهاء الصلاحية الافتراضية لمتجرك.
+Publish on storefront,النشر على واجهة المتجر
+Make this gift card product immediately visible to shoppers.,اجعل منتج بطاقة الهدية هذا مرئيًا للمتسوقين فورًا.
+Create product,إنشاء المنتج
+Auto-generated,توليد تلقائي
+Custom code,رمز مخصص
+Issue gift card,إصدار بطاقة هدية
+"Gift card was issued, but the email could not be sent: {0}",تم إصدار بطاقة الهدية، ولكن تعذّر إرسال البريد الإلكتروني: {0}
+Gift card code copied,تم نسخ رمز بطاقة الهدية
+Save or copy this code now,احفظ هذا الرمز أو انسخه الآن
+"For security, this full gift card code is shown only once and cannot be viewed again after you close this dialog.",لأسباب أمنية، يظهر رمز بطاقة الهدية الكامل هذا مرة واحدة فقط ولا يمكن عرضه مجددًا بعد إغلاق هذه النافذة.
+Copy code,نسخ الرمز
+Email not sent,لم يتم إرسال البريد الإلكتروني
+Initial value,القيمة الأولية
+e.g. 500,مثال: 500
+WELCOME-2026,WELCOME-2026
+At least 8 letters or numbers. Hyphens and spaces are ignored at checkout.,8 أحرف أو أرقام على الأقل. يتم تجاهل الشرطات والمسافات عند الدفع.
+A secure 16-character code will be generated automatically and shown once after issuing.,سيتم توليد رمز آمن من 16 حرفًا تلقائيًا وعرضه مرة واحدة بعد الإصدار.
+Customer (optional),العميل (اختياري)
+Customer email (optional),البريد الإلكتروني للعميل (اختياري)
+name@example.com,name@example.com
+Send to a recipient,إرسال إلى مستلم
+Deliver this gift card to someone else with an optional message and send date.,أرسل بطاقة الهدية هذه إلى شخص آخر مع رسالة اختيارية وتاريخ إرسال.
+Recipient email,البريد الإلكتروني للمستلم
+recipient@example.com,recipient@example.com
+Recipient name,اسم المستلم
+Optional message included in the recipient email,رسالة اختيارية تُدرج في بريد المستلم
+Send on (optional),تاريخ الإرسال (اختياري)
+Leave blank to activate immediately.,اتركه فارغًا للتفعيل فورًا.
+Expiration date (optional),تاريخ انتهاء الصلاحية (اختياري)
+Leave blank to use your store default policy.,اتركه فارغًا لاستخدام السياسة الافتراضية لمتجرك.
+Internal note,ملاحظة داخلية
+Visible to staff only,مرئية للموظفين فقط
+Send email notification,إرسال إشعار بالبريد الإلكتروني
+Scheduled gift cards are emailed automatically on the send date.,يتم إرسال بطاقات الهدايا المجدولة بالبريد الإلكتروني تلقائيًا في تاريخ الإرسال.
+Email the gift card immediately to the recipient or customer.,أرسل بطاقة الهدية بالبريد الإلكتروني فورًا إلى المستلم أو العميل.
+Issue another,إصدار بطاقة أخرى
+Refunded {0} as a new gift card,تم استرداد {0} كبطاقة هدية جديدة
+Issued gift card {0}.,تم إصدار بطاقة الهدية {0}.
+Payment Entry {0},قيد الدفع {0}
+Issue {0} gift card,إصدار بطاقة هدية بقيمة {0}
+Refund as new gift card,استرداد كبطاقة هدية جديدة
+Issue a new active gift card to the customer instead of returning funds to the original payment method.,إصدار بطاقة هدية نشطة جديدة للعميل بدلًا من إعادة المبلغ إلى وسيلة الدفع الأصلية.
+Gift card refund amount,مبلغ الاسترداد كبطاقة هدية
+Up to {0} refundable on this order.,حتى {0} قابل للاسترداد على هذا الطلب.
+Refund allocation by tender,توزيع الاسترداد حسب وسيلة الدفع
+Fill max,تعبئة الحد الأقصى
+Original payment (manual),الدفعة الأصلية (يدوي)
+Original payment method,وسيلة الدفع الأصلية
+Gift card,بطاقة هدية
+Unavailable for refund,غير متاحة للاسترداد
+Total to refund,إجمالي الاسترداد
+Enter an amount greater than zero.,أدخل مبلغًا أكبر من صفر.
+Cannot deduct more than the available balance of {0}.,لا يمكن خصم مبلغ يتجاوز الرصيد المتاح البالغ {0}.
+Added {0} credit,تمت إضافة رصيد بقيمة {0}
+Deducted {0},تم خصم {0}
+Gift card frozen,تم تجميد بطاقة الهدية
+Gift card unfrozen,تم إلغاء تجميد بطاقة الهدية
+Gift card disabled permanently,تم تعطيل بطاقة الهدية نهائيًا
+Customer updated,تم تحديث العميل
+Expiration date updated,تم تحديث تاريخ انتهاء الصلاحية
+Balance adjustment,تعديل الرصيد
+Add credit,إضافة رصيد
+Deduct balance,خصم رصيد
+Amount ({0}),المبلغ ({0})
+Note (optional),ملاحظة (اختياري)
+Reason for adjustment,سبب التعديل
+Deduct,خصم
+Lifecycle,دورة الحياة
+Unfreeze gift card,إلغاء تجميد بطاقة الهدية
+Freeze gift card,تجميد بطاقة الهدية
+Freeze reason (optional),سبب التجميد (اختياري)
+e.g. Suspected fraud review,مثال: مراجعة اشتباه احتيال
+Freeze,تجميد
+Disable permanently,تعطيل نهائي
+Assign,تعيين
+No customer assigned.,لم يتم تعيين عميل.
+Origin and accounting,المصدر والمحاسبة
+Origin order,الطلب الأصلي
+Issue entry,قيد الإصدار
+Breakage entry,قيد الرصيد غير المستخدم
+Expiration date,تاريخ انتهاء الصلاحية
+Set date,تحديد تاريخ
+Never expires,لا تنتهي صلاحيتها
+Disable this gift card permanently?,هل تريد تعطيل بطاقة الهدية هذه نهائيًا؟
+This cannot be undone,لا يمكن التراجع عن هذا الإجراء
+"Once disabled, this gift card can never be re-enabled or redeemed again.",بمجرد التعطيل، لا يمكن إعادة تفعيل بطاقة الهدية هذه أو استخدامها مجددًا.
+e.g. Refunded or compromised code,مثال: طلب مسترد أو رمز مُخترق
+Recognize remaining {0} as breakage income,الاعتراف بالرصيد المتبقي البالغ {0} كإيراد أرصدة غير مستخدمة
+Gift cards,بطاقات الهدايا
+"Configure gift card accounting, expiration rules, limits, and storefront policies.",اضبط محاسبة بطاقات الهدايا، وقواعد انتهاء الصلاحية، والحدود، وسياسات واجهة المتجر.
+Try again to check your gift card settings.,حاول مجددًا للتحقق من إعدادات بطاقات الهدايا.
+Enable gift cards,تفعيل بطاقات الهدايا
+"Allow selling, issuing, and redeeming digital gift cards. Provisions default ERPNext liability accounting automatically.",السماح ببيع بطاقات الهدايا الرقمية وإصدارها واستخدامها. يتم إعداد محاسبة الالتزامات الافتراضية في ERPNext تلقائيًا.
+ERPNext accounting,محاسبة ERPNext
+"Accounts used for deferred gift card liability, promotional issuance, breakage income, and tax-exempt gift card sales.",الحسابات المستخدمة لالتزامات بطاقات الهدايا المؤجلة، والإصدار الترويجي، وإيرادات الأرصدة غير المستخدمة، ومبيعات بطاقات الهدايا المعفاة من الضريبة.
+Liability account,حساب الالتزامات
+Current liability ledger credited when gift cards are sold or issued and debited on redemption.,حساب الالتزامات المتداولة الذي يُقيد دائنًا عند بيع أو إصدار بطاقات الهدايا ومدينًا عند الاستخدام.
+Select liability account,اختر حساب الالتزامات
+Promotional expense account,حساب المصروفات الترويجية
+Expense account debited for manually issued gift cards and discounted gift card shortfalls.,حساب المصروفات الذي يُقيد مدينًا لبطاقات الهدايا الصادرة يدويًا وفروق بطاقات الهدايا المخفّضة.
+Select expense account,اختر حساب المصروفات
+Breakage income account,حساب إيرادات الأرصدة غير المستخدمة
+Income account credited when unused expired or disabled gift card balances are recognized as breakage.,حساب الإيرادات الذي يُقيد دائنًا عند الاعتراف بأرصدة بطاقات الهدايا المنتهية أو المعطّلة غير المستخدمة.
+Select income account,اختر حساب الإيرادات
+Tax-exempt item tax template,قالب ضريبة الصنف المعفي من الضريبة
+Zero-tax template applied automatically to gift card products at purchase time.,قالب ضريبي بنسبة صفر يُطبّق تلقائيًا على منتجات بطاقات الهدايا عند الشراء.
+Select tax template,اختر قالب الضريبة
+Expiration and limits,انتهاء الصلاحية والحدود
+Default expiry schedule and guardrails for issuance and checkout.,جدول انتهاء الصلاحية الافتراضي وضوابط الإصدار والدفع.
+Default expiry policy,سياسة انتهاء الصلاحية الافتراضية
+Applied when a gift card product or manual issuance does not specify an expiry date.,تُطبّق عندما لا يحدد منتج بطاقة الهدية أو الإصدار اليدوي تاريخ انتهاء صلاحية.
+Default expiry duration,مدة الصلاحية الافتراضية
+Length of time from issuance before a gift card expires.,المدة الزمنية منذ الإصدار قبل انتهاء صلاحية بطاقة الهدية.
+Expiry duration value,قيمة مدة الصلاحية
+Expiry duration unit,وحدة مدة الصلاحية
+Default expiry unit,وحدة الصلاحية الافتراضية
+Maximum manual issue amount,الحد الأقصى لمبلغ الإصدار اليدوي
+Cap on a single manually issued gift card. Leave at 0 for no cap.,الحد الأقصى لقيمة بطاقة هدية واحدة صادرة يدويًا. اتركه 0 دون حد أقصى.
+Maximum cards per order,الحد الأقصى للبطاقات في الطلب
+Maximum number of gift cards a shopper can redeem on a single order.,أقصى عدد من بطاقات الهدايا يمكن للمتسوق استخدامها في طلب واحد.
+Storefront and posting policies,سياسات واجهة المتجر والترحيل
+"Control how gift cards behave at checkout, in promotions, and on manual issuance.",تحكّم في سلوك بطاقات الهدايا عند الدفع، وفي العروض الترويجية، وعند الإصدار اليدوي.
+Allow buying gift cards with gift cards,السماح بشراء بطاقات هدايا ببطاقات هدايا
+Off by default to prevent recycling gift card balances into new gift cards.,مُعطّل افتراضيًا لمنع تدوير أرصدة بطاقات الهدايا في بطاقات جديدة.
+Gift card purchase policy,سياسة شراء بطاقات الهدايا
+Allow targeted discounts on gift cards,السماح بالخصومات المخصّصة على بطاقات الهدايا
+Permit discounts that explicitly target a gift card product. Store-wide discounts remain excluded.,السماح بالخصومات التي تستهدف منتج بطاقة هدية صراحةً. تبقى خصومات المتجر العامة مستثناة.
+Targeted discount policy,سياسة الخصومات المخصّصة
+Post journal entry on manual issue,ترحيل قيد يومية عند الإصدار اليدوي
+Debit Promotional Expense and credit Gift Card Liability automatically when staff issue free gift cards.,قيد المصروفات الترويجية مدينًا والتزامات بطاقات الهدايا دائنًا تلقائيًا عند إصدار الموظفين بطاقات هدايا مجانية.
+Manual issue accounting,محاسبة الإصدار اليدوي
+Enable public balance checker,تفعيل أداة التحقق العامة من الرصيد
+Allow shoppers to check remaining gift card balances and expiry dates on the storefront.,السماح للمتسوقين بالتحقق من الرصيد المتبقي وتواريخ انتهاء صلاحية بطاقات الهدايا في واجهة المتجر.
+Public balance checker,أداة التحقق العامة من الرصيد
+Frozen,مجمّدة
+Exhausted,مستهلكة
+"Balance, high to low",الرصيد، من الأعلى إلى الأقل
+"Initial value, high to low",القيمة الأولية، من الأعلى إلى الأقل
+All sources,كل المصادر
+Purchased,مُشتراة
+Bulk Import,استيراد جماعي
+Issued,صادرة
+Redeemed,مستخدمة
+Credit added,تمت إضافة رصيد
+Balance deducted,تم خصم رصيد
+Breakage,رصيد غير مستخدم
+Never expire,لا تنتهي صلاحيتها
+Expire after duration,تنتهي بعد مدة
+Days,أيام
+Months,أشهر
+Years,سنوات
+Enter an initial value greater than zero.,أدخل قيمة أولية أكبر من صفر.
+Custom codes must be at least 8 characters.,يجب أن تتكون الرموز المخصّصة من 8 أحرف على الأقل.
+Enter a valid recipient email address.,أدخل عنوان بريد إلكتروني صالحًا للمستلم.
+Add at least one denomination.,أضف فئة واحدة على الأقل.
+Each denomination must be greater than zero.,يجب أن تكون كل فئة أكبر من صفر.
+Cannot exceed the refundable balance.,لا يمكن تجاوز الرصيد القابل للاسترداد.
+Enter a valid non-negative amount.,أدخل مبلغًا صالحًا غير سالب.
+Exceeds the refundable gateway amount.,يتجاوز المبلغ القابل للاسترداد عبر بوابة الدفع.
+Exceeds the refundable amount on this card.,يتجاوز المبلغ القابل للاسترداد على هذه البطاقة.
+Enter a refund amount greater than zero.,أدخل مبلغ استرداد أكبر من صفر.
+Combined refund exceeds the remaining refundable balance.,يتجاوز إجمالي الاسترداد الرصيد المتبقي القابل للاسترداد.
+{0} active balance,{0} رصيد نشط
+Expires {0},تنتهي في {0}
+View all gift cards,عرض كل بطاقات الهدايا
+Recipient details updated,تم تحديث بيانات المستلم
+Gift card email resent to recipient,تمت إعادة إرسال بريد بطاقة الهدية إلى المستلم
+Gift card email resent to customer,تمت إعادة إرسال بريد بطاقة الهدية إلى العميل
+Could not load this gift card,تعذّر تحميل بطاقة الهدية هذه
+Gift card not found,لم يتم العثور على بطاقة الهدية
+No gift card matches {0}.,لا توجد بطاقة هدية تطابق {0}.
+Issued {0},صدرت في {0}
+of {0} initial value,من قيمة أولية {0}
+{0} currently reserved in checkout,{0} محجوز حاليًا في عملية دفع
+Available balance ready to spend: {0}. Holds release automatically if checkout does not complete.,الرصيد المتاح للإنفاق: {0}. تُحرّر المبالغ المحجوزة تلقائيًا إذا لم تكتمل عملية الدفع.
+Gift card is frozen,بطاقة الهدية مجمّدة
+Reason: {0}. Frozen on {1}.,السبب: {0}. تم التجميد في {1}.
+Frozen on {0}. Unfreeze to resume redemptions.,تم التجميد في {0}. ألغِ التجميد لاستئناف الاستخدام.
+Gift card is permanently disabled,بطاقة الهدية معطّلة نهائيًا
+Reason: {0}. Disabled on {1}.,السبب: {0}. تم التعطيل في {1}.
+Disabled on {0}.,تم التعطيل في {0}.
+Recipient and delivery,المستلم والتوصيل
+Edit recipient,تعديل المستلم
+Add recipient,إضافة مستلم
+Resend to recipient,إعادة الإرسال إلى المستلم
+Resend to customer,إعادة الإرسال إلى العميل
+Scheduled send date,تاريخ الإرسال المجدول
+Delivery status,حالة التسليم
+Sent {0},أُرسلت في {0}
+Not sent yet,لم تُرسل بعد
+Delivered to customer on {0}.,تم التسليم إلى العميل في {0}.
+No separate recipient configured.,لم يتم تعيين مستلم منفصل.
+Transactions,المعاملات
+Event,الحدث
+References,المراجع
+Balance,الرصيد
+No transactions recorded yet.,لم تُسجّل معاملات بعد.
+Back to gift cards,العودة إلى بطاقات الهدايا
+No active gift cards,لا توجد بطاقات هدايا نشطة
+Issued or purchased cards with an available balance appear here.,تظهر هنا البطاقات الصادرة أو المشتراة التي تحتوي على رصيد متاح.
+No scheduled gift cards,لا توجد بطاقات هدايا مجدولة
+Gift cards scheduled for future recipient delivery appear here.,تظهر هنا بطاقات الهدايا المجدولة للتسليم لاحقًا إلى المستلم.
+No frozen gift cards,لا توجد بطاقات هدايا مجمّدة
+Cards placed on temporary hold appear here.,تظهر هنا البطاقات الموضوعة قيد التجميد المؤقت.
+No exhausted gift cards,لا توجد بطاقات هدايا مستهلكة
+Fully redeemed gift cards appear here.,تظهر هنا بطاقات الهدايا المستخدمة بالكامل.
+No expired gift cards,لا توجد بطاقات هدايا منتهية الصلاحية
+Gift cards past their expiration date appear here.,تظهر هنا بطاقات الهدايا التي تجاوزت تاريخ انتهاء صلاحيتها.
+No disabled gift cards,لا توجد بطاقات هدايا معطّلة
+Permanently disabled gift cards appear here.,تظهر هنا بطاقات الهدايا المعطّلة نهائيًا.
+Customer or recipient,العميل أو المستلم
+No gift cards match,لا توجد بطاقات هدايا مطابقة
+"No gift cards match ""{0}""","لا توجد بطاقات هدايا تطابق ""{0}"""
+All currencies,كل العملات
+Outstanding liability,الالتزام المستحق
+Across all open cards,عبر جميع البطاقات المفتوحة
+Active cards,البطاقات النشطة
+Ready to redeem,جاهزة للاستخدام
+Sold (30d),المبيعات (30 يومًا)
+Purchased in last 30 days,مُشتراة خلال آخر 30 يومًا
+Redeemed (30d),المستخدمة (30 يومًا)
+Spent in last 30 days,مُنفَقة خلال آخر 30 يومًا
+Gift cards are turned off,بطاقات الهدايا متوقفة
+Enable gift cards in settings so shoppers can buy and redeem them at checkout.,فعّل بطاقات الهدايا في الإعدادات ليتمكن المتسوقون من شرائها واستخدامها عند الدفع.
+"Search last 4 digits, customer, recipient, or order",ابحث بآخر 4 أرقام أو العميل أو المستلم أو الطلب
+No gift cards yet,لا توجد بطاقات هدايا بعد
+"Issue a gift card manually, or create a gift card product to sell on your storefront.",أصدر بطاقة هدية يدويًا، أو أنشئ منتج بطاقة هدية لبيعه على واجهة متجرك.
+Gift cards could not be loaded,تعذّر تحميل بطاقات الهدايا
+Filter by source,تصفية حسب المصدر
+Filter by currency,تصفية حسب العملة
+Digital gift cards,بطاقات الهدايا الرقمية
+Refund gift cards issued,بطاقات هدايا الاسترداد الصادرة
+Gift card updated,تم تحديث بطاقة الهدية
+Gift card redeemed,تم استبدال بطاقة الهدية
+Gift card credited,تمت إضافة رصيد إلى بطاقة الهدية
+Gift card debited,تم خصم رصيد من بطاقة الهدية
+Gift card disabled,تم تعطيل بطاقة الهدية
+Gift card expired,انتهت صلاحية بطاقة الهدية
+A gift card is issued or activated for use,يتم إصدار بطاقة هدية أو تفعيلها للاستخدام
+"A gift card's expiry, customer, recipient, note, or freeze status changes","تتغيّر صلاحية بطاقة الهدية أو العميل أو المستلم أو الملاحظة أو حالة التجميد"
+A gift card balance is redeemed toward an order,يتم استبدال رصيد بطاقة هدية في طلب
+Funds are added to a gift card by refund or manual adjustment,تُضاف أموال إلى بطاقة هدية عن طريق الاسترداد أو التعديل اليدوي
+Funds are deducted from a gift card by manual adjustment,تُخصم أموال من بطاقة هدية عن طريق التعديل اليدوي
+A gift card is permanently disabled,يتم تعطيل بطاقة هدية نهائيًا
+A gift card expires after its expiry date,تنتهي صلاحية بطاقة هدية بعد تاريخ انتهائها
+You do not have create permission on Commera Gift Card.,ليس لديك إذن إنشاء على بطاقة هدية Commera.
+Unknown Currency: {0},عملة غير معروفة: {0}
+Unknown Customer: {0},عميل غير معروف: {0}
+Expiry days must be a whole number.,يجب أن تكون أيام انتهاء الصلاحية عددًا صحيحًا.
+Expiry days cannot be negative.,لا يمكن أن تكون أيام انتهاء الصلاحية سالبة.
+You do not have permission to issue gift cards.,ليس لديك إذن لإصدار بطاقات الهدايا.
+Would issue gift card {0},سيتم إصدار بطاقة الهدية {0}
+Issued gift card {0},تم إصدار بطاقة الهدية {0}
+Issue a gift card automatically and optionally email it to the customer or recipient.,إصدار بطاقة هدية تلقائيًا وإرسالها اختياريًا بالبريد الإلكتروني إلى العميل أو المستلم.
+When a gift card is issued or activated for use.,عند إصدار بطاقة هدية أو تفعيلها للاستخدام.
+When a gift card balance is redeemed toward an order.,عند استبدال رصيد بطاقة هدية في طلب.
+When a gift card expires after its expiry date.,عند انتهاء صلاحية بطاقة هدية بعد تاريخ انتهائها.
+Gift card balance lookup is not enabled for this store.,التحقق من رصيد بطاقة الهدية غير مفعّل لهذا المتجر.
+Gift card not found.,بطاقة الهدية غير موجودة.
+Gift card QR code,رمز الاستجابة السريعة لبطاقة الهدية
+Gift card: {0},بطاقة الهدية: {0}
+Paid by gift card.,مدفوع ببطاقة الهدية.
+Amount due: {0},المبلغ المستحق: {0}
+Discount code or gift card,رمز خصم أو بطاقة هدية
+Gift card {0} was removed.,تمت إزالة بطاقة الهدية {0}.
+Remove gift card,إزالة بطاقة الهدية
+Remaining balance:,الرصيد المتبقي:
+Gift cards applied,بطاقات الهدايا المطبقة
+Amount due,المبلغ المستحق
+Gift card balance,رصيد بطاقة الهدية
+Initial value: {0},القيمة الأولية: {0}
+For {0},إلى {0}
+Print,طباعة
+Your code will appear here once the gift card is delivered.,سيظهر الرمز الخاص بك هنا بمجرد تسليم بطاقة الهدية.
+Scan or enter this code at checkout.,امسح هذا الرمز أو أدخله عند إتمام الطلب.
+No expiration date,لا يوجد تاريخ انتهاء صلاحية
+Add to Wallet,إضافة إلى المحفظة
+Check another balance,تحقق من رصيد آخر
+Check gift card balance,تحقق من رصيد بطاقة الهدية
+Enter your gift card code to view its live remaining balance and expiration date.,أدخل رمز بطاقة الهدية لعرض الرصيد المتبقي المباشر وتاريخ انتهاء الصلاحية.
+Check balance,تحقق من الرصيد
+Remaining balance,الرصيد المتبقي
+Balance lookup unavailable,التحقق من الرصيد غير متاح
+Gift card balance lookup is currently unavailable.,التحقق من رصيد بطاقة الهدية غير متاح حاليًا.
+Gift cards unavailable,بطاقات الهدايا غير متاحة
+Recent activity,النشاط الأخير
+Balance: {0},الرصيد: {0}
+Gift cards you purchase for yourself or receive will appear here with their live balance and activity.,ستظهر بطاقات الهدايا التي تشتريها لنفسك أو تستلمها هنا مع رصيدها المباشر ونشاطها.
+Check a gift card balance,تحقق من رصيد بطاقة هدية
+Delivered by email · {0},التسليم عبر البريد الإلكتروني · {0}
+Digital gift cards are delivered by email. No shipping address is needed.,يتم تسليم بطاقات الهدايا الرقمية عبر البريد الإلكتروني. لا حاجة لعنوان شحن.
+Covered by gift card.,مغطى ببطاقة الهدية.
+Digital delivery by email. No shipping required.,التسليم رقميًا عبر البريد الإلكتروني. لا حاجة للشحن.
+Send as a gift,إرسال كهدية
+Send this gift card to someone else,أرسل بطاقة الهدية هذه إلى شخص آخر
+Send on,إرسال في
+This gift card has been fully used.,تم استخدام بطاقة الهدية هذه بالكامل.
+This gift card has expired and can no longer be redeemed.,انتهت صلاحية بطاقة الهدية هذه ولم يعد بالإمكان استبدالها.
+This gift card is temporarily frozen. Please contact the store for help.,تم تجميد بطاقة الهدية هذه مؤقتًا. يرجى التواصل مع المتجر للمساعدة.
+This gift card has been disabled and can no longer be used.,تم تعطيل بطاقة الهدية هذه ولم يعد بالإمكان استخدامها.
+This gift card is scheduled for delivery and will activate when sent.,بطاقة الهدية هذه مجدولة للتسليم وسيتم تفعيلها عند إرسالها.
+Unknown,غير معروف
+Credited,تم الإيداع
+Debited,تم الخصم
+Recipient: {0},المستلم: {0}
+Sends on {0},تُرسل في {0}
+Apply discount or gift card,تطبيق خصم أو بطاقة هدية
+Please enter a discount code or gift card code,يرجى إدخال رمز خصم أو رمز بطاقة هدية
+Breakage recognized,تم الاعتراف بالرصيد غير المستخدم
+Closed via breakage recognition.,أُغلقت عبر الاعتراف بالرصيد غير المستخدم.
+Invalid as-of date. Use YYYY-MM-DD.,تاريخ القطع غير صالح. استخدم الصيغة YYYY-MM-DD.
+Gift cards filter must be a list of gift card IDs.,يجب أن يكون مرشّح بطاقات الهدايا قائمة من معرّفات البطاقات.
+Unsupported bulk gift card mode: {0}.,وضع بطاقات الهدايا المجمّع غير مدعوم: {0}.
+Bulk job token is required.,رمز المهمة المجمّعة مطلوب.
+Bulk gift card job was not found or has expired.,لم يتم العثور على مهمة بطاقات الهدايا المجمّعة أو انتهت صلاحيتها.
+Download token is required.,رمز التنزيل مطلوب.
+You do not have permission to download this CSV.,ليس لديك صلاحية لتنزيل ملف CSV هذا.
+Batch count must be between 1 and {0}.,يجب أن يكون عدد الدفعة بين 1 و{0}.
+Currency {0} does not exist.,العملة {0} غير موجودة.
+Offset account {0} must be an active ledger account for {1}.,يجب أن يكون حساب المقاصة {0} حساب دفتر أستاذ نشطًا للشركة {1}.
+Code prefix cannot exceed {0} alphanumeric characters.,لا يمكن أن تتجاوز بادئة الرمز {0} أحرف وأرقام.
+Code prefix may contain only letters and numbers.,قد تحتوي بادئة الرمز على أحرف وأرقام فقط.
+CSV content is empty.,محتوى CSV فارغ.
+CSV must include 'code' and 'balance' columns.,يجب أن يتضمن ملف CSV عمودَي 'code' و'balance'.
+CSV contains no gift card rows to import.,لا يحتوي ملف CSV على صفوف بطاقات هدايا للاستيراد.
+CSV import cannot exceed {0} rows per upload.,لا يمكن أن يتجاوز استيراد CSV عدد {0} صف لكل عملية رفع.
+Set a company in store settings before importing gift cards.,حدّد شركة في إعدادات المتجر قبل استيراد بطاقات الهدايا.
+Migrated via CSV import,تمت الهجرة عبر استيراد CSV
+Gift card code is required.,رمز بطاقة الهدية مطلوب.
+Duplicate gift card code in CSV.,رمز بطاقة هدية مكرّر في ملف CSV.
+Balance must be greater than zero.,يجب أن يكون الرصيد أكبر من صفر.
+Remaining balance cannot exceed initial value.,لا يمكن أن يتجاوز الرصيد المتبقي القيمة الأولية.
+Customer {0} not found.,العميل {0} غير موجود.
+Invalid recipient email address.,عنوان البريد الإلكتروني للمستلم غير صالح.
+Invalid expiration date. Use YYYY-MM-DD.,تاريخ انتهاء الصلاحية غير صالح. استخدم الصيغة YYYY-MM-DD.
+Expiration date cannot be in the past.,لا يمكن أن يكون تاريخ انتهاء الصلاحية في الماضي.
+Generate batch,إنشاء دفعة
+Default (Temporary Opening),الافتراضي (الرصيد الافتتاحي المؤقت)
+CSV import complete,اكتمل استيراد CSV
+Gift card batch generated,تم إنشاء دفعة بطاقات الهدايا
+Bulk issue or import gift cards,إصدار مجمّع أو استيراد بطاقات الهدايا
+Bulk gift card job failed.,فشلت مهمة بطاقات الهدايا المجمّعة.
+Gift card CSV downloaded,تم تنزيل ملف CSV لبطاقات الهدايا
+Generating gift cards in the background…,جارٍ إنشاء بطاقات الهدايا في الخلفية…
+You can wait here until your one-time CSV download is ready.,يمكنك الانتظار هنا حتى يصبح تنزيل CSV لمرة واحدة جاهزًا.
+Download your CSV now,نزّل ملف CSV الآن
+{0} gift cards generated,تم إنشاء {0} بطاقة هدية
+Total value: {0},القيمة الإجمالية: {0}
+Download CSV,تنزيل CSV
+Cards created,البطاقات المُنشأة
+Journal Entry,قيد اليومية
+Imported,المستورَدة
+Imported balance,الرصيد المستورَد
+Opening Journal Entry,قيد اليومية الافتتاحي
+Skipped rows ({0}),الصفوف المتخطّاة ({0})
+Imported gift cards,بطاقات الهدايا المستورَدة
+Number of cards,عدد البطاقات
+Up to {0} cards per batch.,حتى {0} بطاقة في كل دفعة.
+Value per card,القيمة لكل بطاقة
+Code prefix (optional),بادئة الرمز (اختياري)
+e.g. CORP,مثال: CORP
+Up to 8 letters or numbers prepended to each code.,حتى 8 أحرف أو أرقام تُضاف في بداية كل رمز.
+Internal note (optional),ملاحظة داخلية (اختياري)
+e.g. Corporate holiday gifting campaign,مثال: حملة هدايا الأعياد للشركات
+Post batched GL Journal Entry,ترحيل قيد يومية مجمّع للأستاذ العام
+Debits Promotional Expense and credits Gift Card Liability for {0}.,يقيد مدينًا في المصروفات الترويجية ودائنًا في التزام بطاقات الهدايا بمبلغ {0}.
+Debits Promotional Expense and credits Gift Card Liability for the batch total.,يقيد مدينًا في المصروفات الترويجية ودائنًا في التزام بطاقات الهدايا لإجمالي الدفعة.
+Upload a CSV file or paste rows below,ارفع ملف CSV أو الصق الصفوف أدناه
+"Required columns: code and balance. Optional: currency, initial_value, customer, recipient_email, recipient_name, expires_on, and note.","الأعمدة المطلوبة: code وbalance. والاختيارية: currency وinitial_value وcustomer وrecipient_email وrecipient_name وexpires_on وnote."
+Choose CSV,اختيار ملف CSV
+Sample CSV,ملف CSV نموذجي
+CSV content,محتوى CSV
+Missing required columns: {0},الأعمدة المطلوبة المفقودة: {0}
+{0} rows detected,تم رصد {0} صفوف
+Post opening Journal Entry,ترحيل قيد يومية افتتاحي
+Credits Gift Card Liability for the sum of imported remaining balances.,يقيد دائنًا في التزام بطاقات الهدايا بمجموع الأرصدة المتبقية المستورَدة.
+Debit offset account,حساب المقاصة المدين
+Start another batch,بدء دفعة أخرى
+Import gift cards,استيراد بطاقات الهدايا
+Recognize breakage for {0},الاعتراف بالرصيد غير المستخدم للبطاقة {0}
+Recognize breakage,الاعتراف بالرصيد غير المستخدم
+Recognized {0} across {1} gift cards,تم الاعتراف بمبلغ {0} عبر {1} بطاقة هدية
+No eligible gift cards remained to recognize.,لم تتبقَّ بطاقات هدايا مؤهّلة للاعتراف بها.
+1 gift card closed and posted to breakage income,تم إغلاق بطاقة هدية واحدة وترحيلها إلى إيراد الأرصدة غير المستخدمة
+{0} gift cards closed and posted to breakage income,تم إغلاق {0} بطاقة هدية وترحيلها إلى إيراد الأرصدة غير المستخدمة
+Expired cards were transitioned to Disabled and their remaining balances were zeroed out.,تم تحويل البطاقات المنتهية الصلاحية إلى معطّلة وتصفير أرصدتها المتبقية.
+Total breakage recognized,إجمالي الرصيد غير المستخدم المعترف به
+As of date (optional),حتى تاريخ (اختياري)
+Include expired or disabled cards up to this date.,تضمين البطاقات المنتهية الصلاحية أو المعطّلة حتى هذا التاريخ.
+Could not preview eligible breakage,تعذّرت معاينة الأرصدة غير المستخدمة المؤهّلة
+Eligible cards,البطاقات المؤهّلة
+Total breakage amount,إجمالي مبلغ الرصيد غير المستخدم
+Debit: {0},مدين: {0}
+Credit: {0},دائن: {0}
+Gift Card Liability,التزام بطاقات الهدايا
+Gift Card Breakage Income,إيراد الأرصدة غير المستخدمة لبطاقات الهدايا
+No eligible gift cards,لا توجد بطاقات هدايا مؤهّلة
+Only expired or disabled cards with a remaining unreserved balance and no prior breakage entry are eligible.,تُعد البطاقات المنتهية الصلاحية أو المعطّلة ذات الرصيد المتبقي غير المحجوز وبدون قيد سابق فقط مؤهّلة.
+Journal Entry note (optional),ملاحظة قيد اليومية (اختياري)
+e.g. Q4 expired gift card breakage recognition,مثال: الاعتراف بأرصدة بطاقات الهدايا المنتهية للربع الرابع
+Enter a whole number between 1 and {0}.,أدخل عددًا صحيحًا بين 1 و{0}.
+Code prefix cannot exceed {0} characters.,لا يمكن أن تتجاوز بادئة الرمز {0} أحرف.
+Upload a CSV file or paste CSV rows to import.,ارفع ملف CSV أو الصق صفوف CSV للاستيراد.
+CSV must include code and balance columns.,يجب أن يتضمن ملف CSV عمودَي الرمز والرصيد.
+CSV must contain at least one gift card row.,يجب أن يحتوي ملف CSV على صف واحد على الأقل لبطاقة هدية.
+Bulk issue or import CSV,إصدار مجمّع أو استيراد CSV
+Expired gift cards cannot be credited.,لا يمكن إضافة رصيد إلى بطاقات الهدايا المنتهية الصلاحية.
+Expired gift cards cannot be debited.,لا يمكن الخصم من بطاقات الهدايا المنتهية الصلاحية.
+No valid exchange rate found from {0} to {1}. Configure a Currency Exchange rate before posting gift card GL entries.,لم يتم العثور على سعر صرف صالح من {0} إلى {1}. قم بتكوين سعر صرف العملات قبل ترحيل قيود الأستاذ العام لبطاقات الهدايا.
+Converted journal entry amount must be greater than zero.,يجب أن يكون مبلغ قيد اليومية المحوَّل أكبر من صفر.
+Sales order items filter must be a list of item row IDs.,يجب أن يكون مرشّح بنود أمر البيع قائمة من معرّفات صفوف البنود.
+Refund amount exceeds the {0} refundable without disabling additional purchased gift cards. Include the purchased gift card item(s) to refund more.,يتجاوز مبلغ الاسترداد قيمة {0} القابلة للاسترداد دون تعطيل بطاقات هدايا مشتراة إضافية. أضف بنود بطاقات الهدايا المشتراة لاسترداد مبلغ أكبر.
+Importing gift cards in the background…,جارٍ استيراد بطاقات الهدايا في الخلفية…
+You can wait here until your CSV import finishes.,يمكنك الانتظار هنا حتى ينتهي استيراد ملف CSV.
+Could not complete bulk job,تعذّر إكمال المهمة المجمّعة
+Purchased gift cards in this order,بطاقات الهدايا المشتراة في هذا الطلب
+"Choose whether to disable and reverse purchased gift cards, or leave them unchecked to refund only physical items.","اختر ما إذا كنت تريد تعطيل بطاقات الهدايا المشتراة وعكس قيودها، أو اتركها غير محددة لاسترداد المنتجات الفعلية فقط."
+Already used,مستخدمة بالفعل
+Exceeds the refundable amount for the selected items.,يتجاوز المبلغ القابل للاسترداد للبنود المحددة.
+Manually issued,صادرة يدويًا
+Current balance,الرصيد الحالي
+Recognized breakage,الأرصدة غير المستخدمة المعترف بها
+"Liability activity, excluded from merchandise sales","حركة الالتزامات، مستبعدة من مبيعات البضائع"
+Couldn't copy. Select the code to copy it manually.,تعذّر النسخ. حدّد الرمز لنسخه يدويًا.
+Use auto-generated code,استخدام رمز مُنشأ تلقائيًا
+Add custom code,إضافة رمز مخصّص
+Add expiration date,إضافة تاريخ انتهاء
+Add internal note,إضافة ملاحظة داخلية
+Bulk issue gift cards,إصدار بطاقات هدايا بالجملة
+Connection lost while checking batch,فُقد الاتصال أثناء التحقّق من الدفعة
+Your batch may still be running in the background. Reconnect to check its status before starting another batch.,قد لا تزال الدفعة قيد التنفيذ في الخلفية. أعد الاتصال للتحقّق من حالتها قبل بدء دفعة أخرى.
+Up to 8 letters or numbers.,حتى 8 أحرف أو أرقام.
+Defaults to store expiry policy.,يستخدم سياسة انتهاء الصلاحية الافتراضية للمتجر.
+Record in accounts,تسجيل في الحسابات
+Posts one journal entry for {0}.,يُرحّل قيد يومية واحدًا بمبلغ {0}.
+Posts one journal entry for the batch total.,يُرحّل قيد يومية واحدًا لإجمالي الدفعة.
+Reconnect to batch,إعادة الاتصال بالدفعة
+No breakage recognized,لم يُعترف بأي رصيد غير مستخدم
+No gift cards were closed,لم تُغلق أي بطاقات هدايا
+"Configure expiration rules, limits, storefront policies, and ERPNext accounting.",إعداد قواعد انتهاء الصلاحية، والحدود، وسياسات واجهة المتجر، ومحاسبة ERPNext.
+Storefront policies,سياسات واجهة المتجر
+"Credited on sale, debited on redemption.",دائن عند البيع، ومدين عند الاسترداد.
+Debited on complimentary issuance and promos.,مدين عند الإصدار المجاني والعروض الترويجية.
+Credited when expired or disabled balances close.,دائن عند إغلاق الأرصدة المنتهية أو المعطّلة.
+0% tax template applied to gift card sales.,قالب ضريبي بنسبة 0% يُطبَّق على مبيعات بطاقات الهدايا.
+Balance {0},الرصيد {0}
+Unclosed card balances,أرصدة البطاقات غير المغلقة
+In last 30 days,خلال آخر 30 يومًا
+"Search code, customer, or order",ابحث بالرمز أو العميل أو الطلب
+Add a customer or email to send this gift card.,أضف عميلًا أو بريدًا إلكترونيًا لإرسال بطاقة الهدية هذه.
+Issue without email,إصدار بدون بريد إلكتروني
+Send on {0},الإرسال في {0}
+Send now,الإرسال الآن
+Remove gift card ending in {0},إزالة بطاقة الهدية المنتهية بـ {0}
+Gift card applied,تم تطبيق بطاقة الهدية
+Digital gift card,بطاقة هدية رقمية
+Remaining gift card balance,الرصيد المتبقي لبطاقة الهدية
+Tap to copy code,انقر لنسخ الرمز
+Enter your code to see its balance and expiry date.,أدخل رمزك لعرض رصيده وتاريخ انتهاء صلاحيته.
+Checking…,جارٍ التحقق…
+Add discount or gift card,أضف رمز خصم أو بطاقة هدية
+Add a personal note...,أضف ملاحظة شخصية...
+Leave blank to send right away.,اتركه فارغًا للإرسال فورًا.
+Sends on,تاريخ الإرسال
+Your gift card for {0} is scheduled for {1}.,بطاقة الهدية المخصّصة لـ {0} مجدولة ليوم {1}.
+Your gift card has been sent to {0}.,تم إرسال بطاقة الهدية الخاصة بك إلى {0}.
+"{0}, your gift card is ready","{0}، بطاقة الهدية الخاصة بك جاهزة"
+Your gift card is ready,بطاقة الهدية الخاصة بك جاهزة
+"{0}, you received a gift card","{0}، لقد استلمت بطاقة هدية"
+You received a gift card,لقد استلمت بطاقة هدية
+Enter this code at checkout.,أدخل هذا الرمز عند إتمام الطلب.
+Ending in {0},تنتهي بالرمز {0}
+Code or gift card,رمز خصم أو بطاقة هدية
+Showing result for previous code,عرض النتيجة للرمز السابق
+Gift card {0} applied,تم تطبيق بطاقة الهدية {0}
+{0} gift cards applied,تم تطبيق {0} بطاقات هدايا
+Your gift card for {0} is ready.,بطاقة الهدية المخصّصة لـ {0} جاهزة.
+Gift card ending in {0},بطاقة الهدية المنتهية بـ {0}
+We couldn't find an active gift card with that code. Check the code and try again.,لم نعثر على بطاقة هدية نشطة بهذا الرمز. تحقّق من الرمز وحاول مرة أخرى.
+You can close this dialog while it runs and reopen Bulk issue anytime.,يمكنك إغلاق هذه النافذة أثناء التنفيذ وإعادة فتح الإصدار بالجملة في أي وقت.
+Max {0} per batch.,بحد أقصى {0} لكل دفعة.
+Defaults to store expiration policy.,تستخدم سياسة انتهاء الصلاحية الافتراضية للمتجر.
+Code prefix,بادئة الرمز
+Add balance,إضافة رصيد
+Default expiration policy,سياسة انتهاء الصلاحية الافتراضية
+Default expiration schedule and guardrails for issuance and checkout.,جدول انتهاء الصلاحية الافتراضي وضوابط الإصدار وإتمام الطلب.
+Applied when a gift card product or manual issuance does not specify an expiration date.,تُطبَّق عندما لا يحدّد منتج بطاقة الهدية أو الإصدار اليدوي تاريخ انتهاء صلاحية.
+Default expiration duration,مدة انتهاء الصلاحية الافتراضية
+Expiration duration value,قيمة مدة انتهاء الصلاحية
+Expiration duration unit,وحدة مدة انتهاء الصلاحية
+Default expiration unit,وحدة انتهاء الصلاحية الافتراضية
+Cap on a single manually issued gift card. Leave blank for no limit.,الحد الأقصى لبطاقة هدية واحدة صادرة يدويًا. اتركه فارغًا لعدم وضع حد.
+Allow shoppers to check remaining gift card balances and expiration dates on the storefront.,السماح للمتسوقين بالتحقق من أرصدة بطاقات الهدايا المتبقية وتواريخ انتهاء صلاحيتها في واجهة المتجر.
+The gift card email will be sent to {0} on {1}.,سيُرسل بريد بطاقة الهدية إلى {0} في {1}.
+The gift card email will be sent on {0}.,سيُرسل بريد بطاقة الهدية في {0}.
+Email the code to {0},إرسال الرمز بالبريد الإلكتروني إلى {0}
+Email the code to the customer,إرسال الرمز بالبريد الإلكتروني إلى العميل
+Unredeemed balances,الأرصدة غير المستردة
+Search gift cards,البحث في بطاقات الهدايا
+Enter your code to see its balance and expiration date.,أدخل رمزك لعرض رصيده وتاريخ انتهاء صلاحيته.
+Expiration override in days (optional),تجاوز مدة انتهاء الصلاحية بالأيام (اختياري)
+Balance added,تمت إضافة رصيد
+"Activates on {0}. Recipient emails are off in Email settings, so share the code manually.","تُفعَّل في {0}. رسائل البريد الإلكتروني للمستلمين متوقفة في إعدادات البريد، لذا شارك الرمز يدويًا."
+"Gift card emails are off in Email settings, so share the code manually.","رسائل البريد الإلكتروني لبطاقات الهدايا متوقفة في إعدادات البريد، لذا شارك الرمز يدويًا."
+Recipient name (optional),اسم المستلم (اختياري)
+Personal message (optional),رسالة شخصية (اختياري)
+Schedule gift card,جدولة بطاقة الهدية
+Batch status expired,انتهت صلاحية حالة الدفعة
+The background status record has expired. Created cards remain in your gift card list.,انتهت صلاحية سجل الحالة في الخلفية. تبقى البطاقات المُنشأة في قائمة بطاقات الهدايا.
+Discard and start new,تجاهل وبدء دفعة جديدة
+Added {0} to balance,تمت إضافة {0} إلى الرصيد
+This gift card is scheduled for delivery and will activate once delivered.,بطاقة الهدية هذه مجدولة للتسليم وسيتم تفعيلها عند التسليم.
+This gift card is scheduled for delivery on {0}.,بطاقة الهدية هذه مجدولة للتسليم في {0}.
+Your code will appear here once delivered.,سيظهر الرمز هنا عند التسليم.
+Outgoing email is not configured. Configure an outgoing email account to send gift card emails.,البريد الإلكتروني الصادر غير مُعدّ. قم بإعداد حساب بريد إلكتروني صادر لإرسال رسائل بطاقات الهدايا.
+Your gift card for {0} is on its way.,بطاقة الهدية المخصّصة لـ {0} في طريقها الآن.
+Sending shortly,سيتم الإرسال قريبًا
+Your gift card for {0} activates on {1}.,سيتم تفعيل بطاقة الهدية المخصّصة لـ {0} في {1}.
+Activates on,تُفعَّل في
+This gift card activates on {0}.,سيتم تفعيل بطاقة الهدية هذه في {0}.
+This gift card is scheduled and will activate on its start date.,بطاقة الهدية هذه مجدولة وسيتم تفعيلها في تاريخ بدئها.
+Your code will appear here once activated.,سيظهر الرمز هنا عند التفعيل.
+Digital gift card. No shipping required.,بطاقة هدية رقمية. لا يلزم الشحن.
+Delivery failed,فشل التسليم
+Delivery failed. Use Resend to try again.,فشل التسليم. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Sending to customer shortly.,سيتم الإرسال إلى العميل قريبًا.
+Customer email failed. Use Resend to try again.,فشل إرسال البريد الإلكتروني إلى العميل. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Deducted {0} from balance,تم خصم {0} من الرصيد
+We can no longer show this batch's progress. Created cards remain in your gift card list.,لم يعد بإمكاننا عرض تقدّم هذه الدفعة. تبقى البطاقات المُنشأة في قائمة بطاقات الهدايا.
+We couldn't deliver your gift card to {0} yet. Please contact {1} for help.,لم نتمكن من تسليم بطاقة الهدية الخاصة بك إلى {0} بعد. يرجى التواصل مع {1} للمساعدة.
+We couldn't deliver your gift card to {0} yet. Please contact {1} at {2} for help.,لم نتمكن من تسليم بطاقة الهدية الخاصة بك إلى {0} بعد. يرجى التواصل مع {1} على {2} للمساعدة.
+"Delivery failed. Edit the recipient email if needed, then resend.","فشل التسليم. عدّل البريد الإلكتروني للمستلم إذا لزم الأمر، ثم أعد الإرسال."
+"Your gift card was already sent to {0}, but the latest resend couldn't be delivered. Please contact {1} at {2} for help.","تم إرسال بطاقة الهدية الخاصة بك بالفعل إلى {0}، ولكن تعذّر تسليم أحدث محاولة إعادة إرسال. يرجى التواصل مع {1} على {2} للمساعدة."
+"Your gift card was already sent to {0}, but the latest resend couldn't be delivered. Please contact {1} for help.","تم إرسال بطاقة الهدية الخاصة بك بالفعل إلى {0}، ولكن تعذّر تسليم أحدث محاولة إعادة إرسال. يرجى التواصل مع {1} للمساعدة."
+Resend failed,فشلت إعادة الإرسال
+Sent {0}. Latest resend failed. Use Resend to try again.,تم الإرسال في {0}. فشلت أحدث إعادة إرسال. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Previously sent. Latest resend failed. Use Resend to try again.,تم الإرسال سابقًا. فشلت أحدث إعادة إرسال. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Sent to customer on {0}. Latest resend failed. Use Resend to try again.,تم الإرسال إلى العميل في {0}. فشلت أحدث إعادة إرسال. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Previously sent to customer. Latest resend failed. Use Resend to try again.,تم الإرسال إلى العميل سابقًا. فشلت أحدث إعادة إرسال. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Gift card {0} no longer has sufficient available balance.,لم يعد في بطاقة الهدية {0} رصيد متاح كافٍ.
+Cannot refund a purchased gift card after it has been partially or fully redeemed. Disable the card or handle the remaining balance manually.,لا يمكن استرداد مبلغ بطاقة هدية مشتراة بعد استبدالها جزئيًا أو كليًا. عطّل البطاقة أو تعامل مع الرصيد المتبقي يدويًا.
+Unsupported code kind: {0}.,نوع الرمز غير مدعوم: {0}.
+Not tracked,غير متتبَّع
+Stock is not tracked for {0}.,لا يتم تتبّع المخزون لـ {0}.
+Stock is not tracked for this product.,لا يتم تتبّع المخزون لهذا المنتج.
+"Variants you remove leave the store but are not deleted: past orders keep them, and adding the value again brings it back with its price.","المتغيّرات التي تزيلها تغادر المتجر ولكن لا تُحذف: تحتفظ بها الطلبات السابقة، وإضافة القيمة مرة أخرى تعيدها بسعرها."
+The current variants go off sale and keep their past orders.,تتوقف المتغيّرات الحالية عن البيع وتحتفظ بطلباتها السابقة.
+The current item goes off sale and keeps its past orders.,يتوقف بيع الصنف الحالي ويحتفظ بطلباته السابقة.
+Expiry date cannot be before the scheduled send date.,لا يمكن أن يسبق تاريخ انتهاء الصلاحية تاريخ الإرسال المجدول.
+Refund at least {0} to cover the purchased gift cards that this refund disables.,استرد {0} على الأقل لتغطية بطاقات الهدايا المشتراة التي يعطّلها هذا الاسترداد.
+Gift card {0} has expired. Refund its amount as a new gift card instead.,انتهت صلاحية بطاقة الهدية {0}. استرد مبلغها كبطاقة هدية جديدة بدلًا من ذلك.
+The gift card used to pay has expired. Refund this order as a new gift card instead.,انتهت صلاحية بطاقة الهدية المستخدمة في الدفع. استرد هذا الطلب كبطاقة هدية جديدة بدلًا من ذلك.
+{0} of this order was paid with a gift card that has expired. Refund that part as a new gift card.,دُفع {0} من هذا الطلب ببطاقة هدية انتهت صلاحيتها. استرد هذا الجزء كبطاقة هدية جديدة.
+This CSV download link has expired or was already cleared.,انتهت صلاحية رابط تنزيل ملف CSV هذا أو تم مسحه بالفعل.
+CSV saved and cleared,تم حفظ ملف CSV ومسح الرموز
+Download again,تنزيل مرة أخرى
+I saved the CSV,حفظت ملف CSV
+"For security, the full gift card codes stay available for up to 1 hour, or until you confirm that you saved them or clear them. After that, they cannot be retrieved again.",لأغراض الأمان، تبقى رموز بطاقات الهدايا الكاملة متاحة لمدة تصل إلى ساعة واحدة، أو حتى تؤكد أنك حفظتها أو تمسحها. بعد ذلك، لا يمكن استرجاعها مرة أخرى.
+You haven't confirmed that you saved the CSV of codes. Starting another batch permanently clears it.,لم تؤكد بعد أنك حفظت ملف CSV الذي يحتوي على الرموز. سيؤدي بدء دفعة أخرى إلى مسحه نهائيًا.
+Only record this after returning {0} to the customer for {1}. This action does not send that money. Only the gift card part is credited automatically.,سجّل العملية فقط بعد إعادة {0} إلى العميل للطلب {1}. لا يؤدي هذا الإجراء إلى إرسال ذلك المبلغ. يُضاف الجزء المدفوع ببطاقة الهدية فقط إلى رصيدها تلقائيًا.
+Select the purchased gift cards to disable and refund.,اختر بطاقات الهدايا المشتراة التي تريد تعطيلها واسترداد قيمتها.
+Select at least one purchased gift card to refund.,اختر بطاقة هدية مشتراة واحدة على الأقل لاستردادها.
+"The purchased gift cards are already used, so they cannot be refunded.",استُخدمت بطاقات الهدايا المشتراة بالفعل، لذلك لا يمكن استرداد قيمتها.
+This refund permanently disables these gift cards,يعطّل هذا الاسترداد بطاقات الهدايا هذه نهائيًا
+"Their balances drop to zero, and the codes stop working. This cannot be undone.",تصبح أرصدتها صفرًا، وتتوقف الرموز عن العمل. لا يمكن التراجع عن ذلك.

@@ -12,6 +12,8 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.catalog import create_product
 from commera.api.admin.discounts import save_discount
+from commera.api.admin.gift_cards import bulk_issue_gift_cards, issue_gift_card
+from commera.gift_cards.bulk import CSV_CACHE_PREFIX, JOB_CACHE_PREFIX
 from commera.migrate import enable_commera_flow_skill
 from commera.plugins.custom import get_custom_plugins, has_studio_islands
 from commera.tests.test_admin_orders import ITEM_GROUP, make_test_sales_order
@@ -36,6 +38,11 @@ READ_APIS = (
 	"commera.api.admin.inventory.get_stock_movements",
 	"commera.api.admin.discounts.get_discounts",
 	"commera.api.admin.discounts.get_discount",
+	"commera.api.admin.gift_cards.get_gift_cards",
+	"commera.api.admin.gift_cards.get_gift_card",
+	"commera.api.admin.gift_cards.get_gift_card_settings",
+	"commera.api.admin.gift_cards.preview_breakage",
+	"commera.api.admin.gift_cards.get_bulk_gift_card_job",
 	"commera.api.admin.analytics.get_revenue_report",
 	"commera.api.admin.analytics.get_inventory_report",
 	"commera.api.admin.analytics.get_storefront_report",
@@ -58,7 +65,26 @@ DETAIL_APIS = (
 	"commera.api.admin.catalog.get_product",
 	"commera.api.admin.orders.get_order",
 	"commera.api.admin.discounts.get_discount",
+	"commera.api.admin.gift_cards.get_gift_card",
+	"commera.api.admin.gift_cards.get_bulk_gift_card_job",
 )
+GIFT_CARD_WRITE_APIS = (
+	"commera.api.admin.gift_cards.issue_gift_card",
+	"commera.api.admin.gift_cards.update_gift_card",
+	"commera.api.admin.gift_cards.credit_gift_card",
+	"commera.api.admin.gift_cards.debit_gift_card",
+	"commera.api.admin.gift_cards.freeze_gift_card",
+	"commera.api.admin.gift_cards.unfreeze_gift_card",
+	"commera.api.admin.gift_cards.disable_gift_card",
+	"commera.api.admin.gift_cards.resend_notification",
+	"commera.api.admin.gift_cards.create_gift_card_product",
+	"commera.api.admin.gift_cards.save_gift_card_settings",
+	"commera.api.admin.gift_cards.bulk_issue_gift_cards",
+	"commera.api.admin.gift_cards.download_bulk_gift_card_csv",
+	"commera.api.admin.gift_cards.confirm_bulk_gift_card_csv_download",
+	"commera.api.admin.gift_cards.recognize_breakage",
+)
+GIFT_CARD_SECRET_KEYS = ("code", "code_secret", "code_hash", "public_token")
 
 
 @unittest.skipUnless(HAS_FLOW, "Frappe Flow is not installed")
@@ -100,8 +126,40 @@ class TestFlowSkill(IntegrationTestCase):
 			"commera.api.admin.catalog.create_product",
 			"commera.api.admin.catalog.set_variant_price",
 			"commera.api.admin.orders.fulfil_order",
+			*GIFT_CARD_WRITE_APIS,
 		):
 			self.assertTrue(call_api.requires_confirmation({"method": path}), path)
+
+	def test_the_skill_documents_gift_card_guardrails_and_apis(self):
+		skill_path = Path(frappe.get_app_path("commera")).parent / "skills" / "commera" / "SKILL.md"
+		content = skill_path.read_text(encoding="utf-8")
+		for expected in (
+			"Commera Gift Card",
+			"Commera Gift Card Transaction",
+			"Commera Gift Card Hold",
+			"Commera Gift Card Settings",
+			"gift_cards.get_gift_cards",
+			"gift_cards.get_gift_card",
+			"gift_cards.get_gift_card_settings",
+			"gift_cards.preview_breakage",
+			"gift_cards.get_bulk_gift_card_job",
+			"gift_cards.issue_gift_card",
+			"gift_cards.credit_gift_card",
+			"gift_cards.debit_gift_card",
+			"gift_cards.freeze_gift_card",
+			"gift_cards.unfreeze_gift_card",
+			"gift_cards.disable_gift_card",
+			"gift_cards.resend_notification",
+			"gift_cards.create_gift_card_product",
+			"gift_cards.bulk_issue_gift_cards",
+			"gift_cards.download_bulk_gift_card_csv",
+			"gift_cards.confirm_bulk_gift_card_csv_download",
+			"request_key",
+			"gift_cards.recognize_breakage",
+		):
+			self.assertIn(expected, content)
+		self.assertRegex(content, r"(?i)once.*issue|issue.*once")
+		self.assertRegex(content, r"(?i)never.*read|masked")
 
 	def test_list_and_report_apis_run_in_a_read_only_transaction(self):
 		ctx = ToolContext(session_id="test", agent="test", user=frappe.session.user, read_only=True)
@@ -125,18 +183,28 @@ class TestFlowSkill(IntegrationTestCase):
 				"code": f"zz{frappe.generate_hash(length=6)}",
 			}
 		)["name"]
+		gift_card = issue_gift_card(initial_value=50.0, post_gl=0)["gift_card"]["name"]
+		bulk_job = bulk_issue_gift_cards(mode="generate", count=1, initial_value=25.0, post_gl=0)
+		self.addCleanup(frappe.cache.delete_value, f"{JOB_CACHE_PREFIX}{bulk_job['job_token']}")
+		if bulk_job.get("download_token"):
+			self.addCleanup(frappe.cache.delete_value, f"{CSV_CACHE_PREFIX}{bulk_job['download_token']}")
 		args_by_path = {
 			"commera.api.admin.catalog.get_product": {"item_template": item_template},
 			"commera.api.admin.orders.get_order": {"sales_order": sales_order},
 			"commera.api.admin.discounts.get_discount": {"name": discount},
+			"commera.api.admin.gift_cards.get_gift_card": {"name": gift_card},
+			"commera.api.admin.gift_cards.get_bulk_gift_card_job": {"job_token": bulk_job["job_token"]},
 		}
 		self.assertEqual(set(args_by_path), set(DETAIL_APIS))
 
 		for path, args in args_by_path.items():
 			with self.subTest(path):
 				writes_before = frappe.db.transaction_writes
-				frappe.get_attr(path)(**args)
+				result = frappe.get_attr(path)(**args)
 				self.assertEqual(frappe.db.transaction_writes, writes_before)
+				if path == "commera.api.admin.gift_cards.get_gift_card":
+					for secret_key in GIFT_CARD_SECRET_KEYS:
+						self.assertNotIn(secret_key, result)
 
 	def test_the_custom_plugin_steps_run_with_flow_tools(self):
 		if not has_studio_islands():

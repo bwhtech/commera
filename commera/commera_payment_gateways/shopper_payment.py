@@ -18,10 +18,14 @@ def get_checkout_payment(payment_request) -> dict:
 	receipt_label = getattr(gateway_class, "receipt_label", None)
 	phone = format_mpesa_phone_for_display(payment_request.customer_phone) if collects_phone else None
 	is_closed = payment_request.status in CLOSED_STATUSES
-	reason_code = payment_request.get("status_reason_code") if is_closed else None
+	is_gc_shortfall = payment_request.get("status_reason_code") == "gift_card_shortfall"
+	reason_code = payment_request.get("status_reason_code") if (is_closed or is_gc_shortfall) else None
 	has_receipt = bool(receipt_label) and payment_request.status in PAID_STATUSES
 	message, detail = None, None
-	if collects_phone and is_closed:
+	if is_gc_shortfall:
+		message = _("Your gift card balance changed before your payment was confirmed.")
+		detail = _("Our team has been notified and will assist you with your payment.")
+	elif collects_phone and is_closed:
 		amount = money(flt(payment_request.amount), payment_request.currency_code)
 		message, detail = get_payment_failure_copy(reason_code, phone, amount)
 	return {

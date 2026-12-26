@@ -1341,10 +1341,10 @@ class TestPaymentState(IntegrationTestCase):
 		self.assertEqual(row["payment_method"], "Cash on delivery")
 
 	def test_the_list_and_the_order_agree_on_a_refund(self):
-		from commera.api.orders import create_refund_payment_entry
+		from commera.api.orders import create_order_refund
 
 		sales_order = ship_and_record(make_cod_order())
-		create_refund_payment_entry(sales_order.name)
+		create_order_refund(sales_order.name)
 
 		detail = get_order(sales_order.name)
 		self.assertEqual(self.row_of(sales_order)["payment_state"]["key"], "refunded")
@@ -1363,10 +1363,10 @@ class TestPaymentState(IntegrationTestCase):
 		self.assertEqual(self.row_of(sales_order)["payment_state"]["key"], "not_charged")
 
 	def test_a_refund_is_dated(self):
-		from commera.api.orders import create_refund_payment_entry
+		from commera.api.orders import create_order_refund
 
 		sales_order = ship_and_record(make_cod_order())
-		create_refund_payment_entry(sales_order.name)
+		create_order_refund(sales_order.name)
 
 		detail = get_order(sales_order.name)
 		self.assertEqual(getdate(detail["refunded_on"]), getdate())
@@ -1375,10 +1375,10 @@ class TestPaymentState(IntegrationTestCase):
 		self.assertEqual(refund, "Pay")
 
 	def test_an_order_reader_without_payment_read_sees_no_payment_entries_or_totals(self):
-		from commera.api.orders import create_refund_payment_entry
+		from commera.api.orders import create_order_refund
 
 		sales_order = ship_and_record(make_cod_order())
-		create_refund_payment_entry(sales_order.name)
+		create_order_refund(sales_order.name)
 		stock_user = create_user("zz-orders-stock-user@example.com", "Stock User")
 
 		with self.set_user(stock_user.name):
@@ -1464,3 +1464,57 @@ class TestOrderItemTitle(IntegrationTestCase):
 	def test_an_item_with_no_product_keeps_its_own_name(self):
 		[item] = get_order(make_test_sales_order().name)["items"]
 		self.assertEqual(item["title"], "ZZ Fulfilment Ladder Item")
+
+
+class TestOrderGiftCardReadPayload(IntegrationTestCase):
+	"""Order detail exposes gift card item flags, issued card links, and masked payment metadata."""
+
+	def test_get_order_exposes_issued_gift_cards_and_masked_gift_card_payment(self):
+		from frappe.utils import flt
+
+		from commera.gift_cards import ledger
+		from commera.gift_cards.accounting import ensure_gift_card_accounting
+		from commera.orders.invoicing import create_sales_invoice
+
+		ensure_gift_card_accounting(COMPANY)
+		sales_order = make_test_sales_order(submit=True)
+		line = sales_order.items[0]
+		frappe.db.set_value("Sales Order Item", line.name, "commera_is_gift_card", 1)
+
+		issued = ledger.issue(
+			initial_value=100,
+			company=COMPANY,
+			source="Purchased",
+			customer=sales_order.customer,
+			sales_order=sales_order.name,
+			sales_order_item=line.name,
+			item_code=line.item_code,
+			unit_index=0,
+			post_gl=0,
+		)
+		redeem_card = ledger.issue(
+			initial_value=500,
+			company=COMPANY,
+			source="Manual",
+			customer=sales_order.customer,
+			post_gl=0,
+		)["gift_card"]
+
+		invoice = create_sales_invoice(sales_order, "Cash", 0, sales_order.name)
+		(debited,) = ledger.redeem(
+			[{"gift_card": redeem_card["name"], "amount": flt(sales_order.grand_total, 2)}],
+			sales_order=sales_order,
+			sales_invoice=invoice,
+		)
+
+		payload = get_order(sales_order.name)
+		self.assertEqual(payload["items"][0]["is_gift_card"], 1)
+		self.assertEqual(payload["unfulfilled_lines"], [])
+		self.assertEqual(len(payload["issued_gift_cards"]), 1)
+		self.assertEqual(payload["issued_gift_cards"][0]["name"], issued["gift_card"]["name"])
+		self.assertEqual(payload["issued_gift_cards"][0]["sales_order_item"], line.name)
+		self.assertNotIn("code", payload["issued_gift_cards"][0])
+
+		gift_card_payment = next(row for row in payload["payments"] if row["id"] == debited["payment_entry"])
+		self.assertEqual(gift_card_payment["gift_card"], redeem_card["name"])
+		self.assertEqual(gift_card_payment["masked_code"], redeem_card["masked_code"])

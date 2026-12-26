@@ -242,6 +242,8 @@ class StyleAttributeVariant(Document):
 		if not receipt_quantities:
 			frappe.throw(_("Enter a Receive Qty for at least one size"))
 
+		ensure_stock_items(receipt_quantities)
+
 		warehouse = frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
 		if not warehouse:
 			frappe.throw(_("Set Ecommerce Warehouse in Commera Settings before receiving stock"))
@@ -272,6 +274,18 @@ class StyleAttributeVariant(Document):
 		if not self.sizes:
 			self.is_published = False
 			frappe.msgprint(frappe._("Cannot publish without Sizes"))
+
+
+def ensure_stock_items(item_codes) -> None:
+	"""Refuse stock edits on non-stock items like digital gift cards before ERPNext rejects the entry."""
+	codes = sorted({cstr(code) for code in item_codes if cstr(code)})
+	if not codes:
+		return
+	non_stock = sorted(
+		frappe.get_all("Item", filters={"name": ["in", codes], "is_stock_item": 0}, pluck="name")
+	)
+	if non_stock:
+		frappe.throw(_("Stock is not tracked for {0}.").format(", ".join(non_stock)))
 
 
 def can_read_file_url(file_url: str) -> bool:

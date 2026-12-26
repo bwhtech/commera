@@ -10,6 +10,7 @@
 		"attributes",
 		"plugin_fields",
 		"discount_codes",
+		"gift_cards",
 		"lines",
 		"revision",
 		"market"
@@ -53,6 +54,12 @@
 			"label": "Discount Codes"
 		},
 		{
+			"description": "Applied Commera Gift Card IDs, one per line. Plaintext codes are never stored.",
+			"fieldname": "gift_cards",
+			"fieldtype": "Small Text",
+			"label": "Gift Cards"
+		},
+		{
 			"fieldname": "lines",
 			"fieldtype": "Table",
 			"label": "Lines",
@@ -77,7 +84,7 @@
 		}
 	],
 	"links": [],
-	"modified": "2026-11-11 10:00:00.000000",
+	"modified": "2026-12-24 08:40:00.000000",
 	"modified_by": "Administrator",
 	"module": "Commera Ecommerce",
 	"name": "Commera Cart",

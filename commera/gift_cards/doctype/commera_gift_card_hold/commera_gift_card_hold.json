@@ -1,0 +1,106 @@
+{
+	"actions": [],
+	"autoname": "GCH-.YYYY.-.######",
+	"creation": "2026-12-24 08:40:00.000000",
+	"doctype": "DocType",
+	"engine": "InnoDB",
+	"field_order": [
+		"gift_card",
+		"status",
+		"quotation",
+		"gateway_payment_request",
+		"column_break_amount",
+		"amount",
+		"currency",
+		"expires_at"
+	],
+	"fields": [
+		{
+			"fieldname": "gift_card",
+			"fieldtype": "Link",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"label": "Gift Card",
+			"options": "Commera Gift Card",
+			"reqd": 1,
+			"search_index": 1
+		},
+		{
+			"default": "Active",
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"label": "Status",
+			"options": "Active\nCaptured\nReleased\nExpired",
+			"reqd": 1,
+			"search_index": 1
+		},
+		{
+			"fieldname": "quotation",
+			"fieldtype": "Link",
+			"in_list_view": 1,
+			"label": "Quotation",
+			"options": "Quotation",
+			"search_index": 1
+		},
+		{
+			"fieldname": "gateway_payment_request",
+			"fieldtype": "Link",
+			"label": "Gateway Payment Request",
+			"options": "Gateway Payment Request",
+			"search_index": 1
+		},
+		{
+			"fieldname": "column_break_amount",
+			"fieldtype": "Column Break"
+		},
+		{
+			"fieldname": "amount",
+			"fieldtype": "Currency",
+			"in_list_view": 1,
+			"label": "Amount",
+			"non_negative": 1,
+			"options": "currency",
+			"reqd": 1
+		},
+		{
+			"fieldname": "currency",
+			"fieldtype": "Link",
+			"label": "Currency",
+			"options": "Currency",
+			"reqd": 1
+		},
+		{
+			"fieldname": "expires_at",
+			"fieldtype": "Datetime",
+			"label": "Expires At",
+			"reqd": 1,
+			"search_index": 1
+		}
+	],
+	"links": [],
+	"modified": "2026-12-24 08:40:00.000000",
+	"modified_by": "Administrator",
+	"module": "Gift Cards",
+	"name": "Commera Gift Card Hold",
+	"owner": "Administrator",
+	"permissions": [
+		{
+			"create": 1,
+			"delete": 1,
+			"read": 1,
+			"role": "System Manager",
+			"write": 1
+		},
+		{
+			"create": 1,
+			"read": 1,
+			"role": "Commera Admin",
+			"write": 1
+		}
+	],
+	"sort_field": "modified",
+	"sort_order": "DESC",
+	"states": []
+}

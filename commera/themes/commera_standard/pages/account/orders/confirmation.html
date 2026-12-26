@@ -29,7 +29,7 @@
 			<h2 class="mb-5 text-3xl">{{ _("Order summary") }}</h2>
 			<ul class="flex flex-col gap-4 border-b border-outline-gray-2 pb-5">
 				<template x-for="line in details?.items ?? []" :key="line.line_id">
-					{{ summary_line("line.image", "line.title", "line.size", "line.qty", "money(line.amount)") }}
+					{{ summary_line("line.image", "line.title", "line.size", "line.qty", "money(line.amount)", note="recipient_summary(line.attributes)") }}
 				</template>
 			</ul>
 			<div class="tabular flex flex-col gap-3 pt-4 text-md">
@@ -75,6 +75,16 @@
 				<div class="mt-2 flex justify-between gap-3 border-t border-outline-gray-2 pt-4 text-2xl font-medium">
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Order total") }}</span>
 					<span class="shrink-0 whitespace-nowrap" x-html="money(details?.rounded_total || details?.grand_total)"></span>
+				</div>
+				<template x-for="card in details?.applied_gift_cards ?? []" :key="card.gift_card">
+					<div class="flex justify-between gap-3 text-base text-ink-green-8">
+						<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Gift card") }} (<bdi dir="ltr" class="font-mono text-sm" x-text="card.masked_code"></bdi>)</span>
+						<span dir="ltr" class="shrink-0 whitespace-nowrap" x-html="signed_money(-card.amount)"></span>
+					</div>
+				</template>
+				<div x-show="details?.gift_card_amount > 0 && ((details?.rounded_total || details?.grand_total || 0) - details.gift_card_amount) > 0" class="flex justify-between gap-3 text-base text-ink-gray-7">
+					<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="details?.payment_mode || '{{ _('Payment') }}'"></bdi></span>
+					<span class="shrink-0 whitespace-nowrap" x-html="money(Math.max((details?.rounded_total || details?.grand_total || 0) - (details?.gift_card_amount || 0), 0))"></span>
 				</div>
 			</div>
 		</div>

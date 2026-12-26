@@ -16,6 +16,7 @@ from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager im
 from commera.commera_payment_gateways.connectors import get_available_payment_modes, validate_connectors
 from commera.core import COD_PAYMENT_MODE
 from commera.customizations import create_customizations
+from commera.gift_cards.accounting import ensure_gift_card_accounting_if_enabled
 from commera.indexes import ensure_performance_indexes
 from commera.localization import StorefrontLanguages
 from commera.mobile import ensure_oauth_client
@@ -73,6 +74,7 @@ def after_install():
 	create_customizations()
 	ensure_performance_indexes()
 	create_payment_modes()
+	ensure_gift_card_accounting_if_enabled()
 	add_commera_roles()
 	add_naming_series()
 	seed_customer_emails()
@@ -118,6 +120,7 @@ def after_migrate():
 	ensure_performance_indexes()
 	sync_storefront_apps()
 	create_payment_modes()
+	ensure_gift_card_accounting_if_enabled()
 	add_commera_roles()
 	seed_customer_emails()
 	ensure_abandoned_checkout_flow()
@@ -260,6 +263,8 @@ def setup_robots_txt(languages=None):
 		"Disallow: /*?sort=\n"
 		"Disallow: /*?page=\n"
 		"Disallow: /*?filter=\n"
+		"Disallow: /gift-cards/\n"
+		"Disallow: /*/gift-cards/\n"
 		f"{get_private_path_rules(languages)}\n"
 		f"{get_ai_crawler_rules()}"
 		f"Sitemap: {site_url}/sitemap.xml\n"

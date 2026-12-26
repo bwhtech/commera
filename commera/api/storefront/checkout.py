@@ -24,9 +24,13 @@ def get() -> CheckoutState | None:
 	if not is_cache_enabled() or get_handlers("commera_hooks", "cart_fees"):
 		return checkout.get()
 
-	meta = get_open_cart_quotation_meta(["name", "modified"])
+	meta = get_open_cart_quotation_meta(["name", "modified", "commera_gift_card_allocations"])
 	if not meta:
 		return None
+
+	# Gift card balances can drift externally, so bypass cached checkout responses while cards are applied.
+	if meta.commera_gift_card_allocations:
+		return checkout.get()
 
 	return cached_checkout_response(
 		meta.name,

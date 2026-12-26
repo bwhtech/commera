@@ -54,6 +54,15 @@ PERFORMANCE_INDEXES: tuple[tuple[str, list[str], str], ...] = (
 		"idx_sae_cr_utm_ev_sess_val",
 	),
 	("Storefront Analytics Event", ["order_id"], "idx_sae_order_id"),
+	# Gift cards (refunds, analytics windows, and shopper wallet lookups)
+	(
+		"Commera Gift Card Transaction",
+		["reference_doctype", "reference_name", "transaction_type"],
+		"idx_cgct_ref_type",
+	),
+	("Commera Gift Card Transaction", ["payment_entry"], "idx_cgct_payment_entry"),
+	("Commera Gift Card Transaction", ["transaction_type", "processed_at"], "idx_cgct_type_processed"),
+	("Commera Gift Card", ["purchaser_email"], "idx_cgc_purchaser_email"),
 )
 
 

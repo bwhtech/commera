@@ -4,7 +4,7 @@ import random
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.orders import create_refund_payment_entry
+from commera.api.orders import create_order_refund
 from commera.api.storefront import account, checkout
 from commera.checkout.addresses import add_customer_address
 from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
@@ -330,7 +330,7 @@ class TestStorefrontAccount(IntegrationTestCase):
 		for amount, expected in ((100, "partially_refunded"), (None, "refunded")):
 			with self.subTest(state=expected):
 				frappe.set_user("Administrator")
-				create_refund_payment_entry(order.name, amount)
+				create_order_refund(order.name, amount)
 				frappe.set_user(self.shopper)
 				status, html = IntegrationTestCommeraStandardCatalog.render(
 					self,

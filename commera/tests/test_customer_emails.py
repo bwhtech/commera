@@ -116,6 +116,8 @@ class TestCustomerEmails(IntegrationTestCase):
 		[email] = self.get_queued_emails(sales_order.name)
 		self.assertEqual(email["subject"], f"تم تأكيد الطلب {sales_order.name}")
 		self.assertIn('dir="rtl"', email["html"])
+		self.assertIn("margin-left:10px", email["html"])
+		self.assertNotIn("margin-right:10px", email["html"])
 
 	def test_a_turned_off_email_sends_nothing(self):
 		self.set_email_row("order_confirmation", enabled=0)
@@ -280,6 +282,9 @@ class TestCustomerEmails(IntegrationTestCase):
 		[email] = self.get_queued_emails(item_code)
 		self.assertEqual(email["subject"], "ZZ Restocked Jacket is back in stock")
 		self.assertIn(frappe.utils.escape_html(get_store_name()), email["html"])
+		# Gift card styles leave the shared button and heading alone.
+		self.assertIn("padding:12px 20px", email["html"])
+		self.assertNotIn('class="email-', email["html"])
 
 	def test_a_broken_custom_sign_in_code_falls_back_to_the_built_in_email(self):
 		template = frappe.get_doc(

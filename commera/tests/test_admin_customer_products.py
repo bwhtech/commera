@@ -5,7 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.customer_products import TOP_PRODUCT_LIMIT
 from commera.api.admin.customers import get_customer
-from commera.orders.refunds import make_refund_payment_entry
+from commera.orders.refunds import refund_order
 from commera.tests.test_admin_customers import (
 	GATEWAY,
 	ITEM_RATE,
@@ -49,7 +49,7 @@ class TestMostBought(IntegrationTestCase):
 
 	def test_unpaid_and_refunded_orders_are_left_out(self):
 		make_webshop_order(self.customer, self.item_code, qty=4, payment_mode="COD")
-		make_refund_payment_entry(self.pay(self.item_code, qty=3).name)
+		refund_order(self.pay(self.item_code, qty=3).name)
 		self.pay(self.item_code, qty=2)
 
 		profile = get_customer(self.customer)

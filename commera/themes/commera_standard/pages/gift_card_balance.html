@@ -1,0 +1,128 @@
+{% extends "components/base.html" %}
+{% from "components/macros/empty_state.html" import empty_state %}
+{% from "components/macros/form.html" import required_mark, submit_button %}
+
+{% block uncontained_body %}
+<section class="section-x py-8 md:py-14">
+	<div class="mx-auto flex max-w-xl flex-col gap-6">
+		<header class="text-center">
+			<h1 class="page-title">{{ _("Check gift card balance") }}</h1>
+			{% if balance_checker_enabled %}
+			<p class="mx-auto mt-2 max-w-[46ch] text-p-md text-ink-gray-6">
+				{{ _("Enter your code to see its balance and expiration date.") }}
+			</p>
+			{% endif %}
+		</header>
+
+		{% if balance_checker_enabled %}
+		<div x-data="gift_card_balance_checker" class="flex flex-col gap-6">
+			<form @submit.prevent="lookup()" class="flex flex-col gap-4 rounded-2xl border border-outline-gray-2 bg-surface-base p-5 sm:p-6">
+				<label class="flex flex-col gap-2">
+					<span class="field-label">{{ _("Gift card code") }}{{ required_mark() }}</span>
+					<input
+						type="text"
+						name="gift_card_code"
+						x-model="code"
+						@input="on_code_input()"
+						:aria-invalid="error ? 'true' : 'false'"
+						:aria-describedby="error ? 'gc-balance-error' : null"
+						dir="ltr"
+						autocomplete="off"
+						autocapitalize="characters"
+						autocorrect="off"
+						spellcheck="false"
+						enterkeyhint="go"
+						required
+						placeholder="XXXX-XXXX-XXXX-XXXX"
+						class="field font-mono uppercase tracking-wider rtl:text-right"
+					>
+				</label>
+				<p id="gc-balance-error" x-cloak x-show="error" x-text="error" class="text-base text-ink-red-7" role="alert"></p>
+				<div>{{ submit_button(_("Check balance"), disabled="busy || !code.trim()", busy_label=_("Checking…")) }}</div>
+			</form>
+
+			<div
+				x-cloak
+				x-show="result"
+				x-transition:enter="transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-opacity"
+				x-transition:enter-start="opacity-0 translate-y-1 motion-reduce:translate-y-0"
+				x-transition:enter-end="opacity-100 translate-y-0"
+				role="status"
+				class="flex flex-col gap-2"
+			>
+				<p x-cloak x-show="is_stale_result" class="text-xs font-medium text-ink-gray-6">{{ _("Showing result for previous code") }}</p>
+				<div
+					:class="is_stale_result ? 'border-dashed border-outline-gray-3 bg-surface-gray-1' : 'border-outline-gray-2 bg-surface-gray-1'"
+					class="flex flex-col gap-5 rounded-2xl border p-5 transition-colors duration-150 ease-out sm:p-6"
+				>
+					<div class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 pb-4">
+						<div class="min-w-0">
+							<p class="eyebrow">{{ _("Gift card") }}</p>
+							<p class="mt-1 text-sm font-medium text-ink-gray-9">
+								<bdi dir="ltr">•••• <span class="font-mono tabular" x-text="result?.last_characters || String(result?.masked_code || '').slice(-4)"></span></bdi>
+							</p>
+						</div>
+						<span
+							:class="status_badge_class(result)"
+							class="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap"
+						>
+							<span class="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true"></span>
+							<span x-text="status_label(result)"></span>
+						</span>
+					</div>
+
+					<div class="tabular flex flex-col gap-2">
+						<p class="text-sm text-ink-gray-6">{{ _("Remaining balance") }}</p>
+						<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+							<p
+								:class="is_stale_result ? 'text-ink-gray-6' : 'text-ink-gray-9'"
+								class="text-7xl font-semibold leading-none tracking-tight transition-colors duration-150"
+							>
+								<bdi x-text="result?.formatted_balance"></bdi>
+							</p>
+							<p
+								x-show="is_partially_spent"
+								class="text-sm text-ink-gray-6"
+								data-template="{{ _('of {0}') | e }}"
+								x-text="$el.dataset.template.replace('{0}', result?.formatted_initial_value ?? '')"
+							></p>
+						</div>
+						<div
+							x-show="is_partially_spent"
+							class="mt-1 h-1 w-full overflow-hidden rounded-full bg-surface-gray-3"
+							role="progressbar"
+							:aria-valuenow="result?.balance ?? 0"
+							aria-valuemin="0"
+							:aria-valuemax="result?.initial_value ?? 0"
+							aria-label="{{ _('Remaining gift card balance') }}"
+						>
+							<div
+								:class="is_stale_result ? 'bg-ink-gray-5' : 'bg-brand'"
+								class="h-full rounded-full transition-[width,background-color] duration-200 ease-out motion-reduce:transition-none"
+								:style="{ width: balance_percent + '%' }"
+							></div>
+						</div>
+					</div>
+
+					<div class="flex flex-wrap items-center justify-between gap-2 border-t border-outline-gray-2 pt-4 text-sm text-ink-gray-6">
+						<span>
+							<span
+								x-show="result?.formatted_expires_on || result?.expires_on"
+								data-template="{{ _('Expires {0}') | e }}"
+								x-text="format_expiry($el.dataset.template)"
+							></span>
+							<span x-show="!result?.formatted_expires_on && !result?.expires_on">{{ _("Never expires") }}</span>
+						</span>
+						<a href="{{ url('/products') | e }}" class="inline-flex -my-2.5 min-h-11 items-center font-medium text-ink-gray-9 link">{{ _("Shop now") }}</a>
+					</div>
+				</div>
+			</div>
+		</div>
+		{% else %}
+		{% call empty_state(_("Balance lookup unavailable"), _("Gift card balance lookup is currently unavailable."), "gift") %}
+		<a href="{{ url('/') | e }}" class="button-primary">{{ _("Return to store") }}</a>
+		{% endcall %}
+		{% endif %}
+	</div>
+</section>
+{% endblock %}

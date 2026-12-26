@@ -73,13 +73,17 @@ const blockedReason = computed(() => {
   return nameError.value
 })
 
+const tracksStock = computed(() => props.product.tracks_stock !== false)
+
 // What saving does, in one quiet paragraph under the summary rather than a stack of alerts.
 const consequenceHint = computed(() => {
   if (changes.value.replaces) return ''
   const firstName = (rows.value[0]?.attribute ?? '').toLowerCase()
   return [
     changes.value.removed &&
-      __('Variants you remove leave the store but are not deleted: past orders keep them, and adding the value again brings it back with its stock and price.'),
+      (tracksStock.value
+        ? __('Variants you remove leave the store but are not deleted: past orders keep them, and adding the value again brings it back with its stock and price.')
+        : __('Variants you remove leave the store but are not deleted: past orders keep them, and adding the value again brings it back with its price.')),
     changes.value.added &&
       __('A new variant takes the price of its {0}. A new {0} takes the product price and starts as not published.', [firstName]),
   ]
@@ -88,9 +92,16 @@ const consequenceHint = computed(() => {
 })
 
 const currentStock = computed(() =>
-  props.product.variants.reduce((total, variant) => total + variant.sizes.reduce((sum, size) => sum + (size.stock ?? 0), 0), 0),
+  tracksStock.value
+    ? props.product.variants.reduce((total, variant) => total + variant.sizes.reduce((sum, size) => sum + (size.stock ?? 0), 0), 0)
+    : 0,
 )
 const replaceHint = computed(() => {
+  if (!tracksStock.value) {
+    return hasOptions.value
+      ? __('The current variants go off sale and keep their past orders.')
+      : __('The current item goes off sale and keeps its past orders.')
+  }
   if (!hasOptions.value) {
     return currentStock.value
       ? __(

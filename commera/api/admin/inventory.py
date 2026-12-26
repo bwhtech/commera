@@ -12,6 +12,9 @@ from pypika.terms import Field
 
 from commera.catalog.collections import build_collection_condition
 from commera.catalog.listing import LOW_STOCK_THRESHOLD
+from commera.commera_ecommerce.doctype.style_attribute_variant.style_attribute_variant import (
+	ensure_stock_items,
+)
 from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
 from commera.list_query import (
 	build_day_condition,
@@ -104,19 +107,22 @@ class InventoryQuery:
 	def joins_items(self, availability: str | None) -> bool:
 		return self.needs_safety_stock or availability in ("low", "in_stock")
 
-	def base(self, availability: str | None = None, with_items: bool = False):
+	def base(self, availability: str | None = None):
 		query = (
 			frappe.qb.from_(self.csi)
 			.join(self.sav)
 			.on(self.sav.name == self.csi.parent)
 			.left_join(self.tpl)
 			.on(self.tpl.name == self.sav.item_style)
+			.left_join(self.var_item)
+			.on(self.var_item.name == self.csi.item_code)
 			.where(
-				(self.csi.parenttype == "Style Attribute Variant") & (Coalesce(self.csi.item_code, "") != "")
+				(self.csi.parenttype == "Style Attribute Variant")
+				& (Coalesce(self.csi.item_code, "") != "")
+				& (Coalesce(self.tpl.is_stock_item, 1) == 1)
+				& (Coalesce(self.var_item.is_stock_item, 1) == 1)
 			)
 		)
-		if with_items or self.joins_items(availability):
-			query = query.left_join(self.var_item).on(self.var_item.name == self.csi.item_code)
 		if self.warehouse:
 			query = query.left_join(self.bin).on(
 				(self.bin.item_code == self.csi.item_code) & (self.bin.warehouse == self.warehouse)
@@ -159,7 +165,7 @@ class InventoryQuery:
 
 	def tab_counts(self) -> dict:
 		"""The Low and Out of stock tabs' sizes under the same search and filters, in one pass."""
-		counts = self.base(with_items=True).select(
+		counts = self.base().select(
 			Sum(Case().when(self.availability_is("low"), 1).else_(0)),
 			Sum(Case().when(self.availability_is("out"), 1).else_(0)),
 		)
@@ -274,6 +280,7 @@ def book_stock_receipts(received_quantities: dict | str, valuation_rates: dict |
 	unknown = sorted(set(wanted) - {cstr(row.item_code) for row in rows})
 	if unknown:
 		frappe.throw(_("Not a sellable size: {0}").format(", ".join(unknown)))
+	ensure_stock_items(wanted)
 
 	stock_entries = []
 	for variant_name, quantities in quantities_by_variant.items():
@@ -307,6 +314,7 @@ def set_stock(counts: list | str):
 	unknown = sorted(set(wanted) - set(sizes))
 	if unknown:
 		frappe.throw(_("Not a sellable size: {0}").format(", ".join(unknown)))
+	ensure_stock_items(wanted)
 
 	changes = {}
 	for item_code in sorted(wanted):

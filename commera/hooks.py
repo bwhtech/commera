@@ -54,6 +54,10 @@ website_route_rules = [
 	{"from_route": "/account/orders/detail", "to_route": "/account/orders/detail.html"},
 	{"from_route": "/account/wishlist", "to_route": "/account/wishlist.html"},
 	{"from_route": "/account/address", "to_route": "/account/address.html"},
+	{"from_route": "/account/gift-cards", "to_route": "/account/gift-cards"},
+	# -> Gift cards (balance route must stay before <token>)
+	{"from_route": "/gift-cards/balance", "to_route": "/gift-cards/balance"},
+	{"from_route": "/gift-cards/<token>", "to_route": "/gift-cards/view"},
 	# ------------
 	# Crawl infrastructure (language-agnostic)
 	# ------------
@@ -208,6 +212,7 @@ automation_actions = [
 	"commera.automation.actions.SendStoreEmailTemplate",
 	"commera.automation.actions.SendQuoteReminder",
 	"commera.automation.actions.GenerateDiscountCode",
+	"commera.automation.actions.IssueGiftCard",
 	"commera.automation.actions.SetCustomerGroup",
 ]
 automation_relationships = ["commera.automation.relationships.CommeraRelationshipProvider"]
@@ -347,11 +352,16 @@ doc_events = {
 		"on_update": "commera.doc_events.payment_request.on_payment_request_update",
 	},
 	"Quotation": {
-		"before_validate": "commera.discounts.pricing.remove_code_discounts",
+		"before_validate": [
+			"commera.gift_cards.checkout.sync_gift_card_flags",
+			"commera.discounts.pricing.remove_code_discounts",
+		],
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
 			"commera.taxes.business.validate_identity_fields",
+			"commera.gift_cards.recipient.validate_doc_gift_card_recipients",
+			"commera.gift_cards.redemption.allocate_gift_cards_on_quotation",
 		],
 		"on_late_payment": "commera.commera_payment_gateways.late_payments.notify_store_owners",
 	},
@@ -359,6 +369,7 @@ doc_events = {
 		"on_refund_update": "commera.plugin_events.on_refund_update",
 		"before_insert": "commera.discounts.pricing.drop_copied_discounts",
 		"before_validate": [
+			"commera.gift_cards.checkout.sync_gift_card_flags",
 			"commera.discounts.pricing.remove_code_discounts",
 			"commera.taxes.business.attach_on_confirmation",
 		],
@@ -366,6 +377,7 @@ doc_events = {
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
 			"commera.taxes.business.validate_identity_fields",
+			"commera.gift_cards.recipient.validate_doc_gift_card_recipients",
 		],
 		"after_insert": "commera.discounts.usage.record_discount_uses",
 		"on_submit": [
@@ -441,6 +453,7 @@ doc_events = {
 		],
 	},
 	"Item Price": {
+		"validate": "commera.gift_cards.products.validate_gift_card_item_price",
 		"on_update": [
 			"commera.plugin_events.on_item_price_change",
 			"commera.search.price_sync.on_item_price_change",
@@ -589,6 +602,7 @@ doc_events = {
 		"after_mapping": "commera.taxes.business.copy_pickup_gst_on_mapping",
 		"before_insert": "commera.naming.set_return_series",
 		"before_validate": [
+			"commera.gift_cards.checkout.sync_gift_card_flags",
 			"commera.discounts.pricing.remove_code_discounts",
 			"commera.taxes.business.preserve_invoice_pickup_gst",
 		],
@@ -596,8 +610,13 @@ doc_events = {
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
 			"commera.taxes.business.validate_identity_fields",
+			"commera.gift_cards.gl.ensure_sales_invoice_gift_card_discount_accounts",
 		],
-		"on_submit": "commera.orders.status.update_so_status_from_related_doc",
+		"on_submit": [
+			"commera.orders.status.update_so_status_from_related_doc",
+			"commera.gift_cards.gl.reconcile_discounted_gift_card_invoice_gl",
+		],
+		"on_cancel": "commera.gift_cards.gl.cancel_discounted_gift_card_invoice_gl",
 	},
 	"Payment Entry": {"on_submit": "commera.doc_events.payment_entry.on_submit"},
 	"Translation": {
@@ -633,7 +652,9 @@ jinja = {
 		"commera.analytics.ai_referrers.get_ai_assistant_sources",
 		"commera.b2b.settings.get_b2b_context",
 		"commera.branding.get_brand_assets",
+		"commera.branding.get_configured_brand_assets",
 		"commera.builder_themes.head.commera_builder_head",
+		"commera.gift_cards.settings.get_gift_card_context",
 		"commera.guest.is_guest_checkout_enabled",
 		"commera.localization.cart_currency.get_cart_currency",
 		"commera.localization.formatter.email_money",
@@ -824,6 +845,7 @@ has_permission = {
 
 
 extend_doctype_class = {
+	"Mode of Payment": ["commera.gift_cards.mode_of_payment.GiftCardModeOfPayment"],
 	"Payment Entry": ["commera.doc_events.payment_entry.OrderPaymentEntry"],
 	"Shipping Rule": ["commera.shipping.shipping_rule.StoreShippingRule"],
 }
@@ -869,6 +891,7 @@ before_tests = "commera.install.before_tests"
 commera_order_confirmed = [
 	"commera.taxes.verification.schedule_gstin_check",
 	"commera.push.schedule_low_stock_check",
+	"commera.gift_cards.fulfillment.on_order_confirmed",
 ]
 
 # Overriding Methods
@@ -934,7 +957,11 @@ scheduler_events = {
 	# so a retry due after 1 minute really runs up to a tick later.
 	"cron": {
 		"* * * * *": ["commera.plugin_events.run_due_deliveries"],
-		"*/5 * * * *": ["commera.abandoned_checkout.tracker.sweep_abandoned_checkouts"],
+		"*/5 * * * *": [
+			"commera.abandoned_checkout.tracker.sweep_abandoned_checkouts",
+			"commera.gift_cards.redemption.expire_overdue_holds",
+		],
+		"*/15 * * * *": ["commera.gift_cards.ledger.activate_scheduled_gift_cards"],
 	},
 	"hourly": [
 		"commera.plugin_events.sweep_missed_cod_payments",
@@ -955,6 +982,7 @@ scheduler_events = {
 		"commera.abandoned_checkout.tracker.cleanup_old_abandoned_checkouts",
 		"commera.search.build.rebuild_index_nightly",
 		"commera.og.generator.clear_old_cards",
+		"commera.gift_cards.ledger.expire_overdue_gift_cards",
 	],
 }
 

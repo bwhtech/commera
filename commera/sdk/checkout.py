@@ -10,6 +10,7 @@ from commera.cart_charges import (
 )
 from commera.checkout.addresses import save_guest_cart, save_quotation_address
 from commera.checkout.payments import (
+	drop_refused_gift_cards,
 	get_checkout_payment_methods,
 	open_checkout,
 	resolve_checkout_payment,
@@ -31,6 +32,8 @@ from commera.checkout_state import (
 )
 from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
+from commera.gift_cards.checkout import has_gift_card_items, is_digital_only_doc
+from commera.gift_cards.redemption import keep_refreshed_gift_cards
 from commera.guest import is_guest, validate_guest_checkout_enabled
 from commera.orders.packages import payable_total
 from commera.sdk.cart import get_open_cart_quotation
@@ -81,7 +84,7 @@ CHECKOUT_ADDRESS_KEYS = {
 	"first_name": "first_name",
 	"last_name": "last_name",
 }
-NO_OPTIONS_REASONS = ("store_pickup", "connector_missing", "address_missing", "unavailable")
+NO_OPTIONS_REASONS = ("digital_only", "store_pickup", "connector_missing", "address_missing", "unavailable")
 
 
 def get() -> CheckoutState | None:
@@ -264,15 +267,22 @@ def list_payment_methods() -> list[PaymentMethod]:
 				"custom_is_store_pickup",
 				"custom_delivery_option",
 				"shipping_address_name",
+				"commera_contains_gift_card",
+				"commera_digital_only",
+				"commera_gift_card_amount",
+				"commera_gift_card_allocations",
 			]
 		)
 	else:
 		quotation = get_open_checkout()
-	if quotation and payable_total(quotation) == 0:
+	if quotation and (
+		payable_total(quotation) == 0
+		or flt(quotation.get("commera_gift_card_amount")) >= payable_total(quotation)
+	):
 		# A shipping rule or fee may have changed since the cart was saved.
 		if not quotation.get("doctype"):
 			quotation = get_open_checkout()
-		if quotation and get_priced_checkout_summary(quotation)["total"] == 0:
+		if quotation and get_priced_checkout_summary(quotation)["amount_due"] == 0:
 			return []
 	return [
 		{
@@ -301,7 +311,9 @@ def start_payment(
 				title=_("Cart Changed"),
 				exc=CheckoutPriceChangedError,
 			)
-		validate_checkout_version(quotation, expected_version)
+		drop_refused_gift_cards(quotation, persist=not requests)
+		with keep_refreshed_gift_cards(quotation):
+			validate_checkout_version(quotation, expected_version)
 		session = open_checkout(
 			quotation,
 			cstr(payment_method),
@@ -367,6 +379,7 @@ def get_checkout_state(quotation) -> CheckoutState:
 				"Address", filters={"name": ("in", address_names)}, fields=["name", *ADDRESS_FIELDS]
 			)
 		}
+	summary = get_priced_checkout_summary(quotation)
 	return {
 		"cart": quotation.name,
 		"version": get_checkout_version(quotation, addresses=addresses),
@@ -379,7 +392,13 @@ def get_checkout_state(quotation) -> CheckoutState:
 		"store": quotation.custom_store or None,
 		"shipping_option": quotation.custom_delivery_option or None,
 		"business": get_billing_identity_input(quotation),
-		"summary": get_priced_checkout_summary(quotation),
+		"summary": summary,
+		"applied_gift_cards": summary["applied_gift_cards"],
+		"gift_card_total": summary["gift_card_total"],
+		"amount_due": summary["amount_due"],
+		"digital_only": is_digital_only_doc(quotation),
+		"contains_gift_card": has_gift_card_items(quotation),
+		"dropped_gift_cards": list(quotation.flags.get("dropped_gift_cards") or []),
 		"po_no": quotation.get("commera_b2b_po_no") or None,
 	}
 

@@ -63,6 +63,22 @@ DEFAULT_ROUTES = [
 		"template_path": "pages/track_order.html",
 		"requires_auth": 0,
 	},
+	# Specific balance route must precede the tokenized <token> regex so "balance" is not matched as a token.
+	{
+		"url_pattern": r"^gift-cards/balance$",
+		"template_path": "pages/gift_card_balance.html",
+		"requires_auth": 0,
+	},
+	{
+		"url_pattern": r"^gift-cards/(?P<token>[A-Za-z0-9_-]+)$",
+		"template_path": "pages/gift_card.html",
+		"requires_auth": 0,
+	},
+	{
+		"url_pattern": r"^account/gift-cards$",
+		"template_path": "pages/account/gift_cards.html",
+		"requires_auth": 1,
+	},
 	{
 		"url_pattern": r"^abandoned-checkout-unsubscribe$",
 		"template_path": "pages/abandoned_checkout_unsubscribe.html",

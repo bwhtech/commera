@@ -1,0 +1,222 @@
+{% extends "components/base.html" %}
+{% from "components/macros/icons.html" import icon %}
+{% set card_logo = configured_brand_logo if configured_brand_logo is defined else (get_configured_brand_assets().logo if get_configured_brand_assets is defined else "") %}
+{% set card_shop_initial = shop_initial if shop_initial is defined and shop_initial else ((shop_name[:1] or "C") | upper) %}
+{% set card = gift_card %}
+{% set is_redeemable = status_view.redeemable and card.enabled and not card.expired and (card.balance > 0) %}
+{% set tone_banner_classes = {
+	"success": "border-outline-green-3 bg-surface-green-1 text-ink-green-8",
+	"warning": "border-outline-amber-3 bg-surface-amber-1 text-ink-amber-9",
+	"info": "border-outline-blue-3 bg-surface-blue-1 text-ink-blue-8",
+	"neutral": "border-outline-gray-3 bg-surface-gray-1 text-ink-gray-7",
+} %}
+{% set tone_dot_classes = {
+	"success": "bg-surface-green-6",
+	"warning": "bg-surface-amber-6",
+	"info": "bg-surface-blue-6",
+	"neutral": "bg-on-brand/45",
+} %}
+{% set status_banner_class = tone_banner_classes.get(status_view.tone, tone_banner_classes["neutral"]) %}
+{% set status_dot_class = tone_dot_classes.get(status_view.tone, tone_dot_classes["neutral"]) %}
+{% set is_long_code = card.code and ((card.code | length) > 20) %}
+{% set is_partially_spent = card.initial_value and (card.balance < card.initial_value) %}
+{% set remaining_pct = ((card.balance / card.initial_value) * 100) | round(1) if card.initial_value else 0 %}
+{% set remaining_pct = 0 if remaining_pct < 0 else (100 if remaining_pct > 100 else remaining_pct) %}
+{% set sender_name = card.customer.name if card.customer and card.customer.name and (not card.recipient or card.customer.name != card.recipient.name) else none %}
+{% set card_payload = {"code": (card.code if is_redeemable else "") or "", "copied_label": _("Gift card code copied"), "copy_error_label": _("Couldn't copy. Select the code to copy it manually.")} %}
+
+{# The page address holds a secret token, so nothing may report it. #}
+{% block analytics_head %}{% endblock %}
+{% block analytics_events %}{% endblock %}
+
+{% block head %}
+<style>
+	@media print {
+		header,
+		footer,
+		nav,
+		.print-hidden {
+			display: none !important;
+		}
+		main {
+			padding: 0 !important;
+		}
+		.gift-card-print-sheet {
+			border: 1px solid #d1d5db !important;
+			box-shadow: none !important;
+			max-width: 100% !important;
+			margin: 0 auto !important;
+			break-inside: avoid;
+		}
+	}
+</style>
+{% endblock %}
+
+{% block uncontained_body %}
+<section
+	x-data='gift_card_view({{ card_payload | tojson }})'
+	class="section-x py-6 md:py-12"
+>
+	<div class="mx-auto flex max-w-xl flex-col gap-6">
+		<p class="sr-only" role="status" aria-live="polite" x-text="announcement"></p>
+
+		{% if status_view.banner %}
+		<div role="status" class="flex items-start gap-3 rounded-2xl border px-5 py-4 text-base print:hidden {{ status_banner_class }}">
+			<span class="mt-0.5 shrink-0">{{ icon("alert", "size-5") }}</span>
+			<p>{{ status_view.banner }}</p>
+		</div>
+		{% endif %}
+
+		<article class="gift-card-print-sheet overflow-hidden rounded-2xl bg-surface-base shadow-sm">
+			{# Tactile branded header band #}
+			<div class="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl bg-brand px-6 py-4 text-on-brand">
+				<div class="flex min-w-0 items-center gap-3">
+					{% if card_logo %}
+					<img src="{{ card_logo | e }}" alt="" class="max-h-9 w-auto max-w-[8rem] shrink-0 rounded-md object-contain">
+					{% else %}
+					<span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-on-brand/15 text-base font-semibold text-on-brand" aria-hidden="true">{{ card_shop_initial | e }}</span>
+					{% endif %}
+					<div class="min-w-0">
+						<p class="truncate text-md font-semibold leading-tight tracking-tight"><bdi>{{ shop_name | e }}</bdi></p>
+						<h1 class="text-xs font-medium tracking-wide text-on-brand/75">{{ _("Digital gift card") }}</h1>
+					</div>
+				</div>
+				<span class="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-on-brand/15 bg-on-brand/10 px-2.5 text-xs font-medium text-on-brand whitespace-nowrap">
+					<span class="size-1.5 shrink-0 rounded-full {{ status_dot_class }}" aria-hidden="true"></span>
+					{{ status_view.label }}
+				</span>
+			</div>
+
+			<div class="overflow-hidden rounded-b-2xl border-x border-b border-outline-gray-2">
+			{# Balance hero & optional personal note #}
+			<div class="flex flex-col items-center gap-5 px-6 py-6 sm:gap-6 sm:px-8 sm:py-9">
+				<div class="flex w-full flex-col items-center text-center">
+					<p class="eyebrow">{{ _("Gift card balance") }}</p>
+					<p class="tabular mt-2 text-8xl font-semibold leading-none tracking-tight text-ink-gray-9 sm:text-10xl">
+						<bdi>{{ commera.format.money_html(card.balance, card.currency) }}</bdi>
+					</p>
+					{% if is_partially_spent %}
+					<p class="tabular mt-2 text-sm text-ink-gray-6">
+						{{ _("of {0}").format("<bdi>" ~ commera.format.money_html(card.initial_value, card.currency) ~ "</bdi>") }}
+					</p>
+					<div
+						class="mt-3 h-1 w-48 max-w-full overflow-hidden rounded-full bg-surface-gray-3"
+						role="progressbar"
+						aria-valuenow="{{ card.balance }}"
+						aria-valuemin="0"
+						aria-valuemax="{{ card.initial_value }}"
+						aria-label="{{ _('Remaining gift card balance') }}"
+					>
+						<div class="h-full rounded-full bg-brand" style="width: {{ remaining_pct }}%"></div>
+					</div>
+					{% endif %}
+				</div>
+
+				{% if card.recipient and (card.recipient.name or card.recipient.message) %}
+				<blockquote class="w-full max-w-md border-s-2 border-outline-gray-4 py-0.5 ps-4 text-start">
+					{% if card.recipient.name %}
+					<p class="text-sm font-medium text-ink-gray-7">{{ _("For {0}").format("<bdi>" ~ (card.recipient.name | e) ~ "</bdi>") }}</p>
+					{% endif %}
+					{% if card.recipient.message %}
+					<p class="mt-1 whitespace-pre-line text-start text-p-md text-ink-gray-9"><bdi dir="auto">{{ card.recipient.message | e }}</bdi></p>
+					{% endif %}
+					{% if sender_name %}
+					<footer class="mt-1.5 text-xs text-ink-gray-6">{{ _("From {0}").format("<bdi>" ~ (sender_name | e) ~ "</bdi>") }}</footer>
+					{% endif %}
+				</blockquote>
+				{% endif %}
+			</div>
+
+			{# Unified lower redemption zone #}
+			<div class="border-t border-outline-gray-2 bg-surface-gray-1 px-6 py-6 sm:px-8 sm:py-7">
+				{% if card.code and is_redeemable %}
+				<div class="flex flex-col items-center text-center">
+					<p class="eyebrow">{{ _("Gift card code") }}</p>
+					<p
+						x-ref="code_el"
+						data-code="{{ card.code | e }}"
+						@click="copy_code()"
+						title="{{ _('Tap to copy code') }}"
+						class="mt-2 select-all cursor-pointer font-mono tabular font-semibold text-ink-gray-9 {{ 'max-w-full [overflow-wrap:anywhere] break-words text-base tracking-[0.03em] sm:text-xl' if is_long_code else 'whitespace-nowrap text-xl tracking-[0.06em] sm:text-[1.75rem]' }}"
+					><bdi dir="ltr">{% if is_long_code %}{% for part in card.code.split("-") %}{{ part | e }}{% if not loop.last %}-<wbr>{% endif %}{% endfor %}{% else %}{{ card.code | e }}{% endif %}</bdi></p>
+					<div class="print-hidden mt-4 flex flex-wrap items-center justify-center gap-2 print:hidden">
+						<button type="button" @click="copy_code()" class="button-secondary h-11 min-h-11 px-4 text-base">
+							<span class="grid place-items-center [&>span]:col-start-1 [&>span]:row-start-1">
+								<span
+									:class="copied ? 'opacity-0 scale-95' : 'opacity-100 scale-100'"
+									:aria-hidden="copied"
+									class="inline-flex items-center gap-2 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-opacity motion-reduce:transform-none"
+								>
+									{{ icon("copy", "size-4") }}
+									<span>{{ _("Copy code") }}</span>
+								</span>
+								<span
+									:class="copied ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'"
+									:aria-hidden="!copied"
+									class="inline-flex items-center gap-2 text-ink-green-8 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-opacity motion-reduce:transform-none"
+								>
+									{{ icon("check", "size-4") }}
+									<span>{{ _("Copied") }}</span>
+								</span>
+							</span>
+						</button>
+						<button type="button" onclick="window.print()" class="inline-flex h-11 min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-base font-medium text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9">
+							{{ icon("printer", "size-4") }}
+							<span>{{ _("Print") }}</span>
+						</button>
+					</div>
+					<p x-cloak x-show="copy_error" x-text="copy_error" role="alert" class="mt-2.5 text-sm text-ink-red-7 print:hidden"></p>
+				</div>
+				{% else %}
+				<div class="flex flex-col items-center text-center">
+					<p class="eyebrow">{{ _("Gift card reference") }}</p>
+					<p class="mt-1.5 text-sm font-medium text-ink-gray-9">
+						{% if card.last_four_characters %}
+						<bdi dir="ltr">•••• <span class="font-mono tabular">{{ card.last_four_characters | e }}</span></bdi>
+						{% else %}
+						<bdi dir="ltr" class="font-mono tabular">{{ card.masked_code | e }}</bdi>
+						{% endif %}
+					</p>
+					{% if card.scheduled %}
+					<p class="mt-1.5 text-sm text-ink-gray-6">{{ _("Your code will appear here once activated.") }}</p>
+					{% endif %}
+				</div>
+				{% endif %}
+
+				<div class="print-hidden mt-5 flex flex-wrap items-center justify-center gap-2 print:hidden">
+					<a href="{{ url('/products') | e }}" class="{{ 'button-primary' if is_redeemable else 'button-secondary' }} w-full sm:w-auto sm:min-w-48">{{ _("Shop now") }}</a>
+					{% if card.pass_url and is_redeemable %}
+					<a href="{{ card.pass_url | e }}" class="button-secondary h-11 min-h-11 w-full px-4 text-base sm:w-auto">
+						{{ _("Add to Wallet") }}
+					</a>
+					{% endif %}
+				</div>
+
+				{% if card.qr_svg and is_redeemable %}
+				<div class="mt-6 flex flex-col items-center gap-2 border-t border-outline-gray-2 pt-6">
+					<div class="inline-flex rounded-xl border border-outline-gray-2 bg-white p-2.5 [&_svg]:size-28 sm:[&_svg]:size-32">
+						{{ card.qr_svg | safe }}
+					</div>
+					<p class="text-xs text-ink-gray-6">{{ _("Scan or enter this code at checkout.") }}</p>
+				</div>
+				{% endif %}
+
+				<div class="mt-6 border-t border-outline-gray-2 pt-4 text-center text-sm text-ink-gray-6">
+					<span>
+						{% if card.formatted_expires_on %}
+						{{ _("Expires {0}").format("<bdi>" ~ (card.formatted_expires_on | e) ~ "</bdi>") }}
+						{% else %}
+						{{ _("Never expires") }}
+						{% endif %}
+					</span>
+					{% if card.product and card.product.title %}
+					<span class="mx-1.5 text-ink-gray-4" aria-hidden="true">·</span>
+					<span><bdi>{{ card.product.title | e }}</bdi></span>
+					{% endif %}
+				</div>
+			</div>
+			</div>
+		</article>
+	</div>
+</section>
+{% endblock %}

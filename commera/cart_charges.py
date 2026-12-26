@@ -4,6 +4,13 @@ from frappe import _
 from frappe.utils.data import cstr, flt
 
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_price_discount_rows
+from commera.gift_cards.checkout import (
+	get_shippable_base_net_total,
+	get_shippable_items,
+	get_shippable_net_total,
+	has_gift_card_items,
+	is_digital_only_doc,
+)
 from commera.shipping.base_class import RateItem
 from commera.shipping.coverage import get_store_shipping_rule, ships_to_address
 from commera.shipping.item_specs import get_parcel_dimensions, get_shipping_specs
@@ -29,6 +36,8 @@ DEFAULT_ITEM_WEIGHT_KG = 0.5
 def get_cart_shipping_options(quotation) -> dict:
 	if not quotation or not quotation.items:
 		return {"options": []}
+	if is_digital_only_doc(quotation):
+		return {"options": [], "digital_only": True}
 	if quotation.custom_is_store_pickup:
 		return {"options": [], "store_pickup": True}
 	if not has_delivery_options():
@@ -51,7 +60,7 @@ def get_cart_shipping_options(quotation) -> dict:
 
 def is_delivery_unavailable(quotation) -> bool:
 	"""No delivery option is chosen, and the store's Shipping Rule does not deliver to the shipping address."""
-	if quotation.custom_is_store_pickup or quotation.custom_delivery_option:
+	if quotation.custom_is_store_pickup or quotation.custom_delivery_option or is_digital_only_doc(quotation):
 		return False
 	shipping_rule = get_store_shipping_rule()
 	return bool(shipping_rule) and not ships_to_address(quotation, shipping_rule)
@@ -103,6 +112,8 @@ def save_locked_delivery_option(
 
 	if quotation.custom_is_store_pickup:
 		frappe.throw(_("This order is a store pickup, so it has no delivery option."))
+	if is_digital_only_doc(quotation):
+		frappe.throw(_("Digital orders do not require a delivery option."))
 
 	option = find_option(quotation, delivery_option)
 	if option.get("phone_required") and not get_shipping_phone(quotation):
@@ -124,6 +135,9 @@ def apply_delivery_option(quotation, option: dict, *, recalculate: bool = True):
 	set_shipping_discount(quotation, option)
 	set_delivery_charge_row(quotation, flt(option["amount"]), option["title"], recalculate=recalculate)
 	apply_plugin_fees(quotation)
+	from commera.gift_cards.redemption import allocate_gift_cards_on_quotation
+
+	allocate_gift_cards_on_quotation(quotation)
 
 
 def reprice_shipping_discount(quotation):
@@ -158,6 +172,18 @@ def clear_delivery_option(quotation, *, recalculate: bool = True):
 def set_charges(quotation, *, recalculate: bool = True):
 	from commera.checkout_hooks import apply_plugin_fees
 
+	if is_digital_only_doc(quotation):
+		clear_delivery_option(quotation, recalculate=False)
+		remove_shipping_rule_row(quotation)
+		quotation.shipping_rule = None
+		if recalculate:
+			quotation.calculate_taxes_and_totals()
+		apply_plugin_fees(quotation)
+		from commera.gift_cards.redemption import allocate_gift_cards_on_quotation
+
+		allocate_gift_cards_on_quotation(quotation)
+		return
+
 	shipping_rule = frappe.get_cached_value("Commera Settings", "Commera Settings", "shipping_rule")
 	if shipping_rule:
 		remove_shipping_rule_row(quotation)
@@ -167,6 +193,9 @@ def set_charges(quotation, *, recalculate: bool = True):
 		if recalculate:
 			quotation.calculate_taxes_and_totals()
 	apply_plugin_fees(quotation)
+	from commera.gift_cards.redemption import allocate_gift_cards_on_quotation
+
+	allocate_gift_cards_on_quotation(quotation)
 
 
 def get_charged_preview(quotation):
@@ -199,6 +228,8 @@ def get_checkout_summary(quotation) -> dict:
 
 
 def get_charge_summary(quotation) -> dict:
+	from commera.gift_cards.redemption import get_amount_due, get_gift_card_allocations, get_gift_card_amount
+
 	charge_lines = get_charge_lines(quotation.taxes, quotation.shipping_rule, quotation)
 	charges = charge_lines["shipping"] + charge_lines["cod_charge"]
 	charges += sum(
@@ -210,6 +241,10 @@ def get_charge_summary(quotation) -> dict:
 	# Derived rather than read: with a Grand Total discount the stored net_total is already partly discounted.
 	subtotal = flt(flt(quotation.grand_total) + discount_amount - charges, quotation.precision("grand_total"))
 	line_discount = sum(flt(item.get("custom_code_discount")) * flt(item.qty) for item in quotation.items)
+	total = get_charge_amount(quotation)
+	applied_gift_cards = get_gift_card_allocations(quotation)
+	gift_card_total = get_gift_card_amount(quotation)
+	amount_due = get_amount_due(quotation)
 	return {
 		"subtotal": subtotal,
 		"items_total": flt(subtotal + line_discount, quotation.precision("grand_total")),
@@ -222,7 +257,10 @@ def get_charge_summary(quotation) -> dict:
 		"tax_summary": charge_lines["tax_summary"],
 		"discount_amount": discount_amount,
 		"rounding_adjustment": flt(quotation.rounding_adjustment),
-		"total": get_charge_amount(quotation),
+		"total": total,
+		"applied_gift_cards": applied_gift_cards,
+		"gift_card_total": gift_card_total,
+		"amount_due": amount_due,
 		**get_free_delivery(quotation),
 	}
 
@@ -305,6 +343,8 @@ def clear_pickup_charges(quotation):
 
 def get_cod_charge(quotation) -> float:
 	"""The fee and its threshold are in company currency, as a Shipping Rule's amounts are."""
+	if has_gift_card_items(quotation):
+		return 0.0
 	applicable_below, cod_charge = get_cod_configuration()
 	conversion_rate = flt(quotation.conversion_rate) or 1.0
 	base_amount = flt(get_charge_amount(quotation) * conversion_rate, quotation.precision("base_grand_total"))
@@ -591,15 +631,17 @@ def drop_undeliverable_shipping_rule(quotation):
 def get_cart_context(quotation) -> dict:
 	items = get_cart_items(quotation)
 	customer = quotation.party_name if quotation.quotation_to == "Customer" else None
+	base_net_total = get_shippable_base_net_total(quotation)
+	net_total = get_shippable_net_total(quotation)
 	return {
 		"currency": quotation.currency,
 		"conversion_rate": flt(quotation.conversion_rate) or 1.0,
-		"base_net_total": flt(quotation.base_net_total),
-		"net_total": flt(quotation.net_total),
+		"base_net_total": base_net_total,
+		"net_total": net_total,
 		"grand_total": flt(quotation.grand_total),
 		"discount_amount": flt(quotation.discount_amount),
 		"weight": get_items_weight(items),
-		"declared_value": flt(quotation.net_total),
+		"declared_value": net_total,
 		"items": items,
 		"customer": customer,
 		"customer_group": frappe.get_cached_value("Customer", customer, "customer_group")
@@ -614,14 +656,15 @@ def get_items_weight(items: list[RateItem]) -> float:
 
 
 def get_cart_items(quotation, specs: dict | None = None) -> list[RateItem]:
-	if not quotation.items:
+	shippable = get_shippable_items(quotation)
+	if not shippable:
 		return []
 	specs = specs if specs is not None else get_cart_specs(quotation)
-	return [get_rate_item(item, specs.get(cstr(item.item_code))) for item in quotation.items]
+	return [get_rate_item(item, specs.get(cstr(item.item_code))) for item in shippable]
 
 
 def get_cart_specs(quotation) -> dict[str, dict]:
-	return get_shipping_specs({cstr(item.item_code) for item in quotation.items})
+	return get_shipping_specs({cstr(item.item_code) for item in get_shippable_items(quotation)})
 
 
 def get_rate_item(item, specs) -> RateItem:

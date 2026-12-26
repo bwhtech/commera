@@ -20,7 +20,9 @@ from commera.analytics.queries import (
 	distinct_sessions,
 	format_period_kpis,
 	get_days,
+	get_gift_card_order_exclusions,
 	get_item_details,
+	get_merchandise_order_revenue,
 	get_period_kpis,
 	get_previous_window,
 	get_provider_health,
@@ -31,6 +33,7 @@ from commera.analytics.queries import (
 	is_provider_configured,
 	is_webshop_order,
 	read_period_order_kpis,
+	summarize_merchandise_orders,
 )
 from commera.roles import COMMERA_ADMIN
 from commera.store_config import get_store_currency
@@ -117,22 +120,30 @@ def get_sales_timeseries(from_date: str, to_date: str):
 	frappe.only_for("System Manager")
 	start, end = get_window(from_date, to_date)
 	sales_order = frappe.qb.DocType("Sales Order")
-	rows = (
+	order_rows = (
 		frappe.qb.from_(sales_order)
-		.select(sales_order.transaction_date, Sum(sales_order.base_grand_total), Count(sales_order.name))
+		.select(sales_order.name, sales_order.transaction_date, sales_order.base_grand_total)
 		.where(is_webshop_order(sales_order))
 		.where(in_window(sales_order.transaction_date, start, end))
-		.groupby(sales_order.transaction_date)
-		.run()
+		.run(as_dict=True)
 	)
-	rows_by_day = {str(row[0]): row for row in rows}
+	exclusions = get_gift_card_order_exclusions([row.name for row in order_rows])
+	sales_by_day: dict[str, float] = defaultdict(float)
+	orders_by_day: dict[str, int] = defaultdict(int)
+	for row in order_rows:
+		revenue, is_merchandise = get_merchandise_order_revenue(row, exclusions)
+		if not is_merchandise:
+			continue
+		day_key = str(row.transaction_date)
+		sales_by_day[day_key] += revenue
+		orders_by_day[day_key] += 1
 	labels, sales, orders = [], [], []
 	day = start
 	while day < end:
-		row = rows_by_day.get(str(day))
-		labels.append(str(day))
-		sales.append(flt(row[1]) if row else 0.0)
-		orders.append(cint(row[2]) if row else 0)
+		day_key = str(day)
+		labels.append(day_key)
+		sales.append(flt(sales_by_day.get(day_key, 0.0)))
+		orders.append(cint(orders_by_day.get(day_key, 0)))
 		day = add_days(day, 1)
 	return {"labels": labels, "sales": sales, "orders": orders}
 
@@ -173,16 +184,17 @@ def get_live_view():
 		.run()
 	)[0][0]
 	sales_order = frappe.qb.DocType("Sales Order")
-	sales_row = (
+	today_orders = (
 		frappe.qb.from_(sales_order)
-		.select(Count(sales_order.name), Sum(sales_order.base_grand_total))
+		.select(sales_order.name, sales_order.base_grand_total)
 		.where(is_webshop_order(sales_order))
 		.where(sales_order.transaction_date == today)
-		.run()
-	)[0]
+		.run(as_dict=True)
+	)
+	today_sales, today_order_count = summarize_merchandise_orders(today_orders)
 	return {
 		"visitors_now": cint(visitors_now),
-		"today": {"sessions": cint(today_sessions), "orders": cint(sales_row[0]), "sales": flt(sales_row[1])},
+		"today": {"sessions": cint(today_sessions), "orders": today_order_count, "sales": flt(today_sales)},
 		"active_carts": len(recent_sessions["add_to_cart"] - recent_sessions["purchase"]),
 		"checking_out": len(recent_sessions["begin_checkout"] - recent_sessions["purchase"]),
 	}

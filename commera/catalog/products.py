@@ -302,6 +302,8 @@ def set_product_restock_level(
 	level = cint(level)
 	if level < 0:
 		frappe.throw(_("A restock level cannot be negative."))
+	if not cint(frappe.db.get_value("Item", item_template, "is_stock_item")):
+		frappe.throw(_("Stock is not tracked for this product."))
 
 	product_item_codes = get_product_chain(item_template)["item_codes"]
 	if not product_item_codes:

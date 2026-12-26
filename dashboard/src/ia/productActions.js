@@ -68,7 +68,7 @@ export function buildProductActions(product, router, handlers = {}) {
         },
       ],
     },
-    {
+    product.tracks_stock !== false && {
       id: 'inventory',
       label: __('Stock'),
       items: [
@@ -138,6 +138,7 @@ export function buildProductActions(product, router, handlers = {}) {
       ],
     },
   ]
+    .filter(Boolean)
     .map((group) => ({ ...group, items: group.items.filter(Boolean) }))
     .filter((group) => group.items.length)
 

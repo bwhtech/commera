@@ -33,6 +33,9 @@ EMAIL_SUBJECTS = {
 	"payment_failed": _lt("Your payment to {store_name} didn't go through"),
 	"quote_ready": _lt("Your quote {quote_id} is ready"),
 	"abandoned_checkout": _lt("You left items in your cart at {store_name}"),
+	"gift_card_issued": _lt("Your {store_name} gift card is ready"),
+	"gift_card_received": _lt("You received a {store_name} gift card"),
+	"gift_card_buyer_receipt": _lt("Your {store_name} gift card receipt"),
 }
 EMAIL_LABELS = {
 	"order_confirmation": {
@@ -82,6 +85,18 @@ EMAIL_LABELS = {
 	"abandoned_checkout": {
 		"label": _lt("Abandoned checkout"),
 		"description": _lt("Sent when a shopper leaves checkout before completing their order."),
+	},
+	"gift_card_issued": {
+		"label": _lt("Gift card issued"),
+		"description": _lt("Sent to the buyer or customer when a gift card is issued to them."),
+	},
+	"gift_card_received": {
+		"label": _lt("Gift card received"),
+		"description": _lt("Sent to a gift recipient with their gift card code and personal message."),
+	},
+	"gift_card_buyer_receipt": {
+		"label": _lt("Gift card receipt"),
+		"description": _lt("Sent to the buyer confirming a gift card purchased for a recipient."),
 	},
 }
 CUSTOMER_EMAILS = tuple(EMAIL_SUBJECTS)
@@ -233,6 +248,7 @@ def get_email_content(email: str, setting, args: dict) -> dict:
 
 
 def render_customer_email(email: str, args: dict) -> dict:
+	args = {"language": frappe.local.lang, **args}
 	content = get_email_content(email, get_customer_email_setting(email), args)
 	if "message" in content:
 		return {"subject": content["subject"], "html": content["message"]}
@@ -246,9 +262,16 @@ def send(event):
 	email = EVENT_EMAILS[event.name]
 	sales_order = frappe.get_doc("Sales Order", event.reference_name)
 	if email == "order_refunded":
+		from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 		from commera.plugin_events import gateway_refund_status
 
-		if gateway_refund_status(event.data.get("payment_entry")) != "Processed":
+		payment_entry_name = event.data.get("payment_entry")
+		is_gift_card_refund = bool(
+			payment_entry_name
+			and frappe.db.get_value("Payment Entry", payment_entry_name, "mode_of_payment")
+			== GIFT_CARD_PAYMENT_MODE
+		)
+		if not is_gift_card_refund and gateway_refund_status(payment_entry_name) != "Processed":
 			return
 	recipient = get_order_recipient(sales_order)
 	if recipient:
@@ -356,13 +379,16 @@ def add_delivered_context(context: dict, sales_order, event_data: dict):
 
 
 def add_refunded_context(context: dict, sales_order, event_data: dict):
-	payment_entry = frappe.db.get_value(
-		"Payment Entry", event_data.get("payment_entry"), ["posting_date", "mode_of_payment"], as_dict=True
-	)
+	from commera.gift_cards.presentation import get_refund_payment_method_details
+
+	details = get_refund_payment_method_details(event_data.get("payment_entry"))
+	posting_date = details.get("posting_date")
 	context["refund"] = {
 		"amount": flt(event_data.get("amount")),
-		"refunded_on": formatdate(payment_entry.posting_date) if payment_entry else None,
-		"method": payment_entry.mode_of_payment if payment_entry else None,
+		"refunded_on": formatdate(posting_date) if posting_date else None,
+		"method": details["method"],
+		"is_gift_card": details["is_gift_card"],
+		"masked_code": details["masked_code"],
 	}
 
 
@@ -633,6 +659,8 @@ def get_variant_labels(item_codes: list[str]) -> dict:
 
 
 def get_order_totals(sales_order, items: list[dict], total: float) -> dict:
+	from commera.gift_cards.presentation import get_order_payment_breakdown
+
 	charges = [tax for tax in sales_order.taxes if not tax.included_in_print_rate]
 	included = [tax for tax in sales_order.taxes if tax.included_in_print_rate]
 	return {
@@ -645,6 +673,7 @@ def get_order_totals(sales_order, items: list[dict], total: float) -> dict:
 			{"label": tax.description or tax.account_head, "amount": flt(tax.tax_amount)} for tax in included
 		],
 		"total": total,
+		"payment_breakdown": get_order_payment_breakdown(sales_order),
 	}
 
 
@@ -685,8 +714,19 @@ def get_address_lines(address_display: str | None) -> list[str]:
 
 
 def get_order_facts(sales_order, total: float) -> list[dict]:
+	from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
+	from commera.gift_cards.presentation import get_order_payment_breakdown
+
 	payment_mode = sales_order.custom_ecommerce_payment_mode
-	if payment_mode == COD_PAYMENT_MODE:
+	breakdown = get_order_payment_breakdown(sales_order)
+	payment_title = _(payment_mode) if payment_mode else None
+	if breakdown["has_gift_cards"]:
+		if not payment_mode or payment_mode == GIFT_CARD_PAYMENT_MODE:
+			payment_title = _("Gift Card")
+		else:
+			payment_title = _("{0} + Gift Card").format(_(payment_mode))
+		payment_detail = _("Paid") if breakdown["remaining_due"] <= 0 else None
+	elif payment_mode == COD_PAYMENT_MODE:
 		payment_detail = _("Pay on delivery")
 	elif flt(sales_order.advance_paid) and flt(sales_order.advance_paid) >= flt(total):
 		payment_detail = _("Paid")
@@ -698,8 +738,8 @@ def get_order_facts(sales_order, total: float) -> list[dict]:
 		else sales_order.get("custom_delivery_option")
 	)
 	facts = []
-	if payment_mode:
-		facts.append({"label": _("Payment"), "title": _(payment_mode), "detail": payment_detail})
+	if payment_title:
+		facts.append({"label": _("Payment"), "title": payment_title, "detail": payment_detail})
 	if delivery:
 		facts.append({"label": _("Delivery"), "title": delivery, "detail": None})
 	return facts

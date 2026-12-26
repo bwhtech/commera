@@ -2,5 +2,6 @@ Commera
 Commera Ecommerce
 Shop Themes
 Discounts
+Gift Cards
 Shipping
 Commera Payment Gateways
