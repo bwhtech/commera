@@ -120,16 +120,20 @@ class TestFlowAuthorsOnFrappe16(IntegrationTestCase):
 
 	def test_a_commera_admin_cannot_rename_merge_or_discard_a_flow(self):
 		other = self.build_flow("Other").insert().name
+		step = frappe.db.get_value("Automation Action", {"parent": other}, "name")
 		frappe.set_user(self.commera_admin)
 		requests = {
 			"rename": lambda: frappe.client.rename_doc("Automation Flow", other, "renamed"),
 			"merge": lambda: frappe.client.rename_doc("Automation Flow", other, self.flow_name, merge=True),
 			"discard": lambda: frappe.get_doc("Automation Flow", other).discard(),
+			# force skips the doctype's own rename setting.
+			"rename step": lambda: frappe.get_doc("Automation Action", step).rename("renamed", force=True),
 		}
 		for name, send in requests.items():
 			with self.subTest(name), self.assertRaises(frappe.PermissionError):
 				send()
 		self.assertEqual(frappe.db.get_value("Automation Flow", other, "docstatus"), 0)
+		self.assertTrue(frappe.db.exists("Automation Action", step))
 
 	def test_a_commera_admin_can_delete_a_flow(self):
 		flow = self.build_flow("Unused").insert()
