@@ -7,4 +7,5 @@ export function moduleIcon(name) {
   ])
 }
 
+export const FlowIcon = moduleIcon('flow')
 export const ShippingIcon = moduleIcon('shipping')

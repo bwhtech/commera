@@ -3,6 +3,12 @@
 		<path class="soft-body" d="m3.5 10 7.25-6.1a2 2 0 0 1 2.5 0L20.5 10v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>
 		<rect class="soft-accent" x="9.5" y="13" width="5" height="7.5" rx="1"/>
 	</symbol>
+	<!-- Frappe's icon-flow-soft from frappe/public/icons/module-icons.svg (MIT). -->
+	<symbol id="icon-commera-flow-soft" viewBox="0 0 24 24" class="soft-icon">
+		<path d="M3.5 8.5v5.75a5.75 5.75 0 0 0 5.75 5.75h5.5a5.75 5.75 0 0 0 5.75-5.75v-4.5A5.75 5.75 0 0 0 14.75 4H3.5" class="soft-body"/>
+		<circle cx="8.75" cy="11.25" r="1.75" class="soft-accent"/>
+		<circle cx="14.75" cy="11.25" r="1.75" class="soft-accent"/>
+	</symbol>
 	<symbol id="icon-commera-orders-soft" viewBox="0 0 24 24" class="soft-icon">
 		<path d="M8.25 8V6.25a3.75 3.75 0 0 1 7.5 0V8"/>
 		<path class="soft-body" d="M6.25 7.75h11.5a2 2 0 0 1 2 1.82l.8 9A2 2 0 0 1 18.56 20.75H5.44a2 2 0 0 1-1.99-2.18l.8-9a2 2 0 0 1 2-1.82Z"/>
@@ -103,10 +109,13 @@
 		<circle cx="7.25" cy="17.25" r="2.25" class="soft-body"/>
 		<circle cx="17.5" cy="17.25" r="2.25" class="soft-body"/>
 	</symbol>
+	<!-- ERPNext's icon-shelf-rack-soft from erpnext/public/icons/module-icons.svg (GPL-3.0). -->
 	<symbol id="icon-commera-stock-soft" viewBox="0 0 24 24" class="soft-icon">
-		<path class="soft-body" d="M3 9 12 3l9 6v11H3Z"/>
-		<path class="soft-accent" d="M7 12h10v8H7Z"/>
-		<path fill="none" stroke="currentColor" stroke-width="1.5" d="M7 15h10m-10 3h10"/>
+		<rect x="6.5" y="5.5" width="4" height="5" rx="1" class="soft-body"/>
+		<rect x="13" y="7" width="4.5" height="3.5" rx="1" class="soft-body"/>
+		<rect x="6.5" y="14" width="4" height="4" rx="1" class="soft-body"/>
+		<rect x="12.5" y="13" width="5.5" height="5" rx="1" class="soft-accent"/>
+		<path d="M4 3v18M20 3v18M4 10.5h16M4 18h16"/>
 	</symbol>
 	<symbol id="icon-commera-quotes-soft" viewBox="0 0 24 24" class="soft-icon">
 		<path class="soft-body" d="M5.5 3.5h9l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-11.5A1.5 1.5 0 0 1 4 19V5a1.5 1.5 0 0 1 1.5-1.5Z"/>
