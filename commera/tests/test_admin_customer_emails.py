@@ -1,5 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+import re
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -194,13 +196,12 @@ class TestAdminCustomerEmails(IntegrationTestCase):
 		self.assertNotIn("7K9P-M4XQ-R8WT-3V2N", buyer_preview["html"])
 		self.assertIn("/account/orders/detail?order_id=ORD-00001", buyer_preview["html"])
 		self.assertIn("View order", buyer_preview["html"])
-		self.assertIn("Commera<br>", buyer_preview["html"])
-		self.assertNotIn("Commera.<br>", buyer_preview["html"])
-		self.assertNotIn("Lifestyle Demo", buyer_preview["html"])
+
+		legal_name = frappe.utils.escape_html(frappe.db.get_single_value("Commera Settings", "company"))
+		for preview in (buyer_preview, received_preview, issued_preview):
+			self.assertRegex(preview["html"], f"{re.escape(legal_name)}[,.]")
+			self.assertNotIn("Commera.<br>", preview["html"])
 
 		for preview in (received_preview, issued_preview):
-			self.assertIn("Commera<br>", preview["html"])
-			self.assertNotIn("Commera.<br>", preview["html"])
-			self.assertNotIn("Lifestyle Demo", preview["html"])
 			self.assertNotIn("₹ 100.00", preview["html"])
 			self.assertIn("7K9P-M4XQ-R8WT-3V2N", preview["html"])

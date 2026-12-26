@@ -4,7 +4,7 @@
 {%- call email.layout(_("{0} sent you a {1} gift card for {2}.").format(sender_name, brand.name, value_text), language) -%}
 {{ email.header(brand) }}
 {%- call email.card(first=True) %}
-{{ email.heading(_("{0}, you received a gift card").format(recipient_name) if recipient_name else _("You received a gift card")) }}
+{{ email.heading(_("{0}, you received a gift card").format(recipient_name) if recipient_name else _("You received a gift card"), fit_mobile=True) }}
 {{ email.intro(_("{0} sent you a gift card to spend at {1}.").format(sender_name, brand.name)) }}
 {{ email.gift_card_hero(value_text, expiry_text) }}
 {%- if gift_card.recipient_message %}

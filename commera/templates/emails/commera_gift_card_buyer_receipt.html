@@ -16,7 +16,7 @@
 {%- call email.layout(_("Your {0} gift card receipt for {1}.").format(brand.name, value_text), language) -%}
 {{ email.header(brand, _("Order {0}").format(gift_card.sales_order) if gift_card.sales_order else None) }}
 {%- call email.card(first=True) %}
-{{ email.heading(_("Your gift card receipt")) }}
+{{ email.heading(_("Your gift card receipt"), fit_mobile=True) }}
 {{ email.intro(intro_text) }}
 {{ email.detail_grid([
 	[value_detail, {"label": _("Expires"), "value": gift_card.expires_on_display or _("Never")}],

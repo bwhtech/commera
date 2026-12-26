@@ -18,7 +18,7 @@ import {
   transactionTypeLabel,
 } from '../../src/data/giftCards.js'
 
-test('cardCapabilities consumes authoritative server capabilities and falls back cleanly on partial objects', () => {
+test('cardCapabilities reads the server capabilities and allows nothing without them', () => {
   const fromServer = cardCapabilities({
     status: 'Active',
     capabilities: {
@@ -40,25 +40,11 @@ test('cardCapabilities consumes authoritative server capabilities and falls back
   assert.equal(fromServer.canDebit, false)
   assert.equal(fromServer.canDisable, false)
 
-  const expiredFallback = cardCapabilities({
-    status: 'Expired',
-    balance: 150,
-    reserved_amount: 0,
-    breakage_journal_entry: null,
-  })
-  assert.equal(expiredFallback.canCredit, false)
-  assert.equal(expiredFallback.canDebit, false)
-  assert.equal(expiredFallback.canRecognizeBreakage, true)
-
-  const disabledWithBreakage = cardCapabilities({
-    status: 'Disabled',
-    balance: 150,
-    reserved_amount: 0,
-    breakage_journal_entry: 'ACC-JV-0001',
-  })
-  assert.equal(disabledWithBreakage.canEditCard, false)
-  assert.equal(disabledWithBreakage.canEditRecipient, false)
-  assert.equal(disabledWithBreakage.canRecognizeBreakage, false)
+  for (const card of [null, undefined, { status: 'Active', balance: 150 }, { capabilities: null }]) {
+    const capabilities = cardCapabilities(card)
+    assert.deepEqual(Object.keys(capabilities), Object.keys(fromServer))
+    assert.ok(Object.values(capabilities).every((allowed) => allowed === false))
+  }
 })
 
 test('describeCardDelivery returns unified badge, copy, and error flag across all delivery states', () => {

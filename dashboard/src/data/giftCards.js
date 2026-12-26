@@ -152,63 +152,24 @@ export function parseOptionalLimit(value) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
 }
 
-// Consumes server-computed capabilities when present; falls back cleanly on partial objects.
+const CAPABILITY_FIELDS = {
+  canEditCard: 'can_edit_card',
+  canEditRecipient: 'can_edit_recipient',
+  canResendRecipient: 'can_resend_recipient',
+  canResendCustomer: 'can_resend_customer',
+  canCredit: 'can_credit',
+  canDebit: 'can_debit',
+  canFreeze: 'can_freeze',
+  canUnfreeze: 'can_unfreeze',
+  canDisable: 'can_disable',
+  canRecognizeBreakage: 'can_recognize_breakage',
+}
+
+// The server decides what a card allows; without its answer every action stays off.
 export function cardCapabilities(card) {
-  if (!card) {
-    return {
-      canEditCard: false,
-      canEditRecipient: false,
-      canResendRecipient: false,
-      canResendCustomer: false,
-      canCredit: false,
-      canDebit: false,
-      canFreeze: false,
-      canUnfreeze: false,
-      canDisable: false,
-      canRecognizeBreakage: false,
-    }
-  }
-  const caps = card.capabilities
-  if (caps && typeof caps === 'object') {
-    return {
-      canEditCard: Boolean(caps.can_edit_card),
-      canEditRecipient: Boolean(caps.can_edit_recipient),
-      canResendRecipient: Boolean(caps.can_resend_recipient),
-      canResendCustomer: Boolean(caps.can_resend_customer),
-      canCredit: Boolean(caps.can_credit),
-      canDebit: Boolean(caps.can_debit),
-      canFreeze: Boolean(caps.can_freeze),
-      canUnfreeze: Boolean(caps.can_unfreeze),
-      canDisable: Boolean(caps.can_disable),
-      canRecognizeBreakage: Boolean(caps.can_recognize_breakage),
-    }
-  }
-  const status = card.status
-  const balance = Number(card.balance || 0)
-  const reserved = Number(card.reserved_amount || 0)
-  const available = Number(card.available_balance ?? Math.max(balance - reserved, 0))
-  const canEditRecipient =
-    status !== 'Disabled' &&
-    (typeof card.can_edit_recipient === 'boolean'
-      ? card.can_edit_recipient
-      : !card.notification_sent_at || card.delivery_status === 'failed')
-  return {
-    canEditCard: status !== 'Disabled',
-    canEditRecipient,
-    canResendRecipient: Boolean(status !== 'Disabled' && status !== 'Scheduled' && card.recipient_email),
-    canResendCustomer: Boolean(status !== 'Disabled' && (card.purchaser_email || card.customer)),
-    canCredit: status !== 'Disabled' && status !== 'Expired',
-    canDebit: status === 'Active' && available > 0,
-    canFreeze: status === 'Active',
-    canUnfreeze: status === 'Frozen',
-    canDisable: status !== 'Disabled' && reserved === 0,
-    canRecognizeBreakage: Boolean(
-      ['Expired', 'Disabled'].includes(status) &&
-        balance > 0 &&
-        reserved === 0 &&
-        !String(card.breakage_journal_entry ?? '').trim(),
-    ),
-  }
+  return Object.fromEntries(
+    Object.entries(CAPABILITY_FIELDS).map(([name, field]) => [name, Boolean(card?.capabilities?.[field])]),
+  )
 }
 
 export function describeCardDelivery(card, { shortDateTime, longDate, canEditRecipient = false } = {}) {

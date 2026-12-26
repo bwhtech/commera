@@ -515,10 +515,8 @@
 	&::placeholder {
 		color: var(--ink-gray-4);
 	}
-	@media (hover: hover) and (pointer: fine) {
-		&:hover {
-			border-color: var(--outline-gray-5);
-		}
+	&:hover {
+		border-color: var(--outline-gray-5);
 	}
 	&:focus {
 		border-color: var(--outline-gray-9);
@@ -596,7 +594,6 @@
 		--page-width: 96rem;
 		--header-height: 4.5rem;
 		-webkit-tap-highlight-color: transparent;
-		-webkit-text-size-adjust: 100%;
 		text-rendering: optimizeLegibility;
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
@@ -630,22 +627,6 @@
 	}
 	main > :is(section, article):last-child {
 		padding-bottom: var(--section-gap);
-	}
-	a,
-	button,
-	summary,
-	input,
-	select,
-	textarea,
-	label,
-	[role="button"] {
-		touch-action: manipulation;
-	}
-	button,
-	[role="button"],
-	.chip {
-		user-select: none;
-		-webkit-user-select: none;
 	}
 	a,
 	button,
@@ -721,7 +702,7 @@
 	}
 }
 
-@media (width < 48rem), (pointer: coarse) {
+@media (width < 48rem) {
 	input:not([type="checkbox"], [type="radio"]),
 	select,
 	textarea {

@@ -12,6 +12,9 @@ from pypika.terms import Field
 
 from commera.catalog.collections import build_collection_condition
 from commera.catalog.listing import LOW_STOCK_THRESHOLD
+from commera.commera_ecommerce.doctype.style_attribute_variant.style_attribute_variant import (
+	ensure_stock_items,
+)
 from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
 from commera.list_query import (
 	build_day_condition,
@@ -104,7 +107,7 @@ class InventoryQuery:
 	def joins_items(self, availability: str | None) -> bool:
 		return self.needs_safety_stock or availability in ("low", "in_stock")
 
-	def base(self, availability: str | None = None, with_items: bool = False):
+	def base(self, availability: str | None = None):
 		query = (
 			frappe.qb.from_(self.csi)
 			.join(self.sav)
@@ -162,7 +165,7 @@ class InventoryQuery:
 
 	def tab_counts(self) -> dict:
 		"""The Low and Out of stock tabs' sizes under the same search and filters, in one pass."""
-		counts = self.base(with_items=True).select(
+		counts = self.base().select(
 			Sum(Case().when(self.availability_is("low"), 1).else_(0)),
 			Sum(Case().when(self.availability_is("out"), 1).else_(0)),
 		)
@@ -347,18 +350,6 @@ def set_stock(counts: list | str):
 		if change < 0:
 			book_stock_removal(item_code, -change, warehouse)
 	return {"stock": {item_code: flt(count["quantity"]) for item_code, count in wanted.items()}}
-
-
-def ensure_stock_items(item_codes) -> None:
-	"""Refuse stock edits on non-stock items like digital gift cards before ERPNext rejects the entry."""
-	codes = sorted({cstr(code) for code in item_codes if cstr(code)})
-	if not codes:
-		return
-	non_stock = sorted(
-		frappe.get_all("Item", filters={"name": ["in", codes], "is_stock_item": 0}, pluck="name")
-	)
-	if non_stock:
-		frappe.throw(_("Stock is not tracked for {0}.").format(", ".join(non_stock)))
 
 
 def book_stock_removal(item_code: str, quantity: float, warehouse: str):

@@ -3,9 +3,9 @@
 {%- set rtl_languages = ("ar", "he", "fa", "ur") -%}
 {%- set text = "margin:0;font-family:" ~ font ~ ";letter-spacing:0.005em" -%}
 {%- set title = text ~ ";font-size:15px;font-weight:600;color:#0f0f0f" -%}
-{%- set muted = text ~ ";font-size:12px;line-height:1.4;color:#595959" -%}
-{%- set caption = text ~ ";font-size:13px;line-height:24px;color:#595959" -%}
-{%- set label = text ~ ";font-size:12px;line-height:24px;color:#595959;margin-bottom:6px" -%}
+{%- set muted = text ~ ";font-size:12px;line-height:1.4;color:#7c7c7c" -%}
+{%- set caption = text ~ ";font-size:13px;line-height:24px;color:#7c7c7c" -%}
+{%- set label = text ~ ";font-size:12px;line-height:24px;color:#7c7c7c;margin-bottom:6px" -%}
 {%- set para = text ~ ";font-size:14px;line-height:1.55;color:#383838" -%}
 {%- set value = text ~ ";font-size:14px;font-weight:500;color:#0f0f0f" -%}
 {%- set strong = "color:#0f0f0f;font-weight:500" -%}
@@ -84,11 +84,11 @@ td[align="right"], p[style*="text-align:right"] { text-align: left !important; }
 <p style="{{ caption }}">{{ text_value | e }}</p>
 {%- endmacro %}
 
-{% macro heading(text_value, lookbook=False) -%}
+{% macro heading(text_value, lookbook=False, fit_mobile=False) -%}
 {%- if lookbook -%}
 <p style="{{ title }};margin-top:10px;font-size:34px;line-height:1.08;letter-spacing:-0.025em">{{ text_value | e }}</p>
 {%- else -%}
-<p class="email-heading" style="{{ title }};font-size:26px;line-height:1.15;letter-spacing:-0.02em">{{ text_value | e }}</p>
+<p{{ ' class="email-heading"' | safe if fit_mobile }} style="{{ title }};font-size:26px;line-height:1.15;letter-spacing:-0.02em">{{ text_value | e }}</p>
 {%- endif -%}
 {%- endmacro %}
 
@@ -105,7 +105,7 @@ td[align="right"], p[style*="text-align:right"] { text-align: left !important; }
 {%- endmacro %}
 
 {% macro button(url, label_value, margin_top=24, lookbook=False, full_width=False) -%}
-<a class="email-cta" href="{{ url | e }}" target="_blank" style="line-height:100%;text-decoration:none;display:{{ 'block;width:100%;text-align:center;box-sizing:border-box' if full_width else 'inline-block;max-width:100%' }};margin-top:{{ margin_top }}px;background-color:#0f0f0f;color:#ffffff;font-family:{{ font }};font-size:14px;font-weight:500;border-radius:8px;padding:14px 24px"><span style="display:inline-block;line-height:130%">{{ label_value | e }}</span></a>
+<a{{ ' class="email-cta"' | safe if full_width }} href="{{ url | e }}" target="_blank" style="line-height:100%;text-decoration:none;display:{{ 'block;width:100%;text-align:center;box-sizing:border-box' if full_width else 'inline-block;max-width:100%' }};margin-top:{{ margin_top }}px;background-color:#0f0f0f;color:#ffffff;font-family:{{ font }};font-size:14px;font-weight:500;border-radius:8px;padding:{{ '14px 24px' if full_width else ('12px 20px' if lookbook else '11px 18px') }}"><span style="display:inline-block;line-height:{{ '130%' if full_width else '120%' }}">{{ label_value | e }}</span></a>
 {%- endmacro %}
 
 {% macro progress_steps(status, done, total, rtl=None) -%}
@@ -245,7 +245,7 @@ td[align="right"], p[style*="text-align:right"] { text-align: left !important; }
 {%- if item.image -%}
 <img src="{{ item.image | e }}" width="52" height="64" alt="" style="display:block;border:none;border-radius:8px;background-color:#f3f3f3;margin:12px 0;object-fit:cover">
 {%- else -%}
-<div style="width:52px;height:64px;margin:12px 0;line-height:64px;text-align:center;border-radius:8px;background-color:#f3f3f3;color:#595959;font-size:16px;font-family:{{ font }}">{{ item.item_name[:1] | e }}</div>
+<div style="width:52px;height:64px;margin:12px 0;line-height:64px;text-align:center;border-radius:8px;background-color:#f3f3f3;color:#7c7c7c;font-size:16px;font-family:{{ font }}">{{ item.item_name[:1] | e }}</div>
 {%- endif -%}
 </td>
 <td style="vertical-align:top">
@@ -338,7 +338,7 @@ td[align="right"], p[style*="text-align:right"] { text-align: left !important; }
 {%- if product.image -%}
 <img src="{{ product.image | e }}" alt="{{ product.item_name | e }}" width="560" style="display:block;width:100%;height:auto;border:none;border-radius:12px;background-color:#f3f3f3">
 {%- else -%}
-<div style="width:100%;height:360px;line-height:360px;text-align:center;border-radius:8px;background-color:#f3f3f3;color:#595959;font-size:32px;font-family:{{ font }}">{{ product.item_name[:1] | e }}</div>
+<div style="width:100%;height:360px;line-height:360px;text-align:center;border-radius:8px;background-color:#f3f3f3;color:#7c7c7c;font-size:32px;font-family:{{ font }}">{{ product.item_name[:1] | e }}</div>
 {%- endif %}
 <p style="{{ title }};line-height:24px;font-size:17px;margin-top:16px">{{ product.item_name | e }}</p>
 {%- if product.variant %}
@@ -346,7 +346,7 @@ td[align="right"], p[style*="text-align:right"] { text-align: left !important; }
 {%- endif %}
 {%- if product.price %}
 <p style="{{ num }};margin:0;margin-top:8px;font-family:{{ font }};font-size:17px;line-height:24px;font-weight:500;color:#0f0f0f">{{ email_money(product.price, currency) | e }}
-{%- if product.was_price %}<span style="{{ was_margin }};font-size:14px;font-weight:420;color:#595959;text-decoration:line-through">{{ email_money(product.was_price, currency) | e }}</span>{% endif %}</p>
+{%- if product.was_price %}<span style="{{ was_margin }};font-size:14px;font-weight:420;color:#7c7c7c;text-decoration:line-through">{{ email_money(product.was_price, currency) | e }}</span>{% endif %}</p>
 {%- endif %}
 {{ button(url, label_value, 20, True) }}
 </td></tr></table>
@@ -366,8 +366,8 @@ td[align="right"], p[style*="text-align:right"] { text-align: left !important; }
 </p>
 {%- endif %}
 <p style="{{ muted }};line-height:1.5">
-{%- set legal = [brand.name or brand.legal_name, brand.address] | select | join(", ") -%}
-{%- if legal %}{{ legal | e }}{% if brand.address or brand.tax_id %}.{% endif %}{% if brand.tax_id %} {{ brand.tax_id | e }}.{% endif %}<br>{% endif -%}
+{%- set legal = [brand.legal_name, brand.address] | select | join(", ") -%}
+{%- if legal %}{{ legal | e }}.{% if brand.tax_id %} {{ brand.tax_id | e }}.{% endif %}<br>{% endif -%}
 {{ reason | e }}</p>
 </td></tr></table>
 {%- endmacro %}

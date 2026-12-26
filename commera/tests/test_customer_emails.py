@@ -282,8 +282,9 @@ class TestCustomerEmails(IntegrationTestCase):
 		[email] = self.get_queued_emails(item_code)
 		self.assertEqual(email["subject"], "ZZ Restocked Jacket is back in stock")
 		self.assertIn(frappe.utils.escape_html(get_store_name()), email["html"])
-		self.assertIn("color:#595959", email["html"])
-		self.assertNotIn("#7c7c7c", email["html"])
+		# Gift card styles leave the shared button and heading alone.
+		self.assertIn("padding:12px 20px", email["html"])
+		self.assertNotIn('class="email-', email["html"])
 
 	def test_a_broken_custom_sign_in_code_falls_back_to_the_built_in_email(self):
 		template = frappe.get_doc(
