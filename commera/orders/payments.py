@@ -655,7 +655,7 @@ def is_mirrored_payout(request, profile, payout):
 	return (Coalesce(mirrored, manual) == 1) | legacy
 
 
-def read_receipt_group_totals(receipts, *, for_update=False):
+def lock_receipt_group_totals(receipts):
 	"""Sum base_paid_amount per receipt group without FOR UPDATE on an aggregate."""
 	group = frappe.qb.DocType("Payment Entry").as_("group_receipt")
 	query = (
@@ -670,9 +670,9 @@ def read_receipt_group_totals(receipts, *, for_update=False):
 		.where(group.docstatus == 1)
 		.where(group.payment_type == "Receive")
 		.where(refund_receipt_groups(group, receipts))
+		.orderby(group.name)
+		.for_update()
 	)
-	if for_update:
-		query = query.orderby(group.name).for_update()
 	totals = defaultdict(float)
 	for row in query.run(as_dict=True):
 		totals[refund_receipt_key(row)] += flt(row.base_paid_amount)
@@ -695,7 +695,7 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 	):
 		return {}
 	owner = frappe.qb.DocType("Sales Order").as_("refund_order")
-	group_totals = read_receipt_group_totals(receipts, for_update=True) if for_update else None
+	group_totals = lock_receipt_group_totals(receipts) if for_update else None
 	query = (
 		frappe.qb.from_(payout)
 		.select(

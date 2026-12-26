@@ -4,6 +4,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cstr
 
 from commera.api.storefront import rate_limited_guest_api
+from commera.core import retry_on_deadlock
 from commera.sdk import account
 from commera.sdk.types import OrderTracking, ReturnOptions, ShopperOrderDetail
 
@@ -22,6 +23,7 @@ def get_return_options(name: str) -> ReturnOptions:
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=60 * 60, user_based=True)
+@retry_on_deadlock
 def request_return(name: str, items: list | str) -> ReturnOptions:
 	items = frappe.parse_json(items)
 	if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):

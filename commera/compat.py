@@ -1,5 +1,5 @@
 import frappe
-from frappe.query_builder.functions import Cast
+from frappe.query_builder.functions import Cast, Lower
 from pypika.terms import Function
 
 
@@ -13,6 +13,20 @@ def sha256_sql(value):
 			"hex",
 		)
 	return Function("SHA2", value, 256)
+
+
+def find_name_ignoring_case(doctype: str, name: str) -> str | None:
+	if frappe.db.db_type != "postgres":
+		return frappe.db.get_value(doctype, name, "name")
+	table = frappe.qb.DocType(doctype)
+	rows = (
+		frappe.qb.from_(table)
+		.select(table.name)
+		.where(Lower(table.name) == name.lower())
+		.limit(1)
+		.run(pluck=True)
+	)
+	return rows[0] if rows else None
 
 
 try:

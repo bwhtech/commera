@@ -9,11 +9,11 @@ import frappe
 from frappe import _
 from frappe.model.base_document import get_controller
 from frappe.query_builder import Case, DocType
-from frappe.query_builder.functions import Count, IfNull, Lower
+from frappe.query_builder.functions import Count, IfNull
 from frappe.utils import create_batch, cstr
 from frappe.utils.data import sha256_hash
 
-from commera.compat import sha256_sql
+from commera.compat import find_name_ignoring_case, sha256_sql
 from commera.localization.markets import MARKET_DOCTYPE, PRIMARY_MARKET, Market
 from commera.localization.resolver import Localization, get_localization
 
@@ -104,17 +104,7 @@ def find_market_key(market: str | None) -> str | None:
 		return SHOP_WIDE
 	if not frappe.db.table_exists(MARKET_DOCTYPE):
 		return None
-	if frappe.db.db_type != "postgres":
-		return frappe.db.get_value(MARKET_DOCTYPE, market, "name")
-	table = DocType(MARKET_DOCTYPE)
-	rows = (
-		frappe.qb.from_(table)
-		.select(table.name)
-		.where(Lower(table.name) == market.lower())
-		.limit(1)
-		.run(pluck=True)
-	)
-	return rows[0] if rows else None
+	return find_name_ignoring_case(MARKET_DOCTYPE, market)
 
 
 def get_lookup_market(market: Market | None) -> str:

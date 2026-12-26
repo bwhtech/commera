@@ -119,6 +119,7 @@ def release_package_hold(sales_order: str, delivery_note: str):
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def set_package_tracking(
 	sales_order: str,
 	delivery_note: str,
@@ -181,6 +182,7 @@ def record_payment(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def record_label_printed(
 	sales_order: str,
 	delivery_note: str,
