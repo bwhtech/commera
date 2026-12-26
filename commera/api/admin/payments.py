@@ -11,6 +11,7 @@ from frappe.utils import get_url
 from commera.api.admin.integrations import describe_integration, save_integration, test_integration
 from commera.commera_payment_gateways.connectors import get_connector_class, get_connector_doctypes
 from commera.commera_payment_gateways.readiness import get_gateway_activity, get_mpesa_readiness
+from commera.hosting import require_store_owner_permission
 from commera.migrate import add_payment_mode
 
 PROFILE_DOCTYPE = "Payment Gateway Profile"
@@ -117,7 +118,7 @@ def get_payment_integration(slug: str):
 @frappe.whitelist()
 def get_payment_integrations():
 	"""Every gateway the store can offer, whether it is live, and the fields behind its dialog."""
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	return [describe_integration(integration) for integration in get_payment_registry()]
 
@@ -125,7 +126,7 @@ def get_payment_integrations():
 @frappe.whitelist(methods=["POST"])
 def save_payment_integration(slug: str, enabled: int | str, values: dict | str | None = None):
 	"""Save one gateway's credentials and turn it on or off. Returns the refreshed card."""
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	return save_integration(
 		get_payment_integration(slug), enabled, frappe.parse_json(values) if values else {}
@@ -136,6 +137,6 @@ def save_payment_integration(slug: str, enabled: int | str, values: dict | str |
 @rate_limit(limit=5, seconds=60)
 def test_payment_integration(slug: str, values: dict | str | None = None):
 	"""Test the typed keys with the gateway without saving them."""
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	return test_integration(get_payment_integration(slug), frappe.parse_json(values) if values else {})

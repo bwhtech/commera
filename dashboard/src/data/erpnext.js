@@ -4,6 +4,8 @@
 // Commera runs ON the ERPNext site, so every handoff below is same-origin: a
 // path, never a host.
 
+import { mountedUrl } from './host'
+
 export function erpnextLink(doctype, name) {
   const slug = doctype.toLowerCase().replace(/\s+/g, '-')
   return `/app/${slug}/${encodeURIComponent(name)}`
@@ -22,5 +24,5 @@ export function printUrl(doctype, names, format) {
   const method = single
     ? 'frappe.utils.print_format.download_pdf'
     : 'frappe.utils.print_format.download_multi_pdf'
-  return `/api/method/${method}?${params}`
+  return mountedUrl(`/api/method/${method}?${params}`)
 }

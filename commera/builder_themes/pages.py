@@ -70,4 +70,6 @@ def is_builder_installed() -> bool:
 def get_editor_url(page_name: str) -> str:
 	from builder.utils import get_builder_path
 
-	return f"/{get_builder_path()}/page/{page_name}"
+	from commera.hosting import get_mount_prefix
+
+	return f"{get_mount_prefix()}/{get_builder_path()}/page/{page_name}"

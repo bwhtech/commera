@@ -3,6 +3,7 @@ import { createAdminCaller } from './adminCaller'
 import { useAdminAction } from './api'
 import { language, storeName } from './boot'
 import { longDate, shortDate } from './format'
+import { liveOrigin } from './host'
 import { __ } from './translation'
 
 const { attempt, call } = createAdminCaller('pages.')
@@ -111,7 +112,7 @@ export function shareImageFilename(url) {
 
 export function absoluteStorefrontUrl(path, origin) {
   if (!path) return ''
-  const base = (origin || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')
+  const base = (origin || liveOrigin()).replace(/\/+$/, '')
   return `${base}${path.startsWith('/') ? path : `/${path}`}`
 }
 

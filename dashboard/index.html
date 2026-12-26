@@ -63,6 +63,120 @@
       syncThemeColor()
       new MutationObserver(syncThemeColor).observe(document.documentElement, { attributeFilter: ['data-theme'] })
     </script>
+    <script type="application/json" id="commera-host-boot">{{ host_boot | tojson }}</script>
+    <script>
+      window.__commera_host = (function () {
+        try {
+          var el = document.getElementById('commera-host-boot')
+          return (el && JSON.parse(el.textContent)) || {}
+        } catch (error) {
+          return {}
+        }
+      })()
+      ;(function (host) {
+        var mount = typeof host.mount === 'string' ? host.mount.replace(/\/+$/, '') : ''
+        if (!mount) return
+
+        function mounted(url) {
+          var parsed
+          try {
+            parsed = new URL(url, window.location.href)
+          } catch (error) {
+            return url
+          }
+          var path = parsed.pathname
+          var already = path === mount || path.indexOf(mount + '/') === 0
+          if (parsed.origin !== window.location.origin || already || path.indexOf('/assets/') === 0) return url
+          return mount + path + parsed.search + parsed.hash
+        }
+
+        var nativeFetch = window.fetch.bind(window)
+        host.appFetch = nativeFetch
+        window.fetch = function (input, init) {
+          if (input instanceof Request) {
+            var nextUrl = mounted(input.url)
+            return nativeFetch(nextUrl === input.url ? input : new Request(nextUrl, input), init)
+          }
+          return nativeFetch(mounted(String(input)), init)
+        }
+
+        var nativeOpen = XMLHttpRequest.prototype.open
+        XMLHttpRequest.prototype.open = function (method, url) {
+          var rest = Array.prototype.slice.call(arguments, 2)
+          return nativeOpen.apply(this, [method, mounted(String(url))].concat(rest))
+        }
+
+        if (navigator.sendBeacon) {
+          var nativeBeacon = navigator.sendBeacon.bind(navigator)
+          navigator.sendBeacon = function (url, data) {
+            return nativeBeacon(mounted(String(url)), data)
+          }
+        }
+
+        var site = host.site_name || ''
+        if (!site) return
+        var account = encodeURIComponent(host.user || '')
+        var prefix = 'ch:' + site + ':' + account + ':'
+        var shared = { 'vueuse-color-scheme': true, theme: true }
+
+        function wrapStorage(storage) {
+          var getItem = Storage.prototype.getItem
+          var setItem = Storage.prototype.setItem
+          var removeItem = Storage.prototype.removeItem
+          var clear = Storage.prototype.clear
+          var keyFn = Storage.prototype.key
+          var scopeKey = function (k) {
+            var str = String(k)
+            return shared[str] ? str : prefix + str
+          }
+          var ownKeys = function () {
+            var list = []
+            for (var i = 0; i < storage.length; i++) {
+              var raw = keyFn.call(storage, i)
+              if (raw && raw.indexOf(prefix) === 0) list.push(raw.slice(prefix.length))
+            }
+            return list
+          }
+          Object.defineProperties(storage, {
+            getItem: { value: function (k) { return getItem.call(storage, scopeKey(k)) } },
+            setItem: { value: function (k, v) { return setItem.call(storage, scopeKey(k), v) } },
+            removeItem: { value: function (k) { return removeItem.call(storage, scopeKey(k)) } },
+            clear: {
+              value: function () {
+                ownKeys().forEach(function (k) { removeItem.call(storage, prefix + k) })
+              },
+            },
+            key: { value: function (i) { return ownKeys()[i] || null } },
+          })
+          return {
+            forget: function () {
+              var userTag = ':' + account + ':'
+              var drop = []
+              for (var i = 0; i < storage.length; i++) {
+                var raw = keyFn.call(storage, i)
+                if (raw && raw.indexOf('ch:') === 0 && raw.indexOf(userTag) !== -1) drop.push(raw)
+              }
+              drop.forEach(function (k) { removeItem.call(storage, k) })
+            },
+          }
+        }
+
+        var localGuard = wrapStorage(window.localStorage)
+        var sessionGuard = wrapStorage(window.sessionStorage)
+        if (window.BroadcastChannel) {
+          var NativeChannel = window.BroadcastChannel
+          window.BroadcastChannel = function (name) {
+            return new NativeChannel(prefix + String(name))
+          }
+          window.BroadcastChannel.prototype = NativeChannel.prototype
+        }
+        host.forgetUser = function () {
+          try { localGuard.forget() } catch (e) {}
+          try { sessionGuard.forget() } catch (e) {}
+          return Promise.resolve()
+        }
+      })(window.__commera_host)
+    </script>
   </head>
   <body>
     <div id="app"></div>

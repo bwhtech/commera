@@ -10,6 +10,7 @@ from frappe.utils.data import cint
 from commera import storefront_plugins
 from commera.api.admin.docfields import build_field_groups, get_editable_docfields, get_missing_fields
 from commera.api.admin.integrations import write_settings
+from commera.hosting import can_manage_store_owner_settings, require_store_owner_permission
 from commera.plugin_events import get_plugin_apps
 from commera.plugins.places import PLACES, get_record_place_prefix
 from commera.plugins.registry import (
@@ -30,7 +31,7 @@ COMMAND_PLACES = frozenset({"commands"})
 
 @frappe.whitelist()
 def get_plugins() -> list[dict]:
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	registry = get_registry()
 	failed_deliveries = get_failed_delivery_counts()
@@ -57,13 +58,13 @@ def get_plugins() -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 def set_storefront_enabled(app: str, enabled: bool) -> None:
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 	storefront_plugins.set_storefront_enabled(app, enabled)
 
 
 @frappe.whitelist()
 def get_plugin_deliveries(app: str, status: str | None = None, start: int = 0, page_length: int = 20) -> dict:
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	delivery = frappe.qb.DocType("Commera Event Delivery")
 	criterion = delivery.app == app
@@ -115,7 +116,7 @@ def query_deliveries(criterion, start: int = 0, page_length: int | None = None) 
 	app_titles = {
 		app: get_app_title(app) if app in installed_apps else app for app in {row.app for row in rows}
 	}
-	can_retry = "System Manager" in frappe.get_roles()
+	can_retry = can_manage_store_owner_settings()
 	for row in rows:
 		row.app = app_titles[row.app]
 		row.can_retry = can_retry

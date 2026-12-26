@@ -3,12 +3,16 @@ import { useMethodAction } from './api'
 import { openAppearancePicker } from '../ia/appearancePicker'
 import { openLanguagePicker } from '../ia/languagePicker'
 import { canOpenSettings, isAdmin } from './boot'
+import { hostBoot, logoutRedirectUrl, storefrontHref, storesUrl } from './host'
 import { __ } from './translation'
 
-// The storefront is served by this same site, so it is the origin's root — a
-// bare '/' redirects to the shopper's language.
+// Opens the Storefront origin (either this origin or the mounted Store's dedicated Storefront host).
 function openStorefront() {
-  window.open('/', '_blank', 'noopener')
+  window.open(storefrontHref('/'), '_blank', 'noopener')
+}
+
+function openStores() {
+  if (storesUrl) window.location.assign(storesUrl)
 }
 
 // What the desktop store menu and the phone's More sheet both offer: the things that
@@ -22,11 +26,13 @@ export function useAccountMenu() {
     // Redirect either way: a failed logout may still have cleared the session,
     // and landing on /login lets the merchant retry instead of being stranded.
     await logoutAction.submit().catch(() => {})
-    window.location.replace('/login')
+    await hostBoot.forgetUser?.().catch(() => {})
+    window.location.replace(logoutRedirectUrl())
   }
 
   // Appearance and language belong to this browser/user, so staff without Settings can pick them.
   return [
+    storesUrl && { label: __('Switch store'), icon: 'lucide-arrow-left-right', onClick: openStores },
     canOpenSettings && { label: __('Settings'), icon: 'lucide-settings', onClick: () => openSettings() },
     { label: __('Appearance'), icon: 'lucide-sun-moon', onClick: openAppearancePicker },
     { label: __('Language'), icon: 'lucide-languages', onClick: openLanguagePicker },

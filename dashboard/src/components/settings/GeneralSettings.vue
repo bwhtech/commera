@@ -8,6 +8,7 @@ import EmptyState from '../EmptyState.vue'
 import SkeletonText from '../SkeletonText.vue'
 import { useAdminAction, useAdminRead } from '../../data/api'
 import { errorMessage } from '../../data/errors'
+import { isIsolated } from '../../data/host'
 import { storeCategory } from '../../data/boot'
 import { CATEGORIES } from '../../ia/onboarding'
 import { __ } from '../../data/translation'
@@ -195,7 +196,7 @@ const companyLink = computed(() =>
         <!-- Held in place, disabled, while the company loads: appearing late it narrowed the
              description beside it, which rewrapped and pushed the rows below down a line. -->
         <Button
-          v-if="!company.isFinished || company.data"
+          v-if="!isIsolated && (!company.isFinished || company.data)"
           :disabled="!company.data"
           :label="__('Edit business details')"
           icon-right="lucide-external-link"

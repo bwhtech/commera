@@ -1,5 +1,6 @@
 <script setup>
 /** The store as it builds: a desktop browser, with a phone over its corner on wide screens. */
+import { liveHost } from '../../data/host'
 import { useEntrance } from '../../utils/reveal'
 import StoreCanvas from './StoreCanvas.vue'
 
@@ -10,7 +11,7 @@ defineProps({
   build: { type: Number, default: null },
 })
 
-const storeHost = window.location.host
+const storeHost = liveHost()
 
 // The desktop settles first; the phone follows, sliding out from behind the desktop's side.
 const entered = useEntrance()

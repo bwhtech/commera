@@ -5,6 +5,7 @@ from functools import cached_property
 import frappe
 from frappe import _
 
+from commera.hosting import is_isolated
 from commera.plugins.studio import has_island_build, is_building
 from commera.roles import has_app_permission, is_commera_admin
 
@@ -109,6 +110,8 @@ def check_studio_islands():
 
 
 def can_build_custom_plugins(user: str | None = None) -> bool:
+	if is_isolated():
+		return False
 	user = user or frappe.session.user
 	return (
 		has_studio_islands()

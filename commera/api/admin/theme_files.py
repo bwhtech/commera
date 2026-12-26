@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 
 from commera.api.admin.theme_layout import get_editable_theme_context
+from commera.hosting import require_store_owner_permission
 from commera.shop_themes.chrome_preview import preview_language
 from commera.shop_themes.sections import SECTION_GROUPS, get_page_layout, get_pages, get_section_schema
 from commera.shop_themes.theme_css import OUTPUT_CSS
@@ -64,7 +65,7 @@ def check_theme(theme: str):
 
 
 def get_system_theme_context(theme):
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 	return get_editable_theme_context(theme)
 
 

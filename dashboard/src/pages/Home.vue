@@ -11,6 +11,7 @@ import TaskList from '../components/home/TaskList.vue'
 import TaskListSkeleton from '../components/home/TaskListSkeleton.vue'
 import SkeletonText from '../components/SkeletonText.vue'
 import { canPublish } from '../data/boot'
+import { liveHost, storefrontHref } from '../data/host'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { areDomainsKnown, customDomain, loadDomains } from '../data/cloudDomains'
 import { onSettingsClose } from '../ia/settings'
@@ -57,12 +58,14 @@ const entrance = (step) => ({
 })
 
 const isLive = isStorefrontPublished
-const host = computed(() => customDomain.value?.status === 'connected' ? customDomain.value.name : window.location.host)
-const storeUrl = computed(() => `${window.location.protocol}//${host.value}/`)
+const host = computed(() => customDomain.value?.status === 'connected' ? customDomain.value.name : liveHost())
+const storeUrl = computed(() =>
+  customDomain.value?.status === 'connected' ? `${window.location.protocol}//${host.value}/` : storefrontHref('/'),
+)
 
 const tasks = computed(() =>
   home.value
-    ? buildHomeTasks(home.value, customDomain.value, window.location.host).map((task) =>
+    ? buildHomeTasks(home.value, customDomain.value, liveHost()).map((task) =>
         task.key === 'products' ? { ...task, onAction: openAddProduct } : task,
       )
     : [],

@@ -33,6 +33,7 @@ from commera.analytics.queries import (
 )
 from commera.api.admin.settings import coerce_field_value
 from commera.catalog.pricing import get_default_rates, get_item_templates_by_item_code
+from commera.hosting import require_store_owner_permission
 from commera.discounts.allocations import get_allocations
 from commera.roles import COMMERA_ADMIN
 from commera.store_config import get_store_currency
@@ -57,7 +58,7 @@ TOP_DISCOUNTS_LIMIT = 5
 
 
 def get_analytics_settings_doc():
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 	return frappe.get_cached_doc(ANALYTICS_SETTINGS_DOCTYPE)
 
 
@@ -109,7 +110,7 @@ def apply_custom_tracking_scripts(settings, rows):
 
 @frappe.whitelist(methods=["POST"])
 def save_analytics_settings(**kwargs):
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	meta = frappe.get_meta(ANALYTICS_SETTINGS_DOCTYPE)
 	settings = frappe.get_doc(ANALYTICS_SETTINGS_DOCTYPE)

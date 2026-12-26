@@ -1,6 +1,7 @@
 import { toast } from 'frappe-ui'
 import { askConfirm, askValue } from '../utils/confirmDialog'
 import { DEFAULT_LOW_STOCK_LEVEL } from '../data/format'
+import { liveOrigin } from '../data/host'
 import { __ } from '../data/translation'
 
 // Secondary product actions for More actions; server writes live in data/productActions.js and arrive via handlers.
@@ -9,7 +10,7 @@ import { __ } from '../data/translation'
 export function storefrontUrl(product) {
   const routed = product.variants.filter((variant) => variant.storefront_url)
   const path = (routed.find((variant) => variant.is_published) ?? routed[0])?.storefront_url
-  return path ? new URL(path, window.location.origin).href : null
+  return path ? new URL(path, liveOrigin() || window.location.origin).href : null
 }
 
 // Clipboard access can fail over plain HTTP or embedded browsers; surface the URL for manual copy.

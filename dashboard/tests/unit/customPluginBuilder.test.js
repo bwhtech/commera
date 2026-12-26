@@ -14,12 +14,13 @@ const loadSettings = (boot) =>
     plugins: 'export const pluginSettingsTabs = () => []',
   })
 
-const loadMenu = async (boot) => {
+const loadMenu = async (boot, hostStub = 'export const hostBoot = {}, storesUrl = null, storefrontHref = (p) => p, logoutRedirectUrl = () => "/login"') => {
   const { useAccountMenu } = await loadWithBoot('data/account.js', boot, {
     settings: 'export const openSettings = () => {}',
     api: 'export const useMethodAction = () => ({})',
     appearancePicker: 'export const openAppearancePicker = () => {}',
     languagePicker: 'export const openLanguagePicker = () => {}',
+    host: hostStub,
   })
   return useAccountMenu().map((item) => item.label)
 }
@@ -44,4 +45,16 @@ test('the account menu offers Settings to an admin or a builder, and not to othe
   assert.deepEqual(await loadMenu(ADMIN), ['Settings', 'Appearance', 'Language', 'View storefront', 'Log out'])
   assert.deepEqual(await loadMenu(BUILDER), ['Settings', 'Appearance', 'Language', 'Log out'])
   assert.deepEqual(await loadMenu(STAFF), ['Appearance', 'Language', 'Log out'])
+})
+
+test('a mounted store adds Switch store to the account menu', async () => {
+  const mounted = 'export const hostBoot = {}, storesUrl = "http://commera.localhost/stores", storefrontHref = (p) => p, logoutRedirectUrl = () => "/login"'
+  assert.deepEqual(await loadMenu(ADMIN, mounted), [
+    'Switch store',
+    'Settings',
+    'Appearance',
+    'Language',
+    'View storefront',
+    'Log out',
+  ])
 })

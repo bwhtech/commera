@@ -14,6 +14,7 @@ from commera.api.admin.shipping_rates import (
 	remove_option_bands,
 	save_rule_row,
 )
+from commera.hosting import require_store_owner_permission
 from commera.shipping.providers import find_offline_profile, get_enabled_profiles, is_offline_provider
 from commera.utils import get_store_currency
 
@@ -68,7 +69,7 @@ def get_editable_docfield_map() -> dict:
 
 @frappe.whitelist()
 def get_delivery_options() -> dict:
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	return build_screen()
 
@@ -77,7 +78,7 @@ def get_delivery_options() -> dict:
 def save_delivery_option(name: str | None = None, values: dict | str | None = None) -> dict:
 	"""Create a delivery option, or edit one; a blank `name` creates. Returns the refreshed screen.
 	The title is fixed on edit: Sales Order.custom_delivery_option stores the title string, not a link."""
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 	frappe.has_permission(SERVICE_DOCTYPE, ptype="write", throw=True)
 
 	values = frappe.parse_json(values) if values else {}
@@ -114,7 +115,7 @@ def save_delivery_option(name: str | None = None, values: dict | str | None = No
 @frappe.whitelist(methods=["POST"])
 def toggle_delivery_option(name: str, enabled: int | str) -> dict:
 	"""Offer a delivery option at checkout, or stop offering it. Returns the refreshed screen."""
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 	frappe.has_permission(SERVICE_DOCTYPE, ptype="write", throw=True)
 
 	# Saved as a Document, never db_set: on_update is what clears the cached list checkout quotes from,
@@ -128,7 +129,7 @@ def toggle_delivery_option(name: str, enabled: int | str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def delete_delivery_option(name: str) -> dict:
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 	frappe.has_permission(SERVICE_DOCTYPE, ptype="delete", throw=True)
 
 	remove_option_bands(cstr(name))
@@ -138,7 +139,7 @@ def delete_delivery_option(name: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_shipping_rule_row(name: str | None = None, values: dict | str | None = None) -> dict:
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	save_rule_row(cstr(name) or None, frappe.parse_json(values) if values else {})
 	return build_screen()
@@ -146,7 +147,7 @@ def save_shipping_rule_row(name: str | None = None, values: dict | str | None = 
 
 @frappe.whitelist(methods=["POST"])
 def delete_shipping_rule_row(name: str) -> dict:
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	delete_rule_row(cstr(name))
 	return build_screen()

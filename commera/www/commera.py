@@ -8,12 +8,12 @@ from frappe.utils import get_assets_json
 import commera
 from commera import telemetry
 from commera.api.admin.ai_agents import is_mcp_settings_available
-from commera.api.admin.home import PUBLISH_ROLE
 from commera.api.admin.language import get_dashboard_language
 from commera.api.admin.orders import get_reporting_currency_symbol
 from commera.api.permission import has_app_permission
 from commera.b2b.settings import is_b2b_enabled, is_b2b_quotes_enabled
 from commera.data.product_taxonomy import get_category_slice_urls, get_taxonomy
+from commera.hosting import can_publish_storefront, get_dashboard_boot, is_isolated
 from commera.localization import StorefrontLanguages
 from commera.localization.boot_translations import get_translation_version
 from commera.localization.formatter import Formatter
@@ -30,13 +30,23 @@ no_cache = 1
 
 
 def get_context(context):
+	host_boot = get_host_boot()
 	if frappe.session.user == "Guest":
-		frappe.local.flags.redirect_location = "/login?redirect-to=/commera"
+		frappe.local.flags.redirect_location = host_boot.get("login_url") or "/login?redirect-to=/commera"
 		raise frappe.Redirect
 
-	context.boot = get_boot()
+	context.host_boot = host_boot
+	context.boot = get_boot(host_boot=host_boot)
 	context.no_cache = 1
 	telemetry.capture("active_site", interval="1d", on_commit=False)
+
+
+def get_host_boot() -> dict:
+	host_boot = get_dashboard_boot()
+	if host_boot:
+		host_boot.setdefault("site_name", frappe.local.site)
+		host_boot.setdefault("user", frappe.session.user)
+	return host_boot
 
 
 @frappe.whitelist(methods=["GET"])
@@ -46,9 +56,11 @@ def get_context_for_dev():
 	return get_boot()
 
 
-def get_boot():
+def get_boot(host_boot: dict | None = None):
 	if not has_app_permission():
 		frappe.throw(_("You do not have access to the store dashboard."), frappe.PermissionError)
+
+	host_boot = get_host_boot() if host_boot is None else host_boot
 
 	currency = get_store_currency()
 	store_category = frappe.get_cached_doc("Commera Settings").store_category or ""
@@ -101,7 +113,9 @@ def get_boot():
 			# The sidebar header draws it on first paint; fetched after mount, it pushed the title up 8px.
 			"store_name": frappe.get_cached_doc("Commera Settings").store_name or "",
 			# Home draws its publish button before its own read lands, so who may publish rides along.
-			"can_publish": PUBLISH_ROLE in frappe.get_roles(),
+			"can_publish": can_publish_storefront(),
+			"is_isolated": is_isolated(),
+			"host": host_boot,
 			# The theme editors preview every configured language, unpublished ones included.
 			"storefront_languages": [
 				language.as_dict() for language in StorefrontLanguages.load().configured

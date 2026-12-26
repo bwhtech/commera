@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { INSIGHTS_DASHBOARDS } from './data/analytics'
 import { canOpenSettings, hasInsights, isAdmin } from './data/boot'
+import { dashboardBase } from './data/host'
 import { customPluginEntry, firstPageRoute, firstPluginRoute } from './ia/plugins'
 import { ia } from './ia/store'
 import { SETTINGS_TABS } from './ia/settings'
@@ -123,7 +124,7 @@ const routes = [
 ]
 
 export const router = createRouter({
-  history: createWebHistory('/commera'),
+  history: createWebHistory(dashboardBase()),
   routes,
   scrollBehavior: () => ({ top: 0 }),
 })

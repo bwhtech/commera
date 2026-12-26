@@ -4,6 +4,7 @@
 import frappe
 
 from commera.api.admin.integrations import describe_integration, save_integration
+from commera.hosting import require_store_owner_permission
 from commera.shipping.providers import OFFLINE_SETTINGS_DOCTYPE, get_provider_class, get_provider_doctypes
 
 PROFILE_DOCTYPE = "Shipping Provider Profile"
@@ -47,7 +48,7 @@ def get_shipping_integration(slug: str):
 @frappe.whitelist()
 def get_shipping_integrations():
 	"""Every carrier the store can ship with, whether it is live, and the fields behind its dialog."""
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	return [describe_integration(integration) for integration in get_shipping_registry()]
 
@@ -55,7 +56,7 @@ def get_shipping_integrations():
 @frappe.whitelist(methods=["POST"])
 def save_shipping_integration(slug: str, enabled: int | str, values: dict | str | None = None):
 	"""Save one carrier's credentials and turn it on or off. Returns the refreshed card."""
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	return save_integration(
 		get_shipping_integration(slug), enabled, frappe.parse_json(values) if values else {}

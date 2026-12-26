@@ -7,12 +7,12 @@ from frappe.utils.data import cint, cstr
 from commera import onboarding, telemetry
 from commera.api.admin.settings import read_branding_fields, write_branding_fields
 from commera.core import retry_on_deadlock
+from commera.hosting import require_onboarding_permission
 from commera.taxes.regional import india
 from commera.utils import get_store_company
 from commera.webshop_migration import get_webshop_store_defaults
 
 SETTINGS_DOCTYPE = "Commera Settings"
-ONBOARDING_ROLE = "System Manager"
 
 
 def get_charts_of_accounts(country: str | None) -> list[str]:
@@ -74,7 +74,7 @@ def is_existing_store() -> bool:
 @retry_on_deadlock
 def get_onboarding(time_zone: str | None = None):
 	"""Everything the onboarding screens prefill, defaulted from what Frappe Cloud stored at signup."""
-	frappe.only_for(ONBOARDING_ROLE)
+	require_onboarding_permission()
 
 	telemetry.capture("onboarding_started", interval="1d", on_commit=False)
 	system_settings = frappe.get_single("System Settings")
@@ -128,7 +128,7 @@ def get_store_locale(system_settings, browser_time_zone: str | None) -> tuple:
 @frappe.whitelist(methods=["GET"])
 def get_country_defaults(country: str):
 	"""What picking a country changes on the store step, so the screen never reads Frappe's geo data itself."""
-	frappe.only_for(ONBOARDING_ROLE)
+	require_onboarding_permission()
 	from frappe.geo.country_info import get_country_info
 
 	info = get_country_info(country) or {}
@@ -143,7 +143,7 @@ def get_country_defaults(country: str):
 @frappe.whitelist(methods=["POST"])
 def save_profile(full_name: str, password: str | None = None):
 	"""The session user's own name, and a password only when one is given."""
-	frappe.only_for(ONBOARDING_ROLE)
+	require_onboarding_permission()
 
 	full_name = cstr(full_name).strip()
 	if not full_name:
@@ -194,7 +194,7 @@ def start_store_setup(
 	gst_address: dict | str | None = None,
 ):
 	"""Save the store basics and queue the Frappe/ERPNext setup, once. A failed setup can be retried."""
-	frappe.only_for(ONBOARDING_ROLE)
+	require_onboarding_permission()
 
 	# A running job is left alone: rewriting the settings under it would make its own save stale.
 	status = onboarding.get_setup_status()
@@ -250,7 +250,7 @@ def save_store_basics(store_name: str, store_category: str | None):
 @frappe.whitelist(methods=["GET"])
 @retry_on_deadlock
 def get_setup_status():
-	frappe.only_for(ONBOARDING_ROLE)
+	require_onboarding_permission()
 	status = onboarding.get_setup_status()
 	if status["status"] == "running":
 		status["stage"] = onboarding.get_setup_stage()
@@ -259,7 +259,7 @@ def get_setup_status():
 
 @frappe.whitelist(methods=["POST"])
 def save_brand(brand_logo: str | None = None):
-	frappe.only_for(ONBOARDING_ROLE)
+	require_onboarding_permission()
 
 	branding = write_branding_fields({"brand_logo": brand_logo} if brand_logo is not None else {})
 	return {"brand_logo": branding["brand_logo"]}
@@ -267,7 +267,7 @@ def save_brand(brand_logo: str | None = None):
 
 @frappe.whitelist(methods=["POST"])
 def complete_onboarding():
-	frappe.only_for(ONBOARDING_ROLE)
+	require_onboarding_permission()
 
 	frappe.db.set_single_value(SETTINGS_DOCTYPE, "onboarding_completed", 1)
 	onboarding.set_owner_default_app(frappe.session.user)

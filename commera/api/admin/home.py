@@ -10,6 +10,7 @@ from commera.api.admin.payments import PROFILE_DOCTYPE as PAYMENT_PROFILE_DOCTYP
 from commera.api.admin.shipping_rates import get_rule_rows
 from commera.builder_themes.pages import get_home_page_preview
 from commera.commera_payment_gateways.connectors import get_connector_class, get_connector_doctypes
+from commera.hosting import can_publish_storefront, require_publish_permission
 from commera.onboarding import is_gst_setup_failed
 from commera.roles import COMMERA_ADMIN
 from commera.shipping.providers import get_enabled_profiles, is_offline_provider
@@ -105,7 +106,7 @@ def get_home():
 	theme = resolve_active_theme()
 	return {
 		"published": bool(settings.storefront_published),
-		"can_publish": PUBLISH_ROLE in frappe.get_roles(),
+		"can_publish": can_publish_storefront(),
 		"store_name": get_store_name(),
 		"store_category": settings.store_category,
 		"country": frappe.get_cached_value("System Settings", "System Settings", "country"),
@@ -128,7 +129,7 @@ def get_home():
 
 @frappe.whitelist(methods=["POST"])
 def set_storefront_published(published: int | str):
-	frappe.only_for(PUBLISH_ROLE)
+	require_publish_permission()
 
 	was_published = cint(frappe.db.get_single_value(SETTINGS_DOCTYPE, "storefront_published"))
 	frappe.db.set_single_value(SETTINGS_DOCTYPE, "storefront_published", cint(published))

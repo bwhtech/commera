@@ -11,6 +11,7 @@ from frappe.utils.data import cint, cstr, flt, getdate
 
 from commera.b2b.settings import B2B_SETTINGS_FIELDS
 from commera.data.product_taxonomy import CATEGORY_OPTIONS
+from commera.hosting import require_store_owner_permission
 from commera.install_store_demo import can_install_demo
 from commera.roles import has_app_permission
 from commera.store_options import add_store_options
@@ -290,7 +291,7 @@ def save_advanced_settings(**kwargs):
 def install_demo_data():
 	"""Seed the demo storefront. Delegates to the controller so the Desk button and this screen
 	queue the same job; System Manager only, because the seeder overwrites live store config."""
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	return frappe.get_doc(SETTINGS_DOCTYPE).install_demo_data()
 

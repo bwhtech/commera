@@ -13,6 +13,7 @@ from frappe.utils.data import cint, cstr
 from commera import telemetry
 from commera.api.admin.docfields import get_linked_doctypes, search_link_options
 from commera.api.admin.settings import coerce_field_value
+from commera.hosting import require_store_owner_permission
 from commera.plugins.providers import get_doctype_app
 
 # Fieldtypes the generic renderer cannot express as a single input.
@@ -349,7 +350,7 @@ def get_integration_linked_doctypes():
 def get_link_options(doctype: str, search_text: str | None = None):
 	"""Options for a Link control on a provider's dialog. A carrier quotes live rates from its own pickup
 	Address, and an Address named wrong reads as no origin at all - every option falls back to its charge."""
-	frappe.only_for("System Manager")
+	require_store_owner_permission()
 
 	if doctype not in get_integration_linked_doctypes():
 		frappe.throw(frappe._("No provider setting links to {0}.").format(doctype))

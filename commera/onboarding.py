@@ -13,6 +13,7 @@ from frappe.utils.data import add_days, add_years, cint, get_abbr, getdate
 
 from commera.commera_ecommerce.doctype.shop_web_page.default_pages import add_default_pages
 from commera.core import latest_committed_reads
+from commera.hosting import can_run_onboarding, is_isolated
 from commera.migrate import create_payment_modes
 from commera.product_collections import add_first_collection, add_store_collections_parent
 from commera.store_options import add_store_options
@@ -56,10 +57,10 @@ FISCAL_YEAR_START_MONTHS = {
 
 
 def is_onboarding_pending(user: str | None = None) -> bool:
-	"""Only a System Manager can run setup, so only they are sent to onboarding."""
+	"""Only someone permitted to run store setup is sent to onboarding."""
 	if frappe.db.get_single_value(SETTINGS_DOCTYPE, "onboarding_completed"):
 		return False
-	return "System Manager" in frappe.get_roles(user)
+	return can_run_onboarding(user)
 
 
 def redirect_from_desk_before_setup(context):
@@ -360,11 +361,13 @@ def get_setup_stage() -> str | None:
 	return frappe.cache.get_value(SETUP_STAGE_CACHE_KEY)
 
 
-def set_setup_stage(stage: str | None):
+def set_setup_stage(stage: str | None, user: str | None = None):
 	frappe.cache.set_value(SETUP_STAGE_CACHE_KEY, stage, expires_in_sec=SETUP_JOB_TIMEOUT)
 	if stage:
 		frappe.publish_realtime(
-			SETUP_REALTIME_EVENT, {"status": "running", "stage": stage}, user=frappe.session.user
+			SETUP_REALTIME_EVENT,
+			{"status": "running", "stage": stage},
+			user=user or frappe.session.user,
 		)
 
 
@@ -388,6 +391,7 @@ def queue_store_setup(setup_args: dict, gst_registration: dict | None = None) ->
 		enqueue_after_commit=True,
 		setup_args=setup_args,
 		gst_registration=gst_registration,
+		triggered_by=frappe.session.user,
 	)
 	return {"status": "running", "error": None}
 
@@ -442,17 +446,27 @@ def run_post_setup_tasks(include_default_pages: bool = True):
 		add_default_pages()
 
 
-def run_store_setup(setup_args: dict, gst_registration: dict | None = None):
+def run_store_setup(
+	setup_args: dict,
+	gst_registration: dict | None = None,
+	triggered_by: str | None = None,
+):
 	"""Background job, run as the owner who queued it: setup, then the Commera Settings a store sells with."""
 	from commera.taxes.service import get_new_store_tax_defaults
 
+	previous_user = frappe.session.user
+	target_user = triggered_by or previous_user
+	elevated = previous_user != "Administrator" and "System Manager" not in frappe.get_roles(previous_user)
 	status, error, gst_error = "done", None, None
 	previous_in_store_setup = frappe.flags.get("commera_in_store_setup")
 	frappe.flags.commera_in_store_setup = True
 	try:
-		set_setup_stage("company")
+		# Isolated merchants run without System Manager; elevate server-side for ERPNext company bootstrap.
+		if elevated:
+			frappe.set_user("Administrator")
+		set_setup_stage("company", user=target_user)
 		run_frappe_setup(setup_args)
-		set_setup_stage("storefront")
+		set_setup_stage("storefront", user=target_user)
 		company = setup_args["company_name"]
 		sale_price_list = get_or_create_selling_price_list(f"{company} Sale", setup_args["currency"])
 		seed_commera_settings(
@@ -460,7 +474,7 @@ def run_store_setup(setup_args: dict, gst_registration: dict | None = None):
 			sale_price_list=sale_price_list,
 			tax_defaults=get_new_store_tax_defaults(company),
 		)
-		set_setup_stage("payments")
+		set_setup_stage("payments", user=target_user)
 		# The COD Mode of Payment was made before the company had a cash account to link.
 		create_payment_modes()
 		store_category = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_category")
@@ -481,21 +495,31 @@ def run_store_setup(setup_args: dict, gst_registration: dict | None = None):
 		status, error = "failed", _("Store setup failed: {0}").format(message)
 	finally:
 		frappe.flags.commera_in_store_setup = previous_in_store_setup
+		if elevated:
+			frappe.set_user(previous_user)
 
 	set_setup_status(status, error or gst_error)
 	# after_commit: the job runner commits on return, and a client that refetches must see the data.
 	frappe.publish_realtime(
-		SETUP_REALTIME_EVENT, {"status": status, "error": error}, user=frappe.session.user, after_commit=True
+		SETUP_REALTIME_EVENT, {"status": status, "error": error}, user=target_user, after_commit=True
 	)
 	if status == "done":
-		enqueue_post_setup_tasks()
+		if elevated:
+			frappe.set_user("Administrator")
+		try:
+			enqueue_post_setup_tasks()
+		finally:
+			if elevated:
+				frappe.set_user(previous_user)
 
 
 def needs_password_setup(user: str | None = None) -> bool:
 	"""True for an owner provisioned without a password, as Frappe Cloud signups are.
 
-	Users who sign in through SSO or LDAP are excluded.
+	Users who sign in through SSO, LDAP, or a hosted Control plane are excluded.
 	"""
+	if is_isolated():
+		return False
 	user = user or frappe.session.user
 	if has_password(user) or frappe.get_system_settings("disable_user_pass_login"):
 		return False
