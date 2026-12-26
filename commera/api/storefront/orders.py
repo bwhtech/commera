@@ -11,6 +11,7 @@ from commera.sdk.types import OrderTracking, ReturnOptions, ShopperOrderDetail
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=60 * 60, user_based=True)
+@retry_on_deadlock
 def cancel_order(name: str) -> ShopperOrderDetail:
 	return account.cancel_order(cstr(name))
 

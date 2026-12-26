@@ -656,7 +656,7 @@ def is_mirrored_payout(request, profile, payout):
 
 
 def lock_receipt_groups(receipts):
-	"""Lock Receive Payment Entries in name order so Postgres does not run FOR UPDATE on SUM()."""
+	"""Lock Receive Payment Entries in name order before summing receipt groups."""
 	group = frappe.qb.DocType("Payment Entry").as_("group_receipt")
 	(
 		frappe.qb.from_(group)
@@ -686,8 +686,12 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 	):
 		return {}
 	owner = frappe.qb.DocType("Sales Order").as_("refund_order")
+	group_total = build_receipt_group_total(payout)
 	if for_update:
 		lock_receipt_groups(receipts)
+		# Keep the MariaDB locking subquery so InnoDB sums the latest committed Receive rows.
+		if frappe.db.db_type != "postgres":
+			group_total = group_total.for_update()
 	query = (
 		frappe.qb.from_(payout)
 		.select(
@@ -706,7 +710,7 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 			.select(owner.name)
 			.where(refund_order_match(owner, payout))
 			.as_("owner_order"),
-			build_receipt_group_total(payout).as_("group_base_paid"),
+			group_total.as_("group_base_paid"),
 		)
 		.where(payout.payment_type == "Pay")
 		.where(payout.docstatus == 1)

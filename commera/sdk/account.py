@@ -198,7 +198,6 @@ def get_own_order(name: str) -> str:
 	return cstr(name)
 
 
-@retry_on_deadlock
 def cancel_order(name: str) -> ShopperOrderDetail:
 	cancel_shopper_order(get_own_order(name))
 	return get_order(name)
@@ -223,7 +222,6 @@ def get_return_options(name: str) -> ReturnOptions:
 	}
 
 
-@retry_on_deadlock
 def request_return(name: str, items: list[dict]) -> ReturnOptions:
 	return_items(get_own_order(name), items)
 	return get_return_options(name)

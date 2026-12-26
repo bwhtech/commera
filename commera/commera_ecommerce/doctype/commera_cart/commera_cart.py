@@ -531,23 +531,33 @@ def set_guest_cart_key(cart_key: str, new_cart_key: str):
 	)
 
 
-def adopt_guest_cart(cart_key: str | None):
-	"""Move a guest cart into the signed-in shopper's cart. A failed merge is logged, never raised."""
+def adopt_guest_cart(cart_key: str | None, *, raise_on_deadlock: bool = False):
+	"""Move a guest cart into the signed-in shopper's cart. Sign-in logs errors instead of raising."""
 	guest_cart_name = cart_key and frappe.db.get_value("Commera Cart", {"cart_key": cart_key}, "name")
 	if not guest_cart_name or is_guest():
 		return
 	frappe.db.savepoint("keep_guest_cart")
 	try:
-		guest_cart = frappe.get_doc("Commera Cart", guest_cart_name, for_update=True)
-		account_cart = get_session_cart()
-		if account_cart:
-			merge_carts(guest_cart, account_cart)
-		else:
-			guest_cart.update({"user": frappe.session.user, "cart_key": None})
-			guest_cart.save(ignore_permissions=True)
+		with latest_committed_reads():
+			guest_cart = frappe.get_doc("Commera Cart", guest_cart_name, for_update=True)
+			account_cart = get_session_cart()
+			if account_cart:
+				merge_carts(guest_cart, account_cart)
+			else:
+				guest_cart.update({"user": frappe.session.user, "cart_key": None})
+				guest_cart.save(ignore_permissions=True)
+	except frappe.QueryDeadlockError:
+		if raise_on_deadlock:
+			raise
+		frappe.db.rollback(save_point="keep_guest_cart")
+		frappe.db.release_savepoint("keep_guest_cart")
+		frappe.log_error(title=f"Could not keep the guest cart {guest_cart_name} on sign-in")
 	except Exception:
 		frappe.db.rollback(save_point="keep_guest_cart")
+		frappe.db.release_savepoint("keep_guest_cart")
 		frappe.log_error(title=f"Could not keep the guest cart {guest_cart_name} on sign-in")
+	else:
+		frappe.db.release_savepoint("keep_guest_cart")
 	clear_guest_cart_cookie()
 
 

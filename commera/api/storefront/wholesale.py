@@ -83,6 +83,7 @@ def set_checkout_po_number(po_no: str | None = None, expected_version: str | Non
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=3600, user_based=True)
+@retry_on_deadlock
 def request_quote(
 	po_no: str | None = None,
 	needed_by: str | None = None,

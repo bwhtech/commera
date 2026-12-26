@@ -38,9 +38,6 @@ class CommeraMarketCountry(Document):
 		self._unique_savepoint = savepoint
 		try:
 			result = action(*args, **kwargs)
-		except Exception:
-			raise
-		else:
 			frappe.db.release_savepoint(savepoint)
 			return result
 		finally:

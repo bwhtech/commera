@@ -10,9 +10,15 @@ __all__ = ["add_to_wishlist", "get_wishlist", "remove_from_wishlist"]
 
 
 def get_wishlist() -> Wishlist:
+	return read_wishlist()
+
+
+def read_wishlist(*, include_product: str | None = None) -> Wishlist:
 	products = frappe.get_all(
 		"Commera Wishlist Item", filters={"user": get_shopper()}, pluck="product", order_by="creation desc"
 	)
+	if include_product and include_product not in products:
+		products.insert(0, include_product)
 	cards = get_product_cards_for(products) if products else []
 	return {"products": cards, "count": len(cards)}
 
@@ -20,6 +26,7 @@ def get_wishlist() -> Wishlist:
 def add_to_wishlist(product: str) -> Wishlist:
 	shopper = get_shopper()
 	product = get_published_product(product)
+	added = False
 	if not frappe.db.exists("Commera Wishlist Item", {"user": shopper, "product": product}):
 		messages = len(frappe.local.message_log)
 		savepoint = "add_to_wishlist"
@@ -32,14 +39,11 @@ def add_to_wishlist(product: str) -> Wishlist:
 			frappe.db.rollback(save_point=savepoint)
 			frappe.db.release_savepoint(savepoint)
 			del frappe.local.message_log[messages:]
-			# Under REPEATABLE READ, restart the read-only snapshot if another request won.
-			if not frappe.db.get_value(
-				"Commera Wishlist Item", {"user": shopper, "product": product}, "name"
-			):
-				frappe.db.rollback()
+			# Another transaction committed this row after our REPEATABLE READ snapshot began.
+			added = True
 		else:
 			frappe.db.release_savepoint(savepoint)
-	return get_wishlist()
+	return read_wishlist(include_product=product if added else None)
 
 
 def remove_from_wishlist(product: str) -> Wishlist:

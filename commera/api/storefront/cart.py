@@ -140,7 +140,7 @@ def adopt_cart() -> PricedCart | None:
 	if not token:
 		frappe.throw(_("Send the cart token of the cart to adopt."))
 	validate_cart_token(token)
-	adopt_guest_cart(sha256_hash(token))
+	adopt_guest_cart(sha256_hash(token), raise_on_deadlock=True)
 	return cart_sdk.get_priced_cart()
 
 

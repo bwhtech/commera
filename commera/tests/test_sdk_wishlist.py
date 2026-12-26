@@ -6,7 +6,7 @@ from frappe.tests import IntegrationTestCase
 from commera.api.storefront import wishlist as wishlist_api
 from commera.sdk import wishlist
 from commera.sdk.types import Wishlist
-from commera.tests import make_test_configurator
+from commera.tests import get_test_configurator
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 
@@ -107,7 +107,7 @@ class TestSdkWishlistConcurrency(IntegrationTestCase):
 				"custom_displayname": f"Wish Group {suffix}",
 			}
 		).insert()
-		configurator = make_test_configurator(item_group.name)
+		configurator = get_test_configurator()
 		item = frappe.get_doc(
 			{
 				"doctype": "Item",
@@ -140,13 +140,16 @@ class TestSdkWishlistConcurrency(IntegrationTestCase):
 			self.cleanup_committed,
 			shopper=shopper,
 			variant=variant.name,
-			configurator=configurator,
 			item=item.name,
 			item_group=item_group.name,
 		)
 		frappe.set_user(shopper)
 		self.assertEqual(wishlist.get_wishlist()["count"], 0)
 		frappe.local.message_log.append({"message": "keep-existing-message"})
+		# An earlier write and commit hook in the caller's transaction must survive the race.
+		frappe.db.set_value("User", shopper, "bio", "earlier-write", update_modified=False)
+		committed = []
+		frappe.db.after_commit.add(lambda: committed.append(True))
 
 		def add_in_other_request():
 			frappe.set_user(shopper)
@@ -159,13 +162,15 @@ class TestSdkWishlistConcurrency(IntegrationTestCase):
 		self.assertEqual(result["count"], 1)
 		self.assertEqual([card["handle"] for card in result["products"]], [route])
 		self.assertEqual(len(frappe.get_message_log()), 1)
+		self.assertEqual(frappe.db.get_value("User", shopper, "bio"), "earlier-write")
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		self.assertEqual(committed, [True])
 
-	def cleanup_committed(self, *, shopper, variant, configurator, item, item_group):
+	def cleanup_committed(self, *, shopper, variant, item, item_group):
 		frappe.db.rollback()
 		frappe.set_user("Administrator")
 		frappe.db.delete("Commera Wishlist Item", {"user": shopper})
 		frappe.delete_doc("Style Attribute Variant", variant, force=True, ignore_permissions=True)
-		frappe.delete_doc("Style Attribute Configurator", configurator, force=True, ignore_permissions=True)
 		frappe.delete_doc("Item", item, force=True, ignore_permissions=True)
 		frappe.delete_doc("Item Group", item_group, force=True, ignore_permissions=True)
 		for contact in frappe.get_all("Contact", filters={"user": shopper}, pluck="name"):
