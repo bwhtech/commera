@@ -87,7 +87,8 @@ def build_number_condition(term, operator_name: str, value):
 		pattern = cstr(value)
 		if "%" not in pattern:
 			pattern = f"%{pattern}%"
-		as_text = Cast(term, "CHAR")
+		char_type = "TEXT" if frappe.db.db_type == "postgres" else "CHAR"
+		as_text = Cast(term, char_type)
 		return as_text.like(pattern) if operator_name == "like" else as_text.not_like(pattern)
 	if operator_name in TERM_COMPARISONS:
 		return TERM_COMPARISONS[operator_name](term, flt(value))

@@ -1654,6 +1654,8 @@ class TestDiscountUsageAcrossRequests(IntegrationTestCase):
 		frappe.db.commit()
 
 	def test_a_placement_sees_a_use_another_request_committed_after_it_started(self):
+		from commera.core import retry_on_deadlock
+
 		self.assertEqual(frappe.db.get_value("Commera Discount", self.discount, "times_used"), 0)
 
 		run_in_another_request(lambda: add_usage({self.discount: 10}, {self.code}, 100))
@@ -1661,15 +1663,17 @@ class TestDiscountUsageAcrossRequests(IntegrationTestCase):
 		# This request's snapshot still says unused; only a locking read sees the other order.
 		self.assertEqual(frappe.db.get_value("Commera Discount", self.discount, "times_used"), 0)
 		with self.assertRaises(DiscountLimitError):
-			validate_discount_limits(
+			retry_on_deadlock(validate_discount_limits)(
 				frappe.new_doc("Sales Order"), {(self.discount, self.code): 10}, {self.discount: 10}, []
 			)
 
 	def test_two_placements_committed_together_both_count(self):
+		from commera.core import retry_on_deadlock
+
 		self.assertEqual(frappe.db.get_value("Commera Discount", self.discount, "times_used"), 0)
 
 		run_in_another_request(lambda: add_usage({self.discount: 10}, {self.code}, 100))
-		add_usage({self.discount: 10}, {self.code}, 100)
+		retry_on_deadlock(add_usage)({self.discount: 10}, {self.code}, 100)
 
 		self.assertEqual(
 			frappe.db.get_value(

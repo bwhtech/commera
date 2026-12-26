@@ -321,13 +321,46 @@ def get_company_warehouse(company: str) -> str | None:
 	return warehouses[0] if warehouses else None
 
 
+def read_committed_setup_status() -> tuple[str | None, str | None]:
+	"""Read store setup status from a fresh connection on Postgres, where REPEATABLE READ rejects
+	a locking read of a row another transaction committed after this snapshot began."""
+	if frappe.db.db_type != "postgres":
+		with latest_committed_reads():
+			status = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_setup_status", for_update=True)
+			error = (
+				frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_setup_error", for_update=True)
+				if status == "failed"
+				else None
+			)
+		return status, error
+
+	connection = frappe.database.get_db(
+		socket=frappe.conf.db_socket,
+		host=frappe.conf.db_host,
+		port=frappe.conf.db_port,
+		user=frappe.conf.db_user or frappe.conf.db_name,
+		password=frappe.conf.db_password,
+		cur_db_name=frappe.conf.db_name,
+	)
+	try:
+		rows = connection.sql(
+			"""select field, value from `tabSingles`
+			where doctype = %s and field in ('store_setup_status', 'store_setup_error')""",
+			(SETTINGS_DOCTYPE,),
+		)
+	finally:
+		connection.close()
+	values = dict(rows)
+	status = values.get("store_setup_status")
+	if status in ("done", "failed"):
+		return status, values.get("store_setup_error") if status == "failed" else None
+	return "running", None
+
+
 def get_setup_status() -> dict:
 	status, error = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_setup_status"), None
 	if status == "running" and not is_job_enqueued(SETUP_JOB_ID) and not is_setup_being_queued():
-		with latest_committed_reads():
-			status = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_setup_status", for_update=True)
-			if status == "failed":
-				error = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_setup_error", for_update=True)
+		status, error = read_committed_setup_status()
 		if status == "running":
 			status, error = "failed", _("Store setup stopped before it finished. Please try again.")
 	elif status != "running" and frappe.is_setup_complete():

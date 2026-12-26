@@ -4,6 +4,7 @@
 import re
 
 import frappe
+from frappe.query_builder.functions import Lower
 from frappe.utils import get_url
 from frappe.utils.data import cint, cstr
 
@@ -167,9 +168,8 @@ def save_page(name: str | None = None, **fields) -> dict:
 		# The doc name IS the page title, so retitling is a rename. The route is left alone:
 		# it was published under the old title and renaming must not break the live link.
 		if title and title != cstr(page.name):
-			# MariaDB lookups are case-insensitive, so ignore a match against this page itself
-			# when a merchant is fixing capitalisation or accents.
-			existing = frappe.db.exists(PAGE_DOCTYPE, title)
+			# Match titles case-insensitively across MariaDB and Postgres, ignoring this page itself.
+			existing = find_page_by_title(title)
 			if existing and existing != page.name:
 				frappe.throw(
 					frappe._("Another info page already uses this title."),
@@ -180,7 +180,7 @@ def save_page(name: str | None = None, **fields) -> dict:
 	else:
 		page = frappe.new_doc(PAGE_DOCTYPE)
 		page.name = require_value(title, frappe._("Page title is required."))
-		if frappe.db.exists(PAGE_DOCTYPE, page.name):
+		if find_page_by_title(page.name):
 			frappe.throw(
 				frappe._("Another info page already uses this title."),
 				exc=DuplicatePageTitleError,
@@ -207,3 +207,15 @@ def delete_page(name: str) -> None:
 	frappe.has_permission(PAGE_DOCTYPE, ptype="delete", throw=True)
 
 	frappe.delete_doc(PAGE_DOCTYPE, name)
+
+
+def find_page_by_title(title: str) -> str | None:
+	page = frappe.qb.DocType(PAGE_DOCTYPE)
+	rows = (
+		frappe.qb.from_(page)
+		.select(page.name)
+		.where(Lower(page.name) == title.lower())
+		.limit(1)
+		.run(pluck=True)
+	)
+	return rows[0] if rows else None

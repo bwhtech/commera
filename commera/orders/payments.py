@@ -573,22 +573,33 @@ class OriginalPaymentEntry(Term):
 			.where(payment.amended_from > "")
 		)
 		root = (
-			frappe.qb.with_(seed.union_all(parents), chain.get_table_name())
+			frappe.qb.with_(seed.union_all(parents), chain.get_table_name(), recursive=True)
 			.from_(chain)
 			.select(chain.name)
 			.join(payment)
 			.on(chain.name == payment.name)
 			.where(NullIf(payment.amended_from, "").isnull())
 		)
-		# Visit parents by primary key, starting from the small set produced by each iteration.
-		query = root.get_sql().replace("WITH ", "WITH RECURSIVE ", 1)
-		query = query.replace("FROM `refund_amendments` JOIN ", "FROM `refund_amendments` STRAIGHT_JOIN ")
+		query = root.get_sql()
+		if frappe.db.db_type == "mariadb":
+			# Visit parents by primary key, starting from the small set produced by each iteration.
+			query = query.replace("FROM `refund_amendments` JOIN ", "FROM `refund_amendments` STRAIGHT_JOIN ")
 		payout = self.payout.name.get_sql(**{**kwargs, "with_namespace": True})
 		amended_from = self.payout.amended_from.get_sql(**{**kwargs, "with_namespace": True})
-		return f"IF(NULLIF({amended_from},'') IS NULL,{payout},COALESCE(({query} AND `payout`={payout}),{payout}))"
+		payout_col = chain.payout.get_sql(quote_char=kwargs.get("quote_char"))
+		return (
+			f"CASE WHEN NULLIF({amended_from},'') IS NULL THEN {payout} "
+			f"ELSE COALESCE(({query} AND {payout_col}={payout}),{payout}) END"
+		)
 
 
 def legacy_has_payout(request, original):
+	if frappe.db.db_type == "postgres":
+		return NullIf(request.refund_payment_entries, "").notnull() & (
+			Function(
+				"ARRAY_POSITION", Function("STRING_TO_ARRAY", request.refund_payment_entries, ","), original
+			).notnull()
+		)
 	return NullIf(request.refund_payment_entries, "").notnull() & (
 		Function(
 			"FIND_IN_SET",
@@ -644,6 +655,30 @@ def is_mirrored_payout(request, profile, payout):
 	return (Coalesce(mirrored, manual) == 1) | legacy
 
 
+def read_receipt_group_totals(receipts, *, for_update=False):
+	"""Sum base_paid_amount per receipt group without FOR UPDATE on an aggregate."""
+	group = frappe.qb.DocType("Payment Entry").as_("group_receipt")
+	query = (
+		frappe.qb.from_(group)
+		.select(
+			group.reference_no,
+			group.party_type,
+			group.party,
+			group.company,
+			group.base_paid_amount,
+		)
+		.where(group.docstatus == 1)
+		.where(group.payment_type == "Receive")
+		.where(refund_receipt_groups(group, receipts))
+	)
+	if for_update:
+		query = query.for_update()
+	totals = defaultdict(float)
+	for row in query.run(as_dict=True):
+		totals[refund_receipt_key(row)] += flt(row.base_paid_amount)
+	return totals
+
+
 def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 	if not receipts:
 		return {}
@@ -660,9 +695,7 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 	):
 		return {}
 	owner = frappe.qb.DocType("Sales Order").as_("refund_order")
-	group_total = build_receipt_group_total(payout)
-	if for_update:
-		group_total = group_total.for_update()
+	group_totals = read_receipt_group_totals(receipts, for_update=True) if for_update else None
 	query = (
 		frappe.qb.from_(payout)
 		.select(
@@ -681,12 +714,13 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 			.select(owner.name)
 			.where(refund_order_match(owner, payout))
 			.as_("owner_order"),
-			group_total.as_("group_base_paid"),
 		)
 		.where(payout.payment_type == "Pay")
 		.where(payout.docstatus == 1)
 		.where(receipt_groups)
 	)
+	if not for_update:
+		query = query.select(build_receipt_group_total(payout).as_("group_base_paid"))
 	if permitted_payments is not None:
 		query = query.select(payout.name.isin(permitted_payments).as_("visible"))
 	if for_update:
@@ -707,10 +741,13 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 		)
 	refunds = {}
 	for refund in query.run(as_dict=True):
+		key = refund_receipt_key(refund)
+		if group_totals is not None:
+			refund.group_base_paid = group_totals.get(key, 0.0)
 		refund.original = (
 			get_refund_entry_original(refund, for_update=True) if for_update else refund.original_entry
 		)
-		refunds.setdefault(refund_receipt_key(refund), []).append(refund)
+		refunds.setdefault(key, []).append(refund)
 	return refunds
 
 

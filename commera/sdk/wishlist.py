@@ -21,11 +21,13 @@ def add_to_wishlist(product: str) -> Wishlist:
 	shopper = get_shopper()
 	product = get_published_product(product)
 	if not frappe.db.exists("Commera Wishlist Item", {"user": shopper, "product": product}):
+		frappe.db.savepoint("add_to_wishlist")
 		try:
 			frappe.get_doc({"doctype": "Commera Wishlist Item", "user": shopper, "product": product}).insert(
 				ignore_permissions=True
 			)
 		except frappe.UniqueValidationError:
+			frappe.db.rollback(save_point="add_to_wishlist")
 			frappe.clear_last_message()
 	return get_wishlist()
 

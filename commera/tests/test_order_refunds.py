@@ -670,12 +670,12 @@ class TestOrderRefunds(IntegrationTestCase):
 		locks = locking_reads_before_insert(queries, "Payment Entry")
 		# Gateway locks precede order locks, which in turn precede the accounting reads.
 		gateway_lock = next(
-			i for i, query in enumerate(locks) if "from `tabgateway payment request`" in query
+			i for i, query in enumerate(locks) if 'from "tabgateway payment request"' in query
 		)
 		order_lock = next(
-			i for i, query in enumerate(locks) if query.startswith("select `name` from `tabsales order`")
+			i for i, query in enumerate(locks) if query.startswith('select "name" from "tabsales order"')
 		)
-		payment_lock = next(i for i, query in enumerate(locks) if "from `tabpayment entry`" in query)
+		payment_lock = next(i for i, query in enumerate(locks) if 'from "tabpayment entry"' in query)
 		self.assertLess(gateway_lock, order_lock)
 		self.assertLess(order_lock, payment_lock)
 

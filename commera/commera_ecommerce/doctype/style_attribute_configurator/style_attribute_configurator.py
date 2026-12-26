@@ -104,6 +104,8 @@ class StyleAttributeConfigurator(Document):
 			item_template_name = frappe.get_value("Item", self.item_template, "item_name")
 			if not item_template_name:
 				item_template_name = self.item_template
+			savepoint = "create_style_attribute_variant"
+			frappe.db.savepoint(savepoint)
 			try:
 				frappe.get_doc(
 					{
@@ -118,7 +120,10 @@ class StyleAttributeConfigurator(Document):
 					}
 				).insert()
 			except frappe.exceptions.DuplicateEntryError:
-				pass
+				frappe.db.rollback(save_point=savepoint)
+				frappe.db.release_savepoint(savepoint)
+			else:
+				frappe.db.release_savepoint(savepoint)
 
 	def get_option_positions(self, attribute_name_field: str | None) -> dict:
 		template_attributes = frappe.get_all(

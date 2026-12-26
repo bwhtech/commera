@@ -5,13 +5,13 @@ import hashlib
 from collections import OrderedDict
 
 import frappe
-from frappe.query_builder import CustomFunction
+
+from commera.compat import sha256_sql
 
 KEY_PREFIX = "commera:theme_layout:"
 # Keys of replaced versions are never computed again, so they only need to expire.
 EXPIRES_IN_SEC = 60 * 60
 L1_LAYOUT_MAX_ENTRIES = 256
-Sha2 = CustomFunction("SHA2", ["value", "length"])
 
 # Content-addressed L1 RAM cache: (site, sha256_key) -> parsed layouts dict.
 _l1_layouts: OrderedDict[tuple[str, str], dict] = OrderedDict()
@@ -67,7 +67,7 @@ def preload_published_layouts(theme_names, pages) -> None:
 	layout = frappe.qb.DocType("Theme Layout")
 	version_rows = (
 		frappe.qb.from_(layout)
-		.select(layout.page, layout.name, Sha2(layout.published_layout, 256).as_("fingerprint"))
+		.select(layout.page, layout.name, sha256_sql(layout.published_layout).as_("fingerprint"))
 		.where(layout.theme.isin(list(theme_tuple)))
 		.where(layout.page.isin(missing_pages))
 		.orderby(layout.name)
@@ -143,7 +143,7 @@ def read_versions(theme_names, page) -> list[dict]:
 	layout = frappe.qb.DocType("Theme Layout")
 	return (
 		frappe.qb.from_(layout)
-		.select(layout.name, Sha2(layout.published_layout, 256).as_("fingerprint"))
+		.select(layout.name, sha256_sql(layout.published_layout).as_("fingerprint"))
 		.where(layout.theme.isin(list(theme_names)))
 		.where(layout.page == page)
 		.orderby(layout.name)

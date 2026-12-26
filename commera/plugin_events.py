@@ -68,6 +68,8 @@ def fire_event(
 		data = {**(order_snapshot or get_order_snapshot(reference_name)), **(data or {})}
 
 	queued_at = now_datetime()
+	savepoint = "fire_commera_event"
+	frappe.db.savepoint(savepoint)
 	try:
 		frappe.get_doc(
 			{
@@ -84,7 +86,11 @@ def fire_event(
 			}
 		).insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
+		frappe.db.rollback(save_point=savepoint)
+		frappe.db.release_savepoint(savepoint)
 		return
+	else:
+		frappe.db.release_savepoint(savepoint)
 
 	emit_commerce_event(event, reference_doctype, reference_name, data, event_key=event_key)
 

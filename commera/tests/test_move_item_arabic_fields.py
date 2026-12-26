@@ -355,13 +355,22 @@ def add_fields():
 	create_custom_field(
 		"Item", {"fieldname": DESCRIPTION_FIELD, "label": "Description AR", "fieldtype": "Text Editor"}
 	)
+	if frappe.db.db_type == "postgres":
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		frappe.client_cache.delete_value("table_columns::tabItem")
+		frappe.client_cache.delete_keys("table_columns::tabItem")
 
 
 def drop_fields():
 	delete_custom_fields({"Item": [NAME_FIELD, DESCRIPTION_FIELD]})
+	frappe.client_cache.delete_value("table_columns::tabItem")
+	frappe.client_cache.delete_keys("table_columns::tabItem")
 	if columns := [field for field in (NAME_FIELD, DESCRIPTION_FIELD) if frappe.db.has_column("Item", field)]:
 		frappe.db.drop_columns("Item", columns)
+		if frappe.db.db_type == "postgres":
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		frappe.client_cache.delete_value("table_columns::tabItem")
+		frappe.client_cache.delete_keys("table_columns::tabItem")
 
 
 def assert_fields_removed(test):

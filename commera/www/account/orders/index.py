@@ -5,7 +5,7 @@ import json
 import frappe
 from frappe import _
 from frappe.query_builder import DocType
-from frappe.query_builder.functions import Coalesce
+from frappe.query_builder.functions import Cast, Coalesce, Min
 from pypika import CustomFunction, Order
 
 from commera.localization import url
@@ -61,7 +61,8 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 	warehouse = DocType("Warehouse")
 	dynamic_link = DocType("Dynamic Link")
 	address = DocType("Address")
-	JSON_ARRAYAGG = CustomFunction("JSON_ARRAYAGG", ["value"])
+	is_postgres = frappe.db.db_type == "postgres"
+	JSON_ARRAYAGG = CustomFunction("json_agg" if is_postgres else "JSON_ARRAYAGG", ["value"])
 
 	first_image_query = (
 		frappe.qb.from_(website_slideshow_item)
@@ -85,11 +86,16 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 		"size",
 		Coalesce(item_variant_attribute.attribute_value, color_size_item.size),
 	]
+	if is_postgres:
+		# Postgres cannot infer types of untyped bound key parameters in variadic json_build_object().
+		json_object_args = [
+			Cast(arg, "TEXT") if index % 2 == 0 else arg for index, arg in enumerate(json_object_args)
+		]
 	num_keys = len(json_object_args) // 2
 	arg_names = []
 	for i in range(1, num_keys + 1):
 		arg_names += [f"key{i}", f"value{i}"]
-	JSON_OBJECT = CustomFunction("JSON_OBJECT", arg_names)
+	JSON_OBJECT = CustomFunction("json_build_object" if is_postgres else "JSON_OBJECT", arg_names)
 	base_query = (
 		frappe.qb.from_(sales_order_item)
 		.left_join(sales_order)
@@ -148,12 +154,12 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 			sales_order.shipping_rule,
 			sales_order.shipping_address,
 			sales_order.custom_is_store_pickup,
-			address.address_line1.as_("pickup_address_line_1"),
-			address.address_line2.as_("pickup_address_line_2"),
-			address.city.as_("pickup_city"),
-			address.state.as_("pickup_state"),
-			address.pincode.as_("pickup_pincode"),
-			address.phone.as_("pickup_phone"),
+			Min(address.address_line1).as_("pickup_address_line_1"),
+			Min(address.address_line2).as_("pickup_address_line_2"),
+			Min(address.city).as_("pickup_city"),
+			Min(address.state).as_("pickup_state"),
+			Min(address.pincode).as_("pickup_pincode"),
+			Min(address.phone).as_("pickup_phone"),
 			JSON_ARRAYAGG(JSON_OBJECT(*json_object_args)).as_("items"),
 		)
 		.groupby(sales_order.name)

@@ -23,11 +23,31 @@ class CommeraMarketCountry(Document):
 		parenttype: DF.Data
 	# end: auto-generated types
 
+	def db_insert(self, *args, **kwargs):
+		return self._run_with_savepoint(super().db_insert, *args, **kwargs)
+
+	def db_update(self):
+		return self._run_with_savepoint(super().db_update)
+
+	def _run_with_savepoint(self, action, *args, **kwargs):
+		if frappe.db.db_type != "postgres":
+			return action(*args, **kwargs)
+		# Postgres aborts the transaction on UniqueViolation; a savepoint lets the error handler query.
+		savepoint = f"market_country_{frappe.generate_hash(length=8)}"
+		frappe.db.savepoint(savepoint)
+		self._unique_savepoint = savepoint
+		try:
+			return action(*args, **kwargs)
+		finally:
+			self._unique_savepoint = None
+
 	def show_unique_validation_message(self, e):
 		"""Another market claimed this country after validate() read the countries,
 		or a row of this market still held it: validate() refuses plain duplicates."""
 		from commera.commera_ecommerce.doctype.commera_market.commera_market import throw_country_taken
 
+		if savepoint := getattr(self, "_unique_savepoint", None):
+			frappe.db.rollback(save_point=savepoint)
 		market = frappe.db.get_value(
 			self.doctype, {"country": self.country, "name": ["!=", self.name]}, "parent"
 		)

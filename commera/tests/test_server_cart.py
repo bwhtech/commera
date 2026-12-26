@@ -932,9 +932,9 @@ def get_lock_order(call) -> list[str]:
 
 	def record(query, *args, **kwargs):
 		text = str(query)
-		if write := re.match(r"\s*update\s+`tab([^`]+)`", text, re.I):
+		if write := re.match(r'\s*update\s+[`"]tab([^`"]+)[`"]', text, re.I):
 			locked.append(write.group(1))
-		elif "for update" in text.lower() and (read := re.search(r"from\s+`tab([^`]+)`", text, re.I)):
+		elif "for update" in text.lower() and (read := re.search(r'from\s+[`"]tab([^`"]+)[`"]', text, re.I)):
 			locked.append(read.group(1))
 		return sql(query, *args, **kwargs)
 
@@ -967,7 +967,9 @@ class TestOrderedCartSnapshot(IntegrationTestCase):
 		frappe.get_all("Commera Cart Line", filters={"parent": cart.name}, pluck="qty")
 		commit_on_other_connection("update `tabCommera Cart Line` set qty = 3 where parent = %s", cart.name)
 
-		clear_ordered_cart(
+		from commera.core import retry_on_deadlock
+
+		retry_on_deadlock(clear_ordered_cart)(
 			frappe._dict(custom_guest_cart_key=cart_key, items=[{"item_code": "ZZ-SNAPSHOT-ITEM", "qty": 2}]),
 			None,
 		)

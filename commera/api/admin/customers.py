@@ -9,7 +9,7 @@ from frappe.query_builder import Order
 from frappe.query_builder.functions import Count, Max
 from frappe.utils.data import add_days, cint, cstr, date_diff, flt, formatdate, getdate
 from pypika.enums import Equality
-from pypika.terms import BasicCriterion, BetweenCriterion, ExistsCriterion, Field, ValueWrapper
+from pypika.terms import BasicCriterion, BetweenCriterion, ExistsCriterion, Field, PseudoColumn, ValueWrapper
 
 from commera.api.admin.analytics import (
 	build_month_buckets,
@@ -154,7 +154,12 @@ def get_customers(
 	)
 	if sorts_on_subquery:
 		direction = Order.asc if sort_order == "asc" else Order.desc
-		query = query.orderby(Field(sort_fields[effective_sort_by]), order=direction)
+		sort_col = sort_fields[effective_sort_by]
+		if frappe.db.db_type == "postgres" and effective_sort_by == "last_order" and direction == Order.desc:
+			# Postgres sorts NULLs first on DESC; put customers without orders at the end like MariaDB.
+			query = query.orderby(PseudoColumn(f'"{sort_col}" DESC NULLS LAST'))
+		else:
+			query = query.orderby(Field(sort_col), order=direction)
 		query = query.orderby(customer.creation, order=direction)
 	customers = query.run(as_dict=True)
 	customer_names = [row.name for row in customers]

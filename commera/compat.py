@@ -1,4 +1,19 @@
 import frappe
+from frappe.query_builder.functions import Cast
+from pypika.terms import Function
+
+
+def sha256_sql(value):
+	"""Hex SHA-256 of `value` in SQL, matching hashlib.sha256 for text and JSON columns."""
+	if frappe.db.db_type == "postgres":
+		# Postgres has no SHA2() and rejects convert_to() on json columns without a TEXT cast.
+		return Function(
+			"ENCODE",
+			Function("SHA256", Function("CONVERT_TO", Cast(value, "TEXT"), "UTF8")),
+			"hex",
+		)
+	return Function("SHA2", value, 256)
+
 
 try:
 	from erpnext.stock.doctype.shipment.shipment import is_linked_to_party
