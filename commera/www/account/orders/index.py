@@ -59,7 +59,9 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 	payment_entry_reference = DocType("Payment Entry Reference")
 	item_variant_attribute = DocType("Item Variant Attribute")
 	is_postgres = frappe.db.db_type == "postgres"
-	JSON_ARRAYAGG = CustomFunction("json_agg" if is_postgres else "JSON_ARRAYAGG", ["value"])
+	is_sqlite = frappe.db.db_type == "sqlite"
+	array_agg_fn = "json_agg" if is_postgres else ("json_group_array" if is_sqlite else "JSON_ARRAYAGG")
+	JSON_ARRAYAGG = CustomFunction(array_agg_fn, ["value"])
 
 	first_image_query = (
 		frappe.qb.from_(website_slideshow_item)

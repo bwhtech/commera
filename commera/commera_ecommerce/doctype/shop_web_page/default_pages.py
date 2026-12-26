@@ -62,7 +62,7 @@ DEFAULT_PAGES = {
 def add_default_pages():
 	page_table = frappe.qb.DocType(DOCTYPE)
 	routes = list(DEFAULT_PAGES)
-	if frappe.db.db_type == "postgres":
+	if frappe.db.db_type in ("postgres", "sqlite"):
 		titles = [title.lower() for title, _body in DEFAULT_PAGES.values()]
 		matches = Lower(page_table.route).isin(routes) | Lower(page_table.name).isin(titles)
 	else:

@@ -16,7 +16,7 @@ def sha256_sql(value):
 
 
 def find_name_ignoring_case(doctype: str, name: str) -> str | None:
-	if frappe.db.db_type != "postgres":
+	if frappe.db.db_type not in ("postgres", "sqlite"):
 		return frappe.db.get_value(doctype, name, "name")
 	table = frappe.qb.DocType(doctype)
 	rows = (
