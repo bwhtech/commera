@@ -539,20 +539,21 @@ def adopt_guest_cart(cart_key: str | None, *, raise_on_deadlock: bool = False):
 	frappe.db.savepoint("keep_guest_cart")
 	try:
 		with latest_committed_reads():
-			guest_cart = frappe.get_doc("Commera Cart", guest_cart_name, for_update=True)
-			account_cart = get_session_cart()
-			if account_cart:
-				merge_carts(guest_cart, account_cart)
-			else:
-				guest_cart.update({"user": frappe.session.user, "cart_key": None})
-				guest_cart.save(ignore_permissions=True)
-	except frappe.QueryDeadlockError:
-		if raise_on_deadlock:
+			try:
+				guest_cart = frappe.get_doc("Commera Cart", guest_cart_name, for_update=True)
+			except frappe.DoesNotExistError:
+				guest_cart = None
+			# Revalidate ownership after locking: another shopper may have adopted the token first.
+			if guest_cart and not guest_cart.user and guest_cart.cart_key == cart_key:
+				account_cart = get_session_cart()
+				if account_cart:
+					merge_carts(guest_cart, account_cart)
+				else:
+					guest_cart.update({"user": frappe.session.user, "cart_key": None})
+					guest_cart.save(ignore_permissions=True)
+	except Exception as error:
+		if raise_on_deadlock and isinstance(error, frappe.QueryDeadlockError):
 			raise
-		frappe.db.rollback(save_point="keep_guest_cart")
-		frappe.db.release_savepoint("keep_guest_cart")
-		frappe.log_error(title=f"Could not keep the guest cart {guest_cart_name} on sign-in")
-	except Exception:
 		frappe.db.rollback(save_point="keep_guest_cart")
 		frappe.db.release_savepoint("keep_guest_cart")
 		frappe.log_error(title=f"Could not keep the guest cart {guest_cart_name} on sign-in")

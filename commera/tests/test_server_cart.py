@@ -979,37 +979,11 @@ class TestOrderedCartSnapshot(IntegrationTestCase):
 
 		self.assertEqual(frappe.get_all("Commera Cart Line", filters={"parent": cart.name}, pluck="qty"), [1])
 
-	def test_adopt_cart_retries_when_guest_cart_changes_concurrently(self):
-		from frappe.utils.data import sha256_hash
+	def set_adopt_cart_request(self, token: str):
 		from werkzeug.test import EnvironBuilder
 		from werkzeug.wrappers import Request
 
-		from commera.api.storefront.cart import adopt_cart
 		from commera.guest import CART_TOKEN_HEADER
-		from commera.tests import get_test_item
-		from commera.tests.test_order_access import make_website_user
-
-		frappe.db.rollback()
-		if frappe.db.db_type == "mariadb":
-			frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
-			self.addCleanup(frappe.db.sql, "SET SESSION innodb_snapshot_isolation = DEFAULT")
-		self.addCleanup(frappe.set_user, "Administrator")
-		frappe.cache.delete_keys("rl:*127.0.0.1*")
-		item_code = get_test_item()
-		shopper = make_website_user()
-		token = frappe.generate_hash(length=32)
-		cart_key = sha256_hash(token)
-		cart = frappe.get_doc(
-			{
-				"doctype": "Commera Cart",
-				"cart_key": cart_key,
-				"lines": [{"item_code": item_code, "qty": 2, "selected": 1}],
-			}
-		)
-		cart.flags.update({"ignore_validate": True, "ignore_links": True})
-		cart.insert(ignore_permissions=True)
-		frappe.db.commit()  # nosemgrep: frappe-manual-commit  # another connection edits the guest cart
-		self.addCleanup(delete_committed_cart_and_shopper, cart.name, shopper)
 
 		if hasattr(frappe.local, "request"):
 			self.addCleanup(setattr, frappe.local, "request", frappe.local.request)
@@ -1026,18 +1000,83 @@ class TestOrderedCartSnapshot(IntegrationTestCase):
 			).get_environ()
 		)
 		frappe.local.cookie_manager = CookieManager()
+
+	def make_committed_guest_cart(self):
+		from frappe.utils.data import sha256_hash
+
+		from commera.tests import get_test_item
+
+		frappe.db.rollback()
+		if frappe.db.db_type == "mariadb":
+			frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
+			self.addCleanup(frappe.db.sql, "SET SESSION innodb_snapshot_isolation = DEFAULT")
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.cache.delete_keys("rl:*127.0.0.1*")
+		item_code = get_test_item()
+		token = frappe.generate_hash(length=32)
+		cart_key = sha256_hash(token)
+		cart = frappe.get_doc(
+			{
+				"doctype": "Commera Cart",
+				"cart_key": cart_key,
+				"lines": [{"item_code": item_code, "qty": 2, "selected": 1}],
+			}
+		)
+		cart.flags.update({"ignore_validate": True, "ignore_links": True})
+		cart.insert(ignore_permissions=True)
+		return cart.name, token, cart_key, item_code
+
+	def test_adopt_cart_retries_when_guest_cart_changes_concurrently(self):
+		from commera.api.storefront.cart import adopt_cart
+		from commera.tests.test_order_access import make_website_user
+
+		cart_name, token, cart_key, item_code = self.make_committed_guest_cart()
+		shopper = make_website_user()
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit  # another connection edits the guest cart
+		self.addCleanup(delete_committed_cart_and_shopper, cart_name, shopper)
+
+		self.set_adopt_cart_request(token)
 		frappe.set_user(shopper)
 		# Open this request's snapshot before another tab updates the guest cart.
-		frappe.get_all("Commera Cart", filters={"name": cart.name}, pluck="revision")
+		frappe.get_all("Commera Cart", filters={"name": cart_name}, pluck="revision")
 		commit_on_other_connection(
-			"update `tabCommera Cart` set revision = revision + 1 where name = %s", cart.name
+			"update `tabCommera Cart` set revision = revision + 1 where name = %s", cart_name
 		)
-		commit_on_other_connection("update `tabCommera Cart Line` set qty = 3 where parent = %s", cart.name)
+		commit_on_other_connection("update `tabCommera Cart Line` set qty = 3 where parent = %s", cart_name)
 
 		adopted = adopt_cart()
 
 		self.assertEqual([(line["item_code"], line["qty"]) for line in adopted["lines"]], [(item_code, 3)])
 		self.assertFalse(frappe.db.exists("Commera Cart", {"cart_key": cart_key}))
+
+	def test_adopt_cart_does_not_steal_a_guest_cart_already_adopted_by_another_shopper(self):
+		from commera.api.storefront.cart import adopt_cart
+		from commera.tests.test_order_access import make_website_user
+
+		cart_name, token, cart_key, _item_code = self.make_committed_guest_cart()
+		shopper_a = make_website_user()
+		shopper_b = make_website_user()
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit  # another shopper adopts the cart
+		self.addCleanup(delete_committed_cart_and_shopper, cart_name, shopper_a)
+		self.addCleanup(delete_committed_cart_and_shopper, cart_name, shopper_b)
+
+		self.set_adopt_cart_request(token)
+		frappe.set_user(shopper_b)
+		# Open shopper B's snapshot before shopper A adopts the shared guest cart token.
+		self.assertEqual(frappe.db.get_value("Commera Cart", {"cart_key": cart_key}, "name"), cart_name)
+		commit_on_other_connection(
+			"update `tabCommera Cart` set `user` = %s, cart_key = null where name = %s",
+			shopper_a,
+			cart_name,
+		)
+
+		self.assertIsNone(adopt_cart())
+		self.assertFalse(frappe.db.exists("Commera Cart", {"user": shopper_b}))
+		frappe.db.rollback()
+		self.assertEqual(
+			frappe.db.get_value("Commera Cart", cart_name, ["user", "cart_key"]),
+			(shopper_a, None),
+		)
 
 
 def commit_on_other_connection(query: str, *values):
