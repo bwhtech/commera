@@ -1,0 +1,29 @@
+{% from "components/macros/icons.html" import icon %}
+{% set has_image = section.settings.image %}
+<section class="section-x">
+	<div class="relative isolate flex min-h-[min(36rem,calc(100dvh-var(--header-height)-1.25rem))] flex-col justify-end overflow-hidden rounded-2xl p-6 md:min-h-[min(46rem,calc(100dvh-var(--header-height)-2rem))] md:justify-center md:p-12 lg:p-16 xl:p-20 {{ 'pt-52 bg-coal text-white' if has_image else 'bg-volt text-on-volt' }}">
+		{% if has_image %}
+		<img src="{{ section.settings.image }}" alt="{{ section.settings.alt }}" fetchpriority="high" decoding="async" class="absolute inset-0 -z-20 size-full object-cover {{ {'left': 'object-left', 'center': 'object-center'}.get(section.settings.image_focus, 'object-right') }}">
+		<div aria-hidden="true" class="absolute inset-0 -z-10 bg-linear-to-t from-black/85 via-black/50 via-55% to-transparent md:bg-linear-to-r md:from-black/75 md:via-black/45 md:to-transparent md:rtl:bg-linear-to-l"></div>
+		{% endif %}
+		<div class="max-w-5xl animate-rise">
+			{% if section.settings.badge %}
+			<p class="mb-5 inline-flex min-h-8 items-center rounded-full px-3.5 text-sm font-bold {{ 'bg-volt text-on-volt' if has_image else 'bg-black text-white' }}"><bdi>{{ section.settings.badge }}</bdi></p>
+			{% endif %}
+			<h1 class="display-1 max-w-[11ch] [overflow-wrap:anywhere]"><bdi>{{ section.settings.heading }}</bdi></h1>
+			{% if section.settings.text %}
+			<p dir="auto" class="mt-4 max-w-[34ch] text-p-xl md:mt-6 md:text-p-3xl">{{ section.settings.text }}</p>
+			{% endif %}
+			{% if section.settings.primary_label or section.settings.secondary_label %}
+			<div class="mt-6 flex flex-wrap gap-2.5 md:mt-9">
+				{% if section.settings.primary_label %}
+				<a href="{{ url(section.settings.primary_url or '/products') | e }}" class="group button-primary h-13 text-lg {{ '' if has_image else 'bg-coal text-on-coal hover:bg-coal' }}"><bdi>{{ section.settings.primary_label | e }}</bdi><span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-4") }}</span></a>
+				{% endif %}
+				{% if section.settings.secondary_label %}
+				<a href="{{ url(section.settings.secondary_url or '/products') | e }}" class="button-light h-13 text-lg"><bdi>{{ section.settings.secondary_label | e }}</bdi></a>
+				{% endif %}
+			</div>
+			{% endif %}
+		</div>
+	</div>
+</section>

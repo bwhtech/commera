@@ -12,7 +12,7 @@ from commera.localization.resolver import get_localization
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_render_theme_context, is_within_directory
 from commera.shop_themes.jinja_helpers import find_theme_asset_url
 from commera.shop_themes.layout_cache import get_published_layouts
-from commera.shop_themes.theme_records import get_record, get_themes_with_record, is_record_path, list_records
+from commera.shop_themes.theme_records import get_record, is_record_path, list_records
 from commera.shop_themes.theme_resolver import _is_dev_reload, find_theme_file
 
 TEXT_TYPES = frozenset({"text", "textarea", "url", "image"})
@@ -89,19 +89,23 @@ def resolve_inherited_layout(theme_names, theme_dirs, page, published_layouts):
 	from commera.shop_themes.section_text import apply_overlays, is_overlay
 
 	relative_path = f"layouts/{page}.json"
-	desk_themes = get_themes_with_record(theme_dirs, relative_path)
-	if any(name not in theme_names for name in desk_themes):
-		theme_names = ()
 	overlays = []
-	for name in theme_names:
+	for name in get_layout_candidates(theme_names, theme_dirs, relative_path):
 		layout = published_layouts[name]
 		if layout and not is_overlay(layout):
 			return apply_overlays(theme_dirs, layout, overlays[::-1])
 		if layout:
 			overlays.append(layout)
-		if name in desk_themes:
-			break
 	return apply_overlays(theme_dirs, get_theme_json(theme_dirs, relative_path), overlays[::-1])
+
+
+def get_layout_candidates(theme_names, theme_dirs, relative_path):
+	path = find_theme_file(theme_dirs, relative_path)
+	if not path:
+		return theme_names
+	owner = frappe.scrub(os.path.basename(os.path.dirname(os.path.dirname(path))))
+	slugs = [frappe.scrub(name) for name in theme_names]
+	return theme_names[: slugs.index(owner) + 1] if owner in slugs else ()
 
 
 def get_page_layout(theme_context, page):

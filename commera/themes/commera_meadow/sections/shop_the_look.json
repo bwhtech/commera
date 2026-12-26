@@ -1,0 +1,38 @@
+{
+	"name": "Shop the look",
+	"category": "Products",
+	"settings": [
+		{
+			"id": "image",
+			"type": "image",
+			"label": "Image",
+			"default": ""
+		},
+		{
+			"id": "title",
+			"type": "text",
+			"label": "Title",
+			"default": "Carry it with you"
+		},
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "Three bags we like for work, weekends, and evenings out."
+		},
+		{
+			"id": "collection",
+			"type": "collection",
+			"label": "Collection",
+			"default": ""
+		},
+		{
+			"id": "button_label",
+			"type": "text",
+			"label": "Button label",
+			"default": "See the collection"
+		}
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

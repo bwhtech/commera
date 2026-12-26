@@ -1,0 +1,5 @@
+{% from "components/macros/product_row.html" import product_row with context %}
+{% set products = commera.catalog.get_recommendations(product.handle, section.settings.limit | int or 5) if product is defined and product else [] %}
+{% if products %}
+{{ product_row(section.settings.title, products) }}
+{% endif %}

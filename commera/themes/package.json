@@ -5,7 +5,13 @@
 	"description": "Tailwind toolchain for commera themes. Build each theme from inside its own directory - running from commera/themes/ moves Tailwind v4's source-detection root and every theme absorbs the others' utilities.",
 	"scripts": {
 		"build:shop_default_theme": "cd shop_default_theme && npx @tailwindcss/cli -i tailwind.input.css -o ../../public/themes/shop_default_theme/tailwind.output.css --minify",
-		"build:commera_standard": "cd commera_standard && npx @tailwindcss/cli -i tailwind.input.css -o ../../public/themes/commera_standard/tailwind.output.css --minify"
+		"build:commera_standard": "cd commera_standard && npx @tailwindcss/cli -i tailwind.input.css -o ../../public/themes/commera_standard/tailwind.output.css --minify",
+		"build:commera_atelier": "cd commera_atelier && npx @tailwindcss/cli -i tailwind.input.css -o ../../public/themes/commera_atelier/tailwind.output.css --minify",
+		"build:commera_avenue": "cd commera_avenue && npx @tailwindcss/cli -i tailwind.input.css -o ../../public/themes/commera_avenue/tailwind.output.css --minify",
+		"build:commera_volt": "cd commera_volt && npx @tailwindcss/cli -i tailwind.input.css -o ../../public/themes/commera_volt/tailwind.output.css --minify",
+		"build:commera_solo": "cd commera_solo && npx @tailwindcss/cli -i tailwind.input.css -o ../../public/themes/commera_solo/tailwind.output.css --minify",
+		"build:commera_bazaar": "cd commera_bazaar && npx @tailwindcss/cli -i tailwind.input.css -o ../../public/themes/commera_bazaar/tailwind.output.css --minify",
+		"build:commera_meadow": "cd commera_meadow && npx @tailwindcss/cli -i tailwind.input.css -o ../../public/themes/commera_meadow/tailwind.output.css --minify"
 	},
 	"devDependencies": {
 		"@tailwindcss/cli": "^4.0.14",

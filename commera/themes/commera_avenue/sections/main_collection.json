@@ -1,0 +1,14 @@
+{
+	"name": "Product list",
+	"category": "Products",
+	"pages": ["products"],
+	"required": true,
+	"settings": [
+		{ "id": "show_collections", "type": "checkbox", "label": "Show links to other collections", "default": true },
+		{ "id": "show_filters", "type": "checkbox", "label": "Show filters", "default": true },
+		{ "id": "show_sort", "type": "checkbox", "label": "Show sorting", "default": true },
+		{ "id": "columns", "type": "select", "label": "Products per row on desktop", "options": ["3", "4"], "default": "4" }
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

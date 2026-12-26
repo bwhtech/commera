@@ -1,0 +1,20 @@
+{% from "components/macros/image.html" import image with context %}
+{% set items = section.blocks | selectattr("settings.text") | list %}
+{% if items %}
+{% macro strip() %}
+{% for _repeat in range(4) %}
+{% for item in items %}
+<span class="flex shrink-0 items-center gap-8 pe-8 md:gap-14 md:pe-14">
+	<bdi>{{ item.settings.text }}</bdi>
+	{% if item.settings.image %}{{ image(item.settings.image, "", 320, "h-12 w-16 object-cover md:h-20 md:w-28") }}{% else %}<span class="size-1.5 shrink-0 rounded-full bg-accent"></span>{% endif %}
+</span>
+{% endfor %}
+{% endfor %}
+{% endmacro %}
+<section class="mt-[var(--section-gap)] border-y border-outline-gray-2">
+	<ul class="sr-only">{% for item in items %}<li>{{ item.settings.text }}</li>{% endfor %}</ul>
+	<div aria-hidden="true" class="group overflow-hidden py-7 md:py-10">
+		<div class="display flex w-max text-8xl text-ink-gray-7 motion-safe:animate-drift group-hover:[animation-play-state:paused] md:text-[4rem]">{{ strip() }}{{ strip() }}</div>
+	</div>
+</section>
+{% endif %}

@@ -1,0 +1,19 @@
+{% from "components/macros/wave.html" import wave %}
+{% if section.blocks %}
+<section class="section-x relative mt-[calc(var(--section-gap)*1.6)] mb-[calc(var(--section-gap)*0.5)] bg-plum py-12 text-on-plum md:py-16">
+	{{ wave("bottom-full -mb-px text-plum") }}
+	<h2 class="section-title max-w-[18ch]"><bdi>{{ section.settings.heading }}</bdi></h2>
+	<ol class="mt-10 grid gap-9 md:mt-14 md:grid-cols-3 md:gap-10 lg:gap-16">
+		{% for block in section.blocks %}
+		<li class="flex gap-5 md:block"{{ block.editor_attributes }}>
+			<span class="blob grid size-14 shrink-0 place-items-center bg-butter font-heading text-3xl font-semibold text-black md:size-18 md:text-5xl" aria-hidden="true">{{ loop.index }}</span>
+			<div class="min-w-0 md:mt-6">
+				<h3 class="text-2xl font-semibold leading-tight [overflow-wrap:anywhere] md:text-3xl"><bdi>{{ block.settings.title }}</bdi></h3>
+				{% if block.settings.text %}<p dir="auto" class="mt-2 max-w-[36ch] text-p-lg opacity-85">{{ block.settings.text }}</p>{% endif %}
+			</div>
+		</li>
+		{% endfor %}
+	</ol>
+	{{ wave("top-full -mt-px -scale-100 text-plum") }}
+</section>
+{% endif %}

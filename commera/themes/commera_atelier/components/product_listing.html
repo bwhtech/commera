@@ -1,0 +1,28 @@
+{% from "components/macros/empty_state.html" import empty_state %}
+{% from "components/macros/icons.html" import icon %}
+<div x-data="{ filters: {{ 'true' if chips else 'false' }} }" :class="{ 'filters-closed': !filters }"{{ ' class="filters-closed"' | safe if not chips }}>
+<div class="listing-bar mt-8 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 border-y border-outline-gray-2 py-1 md:mt-12">
+	{% if section.settings.show_filters %}
+	<button type="button" @click="filters = !filters" :aria-expanded="filters" aria-expanded="{{ 'true' if chips else 'false' }}" aria-controls="listing-filters" class="caps inline-flex h-11 items-center gap-2 justify-self-start text-[11px] text-ink-gray-8 hover:text-ink-gray-9">{{ _("Filter") }}<span x-show="!filters">{{ icon("plus", "size-3.5") }}</span><span x-cloak x-show="filters">{{ icon("minus", "size-3.5") }}</span></button>
+	{% endif %}
+	<p class="tabular col-start-2 text-center text-base text-ink-gray-6">{{ _("1 product") if listing.total == 1 else _("{0} products").format(listing.total) }}</p>
+	{% if section.settings.show_sort %}<div class="col-start-3 flex min-w-0 justify-end">{% include "components/sort_select.html" %}</div>{% endif %}
+</div>
+{% include "components/product_grid.html" %}
+</div>
+{% if not listing.products %}
+	{% if listing.total > 0 %}
+	{% call empty_state(_("This page is empty"), _("There is only 1 page.") if last_page == 1 else _("There are only {0} pages.").format(last_page), "search") %}
+		<a href="{{ page_url(1) | e }}" class="button-primary">{{ _("Go to page 1") }}</a>
+	{% endcall %}
+	{% elif chips %}
+	{% call empty_state(_("No products match these filters"), _("Try removing a filter or searching for something else."), "search") %}
+		<a href="{{ reset_url | e }}" class="button-primary">{{ _("Clear filters") }}</a>
+		{% if show_browse_all %}<a href="{{ url('/products') | e }}" class="button-secondary">{{ _("Browse all products") }}</a>{% endif %}
+	{% endcall %}
+	{% else %}
+	{% call empty_state(_("No products yet"), "", "bag") %}
+		{% if show_browse_all and collection %}<a href="{{ url('/products') | e }}" class="button-secondary">{{ _("Browse all products") }}</a>{% endif %}
+	{% endcall %}
+	{% endif %}
+{% endif %}

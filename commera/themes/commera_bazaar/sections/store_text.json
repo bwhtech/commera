@@ -1,0 +1,32 @@
+{
+	"name": "Store text",
+	"category": "Text",
+	"settings": [
+		{
+			"id": "title",
+			"type": "text",
+			"label": "Title",
+			"default": "One store, every department"
+		},
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "Coats, knitwear, dresses, and trousers in one place. Filter by size and color to find your fit."
+		},
+		{
+			"id": "link_label",
+			"type": "text",
+			"label": "Link label",
+			"default": "Browse all products"
+		},
+		{
+			"id": "link_url",
+			"type": "url",
+			"label": "Link",
+			"default": "/products"
+		}
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

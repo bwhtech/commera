@@ -1,0 +1,17 @@
+{% from "components/macros/photo_banner.html" import banner with context %}
+{% if section.blocks %}
+{% set small_count = [section.blocks | length - 1, 3] | min %}
+<section class="section-x pt-3 md:pt-4">
+	<div class="grid grid-cols-2 gap-2 md:gap-3 lg:min-h-[clamp(30rem,44vw,40rem)] lg:grid-cols-4 lg:grid-rows-2">
+		{% for tile in section.blocks[:4] %}
+		{% if loop.first %}
+		{{ banner(tile, "col-span-2 lg:row-span-2" ~ (" lg:col-span-4" if not small_count), layout="stack", eager=true, heading_level=1) }}
+		{% elif loop.index == 2 or small_count == 2 %}
+		{{ banner(tile, "col-span-2 aspect-[2/1] lg:aspect-auto" ~ (" lg:row-span-2" if small_count == 1), eager=true) }}
+		{% else %}
+		{{ banner(tile, "aspect-[4/5] lg:aspect-auto") }}
+		{% endif %}
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

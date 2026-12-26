@@ -1,0 +1,56 @@
+{
+	"name": "Split hero",
+	"category": "Banners",
+	"settings": [
+		{
+			"id": "image",
+			"type": "image",
+			"label": "Main image",
+			"default": ""
+		},
+		{
+			"id": "second_image",
+			"type": "image",
+			"label": "Second image",
+			"default": ""
+		},
+		{
+			"id": "heading",
+			"type": "textarea",
+			"label": "Heading",
+			"default": "Good things for ordinary days"
+		},
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "Bags, watches, and leather goods you will reach for every morning."
+		},
+		{
+			"id": "button_label",
+			"type": "text",
+			"label": "Button label",
+			"default": "Shop everything"
+		},
+		{
+			"id": "button_url",
+			"type": "url",
+			"label": "Button link",
+			"default": ""
+		},
+		{
+			"id": "second_button_label",
+			"type": "text",
+			"label": "Second button label",
+			"default": ""
+		},
+		{
+			"id": "second_button_url",
+			"type": "url",
+			"label": "Second button link",
+			"default": ""
+		}
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

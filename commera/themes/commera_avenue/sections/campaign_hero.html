@@ -1,0 +1,29 @@
+{% set settings = section.settings %}
+{% set focus = {"left": "object-[0%_25%]", "right": "object-[100%_25%]"}.get(settings.focus, "object-[50%_25%]") %}
+<section class="relative flex min-h-[78svh] items-end overflow-hidden bg-plum md:min-h-[min(82svh,48rem)]">
+	{% if settings.image %}
+	<img src="{{ settings.image }}" alt="{{ settings.alt }}" fetchpriority="high" decoding="async" class="absolute inset-0 size-full object-cover {{ focus }}">
+	<div class="absolute inset-0 bg-linear-to-t from-black/80 via-black/50 via-45% to-transparent to-85% md:bg-linear-to-tr md:from-black/85 md:via-black/45" aria-hidden="true"></div>
+	{% endif %}
+	<div class="section-x relative w-full pb-10 pt-24 text-white md:pb-16">
+		<div class="animate-rise">
+			{% if settings.badge %}
+			<p class="text-md font-medium md:text-lg"><bdi>{{ settings.badge }}</bdi></p>
+			{% endif %}
+			<h1 class="{{ 'mt-3 ' if settings.badge }}max-w-[13ch] text-10xl leading-[0.95] tracking-[-0.035em] [overflow-wrap:anywhere] md:text-[4.75rem] md:leading-[0.92] xl:text-[5.75rem] xl:leading-[0.92]"><bdi>{{ settings.heading }}</bdi></h1>
+			{% if settings.text %}
+			<p dir="auto" class="mt-4 max-w-[40ch] text-p-lg md:mt-6 md:text-p-2xl">{{ settings.text }}</p>
+			{% endif %}
+			{% if settings.primary_label or settings.secondary_label %}
+			<div class="mt-6 flex flex-wrap gap-3 md:mt-8">
+				{% if settings.primary_label %}
+				<a href="{{ url(settings.primary_url or '/products') | e }}" class="button rounded-full bg-white px-7 text-black hover:bg-white/85 focus-visible:outline-white"><bdi>{{ settings.primary_label | e }}</bdi></a>
+				{% endif %}
+				{% if settings.secondary_label %}
+				<a href="{{ url(settings.secondary_url or '/products') | e }}" class="button rounded-full border border-white/70 px-7 text-white hover:bg-white/15 focus-visible:outline-white"><bdi>{{ settings.secondary_label | e }}</bdi></a>
+				{% endif %}
+			</div>
+			{% endif %}
+		</div>
+	</div>
+</section>

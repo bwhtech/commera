@@ -1,0 +1,43 @@
+{
+	"name": "Service columns",
+	"category": "Text",
+	"settings": [],
+	"blocks": {
+		"column": {
+			"name": "Column",
+			"settings": [
+				{
+					"id": "icon",
+					"type": "select",
+					"label": "Icon",
+					"options": [
+						"none",
+						"truck",
+						"rotate_ccw",
+						"package",
+						"store",
+						"heart",
+						"star",
+						"clock",
+						"help",
+						"globe"
+					],
+					"default": "truck"
+				},
+				{
+					"id": "title",
+					"type": "text",
+					"label": "Title",
+					"default": "Delivery"
+				},
+				{
+					"id": "text",
+					"type": "textarea",
+					"label": "Text",
+					"default": "Options and costs are shown at checkout."
+				}
+			]
+		}
+	},
+	"max_blocks": 4
+}

@@ -1,0 +1,13 @@
+{% from "components/macros/product_card.html" import product_card with context %}
+{% from "components/macros/section_heading.html" import section_heading with context %}
+{% set products = commera.catalog.get_recommendations(product.handle, section.settings.limit | int or 5) if product is defined and product else [] %}
+{% if products %}
+<section class="section-x section-top">
+	{{ section_heading(section.settings.title) }}
+	<div class="product-rail mt-4 md:mt-5">
+		{% for recommended in products %}
+		<div>{{ product_card(recommended) }}</div>
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

@@ -1,0 +1,196 @@
+@import "../commera_standard/tailwind.input.css";
+@import "./styles/tokens.css";
+@source "../commera_standard";
+
+@font-face {
+	font-family: Archivo;
+	font-weight: 400 900;
+	font-stretch: 100% 125%;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_volt/fonts/archivo-latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+	font-family: Archivo;
+	font-weight: 400 900;
+	font-stretch: 100% 125%;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_volt/fonts/archivo-latin-ext.woff2") format("woff2");
+	unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+
+@theme inline {
+	--font-sans: "Commera Currency Signs", Archivo, InterVar, "Inter Variable", Inter, sans-serif;
+	--font-heading: "Commera Currency Signs", Archivo, InterVar, "Inter Variable", Inter, sans-serif;
+	--color-brand: var(--volt);
+	--color-brand-hover: var(--volt-hover);
+	--color-on-brand: var(--on-volt);
+	--color-volt: var(--volt);
+	--color-on-volt: var(--on-volt);
+	--color-panel: var(--panel);
+	--color-tile: var(--tile);
+	--color-coal: var(--coal);
+	--color-on-coal: var(--on-coal);
+	--radius-lg: calc(0.75rem * var(--corner-scale));
+	--radius-xl: calc(1.125rem * var(--corner-scale));
+	--radius-2xl: calc(1.5rem * var(--corner-scale));
+	--radius-pill: calc(3rem * var(--corner-scale));
+	--animate-marquee: marquee var(--marquee-duration) linear infinite;
+
+	@keyframes marquee {
+		to {
+			transform: translateX(var(--marquee-end));
+		}
+	}
+}
+
+@utility display-1 {
+	font-size: clamp(3rem, 7.4vw, 6.75rem);
+	line-height: 0.94;
+	letter-spacing: -0.045em;
+}
+
+@utility display-2 {
+	font-size: clamp(2.25rem, 4.8vw, 4.25rem);
+	line-height: 0.98;
+	letter-spacing: -0.04em;
+}
+
+@utility display-3 {
+	font-size: clamp(1.375rem, 2.3vw, 2rem);
+	line-height: 1.05;
+	letter-spacing: -0.03em;
+}
+
+@utility figure-number {
+	font-size: clamp(4.5rem, 10vw, 9rem);
+	line-height: 0.85;
+	letter-spacing: -0.06em;
+}
+
+@utility marquee-text {
+	font-size: clamp(4rem, 11vw, 10.5rem);
+	line-height: 1.1;
+	letter-spacing: -0.05em;
+}
+
+@utility button-light {
+	@apply button bg-white text-black hover:bg-white/85;
+}
+
+@utility heavy {
+	font-family: var(--font-heading);
+	font-stretch: 114%;
+	font-weight: 800;
+}
+
+@utility product-title {
+	font-size: clamp(2rem, 3.3vw, 3.125rem);
+	line-height: 1;
+	letter-spacing: -0.035em;
+}
+
+@layer base {
+	body {
+		word-spacing: 0.08em;
+	}
+	:root {
+		--section-gap: clamp(3.5rem, 6.5vw, 6rem);
+		--marquee-end: -50%;
+	}
+	[dir="rtl"] {
+		--marquee-end: 50%;
+	}
+	h1,
+	h2 {
+		@apply heavy;
+	}
+}
+
+.section-title {
+	font-size: clamp(2rem, 3.6vw, 3.25rem);
+	line-height: 1;
+	letter-spacing: -0.04em;
+}
+.page-title {
+	font-size: clamp(2.25rem, 4.8vw, 4rem);
+	line-height: 1;
+	letter-spacing: -0.04em;
+}
+:is(.button-primary, .button-secondary, .button-light, .chip, .icon-button) {
+	border-radius: var(--radius-pill);
+}
+:is(.button-primary, .button-secondary, .button-light) {
+	font-weight: 700;
+	letter-spacing: 0;
+	&:not(.button-small, [class*="px-"]) {
+		padding-inline: 1.5rem;
+	}
+}
+:is(.button-secondary, .chip, .pill, .field):not(:disabled, [aria-disabled="true"]) {
+	background-color: var(--panel);
+}
+main .border.bg-surface-base:is(.rounded-lg, .rounded-xl, .rounded-2xl),
+main .border:is(div):has(> input[type="tel"]) {
+	background-color: var(--panel);
+}
+@media (width >= 48rem) {
+	main .md\:border.md\:rounded-2xl {
+		background-color: var(--panel);
+	}
+}
+.pill {
+	border-color: transparent;
+	font-weight: 600;
+	&:is(:hover, [aria-expanded="true"]) {
+		border-color: var(--outline-gray-9);
+	}
+}
+[x-data="newsletter"] .field {
+	border-radius: var(--radius-pill);
+	padding-inline: 1.25rem;
+}
+.media {
+	background-color: var(--tile);
+	color: var(--on-tile);
+	outline: none;
+}
+.media > img.object-top {
+	object-fit: contain;
+	object-position: center;
+}
+:has(> .product-card, > div > .product-card) {
+	gap: 0.75rem;
+	@media (width >= 64rem) {
+		gap: 1.25rem;
+	}
+}
+:is(header, footer) .uppercase.tracking-widest {
+	@apply heavy;
+	font-stretch: 122%;
+	letter-spacing: -0.05em;
+	text-transform: none;
+}
+header .uppercase.tracking-widest {
+	font-size: 1.5rem;
+}
+body > footer {
+	background-color: var(--surface-base);
+	color: var(--ink-gray-9);
+	border: 0;
+	border-start-start-radius: var(--radius-2xl);
+	border-start-end-radius: var(--radius-2xl);
+	> :first-child {
+		grid-column: span 2;
+	}
+	> :first-child > p {
+		font-size: clamp(3rem, 6.8vw, 6.25rem);
+		line-height: 1;
+		overflow-wrap: anywhere;
+	}
+}
+
+[dir="rtl"] :is(h1, h2, .heavy, .display-1, .display-2, .display-3, .section-title, .page-title) {
+	line-height: 1.25;
+	letter-spacing: 0;
+}

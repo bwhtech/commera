@@ -1,0 +1,31 @@
+{% from "components/macros/icons.html" import icon %}
+{% set figures = [] %}
+{% for block in section.blocks if block.settings.value or block.editor_attributes %}{% set _added = figures.append(block) %}{% endfor %}
+<section class="section-x section-top">
+	<div class="rounded-2xl bg-volt px-6 py-8 text-on-volt md:px-12 md:py-14 {{ 'lg:mt-10' if section.settings.image }} lg:px-16 lg:py-16 xl:px-20">
+		<div class="{{ 'grid items-center gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12' if section.settings.image }}">
+			<div>
+				{% if section.settings.badge %}<p class="mb-4 text-md font-bold"><bdi>{{ section.settings.badge }}</bdi></p>{% endif %}
+				<h2 class="display-1 max-w-[11ch] [overflow-wrap:anywhere]"><bdi>{{ section.settings.heading }}</bdi></h2>
+				{% if section.settings.text %}<p dir="auto" class="mt-5 max-w-[38ch] text-p-xl md:mt-7 md:text-p-3xl">{{ section.settings.text }}</p>{% endif %}
+				{% if section.settings.button_label %}
+				<a href="{{ url(section.settings.button_url or '/products') | e }}" class="group button-primary mt-7 h-13 bg-black text-lg text-white hover:bg-black/85 focus-visible:outline-black md:mt-9"><bdi>{{ section.settings.button_label | e }}</bdi><span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-4") }}</span></a>
+				{% endif %}
+			</div>
+			{% if section.settings.image %}
+			<img src="{{ section.settings.image }}" alt="{{ section.settings.alt }}" loading="lazy" decoding="async" class="mx-auto max-h-[22rem] w-full max-w-[34rem] object-contain max-lg:order-first lg:-ms-[5%] lg:-mt-40 lg:max-h-none lg:w-[112%] lg:max-w-none lg:self-start">
+			{% endif %}
+		</div>
+		{% if figures %}
+		<dl class="mt-10 grid border-t-2 border-on-volt md:mt-14 {{ {1: 'md:grid-cols-1', 2: 'md:grid-cols-2'}.get(figures | length, 'md:grid-cols-3') }} md:gap-x-10">
+			{% for figure in figures %}
+			<div class="flex flex-col pt-6 max-md:not-first:mt-6 max-md:not-first:border-t max-md:not-first:border-on-volt md:pt-8"{{ figure.editor_attributes }}>
+				<dt class="order-2 mt-3 text-2xl font-bold md:text-4xl"><bdi>{{ figure.settings.label }}</bdi></dt>
+				<dd class="heavy figure-number order-1 [overflow-wrap:anywhere]"><bdi>{{ figure.settings.value }}</bdi></dd>
+				{% if figure.settings.text %}<dd dir="auto" class="order-3 mt-1 max-w-[36ch] text-p-lg">{{ figure.settings.text }}</dd>{% endif %}
+			</div>
+			{% endfor %}
+		</dl>
+		{% endif %}
+	</div>
+</section>

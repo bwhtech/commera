@@ -25,6 +25,12 @@ TRANSLATIONS_DIR = APP_ROOT / "commera" / "translations"
 # Paths are relative to the app root. The starter theme also renders the shared language switcher.
 SOURCES = (
 	"commera/themes/commera_standard",
+	"commera/themes/commera_atelier",
+	"commera/themes/commera_avenue",
+	"commera/themes/commera_volt",
+	"commera/themes/commera_meadow",
+	"commera/themes/commera_bazaar",
+	"commera/themes/commera_solo",
 	"commera/public/js/commera-builder.js",
 	"commera/templates/emails",
 	"commera/templates/print",

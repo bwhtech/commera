@@ -1,0 +1,9 @@
+<section class="section-x section-top">
+	<div class="grid gap-3 border-t border-outline-gray-2 pt-8 md:grid-cols-[1fr_2fr] md:gap-10 md:pt-10">
+		<h2 class="section-title [overflow-wrap:anywhere]"><bdi>{{ section.settings.title }}</bdi></h2>
+		<div>
+			<p dir="auto" class="max-w-[68ch] text-p-lg text-ink-gray-7">{{ section.settings.text }}</p>
+			{% if section.settings.link_label %}<a href="{{ url(section.settings.link_url or "/products") | e }}" class="mt-2 inline-flex h-11 items-center text-md font-semibold text-cobalt hover:underline"><bdi>{{ section.settings.link_label }}</bdi></a>{% endif %}
+		</div>
+	</div>
+</section>

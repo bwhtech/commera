@@ -1,0 +1,22 @@
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/wave.html" import wave %}
+{% if section.blocks %}
+<section class="section-x relative mt-[calc(var(--section-gap)*1.6)] mb-[calc(var(--section-gap)*0.5)] bg-blush py-10 md:py-14">
+	{{ wave("bottom-full -mb-px text-blush") }}
+	<div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-20">
+		<div>
+			<h2 class="section-title max-w-[12ch]"><bdi>{{ section.settings.heading }}</bdi></h2>
+			{% if section.settings.text %}<p dir="auto" class="mt-4 max-w-[36ch] text-p-lg text-ink-gray-7">{{ section.settings.text }}</p>{% endif %}
+		</div>
+		<div class="space-y-3">
+			{% for block in section.blocks %}
+			<details class="group rounded-xl bg-panel" {{ "open" if loop.first }}{{ block.editor_attributes }}>
+				<summary class="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-5 py-4 text-lg font-semibold text-ink-gray-9 md:px-7 md:text-xl [&::-webkit-details-marker]:hidden"><bdi class="min-w-0 [overflow-wrap:anywhere]">{{ block.settings.question }}</bdi><span class="shrink-0 transition-transform duration-200 group-open:rotate-180">{{ icon("down", "size-5") }}</span></summary>
+				<p dir="auto" class="max-w-[62ch] px-5 pb-6 text-p-lg text-ink-gray-6 md:px-7">{{ block.settings.answer }}</p>
+			</details>
+			{% endfor %}
+		</div>
+	</div>
+	{{ wave("top-full -mt-px -scale-100 text-blush") }}
+</section>
+{% endif %}

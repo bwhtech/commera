@@ -1,0 +1,168 @@
+@import "../commera_standard/tailwind.input.css";
+@import "./styles/tokens.css";
+@source "../commera_standard";
+
+@font-face {
+	font-family: Fraunces;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_solo/fonts/fraunces-latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+	font-family: Fraunces;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_solo/fonts/fraunces-latin-ext.woff2") format("woff2");
+	unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+@font-face {
+	font-family: Figtree;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_solo/fonts/figtree-latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+	font-family: Figtree;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_solo/fonts/figtree-latin-ext.woff2") format("woff2");
+	unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+
+@theme inline {
+	--font-sans: "Commera Currency Signs", Figtree, InterVar, "Inter Variable", Inter, sans-serif;
+	--font-heading: "Commera Currency Signs", Fraunces, Georgia, serif;
+	--color-brand: var(--berry);
+	--color-brand-hover: var(--berry-hover);
+	--color-on-brand: var(--on-berry);
+	--color-berry-ink: var(--berry-ink);
+	--color-blush: var(--blush);
+	--color-butter: var(--butter);
+	--color-plum: var(--plum);
+	--color-on-plum: var(--on-plum);
+	--color-panel: var(--panel);
+	--color-tile: var(--tile);
+	--radius-lg: calc(0.875rem * var(--corner-scale));
+	--radius-xl: calc(1.375rem * var(--corner-scale));
+	--radius-2xl: calc(2rem * var(--corner-scale));
+	--radius-pill: calc(3rem * var(--corner-scale));
+}
+
+@utility display-1 {
+	font-size: clamp(2.75rem, 6vw, 5.5rem);
+	line-height: 1.02;
+	letter-spacing: -0.03em;
+}
+
+@utility product-title {
+	font-size: clamp(2.25rem, 3.8vw, 3.5rem);
+	line-height: 1.05;
+	letter-spacing: -0.025em;
+}
+
+@utility blob {
+	border-radius: 58% 42% 46% 54% / 48% 56% 44% 52%;
+}
+
+@utility curve-bottom {
+	border-end-start-radius: 50% clamp(1.5rem, 5vw, 4.5rem);
+	border-end-end-radius: 50% clamp(1.5rem, 5vw, 4.5rem);
+}
+
+@utility wave {
+	position: absolute;
+	inset-inline: 0;
+	width: 100%;
+	height: clamp(1.5rem, 4.5vw, 4.5rem);
+	pointer-events: none;
+}
+
+@layer base {
+	:root {
+		--section-gap: clamp(4.5rem, 8vw, 7.5rem);
+	}
+	h1,
+	h2,
+	h3,
+	.font-heading {
+		font-variation-settings: "SOFT" 100;
+	}
+	h1,
+	h2 {
+		font-weight: 600;
+	}
+}
+
+.section-title {
+	font-size: clamp(2rem, 3.9vw, 3.5rem);
+	line-height: 1.08;
+	letter-spacing: -0.025em;
+}
+.page-title {
+	font-size: clamp(2.25rem, 4.6vw, 4rem);
+	line-height: 1.05;
+	letter-spacing: -0.025em;
+}
+:is(.button-primary, .button-secondary, .chip, .icon-button) {
+	border-radius: var(--radius-pill);
+}
+:is(.button-primary, .button-secondary) {
+	font-weight: 600;
+	&:not(.button-small, [class*="px-"]) {
+		height: 3.5rem;
+		padding-inline: 1.875rem;
+	}
+}
+:is(.button-secondary, .chip, .pill, .field):not(:disabled, [aria-disabled="true"]) {
+	background-color: var(--panel);
+}
+.chip:is([aria-current="page"], [aria-pressed="true"]) {
+	background-color: var(--blush);
+}
+[x-data="newsletter"] .field {
+	height: 3.5rem;
+	border-radius: var(--radius-pill);
+	padding-inline: 1.375rem;
+}
+.media {
+	background-color: var(--tile);
+	color: var(--on-tile);
+	outline: none;
+}
+.media > img.object-top {
+	object-fit: contain;
+	object-position: center;
+}
+.product-card:nth-child(3n + 2),
+:nth-child(3n + 2) > .product-card:only-child {
+	--tile: var(--tile-2);
+}
+.product-card:nth-child(3n),
+:nth-child(3n) > .product-card:only-child {
+	--tile: var(--tile-3);
+}
+:is(header, footer) .uppercase.tracking-widest {
+	font-family: var(--font-heading);
+	font-variation-settings: "SOFT" 100;
+	font-weight: 700;
+	letter-spacing: -0.03em;
+	text-transform: none;
+}
+header .uppercase.tracking-widest {
+	font-size: 1.625rem;
+}
+body > footer {
+	border: 0;
+	background-color: var(--surface-base);
+	color: var(--ink-gray-9);
+	padding-top: clamp(5rem, 9vw, 8rem);
+	border-start-start-radius: 50% clamp(1.5rem, 5vw, 4.5rem);
+	border-start-end-radius: 50% clamp(1.5rem, 5vw, 4.5rem);
+}
+
+[dir="rtl"] :is(h1, h2, h3, .display-1, .section-title, .page-title, .product-title) {
+	line-height: 1.3;
+	letter-spacing: 0;
+}

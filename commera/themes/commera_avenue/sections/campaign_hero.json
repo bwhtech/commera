@@ -1,0 +1,29 @@
+{
+	"name": "Campaign hero",
+	"category": "Banners",
+	"settings": [
+		{ "id": "image", "type": "image", "label": "Photo", "default": "" },
+		{ "id": "alt", "type": "text", "label": "Photo description", "default": "" },
+		{
+			"id": "focus",
+			"type": "select",
+			"label": "Part of the photo to keep in view",
+			"options": ["left", "center", "right"],
+			"default": "center"
+		},
+		{ "id": "badge", "type": "text", "label": "Small text", "default": "The winter edit" },
+		{ "id": "heading", "type": "text", "label": "Heading", "default": "Made for cold, bright days" },
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "Big scarves, warm coats, and colour when the sky has none."
+		},
+		{ "id": "primary_label", "type": "text", "label": "Button label", "default": "Shop new in" },
+		{ "id": "primary_url", "type": "url", "label": "Button link", "default": "/products?sort_by=new_arrival" },
+		{ "id": "secondary_label", "type": "text", "label": "Second button label", "default": "Shop sale" },
+		{ "id": "secondary_url", "type": "url", "label": "Second button link", "default": "/products?has_discount=1" }
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

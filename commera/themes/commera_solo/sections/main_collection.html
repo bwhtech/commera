@@ -1,0 +1,19 @@
+{% from "components/macros/breadcrumbs.html" import breadcrumbs %}
+{% if listing is defined %}
+{% set collection_title = collection.title if collection else "" %}
+{% set subcategory_title = subcollection.title if subcollection and subcollection.title != collection_title else "" %}
+{% set title = subcategory_title or collection_title or _("All products") %}
+{% set trail = [{"label": _("Home"), "url": url("/")}] %}
+{% if subcategory_title and collection %}{% set trail = trail + [{"label": collection_title, "url": url("/products?category=" ~ collection.handle)}] %}{% endif %}
+<section x-data class="pb-[var(--section-gap)]">
+	<div class="section-x curve-bottom flex flex-col items-center bg-blush pb-14 pt-6 text-center md:pb-24 md:pt-10">
+		{{ breadcrumbs(trail + [{"label": title}]) }}
+		<h1 class="display-1 mt-5 max-w-[16ch] [overflow-wrap:anywhere] md:mt-7"><bdi>{{ title | e }}</bdi></h1>
+		{% if collection and collection.description %}<p dir="auto" class="mt-4 max-w-xl text-p-lg text-ink-gray-7 md:text-p-xl">{{ collection.description | e }}</p>{% endif %}
+	</div>
+	<div class="section-x">
+		{% set show_browse_all = true %}
+		{% include "components/product_listing.html" %}
+	</div>
+</section>
+{% endif %}

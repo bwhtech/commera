@@ -1,0 +1,26 @@
+{% set settings = section.settings %}
+{% set main_image = settings.image or settings.small_image %}
+{% set small_image = settings.small_image if settings.image else "" %}
+<section class="mt-[var(--section-gap)] bg-apricot">
+	<div class="section-x grid items-center gap-10 py-14 md:py-20{{ ' md:grid-cols-2 md:gap-12 lg:gap-20' if main_image }}">
+		<div class="{{ 'order-2 md:order-1' if main_image }}">
+			<h2 class="max-w-[14ch] text-8xl leading-[1.05] tracking-[-0.03em] [overflow-wrap:anywhere] md:text-10xl md:leading-[1.02]"><bdi>{{ settings.heading }}</bdi></h2>
+			{% if settings.text %}
+			<p dir="auto" class="mt-5 max-w-[44ch] text-p-xl text-ink-gray-7">{{ settings.text }}</p>
+			{% endif %}
+			{% if settings.button_label %}
+			<a href="{{ url(settings.button_url or '/products') | e }}" class="mt-8 button-primary"><bdi>{{ settings.button_label | e }}</bdi></a>
+			{% endif %}
+		</div>
+		{% if main_image %}
+		<div class="order-1 flex justify-center md:order-2">
+			<div class="relative w-[72%] max-w-md{{ ' ms-[18%]' if small_image }}">
+				<img src="{{ main_image }}" alt="" loading="lazy" decoding="async" class="aspect-[3/4] w-full rounded-t-full object-cover {{ {'left': 'object-left', 'right': 'object-right'}.get(settings.focus, 'object-center') }}">
+				{% if small_image %}
+				<img src="{{ small_image }}" alt="" loading="lazy" decoding="async" class="absolute -start-[28%] bottom-[8%] aspect-[4/5] w-[52%] rounded-xl object-cover ring-8 ring-apricot">
+				{% endif %}
+			</div>
+		</div>
+		{% endif %}
+	</div>
+</section>

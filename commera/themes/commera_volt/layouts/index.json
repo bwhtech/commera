@@ -1,0 +1,182 @@
+{
+	"sections": [
+		{
+			"id": "hero",
+			"type": "inset_hero",
+			"hidden": false,
+			"settings": {
+				"alt": "Black headphones on a dark wooden table",
+				"image_focus": "center"
+			},
+			"blocks": []
+		},
+		{
+			"id": "collections",
+			"type": "collection_strip",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		},
+		{
+			"id": "products",
+			"type": "featured_products",
+			"hidden": false,
+			"settings": {
+				"title": "Just landed",
+				"source": "newest"
+			},
+			"blocks": []
+		},
+		{
+			"id": "scrolling-text",
+			"type": "marquee",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "phrase-1",
+					"type": "phrase",
+					"settings": {
+						"text": "Press play"
+					}
+				},
+				{
+					"id": "phrase-2",
+					"type": "phrase",
+					"settings": {
+						"text": "Take the shot"
+					}
+				}
+			]
+		},
+		{
+			"id": "mosaic",
+			"type": "mosaic",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "tile-1",
+					"type": "tile",
+					"settings": {
+						"image": "images/photographer.webp",
+						"alt": "A man taking a photo with a film camera",
+						"heading": "Shoot film, slow down",
+						"text": "Thirty-six frames make you look twice.",
+						"link_label": "Find a camera",
+						"size": "large"
+					}
+				},
+				{
+					"id": "tile-2",
+					"type": "tile",
+					"settings": {
+						"heading": "Something new, every time you look",
+						"link_label": "New arrivals",
+						"url": "/products?sort_by=new_arrival",
+						"size": "small",
+						"color": "signature"
+					}
+				},
+				{
+					"id": "tile-3",
+					"type": "tile",
+					"settings": {
+						"image": "images/red-headphones.webp",
+						"alt": "A man wearing red headphones around his neck",
+						"heading": "Turn it up",
+						"url": "/products",
+						"size": "small",
+						"text_position": "top"
+					}
+				},
+				{
+					"id": "tile-4",
+					"type": "tile",
+					"settings": {
+						"heading": "Good sound and good light deserve good tools.",
+						"text": "Pick the one you will reach for every day.",
+						"link_label": "Shop all",
+						"url": "/products",
+						"size": "wide",
+						"color": "dark"
+					}
+				}
+			]
+		},
+		{
+			"id": "feature",
+			"type": "feature_band",
+			"hidden": false,
+			"settings": {
+				"alt": "A teal and black plastic toy camera",
+				"heading": "The toy that takes real film",
+				"text": "A plastic lens, a loud click, and light leaks you could never plan.",
+				"button_label": "Shop the toy camera",
+				"button_url": "/products?search=toy+camera"
+			},
+			"blocks": [
+				{
+					"id": "figure-1",
+					"type": "figure",
+					"settings": {
+						"value": "120",
+						"label": "Film format"
+					}
+				},
+				{
+					"id": "figure-2",
+					"type": "figure",
+					"settings": {
+						"value": "3",
+						"label": "Body colors"
+					}
+				},
+				{
+					"id": "figure-3",
+					"type": "figure",
+					"settings": {
+						"value": "1",
+						"label": "Plastic lens"
+					}
+				}
+			]
+		},
+		{
+			"id": "photo-tiles",
+			"type": "photo_tiles",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "tile-1",
+					"type": "tile",
+					"settings": {
+						"image": "images/film-portrait.webp",
+						"alt": "A smiling woman holding a camera to her eye",
+						"heading": "Cameras for the weekend"
+					}
+				},
+				{
+					"id": "tile-2",
+					"type": "tile",
+					"settings": {
+						"image": "images/walk-home.webp",
+						"alt": "A man in a denim jacket with headphones around his neck",
+						"heading": "Sound for the walk home"
+					}
+				}
+			]
+		},
+		{
+			"id": "newsletter",
+			"type": "newsletter",
+			"hidden": false,
+			"settings": {
+				"heading": "Hear it first",
+				"text": "New gear and offers, straight to your inbox."
+			},
+			"blocks": []
+		}
+	]
+}

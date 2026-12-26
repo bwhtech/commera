@@ -1,0 +1,4 @@
+{% from "components/macros/product_row.html" import product_row with context %}
+{% if section.products %}
+{{ product_row(section.settings.title, section.products[:section.settings.limit | int or 5], section.settings.link_label, section.settings.link_url) }}
+{% endif %}

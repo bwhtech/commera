@@ -1,0 +1,16 @@
+{% set phrases = section.blocks | selectattr("settings.text") | list %}
+{% if phrases %}
+<section class="section-top overflow-hidden">
+	<div class="flex w-max motion-safe:animate-marquee motion-safe:hover:[animation-play-state:paused] {{ {'slow': '[--marquee-duration:80s]', 'fast': '[--marquee-duration:28s]'}.get(section.settings.speed, '[--marquee-duration:48s]') }}">
+		{% for half in range(2) %}
+		<div class="flex shrink-0 items-center"{% if half %} aria-hidden="true"{% endif %}>
+			{% for copy in range(3) %}
+			{% for phrase in phrases %}
+			<p class="heavy marquee-text flex shrink-0 items-center whitespace-nowrap"{% if copy %} aria-hidden="true"{% endif %}{% if not half and not copy %}{{ phrase.editor_attributes }}{% endif %}><bdi>{{ phrase.settings.text }}</bdi><span aria-hidden="true" class="mx-[0.32em] size-[0.42em] rounded-full border-[0.12em] border-volt"></span></p>
+			{% endfor %}
+			{% endfor %}
+		</div>
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

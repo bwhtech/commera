@@ -1,0 +1,38 @@
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/image.html" import image with context %}
+
+{% macro banner(tile, class="", layout="label", eager=false, heading_level=2) %}
+{% set photo_class = "object-cover " ~ {"Top": "object-top", "Bottom": "object-bottom", "Left": "object-left", "Right": "object-right"}.get(tile.settings.focus, "object-center") ~ " motion-safe:group-hover:scale-[1.03]" %}
+<a href="{{ url(tile.settings.url or "/products") | e }}" class="group relative flex min-w-0 overflow-hidden rounded-lg {{ {"stack": "flex-col bg-surface-gray-3", "side": "flex-row-reverse bg-surface-gray-3"}.get(layout, "flex-col justify-end bg-surface-gray-3") }} {{ class }}"{{ tile.editor_attributes }}>
+	{% if layout == "label" %}
+	{{ image(tile.settings.image, tile.settings.alt, 960, "absolute inset-0 size-full rounded-lg " ~ photo_class, loading="eager" if eager else "lazy") }}
+	{% else %}
+	<div class="relative overflow-hidden {{ "aspect-[5/4] md:aspect-[2/1] lg:aspect-auto lg:min-h-64 lg:flex-1" if layout == "stack" else "min-h-60 w-1/2 md:min-h-80" }}">{{ image(tile.settings.image, tile.settings.alt, 1600, "absolute inset-0 size-full " ~ photo_class, loading="eager" if eager else "lazy", fetchpriority="high" if eager else "") }}</div>
+	{% endif %}
+	{% if tile.settings.heading or tile.settings.button_label %}
+	{% if layout == "stack" %}
+	<div class="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-4 p-4 text-ink-gray-9 md:p-5">
+		<div class="min-w-0">
+			<h{{ heading_level }} class="text-4xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] md:text-7xl md:leading-tight"><bdi>{{ tile.settings.heading }}</bdi></h{{ heading_level }}>
+			{% if tile.settings.text %}<p dir="auto" class="mt-1 text-p-md text-ink-gray-7">{{ tile.settings.text }}</p>{% endif %}
+		</div>
+		{% if tile.settings.button_label %}<span class="button-primary group-hover:bg-brand-hover"><bdi>{{ tile.settings.button_label }}</bdi></span>{% endif %}
+	</div>
+	{% elif layout == "side" %}
+	<div class="flex w-1/2 flex-col items-start justify-center p-4 text-ink-gray-9 md:p-6 xl:p-10">
+		<h{{ heading_level }} class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] xl:text-7xl xl:leading-tight"><bdi>{{ tile.settings.heading }}</bdi></h{{ heading_level }}>
+		{% if tile.settings.text %}<p dir="auto" class="mt-2 text-p-md text-ink-gray-7">{{ tile.settings.text }}</p>{% endif %}
+		{% if tile.settings.button_label %}<span class="button-primary button-small mt-5 max-md:h-11 group-hover:bg-brand-hover"><bdi>{{ tile.settings.button_label }}</bdi></span>{% endif %}
+	</div>
+	{% else %}
+	<div class="relative m-2 flex items-center justify-between gap-3 rounded-lg bg-surface-base px-4 py-3 text-ink-gray-9 md:m-3">
+		<div class="min-w-0">
+			<h{{ heading_level }} class="text-lg leading-tight font-bold [overflow-wrap:anywhere] md:text-2xl"><bdi>{{ tile.settings.heading or tile.settings.button_label }}</bdi></h{{ heading_level }}>
+			{% if tile.settings.text %}<p dir="auto" class="mt-0.5 text-base text-ink-gray-6">{{ tile.settings.text }}</p>{% endif %}
+		</div>
+		<span class="shrink-0 text-cobalt"><span class="block transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-4") }}</span></span>
+	</div>
+	{% endif %}
+	{% endif %}
+</a>
+{%- endmacro %}

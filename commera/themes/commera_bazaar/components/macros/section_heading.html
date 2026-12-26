@@ -1,0 +1,10 @@
+{% from "components/macros/icons.html" import icon %}
+
+{% macro section_heading(title, link_label="", link_url="") %}
+<div class="flex items-end justify-between gap-6 border-b-2 border-outline-gray-9 pb-2.5">
+	<h2 class="section-title min-w-0 [overflow-wrap:anywhere]"><bdi>{{ title }}</bdi></h2>
+	{% if link_label %}
+	<a href="{{ url(link_url or "/products") | e }}" class="group -my-2.5 inline-flex h-11 shrink-0 items-center gap-1 text-base font-semibold text-cobalt hover:underline"><bdi>{{ link_label }}</bdi><span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-4") }}</span></a>
+	{% endif %}
+</div>
+{%- endmacro %}

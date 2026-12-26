@@ -1,0 +1,111 @@
+{
+	"sections": [
+		{
+			"id": "hero",
+			"type": "campaign_hero",
+			"hidden": false,
+			"settings": {
+				"image": "images/campaign-scarf.webp"
+			},
+			"blocks": []
+		},
+		{
+			"id": "collections",
+			"type": "collection_row",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "tile-1",
+					"type": "tile",
+					"settings": {}
+				},
+				{
+					"id": "tile-2",
+					"type": "tile",
+					"settings": {}
+				},
+				{
+					"id": "tile-3",
+					"type": "tile",
+					"settings": {}
+				},
+				{
+					"id": "tile-4",
+					"type": "tile",
+					"settings": {}
+				}
+			]
+		},
+		{
+			"id": "new-in",
+			"type": "featured_products",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		},
+		{
+			"id": "split",
+			"type": "split_banner",
+			"hidden": false,
+			"settings": {},
+			"blocks": [
+				{
+					"id": "panel-1",
+					"type": "panel",
+					"settings": {
+						"image": "images/floral-blouse.webp",
+						"focus": "center",
+						"heading": "Prints worth a second look",
+						"text": "Small florals and neat collars, ready to layer.",
+						"button_label": "Shop now",
+						"button_url": "/products"
+					}
+				},
+				{
+					"id": "panel-2",
+					"type": "panel",
+					"settings": {
+						"image": "images/seaside-skirt.webp",
+						"focus": "center",
+						"heading": "Skirts for a windy day",
+						"text": "Long, light, and easy to wear with a warm jacket.",
+						"button_label": "Shop now",
+						"button_url": "/products"
+					}
+				}
+			]
+		},
+		{
+			"id": "story",
+			"type": "arch_story",
+			"hidden": false,
+			"settings": {
+				"image": "images/braid-steps.webp",
+				"small_image": "images/striped-tee.webp"
+			},
+			"blocks": []
+		},
+		{
+			"id": "collection-products",
+			"type": "collection_products",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		},
+		{
+			"id": "promo",
+			"type": "promo_band",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		},
+		{
+			"id": "newsletter",
+			"type": "newsletter",
+			"hidden": false,
+			"settings": {},
+			"blocks": []
+		}
+	]
+}

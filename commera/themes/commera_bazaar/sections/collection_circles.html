@@ -1,0 +1,23 @@
+{% from "components/macros/image.html" import image with context %}
+{% from "components/macros/section_heading.html" import section_heading with context %}
+{% from "components/macros/store_collections.html" import store_collections with context %}
+{% set tiles = [] %}
+{% for block in section.blocks %}
+{% set collection = commera.catalog.get_collection(block.settings.collection) if block.settings.collection else store_collections[loop.index0] %}
+{% if collection %}{% set _added = tiles.append((collection, block.settings.title or collection.title, block.settings.image or collection.image, block.editor_attributes)) %}{% endif %}
+{% else %}
+{% for collection in store_collections[:8] %}{% set _added = tiles.append((collection, collection.title, collection.image, "")) %}{% endfor %}
+{% endfor %}
+{% if tiles %}
+<section class="section-x section-top">
+	{% if section.settings.title %}{{ section_heading(section.settings.title) }}{% endif %}
+	<div class="-mx-5 mt-5 flex gap-4 overflow-x-auto px-5 py-1 [scrollbar-width:none] md:mx-0 md:justify-between md:gap-6 md:px-0 [&::-webkit-scrollbar]:hidden">
+		{% for collection, title, photo, attributes in tiles %}
+		<a href="{{ url("/products?category=" ~ (collection.handle | urlencode)) | e }}" class="group w-24 shrink-0 text-center md:w-auto md:max-w-44 md:flex-1 md:shrink"{{ attributes }}>
+			{{ image(photo, "", 360, "aspect-square w-full rounded-full object-cover object-top ring-cobalt ring-offset-3 ring-offset-surface-base group-hover:ring-2") }}
+			<p class="mt-3 text-base font-semibold text-ink-gray-9 [overflow-wrap:anywhere] group-hover:text-cobalt md:text-md"><bdi>{{ title }}</bdi></p>
+		</a>
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

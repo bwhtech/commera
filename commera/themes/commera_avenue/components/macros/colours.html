@@ -1,0 +1,15 @@
+{% macro load_colours(products, colours) %}
+{% set swatches = {} %}
+{% for row in frappe.get_all("Swatch", filters={"attribute": "Color"}, fields=["attribute_value", "color"]) %}
+{% set hex = (row.color or "") | trim %}
+{% if hex.startswith("#") and (hex | length in (4, 7, 9)) and (hex[1:] | lower | reject("in", "0123456789abcdef") | list | length == 0) %}{% set _added = swatches.update({row.attribute_value: hex}) %}{% endif %}
+{% endfor %}
+{% set styles = frappe.get_all("Style Attribute Variant", filters={"name": ["in", products | map(attribute="id") | list]}, fields=["name", "configurator"]) if swatches else [] %}
+{% set configurators = styles | map(attribute="configurator") | select | unique | list %}
+{% set siblings = frappe.get_all("Style Attribute Variant", filters={"configurator": ["in", configurators], "is_published": 1}, fields=["configurator", "route", "attribute_value"], order_by="idx asc, attribute_value asc") if configurators else [] %}
+{% for style in styles if style.configurator %}
+{% set entries = [] %}
+{% for sibling in siblings if sibling.configurator == style.configurator and sibling.attribute_value in swatches %}{% set _added = entries.append({"name": _(sibling.attribute_value), "handle": sibling.route, "hex": swatches[sibling.attribute_value]}) %}{% endfor %}
+{% set _added = colours.update({style.name: entries}) %}
+{% endfor %}
+{% endmacro %}

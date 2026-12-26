@@ -1,0 +1,31 @@
+{% from "components/macros/image.html" import image with context %}
+{% from "components/macros/price.html" import price, discount_percent with context %}
+
+{% set card_ratio = {"Square": "aspect-square", "Landscape": "aspect-[4/3]"}.get(theme.card_image_ratio, "aspect-[4/5]") %}
+{% set card_fit = "object-contain p-[8%]" if theme.card_image_fit == "Fit" else "object-cover object-center" %}
+
+{% macro product_card(product, loading="lazy", fetchpriority="", from_handle="") %}
+{% set discount = discount_percent(product) | int %}
+<a href="{{ commera.format.product_url(product.handle) }}{{ ('?from=' ~ (from_handle | urlencode)) if from_handle }}" class="group product-card relative block">
+	<div class="relative overflow-hidden rounded-xl bg-surface-gray-2">
+		{{ image(product.image, product.title, 960, card_ratio ~ " w-full rounded-xl " ~ card_fit, loading=loading, fetchpriority=fetchpriority) }}
+		{% if product.hover_image %}
+		<img src="{{ commera.format.image_url(product.hover_image, 960) }}" alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full rounded-xl bg-surface-gray-2 opacity-0 transition-opacity duration-400 ease-out {{ card_fit }} group-hover:opacity-100 group-focus-visible:opacity-100">
+		{% endif %}
+		<div class="absolute start-3 top-3 flex flex-col items-start gap-1">
+			{% if not product.available %}
+			<span class="caps inline-flex min-h-6 items-center bg-surface-base px-2.5 text-[11px] text-ink-gray-7">{{ _("Unavailable") if product.price is none else _("Sold out") }}</span>
+			{% elif discount %}
+			<span dir="ltr" class="tabular inline-flex h-6 items-center bg-surface-base px-2.5 text-xs font-medium text-accent">−{{ discount }}%</span>
+			{% endif %}
+		</div>
+	</div>
+	<div class="px-1 pt-5 text-center md:px-4 md:pt-6">
+		{% if theme.show_vendor %}
+		<p dir="auto" class="eyebrow mb-1.5 min-h-lh truncate">{{ product.vendor or "" }}</p>
+		{% endif %}
+		<h3 dir="auto" class="caps product-title line-clamp-2 font-sans text-balance text-ink-gray-9 decoration-1 underline-offset-[0.4em] [overflow-wrap:anywhere] group-hover:underline">{{ product.title or _("Untitled product") }}</h3>
+		<p class="mt-2 text-md">{{ price(product) }}</p>
+	</div>
+</a>
+{%- endmacro %}

@@ -1,0 +1,31 @@
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/wave.html" import wave %}
+{% set has_image = section.settings.image %}
+<section class="section-x relative bg-blush pb-10 pt-10 md:pb-14 md:pt-14">
+	<div class="grid items-center gap-10 {{ 'lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16' if has_image else 'py-10 md:py-20' }}">
+		<div class="motion-safe:animate-rise">
+			{% if section.settings.eyebrow %}
+			<p class="mb-4 text-md font-semibold text-berry-ink"><bdi>{{ section.settings.eyebrow }}</bdi></p>
+			{% endif %}
+			<h1 class="display-1 max-w-[12ch] text-ink-gray-9 [overflow-wrap:anywhere]"><bdi>{{ section.settings.heading }}</bdi></h1>
+			{% if section.settings.text %}
+			<p dir="auto" class="mt-5 max-w-[38ch] text-p-xl text-ink-gray-7 md:mt-7 md:text-p-2xl">{{ section.settings.text }}</p>
+			{% endif %}
+			<div class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 md:mt-9">
+				{% if section.settings.primary_label %}
+				<a href="{{ url(section.settings.primary_url or '/products') | e }}" class="button-primary text-lg"><bdi>{{ section.settings.primary_label | e }}</bdi></a>
+				{% endif %}
+				{% if section.settings.secondary_label %}
+				<a href="{{ url(section.settings.secondary_url or '/products') | e }}" class="group inline-flex h-11 items-center gap-1.5 text-lg font-semibold text-ink-gray-9 link"><bdi>{{ section.settings.secondary_label | e }}</bdi><span class="rtl:-scale-x-100">{{ icon("right", "size-4") }}</span></a>
+				{% endif %}
+			</div>
+		</div>
+		{% if has_image %}
+		<div class="relative mx-auto aspect-square w-full max-w-[36rem]">
+			<div class="blob absolute inset-0 bg-butter" aria-hidden="true"></div>
+			<img src="{{ section.settings.image }}" alt="{{ section.settings.alt }}" fetchpriority="high" decoding="async" class="absolute inset-0 size-full object-contain p-[9%]">
+		</div>
+		{% endif %}
+	</div>
+	{{ wave("top-full -mt-px -scale-y-100 text-blush") }}
+</section>

@@ -1,0 +1,26 @@
+{
+	"name": "Large text",
+	"category": "Text",
+	"settings": [
+		{
+			"id": "text",
+			"type": "textarea",
+			"label": "Text",
+			"default": "We are a small shop with a short list: things that feel good in the hand, work hard, and look better after a few years."
+		},
+		{
+			"id": "link_label",
+			"type": "text",
+			"label": "Link label",
+			"default": ""
+		},
+		{
+			"id": "link_url",
+			"type": "url",
+			"label": "Link",
+			"default": ""
+		}
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

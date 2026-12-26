@@ -1,0 +1,24 @@
+{% set panels = [] %}
+{% for panel in section.blocks if panel.settings.image or panel.settings.heading or panel.editor_attributes %}{% set _added = panels.append(panel) %}{% endfor %}
+{% if panels %}
+<section class="mt-[var(--section-gap)] grid{{ ' md:grid-cols-2' if panels | length > 1 }}">
+	{% for panel in panels %}
+	{% set focus = {"left": "object-left", "right": "object-right"}.get(panel.settings.focus, "object-center") %}
+	<a href="{{ url(panel.settings.button_url or '/products') | e }}" class="group relative flex aspect-[5/7] items-end overflow-hidden bg-plum text-white -outline-offset-4 focus-visible:outline-white md:aspect-auto md:h-[clamp(34rem,56vw,46rem)]"{{ panel.editor_attributes }}>
+		{% if panel.settings.image %}
+		<img src="{{ panel.settings.image }}" alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full object-cover {{ focus }} transition-transform duration-400 ease-out motion-safe:group-hover:scale-[1.02]">
+		<div class="absolute inset-0 bg-linear-to-t from-black/80 via-black/50 via-35% to-transparent to-70%" aria-hidden="true"></div>
+		{% endif %}
+		<div class="relative w-full px-5 pb-8 md:px-12 md:pb-12">
+			<h2 class="max-w-[16ch] text-7xl leading-[1.05] tracking-[-0.025em] [overflow-wrap:anywhere] md:text-8xl md:leading-[1.05]"><bdi>{{ panel.settings.heading }}</bdi></h2>
+			{% if panel.settings.text %}
+			<p dir="auto" class="mt-2 max-w-[38ch] text-p-lg">{{ panel.settings.text }}</p>
+			{% endif %}
+			{% if panel.settings.button_label %}
+			<span class="button mt-5 rounded-full bg-white px-7 text-black group-hover:bg-white/85"><bdi>{{ panel.settings.button_label }}</bdi></span>
+			{% endif %}
+		</div>
+	</a>
+	{% endfor %}
+</section>
+{% endif %}

@@ -1,0 +1,26 @@
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/image.html" import image with context %}
+{% set store_collections = commera.catalog.list_collections() or commera.catalog.list_collections(menu_only=False) %}
+{% set tiles = [] %}
+{% for tile in section.blocks %}
+{% set collection = commera.catalog.get_collection(tile.settings.collection) if tile.settings.collection else (store_collections[loop.index0] if store_collections | length > loop.index0 else None) %}
+{% if collection or tile.settings.image or tile.settings.title or tile.editor_attributes %}{% set _added = tiles.append((tile, collection)) %}{% endif %}
+{% endfor %}
+{% if tiles %}
+<section class="section-top">
+	{% if section.settings.title %}
+	<h2 class="section-x section-title mb-6 md:mb-8"><bdi>{{ section.settings.title }}</bdi></h2>
+	{% endif %}
+	<div class="section-x -my-2 flex snap-x snap-mandatory gap-3 overflow-x-auto py-2 [scrollbar-width:none] md:grid md:gap-5 md:overflow-visible {{ {1: 'md:grid-cols-1', 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 5: 'md:grid-cols-5'}.get(tiles | length, 'md:grid-cols-4') }} [&::-webkit-scrollbar]:hidden">
+		{% for tile, collection in tiles %}
+		{% set title = tile.settings.title or (collection.title if collection else "") %}
+		<a href="{{ url('/products' ~ ('?category=' ~ collection.handle | urlencode if collection else '')) | e }}" class="group block w-[62%] shrink-0 snap-start scroll-ms-5 md:w-auto"{{ tile.editor_attributes }}>
+			<div class="overflow-hidden rounded-xl">
+				{{ image(tile.settings.image or (collection.image if collection else None), "", 960, ("aspect-[2/3] md:aspect-[16/9]" if tiles | length == 1 else "aspect-[2/3]") ~ " w-full rounded-xl object-cover object-top motion-safe:group-hover:scale-[1.03]") }}
+			</div>
+			<p class="mt-3 flex min-h-6 items-center justify-between gap-3 text-xl font-medium text-ink-gray-9 md:text-2xl"><bdi class="min-w-0 [overflow-wrap:anywhere]">{{ title or _("All products") }}</bdi><span class="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-5") }}</span></p>
+		</a>
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

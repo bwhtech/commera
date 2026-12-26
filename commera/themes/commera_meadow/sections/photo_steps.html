@@ -1,0 +1,20 @@
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/image.html" import image with context %}
+{% if section.blocks %}
+<section class="section-x section-top">
+	<div class="grid overflow-hidden rounded-2xl bg-plate text-on-plate{{ ' md:grid-cols-2' if section.settings.image }}">
+		<div x-data="{ open: 1 }" class="flex min-w-0 flex-col justify-between gap-10 p-6 md:min-h-[34rem] md:p-10 lg:p-12">
+			<h2 class="section-title max-w-[14ch] text-on-plate"><bdi>{{ section.settings.title }}</bdi></h2>
+			<div>
+				{% for block in section.blocks %}
+				<div class="border-t border-on-plate/25"{{ block.editor_attributes }}>
+					<button type="button" @click="open = open === {{ loop.index }} ? 0 : {{ loop.index }}" :aria-expanded="open === {{ loop.index }}" aria-expanded="{{ 'true' if loop.first else 'false' }}" class="flex min-h-16 w-full items-center gap-4 py-3 text-start text-xl font-medium"><span class="tabular grid size-8 shrink-0 place-items-center rounded-full bg-accent text-base text-on-accent" aria-hidden="true">{{ loop.index }}</span><bdi class="min-w-0 flex-1 [overflow-wrap:anywhere]">{{ block.settings.title | e }}</bdi><span :class="open === {{ loop.index }} && 'rotate-180'" class="transition-transform duration-200">{{ icon("down", "size-4") }}</span></button>
+					<div{{ ' x-cloak' if not loop.first }} x-show="open === {{ loop.index }}" x-collapse.duration.300ms><p dir="auto" class="max-w-[46ch] pb-5 ps-12 text-p-md text-on-plate/85">{{ block.settings.text | e }}</p></div>
+				</div>
+				{% endfor %}
+			</div>
+		</div>
+		{% if section.settings.image %}{{ image(section.settings.image, "", 1280, "aspect-[4/3] size-full object-cover object-center max-md:order-first md:aspect-auto") }}{% endif %}
+	</div>
+</section>
+{% endif %}

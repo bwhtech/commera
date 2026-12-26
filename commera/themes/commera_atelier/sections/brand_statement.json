@@ -1,0 +1,32 @@
+{
+	"name": "Brand statement",
+	"category": "Text",
+	"settings": [
+		{
+			"id": "eyebrow",
+			"type": "text",
+			"label": "Small heading",
+			"default": "Our approach"
+		},
+		{
+			"id": "statement",
+			"type": "textarea",
+			"label": "Statement",
+			"default": "Fewer things, chosen well. Honest materials, careful stitching, and shapes that will not date."
+		},
+		{
+			"id": "link_label",
+			"type": "text",
+			"label": "Link label",
+			"default": ""
+		},
+		{
+			"id": "link_url",
+			"type": "url",
+			"label": "Link",
+			"default": ""
+		}
+	],
+	"blocks": {},
+	"max_blocks": 0
+}

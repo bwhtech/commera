@@ -1,0 +1,19 @@
+{% set settings = section.settings %}
+{% if settings.heading %}
+<section class="relative mt-[var(--section-gap)] overflow-hidden text-white {{ 'bg-plum' if settings.colour == 'ink' else 'bg-accent-fill' }}">
+	<div class="absolute -bottom-px end-12 grid h-[88%] items-end justify-items-center max-lg:hidden *:col-start-1 *:row-start-1 *:rounded-t-full" aria-hidden="true">
+		{% for size in ("h-full w-[34rem]", "h-[76%] w-[25rem]", "h-[52%] w-64") %}
+		<span class="{{ size }} {{ loop.cycle('bg-black/12', 'bg-plum' if settings.colour == 'ink' else 'bg-accent-fill', 'bg-black/12') }}"></span>
+		{% endfor %}
+	</div>
+	<div class="section-x relative py-16 md:py-24">
+		<h2 class="max-w-[14ch] text-10xl leading-[0.98] tracking-[-0.035em] [overflow-wrap:anywhere] md:text-[4.5rem] md:leading-[0.95]"><bdi>{{ settings.heading }}</bdi></h2>
+		{% if settings.text %}
+		<p dir="auto" class="mt-5 max-w-[42ch] text-p-xl">{{ settings.text }}</p>
+		{% endif %}
+		{% if settings.button_label %}
+		<a href="{{ url(settings.button_url or '/products') | e }}" class="button mt-8 rounded-full bg-white px-7 text-black hover:bg-white/85 focus-visible:outline-white"><bdi>{{ settings.button_label | e }}</bdi></a>
+		{% endif %}
+	</div>
+</section>
+{% endif %}

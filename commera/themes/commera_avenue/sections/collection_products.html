@@ -1,0 +1,7 @@
+{% from "components/macros/product_row.html" import product_row with context %}
+{% set store_collections = [] if section.settings.collection else commera.catalog.list_collections() or commera.catalog.list_collections(menu_only=False) %}
+{% set collection = commera.catalog.get_collection(section.settings.collection) if section.settings.collection else store_collections | first %}
+{% set products = commera.catalog.list_products(collection=collection.handle, page_size=[section.settings.limit | int or 5, 10] | min, include_facets=False).products if collection else [] %}
+{% if products %}
+{{ product_row(section.settings.title or collection.title, products, section.settings.link_label, "/products?category=" ~ collection.handle | urlencode) }}
+{% endif %}

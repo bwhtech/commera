@@ -1,0 +1,25 @@
+{
+	"name": "Split banner",
+	"category": "Banners",
+	"settings": [],
+	"blocks": {
+		"panel": {
+			"name": "Photo",
+			"settings": [
+				{ "id": "image", "type": "image", "label": "Photo", "default": "" },
+				{
+					"id": "focus",
+					"type": "select",
+					"label": "Part of the photo to keep in view",
+					"options": ["left", "center", "right"],
+					"default": "center"
+				},
+				{ "id": "heading", "type": "text", "label": "Heading", "default": "" },
+				{ "id": "text", "type": "textarea", "label": "Text", "default": "" },
+				{ "id": "button_label", "type": "text", "label": "Button label", "default": "Shop now" },
+				{ "id": "button_url", "type": "url", "label": "Button link", "default": "" }
+			]
+		}
+	},
+	"max_blocks": 2
+}

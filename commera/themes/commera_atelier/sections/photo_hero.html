@@ -1,0 +1,33 @@
+{% set has_photo = section.settings.image %}
+{% set centred = section.settings.text_position == "center" %}
+<section class="relative isolate grid overflow-hidden {{ 'photo-hero min-h-[min(100svh,58rem)] text-white' if has_photo else 'min-h-[60svh] bg-surface-gray-2' }}">
+	{% if has_photo %}
+	<picture class="absolute inset-0 -z-10">
+		{% if section.settings.phone_image %}<source media="(width < 48rem)" srcset="{{ section.settings.phone_image }}">{% endif %}
+		<img src="{{ section.settings.image }}" alt="{{ section.settings.alt }}" fetchpriority="high" decoding="async" class="size-full object-cover">
+	</picture>
+	<div aria-hidden="true" class="absolute inset-x-0 top-0 -z-10 h-56 bg-linear-to-b from-black/70 via-black/45 via-40% to-transparent"></div>
+	<div aria-hidden="true" class="absolute inset-x-0 bottom-0 -z-10 h-4/5 bg-linear-to-t from-black/80 via-black/50 via-55% to-transparent"></div>
+	{% endif %}
+	<div class="section-x flex flex-col justify-end pb-14 pt-32 md:pb-20 {{ 'items-center text-center' if centred else 'items-start' }}">
+		<div class="flex w-full max-w-2xl animate-rise flex-col {{ 'items-center' if centred else 'items-start' }}">
+			{% if section.settings.eyebrow %}
+			<p class="caps mb-4"><bdi>{{ section.settings.eyebrow }}</bdi></p>
+			{% endif %}
+			<h1 class="display text-[clamp(3rem,7vw,6rem)] leading-[0.98]"><bdi>{{ section.settings.heading }}</bdi></h1>
+			{% if section.settings.text %}
+			<p dir="auto" class="mt-5 max-w-[44ch] text-p-xl">{{ section.settings.text }}</p>
+			{% endif %}
+			{% if section.settings.primary_label or section.settings.secondary_label %}
+			<div class="mt-8 flex flex-wrap gap-3">
+				{% if section.settings.primary_label %}
+				<a href="{{ url(section.settings.primary_url or '/products') | e }}" class="{{ 'button-light' if has_photo else 'button-primary' }}"><bdi>{{ section.settings.primary_label | e }}</bdi></a>
+				{% endif %}
+				{% if section.settings.secondary_label %}
+				<a href="{{ url(section.settings.secondary_url or '/products') | e }}" class="{{ 'button-outline-light' if has_photo else 'button-secondary' }}"><bdi>{{ section.settings.secondary_label | e }}</bdi></a>
+				{% endif %}
+			</div>
+			{% endif %}
+		</div>
+	</div>
+</section>

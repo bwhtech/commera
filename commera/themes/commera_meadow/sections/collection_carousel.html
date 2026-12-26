@@ -1,0 +1,29 @@
+{% from "components/macros/store_collections.html" import store_collections with context %}
+{% from "components/macros/icons.html" import icon %}
+{% from "components/macros/image.html" import image with context %}
+{% set cards = [] %}
+{% for block in section.blocks %}
+{% set collection = commera.catalog.get_collection(block.settings.collection) if block.settings.collection else store_collections[loop.index0] %}
+{% if collection %}{% set _added = cards.append((block, collection)) %}{% endif %}
+{% endfor %}
+{% if cards %}
+<section x-data="{ slide(step) { $refs.track.scrollBy({ left: step * $refs.track.firstElementChild.offsetWidth * (document.dir === 'rtl' ? -1 : 1), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) } }" class="section-top">
+	<div class="section-x flex items-end justify-between gap-6">
+		<h2 class="section-title"><bdi>{{ section.settings.title }}</bdi></h2>
+		{% if cards | length > 3 %}
+		<div class="flex gap-2 max-md:hidden">
+			<button type="button" @click="slide(-1)" class="grid size-11 place-items-center rounded-full bg-card text-ink-gray-8 hover:bg-surface-gray-3" aria-label="{{ _('Previous') }}">{{ icon("left", "size-5 rtl:-scale-x-100") }}</button>
+			<button type="button" @click="slide(1)" class="grid size-11 place-items-center rounded-full bg-card text-ink-gray-8 hover:bg-surface-gray-3" aria-label="{{ _('Next') }}">{{ icon("right", "size-5 rtl:-scale-x-100") }}</button>
+		</div>
+		{% endif %}
+	</div>
+	<div x-ref="track" class="section-x mt-6 flex snap-x gap-3 overflow-x-auto py-1 [scrollbar-width:none] md:mt-8 md:gap-4 [&::-webkit-scrollbar]:hidden">
+		{% for block, collection in cards %}
+		<a href="{{ url('/products?category=' ~ (collection.handle | urlencode)) | e }}" class="group relative block w-[68%] max-w-sm shrink-0 snap-start scroll-ms-5 overflow-hidden rounded-2xl focus-visible:-outline-offset-4 md:w-[30%] md:scroll-ms-12"{{ block.editor_attributes }}>
+			{{ image(block.settings.image or collection.image, "", 960, "aspect-[4/5] w-full rounded-2xl object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]") }}
+			<span class="absolute bottom-4 start-4 inline-flex min-h-10 max-w-[calc(100%-2rem)] items-center rounded-full bg-card px-4 py-2 text-md font-medium text-ink-gray-9"><bdi class="truncate">{{ (block.settings.title or collection.title) | e }}</bdi></span>
+		</a>
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

@@ -1,0 +1,44 @@
+{
+	"name": "Product tabs",
+	"category": "Products",
+	"settings": [
+		{
+			"id": "title",
+			"type": "text",
+			"label": "Title",
+			"default": "Popular departments"
+		},
+		{
+			"id": "limit",
+			"type": "number",
+			"label": "Products per tab",
+			"default": 5
+		},
+		{
+			"id": "link_label",
+			"type": "text",
+			"label": "Button label",
+			"default": "View all"
+		}
+	],
+	"blocks": {
+		"tab": {
+			"name": "Tab",
+			"settings": [
+				{
+					"id": "collection",
+					"type": "collection",
+					"label": "Collection",
+					"default": ""
+				},
+				{
+					"id": "title",
+					"type": "text",
+					"label": "Title",
+					"default": ""
+				}
+			]
+		}
+	},
+	"max_blocks": 5
+}

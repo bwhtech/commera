@@ -1,0 +1,50 @@
+{
+	"name": "Photo tiles",
+	"category": "Banners",
+	"settings": [
+		{
+			"id": "title",
+			"type": "text",
+			"label": "Title",
+			"default": ""
+		}
+	],
+	"blocks": {
+		"tile": {
+			"name": "Tile",
+			"settings": [
+				{
+					"id": "image",
+					"type": "image",
+					"label": "Image",
+					"default": ""
+				},
+				{
+					"id": "alt",
+					"type": "text",
+					"label": "Image description",
+					"default": ""
+				},
+				{
+					"id": "heading",
+					"type": "text",
+					"label": "Heading",
+					"default": ""
+				},
+				{
+					"id": "link_label",
+					"type": "text",
+					"label": "Link label",
+					"default": "Shop now"
+				},
+				{
+					"id": "url",
+					"type": "url",
+					"label": "Link",
+					"default": ""
+				}
+			]
+		}
+	},
+	"max_blocks": 4
+}

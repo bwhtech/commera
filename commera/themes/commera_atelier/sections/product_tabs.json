@@ -1,0 +1,50 @@
+{
+	"name": "Product tabs",
+	"category": "Products",
+	"settings": [
+		{
+			"id": "eyebrow",
+			"type": "text",
+			"label": "Small heading",
+			"default": "Our selection"
+		},
+		{
+			"id": "title",
+			"type": "text",
+			"label": "Title",
+			"default": "Pieces to start with"
+		},
+		{
+			"id": "limit",
+			"type": "number",
+			"label": "Products per tab",
+			"default": 4
+		},
+		{
+			"id": "link_label",
+			"type": "text",
+			"label": "Button label",
+			"default": "View all"
+		}
+	],
+	"blocks": {
+		"tab": {
+			"name": "Tab",
+			"settings": [
+				{
+					"id": "collection",
+					"type": "collection",
+					"label": "Collection",
+					"default": ""
+				},
+				{
+					"id": "title",
+					"type": "text",
+					"label": "Title",
+					"default": ""
+				}
+			]
+		}
+	},
+	"max_blocks": 5
+}

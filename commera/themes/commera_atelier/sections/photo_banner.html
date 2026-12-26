@@ -1,0 +1,16 @@
+{% from "components/macros/image.html" import image with context %}
+{% set place = section.settings.text_position %}
+<section class="relative isolate mt-[var(--section-gap)] grid min-h-[34rem] overflow-hidden bg-plate text-on-plate md:min-h-[min(80svh,48rem)]">
+	{% if section.settings.image %}
+	{{ image(section.settings.image, section.settings.alt, 2000, "absolute inset-0 -z-10 size-full object-cover") }}
+	<div aria-hidden="true" class="absolute inset-0 -z-10 bg-linear-to-t from-black/90 via-black/60 to-black/10 md:from-black/80 md:via-black/35"></div>
+	{% endif %}
+	<div class="section-x flex flex-col justify-end py-14 md:py-20 {{ {'center': 'items-center text-center', 'end': 'items-end'}.get(place, 'items-start') }}">
+		<div class="w-full max-w-md">
+			{% if section.settings.eyebrow %}<p class="caps mb-4"><bdi>{{ section.settings.eyebrow }}</bdi></p>{% endif %}
+			<h2 class="section-title"><bdi>{{ section.settings.heading }}</bdi></h2>
+			{% if section.settings.text %}<p dir="auto" class="mt-4 text-p-xl">{{ section.settings.text }}</p>{% endif %}
+			{% if section.settings.button_label %}<a href="{{ url(section.settings.button_url or '/products') | e }}" class="button-light mt-7"><bdi>{{ section.settings.button_label | e }}</bdi></a>{% endif %}
+		</div>
+	</div>
+</section>

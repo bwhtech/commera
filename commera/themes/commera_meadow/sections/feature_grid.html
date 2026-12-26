@@ -1,0 +1,25 @@
+{% from "components/macros/image.html" import image with context %}
+{% from "components/macros/product_card.html" import product_card with context %}
+{% set feature_url = url("/products" ~ ("?category=" ~ (section.settings.feature_collection | urlencode) if section.settings.feature_collection else "")) %}
+{% set products = commera.catalog.list_products(collection=section.settings.collection, page_size=4).products if section.settings.collection else commera.catalog.list_products(page_size=4).products %}
+{% if products %}
+<section class="section-x section-top">
+	<div class="flex items-end justify-between gap-6">
+		<h2 class="section-title"><bdi>{{ section.settings.title }}</bdi></h2>
+		{% if section.settings.link_label %}<a href="{{ url('/products' ~ ('?category=' ~ (section.settings.collection | urlencode) if section.settings.collection else '')) | e }}" class="inline-flex min-h-11 shrink-0 items-center text-md font-medium text-ink-gray-8 link"><bdi>{{ section.settings.link_label | e }}</bdi></a>{% endif %}
+	</div>
+	<div class="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 md:mt-8 md:gap-x-4 lg:grid-cols-4">
+		<a href="{{ feature_url | e }}" class="group relative col-span-2 block min-h-[26rem] overflow-hidden rounded-2xl bg-plate lg:row-span-2">
+			{% if section.settings.image %}<div class="absolute inset-0">{{ image(section.settings.image, "", 1600, "size-full rounded-2xl object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]") }}</div>
+			<div class="absolute inset-0 rounded-2xl bg-linear-to-t from-black/70 via-black/20 via-45% to-transparent"></div>{% endif %}
+			<div class="absolute inset-x-0 bottom-0 flex flex-col items-start gap-5 p-6 text-white md:p-8">
+				<p class="display max-w-[14ch] text-[2.25rem] md:text-[3rem]"><bdi>{{ section.settings.feature_title }}</bdi></p>
+				{% if section.settings.feature_label %}<span class="inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-md font-medium text-on-accent"><bdi>{{ section.settings.feature_label }}</bdi></span>{% endif %}
+			</div>
+		</a>
+		{% for product in products %}
+		{{ product_card(product) }}
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

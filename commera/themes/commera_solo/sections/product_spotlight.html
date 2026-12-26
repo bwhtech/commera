@@ -1,0 +1,18 @@
+{% from "components/macros/image.html" import image with context %}
+{% from "components/macros/price.html" import price with context %}
+{% for product in section.products[:1] %}
+<section class="section-x section-top">
+	<div class="grid items-center gap-8 md:grid-cols-2 md:gap-12 lg:gap-20">
+		<a href="{{ commera.format.product_url(product.handle) }}" tabindex="-1" aria-hidden="true" class="group block overflow-hidden rounded-2xl">{{ image(product.hover_image or product.image, "", 1200, "aspect-square w-full transition-transform duration-300 ease-out motion-safe:group-hover:scale-[1.03] " ~ ("object-cover" if product.hover_image else "object-contain p-[8%]")) }}</a>
+		<div class="min-w-0">
+			{% if section.settings.eyebrow %}<p class="mb-3 text-md font-semibold text-berry-ink"><bdi>{{ section.settings.eyebrow }}</bdi></p>{% endif %}
+			<h2 class="product-title text-ink-gray-9 [overflow-wrap:anywhere]"><bdi>{{ product.title or _("Untitled product") }}</bdi></h2>
+			<p class="mt-4 text-3xl">{{ price(product) }}</p>
+			{% if section.settings.text %}<p dir="auto" class="mt-5 max-w-[46ch] text-p-xl text-ink-gray-6">{{ section.settings.text }}</p>{% endif %}
+			{% if section.settings.button_label %}
+			<a href="{{ commera.format.product_url(product.handle) }}" class="button-primary mt-8 text-lg max-sm:w-full"><bdi>{{ section.settings.button_label | e }}</bdi></a>
+			{% endif %}
+		</div>
+	</div>
+</section>
+{% endfor %}

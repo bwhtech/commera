@@ -1,0 +1,40 @@
+{% from "components/macros/store_collections.html" import store_collections with context %}
+{% from "components/macros/product_card.html" import product_card with context %}
+{% set limit = section.settings.limit | int or 4 %}
+{% set tabs = [] %}
+{% for block in section.blocks %}
+{% set collection = commera.catalog.get_collection(block.settings.collection) if block.settings.collection else store_collections[loop.index0] %}
+{% if collection %}
+{% set products = commera.catalog.list_products(collection=collection.handle, page_size=limit).products %}
+{% if products %}{% set _added = tabs.append({"id": section.id ~ "-" ~ loop.index, "block": block, "title": block.settings.title or collection.title, "handle": collection.handle, "products": products}) %}{% endif %}
+{% endif %}
+{% endfor %}
+{% if tabs %}
+<section x-data="{ tab: 0, move(step) { const tabs = [...$refs.tabs.children]; this.tab = (this.tab + step + tabs.length) % tabs.length; tabs[this.tab].focus() } }" class="section-x section-top">
+	<div class="flex flex-col items-center text-center">
+		{% if section.settings.eyebrow %}<p class="eyebrow mb-4"><bdi>{{ section.settings.eyebrow }}</bdi></p>{% endif %}
+		<h2 class="section-title"><bdi>{{ section.settings.title }}</bdi></h2>
+	</div>
+	{% if tabs | length > 1 %}
+	<div class="-mx-5 mt-6 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:mt-8 md:px-0 [&::-webkit-scrollbar]:hidden">
+		<div x-ref="tabs" role="tablist" aria-label="{{ section.settings.title }}" @keydown.right.prevent="move(document.dir === 'rtl' ? -1 : 1)" @keydown.left.prevent="move(document.dir === 'rtl' ? 1 : -1)" class="mx-auto flex w-max gap-7 md:gap-10">
+			{% for tab in tabs %}
+			<button type="button" role="tab" id="{{ tab.id | e }}-tab" aria-controls="{{ tab.id | e }}-panel" @click="tab = {{ loop.index0 }}" :aria-selected="tab === {{ loop.index0 }}" :tabindex="tab === {{ loop.index0 }} ? 0 : -1" aria-selected="{{ 'true' if loop.first else 'false' }}" class="caps h-11 whitespace-nowrap border-b border-transparent text-ink-gray-6 hover:text-ink-gray-9 focus-visible:-outline-offset-2 aria-selected:border-accent aria-selected:text-ink-gray-9"{{ tab.block.editor_attributes }}><bdi>{{ tab.title | e }}</bdi></button>
+			{% endfor %}
+		</div>
+	</div>
+	{% endif %}
+	{% for tab in tabs %}
+	<div {% if tabs | length > 1 %}role="tabpanel" id="{{ tab.id | e }}-panel" aria-labelledby="{{ tab.id | e }}-tab"{% endif %} x-show="tab === {{ loop.index0 }}" x-transition:enter="transition duration-300 ease-out" x-transition:enter-start="opacity-0"{{ ' x-cloak' if not loop.first }} class="mt-8 md:mt-12">
+		<div class="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:justify-center md:gap-x-6 md:gap-y-14 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
+			{% for product in tab.products %}
+			<div class="w-[64%] shrink-0 snap-start scroll-ms-5 md:w-[calc((100%-4.5rem)/4)]">{{ product_card(product) }}</div>
+			{% endfor %}
+		</div>
+		{% if section.settings.link_label %}
+		<div class="mt-10 text-center md:mt-12"><a href="{{ url('/products?category=' ~ (tab.handle | urlencode)) | e }}" class="button-primary"><bdi>{{ section.settings.link_label | e }}</bdi></a></div>
+		{% endif %}
+	</div>
+	{% endfor %}
+</section>
+{% endif %}

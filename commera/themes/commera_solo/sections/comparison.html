@@ -1,0 +1,33 @@
+{% from "components/macros/icons.html" import icon %}
+{% macro mark(value, on_brand=false) %}
+{% if value %}<span class="mx-auto grid size-8 place-items-center rounded-full {{ 'bg-butter text-black' if on_brand else 'bg-surface-gray-3 text-ink-gray-8' }}">{{ icon("check", "size-4.5") }}<span class="sr-only">{{ _("Yes") }}</span></span>
+{% else %}<span class="mx-auto grid size-8 place-items-center rounded-full {{ 'text-on-brand' if on_brand else 'text-ink-gray-5' }}">{{ icon("minus", "size-4.5") }}<span class="sr-only">{{ _("No") }}</span></span>{% endif %}
+{%- endmacro %}
+{% if section.blocks %}
+<section class="section-x section-top">
+	<div class="grid items-center gap-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-20">
+		<div>
+			<h2 class="section-title max-w-[14ch]"><bdi>{{ section.settings.heading }}</bdi></h2>
+			{% if section.settings.text %}<p dir="auto" class="mt-4 max-w-[42ch] text-p-xl text-ink-gray-6">{{ section.settings.text }}</p>{% endif %}
+		</div>
+		<table class="w-full table-fixed border-separate border-spacing-0 text-md md:text-lg">
+			<thead>
+				<tr>
+					<td class="w-[46%]"></td>
+					<th scope="col" class="rounded-t-xl bg-brand px-2 pb-3 pt-5 text-center font-heading text-lg font-semibold text-on-brand [overflow-wrap:anywhere] md:text-xl"><bdi>{{ section.settings.our_label }}</bdi></th>
+					<th scope="col" class="px-2 pb-3 pt-5 text-center font-semibold text-ink-gray-6 [overflow-wrap:anywhere]"><bdi>{{ section.settings.other_label }}</bdi></th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for block in section.blocks %}
+				<tr{{ block.editor_attributes }}>
+					<th scope="row" class="border-t border-outline-gray-2 py-4 pe-3 text-start font-medium text-ink-gray-9 [overflow-wrap:anywhere]"><bdi>{{ block.settings.label }}</bdi></th>
+					<td class="border-t border-white/20 bg-brand py-4 {{ 'rounded-b-xl pb-6' if loop.last }}">{{ mark(block.settings.ours, true) }}</td>
+					<td class="border-t border-outline-gray-2 py-4">{{ mark(block.settings.others) }}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+{% endif %}

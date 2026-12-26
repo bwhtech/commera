@@ -1,0 +1,25 @@
+{
+	"name": "Moving text",
+	"category": "Text",
+	"settings": [],
+	"blocks": {
+		"item": {
+			"name": "Text",
+			"settings": [
+				{
+					"id": "text",
+					"type": "text",
+					"label": "Text",
+					"default": "Made to last"
+				},
+				{
+					"id": "image",
+					"type": "image",
+					"label": "Image",
+					"default": ""
+				}
+			]
+		}
+	},
+	"max_blocks": 6
+}

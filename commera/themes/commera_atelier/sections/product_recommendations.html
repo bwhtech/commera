@@ -1,0 +1,12 @@
+{% from "components/macros/product_card.html" import product_card with context %}
+{% set products = commera.catalog.get_recommendations(product.handle, section.settings.limit | int or 4) if product is defined and product else [] %}
+{% if products %}
+<section class="section-x section-top">
+	<h2 class="section-title text-center"><bdi>{{ section.settings.title }}</bdi></h2>
+	<div class="-mx-5 mt-10 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:mt-14 md:flex-wrap md:justify-center md:gap-x-6 md:gap-y-16 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
+		{% for recommended in products %}
+		<div class="w-[64%] shrink-0 snap-start scroll-ms-5 md:w-[calc((100%-4.5rem)/4)]">{{ product_card(recommended) }}</div>
+		{% endfor %}
+	</div>
+</section>
+{% endif %}

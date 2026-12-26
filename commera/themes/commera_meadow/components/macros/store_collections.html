@@ -1,0 +1,7 @@
+{% set store_collections = [] %}
+{% for item in (commera.shop.get_menu("main-menu") or {"items": []})["items"] %}
+{% set handle = item["target"] if item["type"] == "collection" else ((item["url"] or "") | string).partition("category=")[2].partition("&")[0] %}
+{% set collection = commera.catalog.get_collection(handle) if handle else None %}
+{% if collection and collection not in store_collections %}{% set _added = store_collections.append(collection) %}{% endif %}
+{% endfor %}
+{% if not store_collections %}{% set _added = store_collections.extend(commera.catalog.list_collections(menu_only=False)) %}{% endif %}

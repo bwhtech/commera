@@ -1,0 +1,130 @@
+@import "../commera_standard/tailwind.input.css";
+@import "./styles/tokens.css";
+@source "../commera_standard";
+
+@font-face {
+	font-family: "Bricolage Grotesque";
+	font-weight: 200 800;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_avenue/fonts/bricolage-latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+	font-family: "Bricolage Grotesque";
+	font-weight: 200 800;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_avenue/fonts/bricolage-latin-ext.woff2") format("woff2");
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+20C2, U+20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: "Host Grotesk";
+	font-weight: 300 800;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_avenue/fonts/host-grotesk-latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+	font-family: "Host Grotesk";
+	font-weight: 300 800;
+	font-display: swap;
+	src: url("/assets/commera/themes/commera_avenue/fonts/host-grotesk-latin-ext.woff2") format("woff2");
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+20C2, U+20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@theme inline {
+	--font-sans: "Commera Currency Signs", "Host Grotesk", InterVar, "Inter Variable", Inter, sans-serif;
+	--font-heading: "Commera Currency Signs", "Bricolage Grotesque", "Host Grotesk", InterVar, sans-serif;
+	--font-weight-normal: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+	--color-brand: var(--brand-fill);
+	--color-brand-hover: var(--brand-fill-hover);
+	--color-on-brand: var(--on-brand);
+	--color-plum: var(--plum);
+	--color-accent: var(--accent);
+	--color-accent-fill: var(--accent-fill);
+	--color-apricot: var(--apricot);
+	--text-xs--letter-spacing: 0em;
+	--text-sm--letter-spacing: 0em;
+	--text-base--letter-spacing: 0em;
+	--text-md--letter-spacing: 0em;
+	--text-lg--letter-spacing: 0em;
+	--text-xl--letter-spacing: 0em;
+	--text-2xl--letter-spacing: 0em;
+	--text-p-xs--letter-spacing: 0em;
+	--text-p-sm--letter-spacing: 0em;
+	--text-p-base--letter-spacing: 0em;
+	--text-p-md--letter-spacing: 0em;
+	--text-p-lg--letter-spacing: 0em;
+	--text-p-xl--letter-spacing: 0em;
+	--text-p-2xl--letter-spacing: 0em;
+	--radius-md: calc(0.25rem * var(--corner-scale));
+	--radius-lg: calc(0.375rem * var(--corner-scale));
+	--radius-xl: calc(0.375rem * var(--corner-scale));
+	--radius-2xl: calc(0.5rem * var(--corner-scale));
+}
+
+@layer base {
+	:root {
+		--section-gap: clamp(3.5rem, 6vw, 5.5rem);
+	}
+	html,
+	body {
+		font-weight: 400;
+	}
+}
+
+:is(header, footer, nav) .uppercase.tracking-widest {
+	font-family: var(--font-heading);
+	font-size: 1.625rem;
+	font-weight: 700;
+	letter-spacing: -0.03em;
+	text-transform: none;
+}
+.section-title {
+	font-size: clamp(1.75rem, 2.6vw, 2.375rem);
+	line-height: 1.1;
+	letter-spacing: -0.02em;
+}
+.page-title {
+	font-size: clamp(2.25rem, 3.4vw, 3rem);
+	line-height: 1.05;
+	letter-spacing: -0.025em;
+}
+:is(.button-primary, .button-secondary, .chip) {
+	border-radius: 999px;
+}
+:is(.button-primary, .button-secondary):not([class*="px-"]) {
+	padding-inline: 1.625rem;
+}
+.button-small:not([class*="px-"]) {
+	padding-inline: 1.125rem;
+}
+.field:not(textarea) {
+	border-radius: 999px;
+	padding-inline-start: 1.25rem;
+}
+
+footer.section-x {
+	--surface-base: var(--footer);
+	--surface-gray-3: oklch(1 0 0 / 0.1);
+	--ink-gray-6: oklch(0.83 0.025 345);
+	--ink-gray-8: oklch(0.93 0.015 345);
+	--ink-gray-9: oklch(0.985 0.005 345);
+	--outline-gray-2: oklch(1 0 0 / 0.16);
+	border-top: 0;
+	background-color: var(--footer);
+	color: var(--ink-gray-9);
+	@media (width >= 48rem) {
+		grid-template-columns: 2fr 1fr 1fr 1fr;
+	}
+}
+.collection-pill {
+	@apply inline-flex h-11 shrink-0 items-center rounded-full bg-surface-gray-2 px-5 text-md font-medium text-ink-gray-8 hover:bg-surface-gray-4 aria-[current=page]:bg-plum aria-[current=page]:text-white;
+}
+.popover .field:not(textarea) {
+	padding-inline: 0.875rem;
+}
+div.rounded-lg:has(> input[type="tel"]) {
+	border-radius: 999px;
+}
