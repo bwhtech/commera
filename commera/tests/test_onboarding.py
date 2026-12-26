@@ -476,17 +476,36 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.addCleanup(setattr, frappe.flags, "in_test", previous)
 		frappe.flags.in_test = False
 		with patch("frappe.enqueue") as enqueue:
-			onboarding.enqueue_post_setup_tasks()
+			onboarding.enqueue_post_setup_tasks(include_default_pages=True)
+			onboarding.enqueue_post_setup_tasks(include_default_pages=False)
 
-		enqueue.assert_called_once_with(
+		self.assertEqual(enqueue.call_count, 2)
+		enqueue.assert_any_call(
 			onboarding.run_post_setup_tasks,
 			queue="short",
 			job_id=onboarding.POST_SETUP_JOB_ID,
 			deduplicate=True,
 			enqueue_after_commit=True,
-			now=False,
 			include_default_pages=True,
 		)
+		enqueue.assert_any_call(
+			onboarding.run_post_setup_tasks,
+			queue="short",
+			job_id=onboarding.SETUP_WIZARD_POST_JOB_ID,
+			deduplicate=True,
+			enqueue_after_commit=True,
+			include_default_pages=False,
+		)
+
+		frappe.flags.in_test = True
+		with (
+			patch("frappe.enqueue") as enqueue,
+			patch("commera.onboarding.run_post_setup_tasks") as run_tasks,
+		):
+			onboarding.enqueue_post_setup_tasks(include_default_pages=True)
+
+		enqueue.assert_not_called()
+		run_tasks.assert_called_once_with(include_default_pages=True)
 
 	def test_setup_wizard_hook_defers_cleanup_for_desk_and_skips_during_store_setup(self):
 		with patch("commera.onboarding.enqueue_post_setup_tasks") as enqueue_tasks:
@@ -513,8 +532,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		enqueue_tasks.assert_not_called()
 		self.assertFalse(frappe.flags.get("commera_in_store_setup"))
 
-	def test_post_setup_tasks_drop_colour_add_plugin_user_and_optional_default_pages(self):
-		from commera.plugin_events import PLUGINS_USER
+	def test_post_setup_tasks_drop_colour_and_optional_default_pages(self):
 		from commera.swatches import DUPLICATE_COLOUR_ATTRIBUTE
 
 		self.addCleanup(frappe.db.rollback)
@@ -527,13 +545,10 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 					"item_attribute_values": [{"attribute_value": "Red", "abbr": "RED"}],
 				}
 			).insert(ignore_permissions=True)
-		if frappe.db.exists("User", PLUGINS_USER):
-			frappe.delete_doc("User", PLUGINS_USER, ignore_permissions=True, force=True)
 
 		onboarding.run_post_setup_tasks(include_default_pages=False)
 
 		self.assertFalse(frappe.db.exists("Item Attribute", DUPLICATE_COLOUR_ATTRIBUTE))
-		self.assertTrue(frappe.db.exists("User", PLUGINS_USER))
 		self.assertFalse(frappe.db.exists(DOCTYPE, {"route": ["in", list(DEFAULT_PAGES)]}))
 
 		onboarding.run_post_setup_tasks(include_default_pages=True)
@@ -547,7 +562,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		company = frappe.db.get_single_value(SETTINGS, "company") or TEST_COMPANY
 		cash_account = frappe.get_cached_value("Company", company, "default_cash_account")
 
-		add_payment_mode(mode_name, "Bank", company=company, default_cash_account=cash_account)
+		add_payment_mode(mode_name, "Bank", account=(company, cash_account))
 
 		self.assertEqual(
 			frappe.get_all(
@@ -558,7 +573,41 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 			[cash_account],
 		)
 		with patch("frappe.get_doc", side_effect=AssertionError("should not reload existing payment mode")):
-			add_payment_mode(mode_name, "Bank", company=company, default_cash_account=cash_account)
+			add_payment_mode(mode_name, "Bank", account=(company, cash_account))
+
+	def test_add_payment_mode_handles_concurrent_duplicate_insert_without_duplicate_accounts(self):
+		from commera.migrate import add_payment_mode
+
+		self.addCleanup(frappe.db.rollback)
+		mode_name = f"Zz Race Mode {frappe.generate_hash(length=6)}"
+		company = frappe.db.get_single_value(SETTINGS, "company") or TEST_COMPANY
+		cash_account = frappe.get_cached_value("Company", company, "default_cash_account")
+
+		frappe.get_doc(
+			{"doctype": "Mode of Payment", "mode_of_payment": mode_name, "enabled": True, "type": "Bank"}
+		).insert(ignore_permissions=True)
+
+		real_exists = frappe.db.exists
+
+		def miss_mode_once(doctype, *args, **kwargs):
+			if doctype == "Mode of Payment" and args == (mode_name,):
+				return None
+			return real_exists(doctype, *args, **kwargs)
+
+		# First race: parent exists without account, so duplicate insert falls back to locked append.
+		with patch.object(frappe.db, "exists", side_effect=miss_mode_once):
+			add_payment_mode(mode_name, "Bank", account=(company, cash_account))
+		# Second race: parent and account already exist, so duplicate insert must not add a second child row.
+		with patch.object(frappe.db, "exists", side_effect=miss_mode_once):
+			add_payment_mode(mode_name, "Bank", account=(company, cash_account))
+
+		accounts = frappe.get_all(
+			"Mode of Payment Account",
+			filters={"parent": mode_name, "company": company},
+			pluck="default_account",
+		)
+		self.assertEqual(accounts, [cash_account])
+		frappe.get_doc("Mode of Payment", mode_name).save(ignore_permissions=True)
 
 
 class SetupStatusAcrossRequestsTestCase(IntegrationTestCase):

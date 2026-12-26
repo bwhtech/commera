@@ -31,7 +31,7 @@ from commera.search.record_builder import DEFAULT_CONTENT_FIELDS
 from commera.search.result_card import DEFAULT_RESULT_FIELDS, RESULT_CARD_CATALOG
 from commera.shipping.providers import get_offline_profile, validate_providers
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import seed_default_routes
-from commera.store_options import add_store_options
+from commera.store_options import add_install_store_options
 from commera.storefront_plugins import sync_storefront_apps
 from commera.webshop_migration import release_payment_gateways_module
 
@@ -88,7 +88,7 @@ def after_install():
 	seed_menu_when_empty()
 	add_default_menus()
 	seed_footer_when_empty()
-	add_store_options("")
+	add_install_store_options()
 	# A fresh site has no Item Group root until ERPNext's setup wizard creates it.
 	if get_root_of("Item Group"):
 		add_store_collections_parent()
@@ -175,11 +175,9 @@ def create_payment_modes():
 	"""Every gateway needs a Mode of Payment of the same name for its Payment Entries to post."""
 	payment_modes = dict.fromkeys(get_available_payment_modes(), "Bank")
 	payment_modes[COD_PAYMENT_MODE] = "Cash"
-	company, default_cash_account = get_payment_mode_account()
+	account = get_payment_mode_account()
 	for mode_of_payment, payment_type in payment_modes.items():
-		add_payment_mode(
-			mode_of_payment, payment_type, company=company, default_cash_account=default_cash_account
-		)
+		add_payment_mode(mode_of_payment, payment_type, account=account)
 
 
 def get_payment_mode_account() -> tuple[str | None, str | None]:
@@ -192,12 +190,10 @@ def add_payment_mode(
 	mode_of_payment: str,
 	payment_type: str,
 	*,
-	company: str | None = ...,
-	default_cash_account: str | None = ...,
+	account: tuple[str | None, str | None] | None = None,
 ):
 	# ERPNext refuses a Payment Entry for a Mode of Payment with no account for the company.
-	if company is ... or default_cash_account is ...:
-		company, default_cash_account = get_payment_mode_account()
+	company, default_cash_account = get_payment_mode_account() if account is None else account
 
 	if not frappe.db.exists("Mode of Payment", mode_of_payment):
 		accounts = (
@@ -205,16 +201,23 @@ def add_payment_mode(
 			if company and default_cash_account
 			else []
 		)
-		frappe.get_doc(
-			{
-				"doctype": "Mode of Payment",
-				"mode_of_payment": mode_of_payment,
-				"enabled": True,
-				"type": payment_type,
-				"accounts": accounts,
-			}
-		).insert(ignore_permissions=True, ignore_if_duplicate=True)
-		return
+		savepoint = "commera_add_payment_mode"
+		frappe.db.savepoint(savepoint)
+		try:
+			# Setup and gateway-enable paths run for System Managers who may lack Accounting create rights.
+			frappe.get_doc(
+				{
+					"doctype": "Mode of Payment",
+					"mode_of_payment": mode_of_payment,
+					"enabled": True,
+					"type": payment_type,
+					"accounts": accounts,
+				}
+			).insert(ignore_permissions=True)
+			return
+		except frappe.DuplicateEntryError:
+			frappe.db.rollback(save_point=savepoint)
+			frappe.clear_last_message()
 
 	if not company or not default_cash_account:
 		return
@@ -225,7 +228,9 @@ def add_payment_mode(
 	):
 		return
 
-	payment_mode = frappe.get_doc("Mode of Payment", mode_of_payment)
+	payment_mode = frappe.get_doc("Mode of Payment", mode_of_payment, for_update=True)
+	if any(row.company == company for row in payment_mode.accounts):
+		return
 	payment_mode.append("accounts", {"company": company, "default_account": default_cash_account})
 	payment_mode.save(ignore_permissions=True)
 

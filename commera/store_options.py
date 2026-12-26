@@ -18,11 +18,19 @@ def get_store_options(category: str | None) -> dict[str, list[str]]:
 	return options
 
 
+def add_install_store_options():
+	# Seed only Color here: ERPNext's Size fixture uses ignore_if_duplicate=True, which would append
+	# duplicate-abbreviation child rows onto a pre-existing Size attribute.
+	seed_store_options({"Color": list(EVERY_STORE_OPTIONS["Color"])})
+
+
 def add_store_options(category: str | None = None):
 	if category is None:
 		category = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_category")
-	options = get_store_options(category)
+	seed_store_options(get_store_options(category))
 
+
+def seed_store_options(options: dict[str, list[str]]):
 	attributes = frappe.get_all(
 		"Item Attribute", filters={"name": ["in", list(options)]}, fields=["name", "numeric_values"]
 	)

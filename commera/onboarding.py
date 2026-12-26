@@ -27,6 +27,7 @@ SETUP_STAGE_CACHE_KEY = "commera_store_setup_stage"
 SETUP_QUEUEING_SECONDS = 30
 SETUP_JOB_ID = "commera_store_setup"
 POST_SETUP_JOB_ID = "commera_post_setup_tasks"
+SETUP_WIZARD_POST_JOB_ID = "commera_setup_wizard_post_tasks"
 SETUP_JOB_TIMEOUT = 1500
 MAX_ABBR_LENGTH = 5
 STORE_WAREHOUSE_NAME = "commera_store"
@@ -399,7 +400,7 @@ def is_gst_setup_failed(company: str | None) -> bool:
 
 
 def queue_setup_wizard_post_tasks(setup_args=None):
-	"""Defer cleanup and plugin-user setup past setup_complete so the wizard does not block on them."""
+	"""Defer duplicate Colour cleanup past setup_complete so the wizard does not block on it."""
 	# run_store_setup enqueues one combined post-setup job after marking setup done.
 	if frappe.flags.get("commera_in_store_setup"):
 		return
@@ -408,23 +409,25 @@ def queue_setup_wizard_post_tasks(setup_args=None):
 
 def enqueue_post_setup_tasks(include_default_pages: bool = True):
 	"""Run non-blocking setup tasks on the short queue after commit (synchronously in tests)."""
+	# Call directly in tests: frappe.enqueue checks Redis deduplication before honoring now=True.
+	if frappe.flags.in_test:
+		run_post_setup_tasks(include_default_pages=include_default_pages)
+		return
+	job_id = POST_SETUP_JOB_ID if include_default_pages else SETUP_WIZARD_POST_JOB_ID
 	frappe.enqueue(
 		run_post_setup_tasks,
 		queue="short",
-		job_id=POST_SETUP_JOB_ID,
+		job_id=job_id,
 		deduplicate=True,
 		enqueue_after_commit=True,
-		now=bool(frappe.flags.in_test),
 		include_default_pages=include_default_pages,
 	)
 
 
 def run_post_setup_tasks(include_default_pages: bool = True):
-	from commera.plugin_events import add_plugin_user
 	from commera.swatches import drop_unused_colour_attribute
 
 	drop_unused_colour_attribute()
-	add_plugin_user()
 	if include_default_pages:
 		add_default_pages()
 

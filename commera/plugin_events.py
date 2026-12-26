@@ -494,6 +494,7 @@ def add_plugin_user(setup_args=None):
 	missing_roles = set(desk_roles) - set(existing_roles)
 	if missing_roles:
 		user = frappe.get_doc("User", PLUGINS_USER)
+		# Setup and migrate hooks can run under the store owner without full User write rights.
 		user.flags.ignore_permissions = True
 		user.add_roles(*missing_roles)
 

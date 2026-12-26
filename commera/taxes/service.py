@@ -316,10 +316,6 @@ def get_new_store_tax_defaults(company: str) -> dict:
 	return {"taxes_enabled": 1, "default_item_tax_template": india.get_nil_rated_template(company)}
 
 
-def add_new_store_tax_defaults(company: str):
-	save_tax_settings(get_new_store_tax_defaults(company))
-
-
 def bump_tax_caches():
 	from commera.localization.markets import clear_market_cache
 	from commera.storefront_cache import bump_prices_and_shop
