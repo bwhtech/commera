@@ -4,11 +4,14 @@ set -euo pipefail
 mode="${1:?mode required (be or e2e)}"
 os="${RUNNER_OS:-Linux}"
 arch="${RUNNER_ARCH:-ARM64}"
+branch="${FRAPPE_BRANCH:-develop}"
+cache_mode="$mode"
+[[ "$branch" == "develop" ]] || cache_mode="${mode}-${branch}"
 
 fetch_sha() {
-	local repo="$1" out="$2" ref=""
+	local repo="$1" out="$2" ref_branch="$3" ref=""
 	for _ in 1 2 3; do
-		if ref="$(git ls-remote "https://github.com/${repo}.git" refs/heads/develop 2>/dev/null)" && [[ -n "$ref" ]]; then
+		if ref="$(git ls-remote "https://github.com/${repo}.git" "refs/heads/${ref_branch}" 2>/dev/null)" && [[ -n "$ref" ]]; then
 			awk '{print $1}' <<< "$ref" | cut -c1-12 > "$out"
 			return 0
 		fi
@@ -20,9 +23,9 @@ fetch_sha() {
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
-fetch_sha frappe/frappe "$tmp_dir/frappe" &
-fetch_sha frappe/erpnext "$tmp_dir/erpnext" &
-fetch_sha frappe/builder "$tmp_dir/builder" &
+fetch_sha frappe/frappe "$tmp_dir/frappe" "$branch" &
+fetch_sha frappe/erpnext "$tmp_dir/erpnext" "$branch" &
+fetch_sha frappe/builder "$tmp_dir/builder" develop &
 wait
 
 frappe_sha="$(cat "$tmp_dir/frappe")"
@@ -61,10 +64,10 @@ site_hash="$(git ls-files -s -- "${site_paths[@]}" | sha256sum | cut -c1-12)"
 
 {
 	echo "frappe_sha=${frappe_sha}"
-	echo "bench_prefix=commera-bench-v1-${mode}-${os}-${arch}-py${py_ver}-"
-	echo "bench_key=commera-bench-v1-${mode}-${os}-${arch}-py${py_ver}-${upstream_hash}-${bench_hash}"
-	echo "site_prefix=commera-site-v1-${mode}-${os}-${arch}-py${py_ver}-"
-	echo "site_key=commera-site-v1-${mode}-${os}-${arch}-py${py_ver}-${upstream_hash}-${site_hash}"
+	echo "bench_prefix=commera-bench-v1-${cache_mode}-${os}-${arch}-py${py_ver}-"
+	echo "bench_key=commera-bench-v1-${cache_mode}-${os}-${arch}-py${py_ver}-${upstream_hash}-${bench_hash}"
+	echo "site_prefix=commera-site-v1-${cache_mode}-${os}-${arch}-py${py_ver}-"
+	echo "site_key=commera-site-v1-${cache_mode}-${os}-${arch}-py${py_ver}-${upstream_hash}-${site_hash}"
 } >> "$GITHUB_OUTPUT"
 
 if [[ "$mode" == "e2e" ]]; then

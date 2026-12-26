@@ -144,7 +144,11 @@ def extract_messages(path: Path) -> list[Message]:
 	code = path.read_text(encoding="utf-8")
 	shown_path = str(path.relative_to(APP_ROOT) if path.is_relative_to(APP_ROOT) else path)
 	if path.suffix == ".py":
-		found = extract_messages_from_python_code(code)
+		# Frappe 16 reads a text of two letters, such as "No", as a text and its context.
+		found = [
+			(line, text, None if len(text) == 2 and context == text[1] else context)
+			for line, text, context in extract_messages_from_python_code(code)
+		]
 	else:
 		found = [tuple(row) for row in extract_messages_from_code(code)]
 		try:

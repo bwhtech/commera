@@ -64,7 +64,7 @@ class TestCustomerList(IntegrationTestCase):
 		]
 		self.assertTrue(parents)
 		self.assertEqual({row.key for row in parents}, {"PRIMARY"})
-		self.assertTrue(frappe.db.has_index("tabGateway Refund", "payment_entry_index"))
+		self.assertTrue(frappe.db.get_column_index("tabGateway Refund", "payment_entry"))
 
 	def pay(self, customer, qty=1):
 		return pay_for(make_webshop_order(customer, self.item_code, qty=qty, submit=True))
