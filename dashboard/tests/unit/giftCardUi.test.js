@@ -653,3 +653,47 @@ test('RecognizeBreakageDialog renders preview and neutral zero-closure outcome',
   assert.match(zeroHtml, /data-alert-theme="gray"/)
   assert.match(zeroHtml, /No gift cards were closed/)
 })
+
+test('GiftCardSettings starts with ERPNext accounting collapsed and expands when toggled', async () => {
+  const { render } = compileTemplate('../../src/components/settings/GiftCardSettings.vue')
+
+  function renderSettings(accountingOpen) {
+    const app = createBaseApp(render, {
+      settings: { loading: false, error: null, data: { enabled: 1 } },
+      values: { enabled: 1, default_expiry_policy: 'Never', max_cards_per_order: 3 },
+      enabled: true,
+      usesDurationExpiry: false,
+      maxIssueAmountDisplay: '',
+      currencySymbol: '₹',
+      accountingOpen,
+      liabilityAccountOptions: [],
+      expenseAccountOptions: [],
+      incomeAccountOptions: [],
+      taxTemplateOptions: [],
+      EXPIRY_POLICY_OPTIONS: [],
+      EXPIRY_UNIT_OPTIONS: [],
+      isSaving: () => false,
+      set: () => {},
+      commitField: () => {},
+      commitMaxIssueAmount: () => {},
+    })
+    app.directive('scroll-fade', {})
+    for (const name of ['SettingsPanelHeader', 'SettingsBody', 'SettingsRow']) {
+      app.component(name, { props: ['title', 'description'], render() { return Vue.h('div', [this.title, this.$slots.default?.()]) } })
+    }
+    for (const name of ['Button', 'EmptyState', 'Select', 'SettingsSkeleton', 'Switch', 'TextInput']) {
+      app.component(name, { render() { return Vue.h('div') } })
+    }
+    return renderToString(app)
+  }
+
+  const collapsed = await renderSettings(false)
+  assert.match(collapsed, /aria-controls="gift-card-accounting-panel"[^>]*aria-expanded="false"/)
+  assert.match(collapsed, /grid-rows-\[0fr\]/)
+  assert.match(collapsed, /\binert\b/)
+
+  const expanded = await renderSettings(true)
+  assert.match(expanded, /aria-controls="gift-card-accounting-panel"[^>]*aria-expanded="true"/)
+  assert.match(expanded, /grid-rows-\[1fr\]/)
+  assert.doesNotMatch(expanded, /\binert\b/)
+})
