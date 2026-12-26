@@ -549,6 +549,7 @@ def read_inventory_report_rows() -> list[tuple]:
 	csi = frappe.qb.DocType("Color Size Item")
 	sav = frappe.qb.DocType("Style Attribute Variant")
 	tpl = frappe.qb.DocType("Item").as_("tpl_item")
+	var_item = frappe.qb.DocType("Item").as_("var_item")
 	bin_dt = frappe.qb.DocType("Bin")
 	product_expr = Coalesce(NullIf(tpl.item_name, ""), sav.item_style)
 	option_expr = Coalesce(NullIf(sav.attribute_value, ""), sav.display_name)
@@ -559,7 +560,14 @@ def read_inventory_report_rows() -> list[tuple]:
 		.on(sav.name == csi.parent)
 		.left_join(tpl)
 		.on(tpl.name == sav.item_style)
-		.where((csi.parenttype == "Style Attribute Variant") & (Coalesce(csi.item_code, "") != ""))
+		.left_join(var_item)
+		.on(var_item.name == csi.item_code)
+		.where(
+			(csi.parenttype == "Style Attribute Variant")
+			& (Coalesce(csi.item_code, "") != "")
+			& (Coalesce(tpl.is_stock_item, 1) == 1)
+			& (Coalesce(var_item.is_stock_item, 1) == 1)
+		)
 	)
 	if warehouse:
 		query = query.left_join(bin_dt).on(

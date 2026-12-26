@@ -242,6 +242,14 @@ class StyleAttributeVariant(Document):
 		if not receipt_quantities:
 			frappe.throw(_("Enter a Receive Qty for at least one size"))
 
+		non_stock = sorted(
+			frappe.get_all(
+				"Item", filters={"name": ["in", list(receipt_quantities)], "is_stock_item": 0}, pluck="name"
+			)
+		)
+		if non_stock:
+			frappe.throw(_("Stock is not tracked for {0}.").format(", ".join(non_stock)))
+
 		warehouse = frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
 		if not warehouse:
 			frappe.throw(_("Set Ecommerce Warehouse in Commera Settings before receiving stock"))

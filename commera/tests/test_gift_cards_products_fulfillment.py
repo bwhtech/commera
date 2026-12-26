@@ -127,6 +127,61 @@ class TestGiftCardProductsAndCatalog(IntegrationTestCase):
 		self.assertTrue(catalog_items[variant_codes[0]]["is_gift_card"])
 		self.assertTrue(catalog_items[variant_codes[0]]["unlimited"])
 
+	def test_gift_card_product_omits_stock_tracking_in_admin_catalog_and_inventory(self):
+		from commera.api.admin.analytics import read_inventory_report_rows
+		from commera.api.admin.catalog import (
+			get_product,
+			get_products,
+			receive_product_stock,
+			set_restock_level,
+		)
+		from commera.api.admin.gift_cards import create_gift_card_product
+		from commera.api.admin.inventory import get_inventory, receive_stock, set_stock
+
+		frappe.set_user(self.admin_user)
+		title = f"ZZ Unlimited Gift Card {frappe.generate_hash(length=6)}"
+		result = create_gift_card_product(title=title, denominations=[50, 100], publish=1)
+		template = result["item_template"]
+		variant_name = result["variant"]
+		item_code = result["variants"][0]["item_code"]
+
+		detail = get_product(template)
+		self.assertFalse(detail["tracks_stock"])
+		self.assertTrue(detail["is_gift_card"])
+		self.assertIsNone(detail["restock_level"])
+		for size in detail["variants"][0]["sizes"]:
+			self.assertIsNone(size["stock"])
+			self.assertEqual(size["committed"], 0)
+			self.assertIsNone(size["restock_level"])
+
+		listed = get_products(search=title)["products"]
+		self.assertEqual(len(listed), 1)
+		self.assertFalse(listed[0]["tracks_stock"])
+		self.assertIsNone(listed[0]["stock"])
+		self.assertIsNone(listed[0]["stock_status"])
+		self.assertEqual(listed[0]["variants_out"], 0)
+		self.assertEqual(listed[0]["variants_low"], 0)
+
+		out_filtered = get_products(search=title, conditions=[["stock_status", "=", "out"]])["products"]
+		self.assertEqual(out_filtered, [])
+
+		inventory = get_inventory(search=title)
+		self.assertEqual(inventory["rows"], [])
+		self.assertEqual(inventory["total"], 0)
+		self.assertEqual(inventory["tab_counts"], {"low": 0, "out": 0})
+
+		report_item_codes = {row[0] for row in read_inventory_report_rows()}
+		self.assertNotIn(item_code, report_item_codes)
+
+		for call in (
+			lambda: set_stock([{"item_code": item_code, "quantity": 5, "expected_quantity": 0}]),
+			lambda: receive_stock({item_code: 5}),
+			lambda: receive_product_stock(variant_name, {item_code: 5}),
+			lambda: set_restock_level(template, 5),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, "Stock is not tracked"):
+				call()
+
 	def test_compare_at_sale_pricing_is_blocked_on_gift_card_items(self):
 		from commera.api.admin.gift_cards import create_gift_card_product
 

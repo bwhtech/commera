@@ -6108,3 +6108,9 @@ Previously sent to customer. Latest resend failed. Use Resend to try again.,تم
 Gift card {0} no longer has sufficient available balance.,لم يعد في بطاقة الهدية {0} رصيد متاح كافٍ.
 Cannot refund a purchased gift card after it has been partially or fully redeemed. Disable the card or handle the remaining balance manually.,لا يمكن استرداد مبلغ بطاقة هدية مشتراة بعد استبدالها جزئيًا أو كليًا. عطّل البطاقة أو تعامل مع الرصيد المتبقي يدويًا.
 Unsupported code kind: {0}.,نوع الرمز غير مدعوم: {0}.
+Not tracked,غير متتبَّع
+Stock is not tracked for {0}.,لا يتم تتبّع المخزون لـ {0}.
+Stock is not tracked for this product.,لا يتم تتبّع المخزون لهذا المنتج.
+"Variants you remove leave the store but are not deleted: past orders keep them, and adding the value again brings it back with its price.","المتغيّرات التي تزيلها تغادر المتجر ولكن لا تُحذف: تحتفظ بها الطلبات السابقة، وإضافة القيمة مرة أخرى تعيدها بسعرها."
+The current variants go off sale and keep their past orders.,تتوقف المتغيّرات الحالية عن البيع وتحتفظ بطلباتها السابقة.
+The current item goes off sale and keeps its past orders.,يتوقف بيع الصنف الحالي ويحتفظ بطلباته السابقة.

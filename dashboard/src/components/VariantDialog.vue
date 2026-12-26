@@ -28,6 +28,7 @@ const props = defineProps({
 
 const open = defineModel('open', { type: Boolean, default: false })
 const emit = defineEmits(['saved', 'add-stock'])
+const tracksStock = computed(() => props.product.tracks_stock !== false)
 
 const draft = usePriceDraft(() => props.variant?.sizes?.[0])
 const { price, originalPrice, priceError, originalError, isChanged } = draft
@@ -181,14 +182,14 @@ function addStock(rows) {
       <section v-if="sizes.length">
         <div class="flex items-center justify-between gap-2">
           <h4 class="text-base-semibold text-ink-gray-8">{{ __('Variants') }}</h4>
-          <Button size="sm" icon-left="lucide-package-plus" :label="__('Add stock to all…')" @click="addStock(stockRows([variant]))" />
+          <Button v-if="tracksStock" size="sm" icon-left="lucide-package-plus" :label="__('Add stock to all…')" @click="addStock(stockRows([variant]))" />
         </div>
         <table class="mt-2 w-full text-start">
           <thead>
             <tr class="border-b border-outline-gray-1 text-sm text-ink-gray-6">
               <th class="py-1.5 pe-3 ps-2 text-start font-normal">{{ rowOptionsLabel(product) || __('Variant') }}</th>
-              <th class="py-1.5 pe-1.5 text-end font-normal">{{ __('In stock') }}</th>
-              <th class="w-10 py-1.5"><span class="sr-only">{{ __('Add stock') }}</span></th>
+              <th v-if="tracksStock" class="py-1.5 pe-1.5 text-end font-normal">{{ __('In stock') }}</th>
+              <th v-if="tracksStock" class="w-10 py-1.5"><span class="sr-only">{{ __('Add stock') }}</span></th>
             </tr>
           </thead>
           <tbody ref="sizeRows">
@@ -203,7 +204,7 @@ function addStock(rows) {
               <td class="py-1 pe-3 ps-2 text-base text-ink-gray-8">
                 {{ size.size }}
               </td>
-              <td class="py-1">
+              <td v-if="tracksStock" class="py-1">
                 <div class="flex justify-end">
                   <EditableStock
                     :size="size"
@@ -212,7 +213,7 @@ function addStock(rows) {
                   />
                 </div>
               </td>
-              <td class="py-1 pe-1 text-end">
+              <td v-if="tracksStock" class="py-1 pe-1 text-end">
                 <Button
                   data-add-stock
                   variant="ghost"

@@ -111,12 +111,15 @@ class InventoryQuery:
 			.on(self.sav.name == self.csi.parent)
 			.left_join(self.tpl)
 			.on(self.tpl.name == self.sav.item_style)
+			.left_join(self.var_item)
+			.on(self.var_item.name == self.csi.item_code)
 			.where(
-				(self.csi.parenttype == "Style Attribute Variant") & (Coalesce(self.csi.item_code, "") != "")
+				(self.csi.parenttype == "Style Attribute Variant")
+				& (Coalesce(self.csi.item_code, "") != "")
+				& (Coalesce(self.tpl.is_stock_item, 1) == 1)
+				& (Coalesce(self.var_item.is_stock_item, 1) == 1)
 			)
 		)
-		if with_items or self.joins_items(availability):
-			query = query.left_join(self.var_item).on(self.var_item.name == self.csi.item_code)
 		if self.warehouse:
 			query = query.left_join(self.bin).on(
 				(self.bin.item_code == self.csi.item_code) & (self.bin.warehouse == self.warehouse)
@@ -273,6 +276,7 @@ def book_stock_receipts(received_quantities: dict | str, valuation_rates: dict |
 	unknown = sorted(set(wanted) - {cstr(row.item_code) for row in rows})
 	if unknown:
 		frappe.throw(_("Not a sellable size: {0}").format(", ".join(unknown)))
+	ensure_stock_items(wanted)
 
 	stock_entries = []
 	for variant_name, quantities in quantities_by_variant.items():
@@ -306,6 +310,7 @@ def set_stock(counts: list | str):
 	unknown = sorted(set(wanted) - set(sizes))
 	if unknown:
 		frappe.throw(_("Not a sellable size: {0}").format(", ".join(unknown)))
+	ensure_stock_items(wanted)
 
 	changes = {}
 	for item_code in sorted(wanted):
@@ -342,6 +347,18 @@ def set_stock(counts: list | str):
 		if change < 0:
 			book_stock_removal(item_code, -change, warehouse)
 	return {"stock": {item_code: flt(count["quantity"]) for item_code, count in wanted.items()}}
+
+
+def ensure_stock_items(item_codes) -> None:
+	"""Refuse stock edits on non-stock items like digital gift cards before ERPNext rejects the entry."""
+	codes = sorted({cstr(code) for code in item_codes if cstr(code)})
+	if not codes:
+		return
+	non_stock = sorted(
+		frappe.get_all("Item", filters={"name": ["in", codes], "is_stock_item": 0}, pluck="name")
+	)
+	if non_stock:
+		frappe.throw(_("Stock is not tracked for {0}.").format(", ".join(non_stock)))
 
 
 def book_stock_removal(item_code: str, quantity: float, warehouse: str):

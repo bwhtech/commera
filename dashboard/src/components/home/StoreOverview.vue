@@ -245,7 +245,9 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
             <Thumb :image="product.image" size="size-8" />
             <div class="min-w-0 flex-1">
               <p class="truncate text-base text-ink-gray-8">{{ product.title }}</p>
-              <p class="mt-1 text-sm text-ink-gray-5">{{ __('{0} in stock', [product.stock]) }}</p>
+              <p class="mt-1 text-sm text-ink-gray-5">
+                {{ product.tracks_stock === false ? __('Not tracked') : __('{0} in stock', [product.stock]) }}
+              </p>
             </div>
             <span class="w-20 text-end text-sm text-ink-gray-5 tabular-nums">{{ __('{0} sold', [product.units]) }}</span>
             <span class="w-24 text-end text-base text-ink-gray-7 tabular-nums">
