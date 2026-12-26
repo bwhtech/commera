@@ -193,7 +193,7 @@ commera_hooks = {
 	],
 }
 setup_wizard_complete = [
-	"commera.swatches.drop_unused_colour_attribute",
+	"commera.onboarding.queue_setup_wizard_post_tasks",
 	"commera.cloud.link.queue_initial_link",
 	"commera.plugin_events.add_plugin_user",
 ]

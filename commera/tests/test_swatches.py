@@ -230,13 +230,26 @@ class TestDefaultSwatches(SwatchTestCase):
 
 
 class TestDuplicateColourAttribute(IntegrationTestCase):
-	def test_the_setup_wizard_leaves_one_colour_attribute(self):
+	def make_colour_attribute(self):
 		if not frappe.db.exists("Item Attribute", DUPLICATE_COLOUR_ATTRIBUTE):
 			attribute = frappe.new_doc("Item Attribute")
 			attribute.attribute_name = DUPLICATE_COLOUR_ATTRIBUTE
 			attribute.append("item_attribute_values", {"attribute_value": "Red", "abbr": "RED"})
 			attribute.insert()
 
+	def test_the_setup_wizard_leaves_one_colour_attribute(self):
+		self.make_colour_attribute()
+
 		drop_unused_colour_attribute()
 
 		self.assertFalse(frappe.db.exists("Item Attribute", DUPLICATE_COLOUR_ATTRIBUTE))
+
+	def test_colour_attribute_with_a_swatch_is_preserved(self):
+		self.make_colour_attribute()
+		self.addCleanup(frappe.cache.hdel, CACHE_KEY, DUPLICATE_COLOUR_ATTRIBUTE)
+		set_swatch(DUPLICATE_COLOUR_ATTRIBUTE, "Red", color="#C81E1E")
+
+		drop_unused_colour_attribute()
+
+		self.assertTrue(frappe.db.exists("Item Attribute", DUPLICATE_COLOUR_ATTRIBUTE))
+		self.assertEqual(get_swatch_map(DUPLICATE_COLOUR_ATTRIBUTE)["Red"]["color"], "#C81E1E")

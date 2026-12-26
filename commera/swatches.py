@@ -95,5 +95,13 @@ def drop_unused_colour_attribute(setup_args=None):
 		return
 	if frappe.db.exists("Item Variant Attribute", {"attribute": DUPLICATE_COLOUR_ATTRIBUTE}):
 		return
+	if frappe.db.exists("Swatch", {"attribute": DUPLICATE_COLOUR_ATTRIBUTE}):
+		return
+	if frappe.db.exists("Style Attribute Configurator", {"item_attribute": DUPLICATE_COLOUR_ATTRIBUTE}):
+		return
 
-	frappe.delete_doc("Item Attribute", DUPLICATE_COLOUR_ATTRIBUTE, ignore_permissions=True, force=True)
+	# Setup runs as the store owner who may lack delete rights; no force so any remaining link blocks deletion.
+	try:
+		frappe.delete_doc("Item Attribute", DUPLICATE_COLOUR_ATTRIBUTE, ignore_permissions=True)
+	except frappe.LinkExistsError:
+		frappe.clear_last_message()

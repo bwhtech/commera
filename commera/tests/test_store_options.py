@@ -13,7 +13,11 @@ from commera.api.admin.settings import save_store_settings
 from commera.catalog.attributes import get_picker_values
 from commera.data.product_taxonomy import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS
 from commera.product_options import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, ensure_attribute_exists
-from commera.store_options import add_store_options, append_attribute_values
+from commera.store_options import (
+	add_install_store_options,
+	add_store_options,
+	append_attribute_values,
+)
 from commera.swatches import CACHE_KEY
 
 FASHION_ATTRIBUTES = ["Color", "Size", "Material", "Fit", "Sleeve"]
@@ -157,3 +161,98 @@ class TestStoreOptions(IntegrationTestCase):
 		ensure_attribute_exists(DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, "STD")
 
 		self.assertNotIn(DEFAULT_OPTION_ATTRIBUTE, [row["name"] for row in get_attributes()])
+
+	def test_add_store_options_skips_usage_and_doc_loads_when_values_already_exist(self):
+		add_store_options("")
+
+		with (
+			patch("commera.store_options.get_value_usage_counts", side_effect=AssertionError("unexpected")),
+			patch("frappe.get_doc", side_effect=AssertionError("unexpected")),
+		):
+			add_store_options("")
+
+	def test_install_seed_then_erpnext_size_fixture_then_onboarding_keeps_size_saveable(self):
+		from erpnext.setup.setup_wizard.operations.install_fixtures import get_preset_records
+		from frappe.desk.page.setup_wizard.setup_wizard import make_records
+
+		for attribute in ("Color", "Size"):
+			if frappe.db.exists("Item Attribute", attribute):
+				frappe.delete_doc("Item Attribute", attribute, ignore_permissions=True, force=True)
+		frappe.db.delete("Swatch", {"attribute": "Color"})
+
+		add_install_store_options()
+		self.assertTrue(frappe.db.exists("Item Attribute", "Color"))
+		self.assertEqual(frappe.db.count("Swatch", {"attribute": "Color"}), len(EVERY_STORE_OPTIONS["Color"]))
+		self.assertFalse(frappe.db.exists("Item Attribute", "Size"))
+
+		size_fixture = next(
+			record
+			for record in get_preset_records("India")
+			if record.get("doctype") == "Item Attribute" and record.get("attribute_name") == "Size"
+		)
+		make_records([size_fixture])
+
+		add_store_options("Fashion")
+
+		size_doc = frappe.get_doc("Item Attribute", "Size")
+		size_doc.append("item_attribute_values", {"attribute_value": "4XL", "abbr": "4XL"})
+		size_doc.save(ignore_permissions=True)
+
+		values = get_values_by_attribute(["Size"])["Size"]
+		self.assertLessEqual({*EVERY_STORE_OPTIONS["Size"], "4XL"}, set(values))
+		self.assertEqual(len(values), len({abbr.casefold() for abbr in values.values()}))
+
+	def test_after_install_preseeds_color_and_guards_collection_root(self):
+		from commera import migrate
+
+		for step in (
+			"sync_for",
+			"release_payment_gateways_module",
+			"create_customizations",
+			"ensure_performance_indexes",
+			"create_payment_modes",
+			"add_commera_roles",
+			"add_naming_series",
+			"seed_customer_emails",
+			"ensure_abandoned_checkout_flow",
+			"set_default_invoice_print_format",
+			"populate_search_settings",
+			"ensure_storefront_search_index",
+			"seed_default_storefront_language",
+			"setup_robots_txt",
+			"ensure_oauth_client",
+			"seed_default_routes",
+			"set_live_theme",
+			"seed_menu_when_empty",
+			"add_default_menus",
+			"seed_footer_when_empty",
+			"add_plugin_user",
+			"set_default_app",
+			"enable_commera_flow_skill",
+			"get_offline_profile",
+		):
+			self.enterContext(patch.object(migrate, step))
+
+		for attribute in ("Color", "Size"):
+			if frappe.db.exists("Item Attribute", attribute):
+				frappe.delete_doc("Item Attribute", attribute, ignore_permissions=True, force=True)
+		frappe.db.delete("Swatch", {"attribute": "Color"})
+
+		with (
+			patch.object(migrate, "get_root_of", return_value=None),
+			patch.object(migrate, "add_store_collections_parent") as add_parent,
+		):
+			migrate.after_install()
+
+		self.assertTrue(frappe.db.exists("Item Attribute", "Color"))
+		self.assertEqual(frappe.db.count("Swatch", {"attribute": "Color"}), len(EVERY_STORE_OPTIONS["Color"]))
+		self.assertFalse(frappe.db.exists("Item Attribute", "Size"))
+		add_parent.assert_not_called()
+
+		with (
+			patch.object(migrate, "get_root_of", return_value="All Item Groups"),
+			patch.object(migrate, "add_store_collections_parent") as add_parent,
+		):
+			migrate.after_install()
+
+		add_parent.assert_called_once_with()
