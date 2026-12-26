@@ -5877,7 +5877,6 @@ Unsupported bulk gift card mode: {0}.,وضع بطاقات الهدايا الم�
 Bulk job token is required.,رمز المهمة المجمّعة مطلوب.
 Bulk gift card job was not found or has expired.,لم يتم العثور على مهمة بطاقات الهدايا المجمّعة أو انتهت صلاحيتها.
 Download token is required.,رمز التنزيل مطلوب.
-This CSV download link has expired or has already been used.,انتهت صلاحية رابط تنزيل ملف CSV هذا أو تم استخدامه بالفعل.
 You do not have permission to download this CSV.,ليس لديك صلاحية لتنزيل ملف CSV هذا.
 Batch count must be between 1 and {0}.,يجب أن يكون عدد الدفعة بين 1 و{0}.
 Currency {0} does not exist.,العملة {0} غير موجودة.
@@ -5908,11 +5907,9 @@ Gift card CSV downloaded,تم تنزيل ملف CSV لبطاقات الهداي�
 Generating gift cards in the background…,جارٍ إنشاء بطاقات الهدايا في الخلفية…
 You can wait here until your one-time CSV download is ready.,يمكنك الانتظار هنا حتى يصبح تنزيل CSV لمرة واحدة جاهزًا.
 Download your CSV now,نزّل ملف CSV الآن
-"For security, this CSV of plaintext gift card codes can be downloaded only once. Once downloaded or after 15 minutes, the codes are removed from cache and cannot be retrieved again.","لدواعي الأمان، يمكن تنزيل ملف CSV هذا الذي يحتوي على رموز بطاقات الهدايا النصية مرة واحدة فقط. وبعد التنزيل أو مرور 15 دقيقة، تُحذف الرموز من الذاكرة المؤقتة ولا يمكن استرجاعها مجددًا."
 {0} gift cards generated,تم إنشاء {0} بطاقة هدية
 Total value: {0},القيمة الإجمالية: {0}
 Download CSV,تنزيل CSV
-CSV downloaded and cleared,تم تنزيل CSV ومسح الرابط
 Cards created,البطاقات المُنشأة
 Journal Entry,قيد اليومية
 Imported,المستورَدة
@@ -6073,7 +6070,6 @@ Personal message (optional),رسالة شخصية (اختياري)
 Schedule gift card,جدولة بطاقة الهدية
 Batch status expired,انتهت صلاحية حالة الدفعة
 The background status record has expired. Created cards remain in your gift card list.,انتهت صلاحية سجل الحالة في الخلفية. تبقى البطاقات المُنشأة في قائمة بطاقات الهدايا.
-You haven't downloaded the one-time CSV of codes yet. Starting another batch clears access to it.,لم تقم بتنزيل ملف CSV للرموز الذي يُعرض لمرة واحدة بعد. سيؤدي بدء دفعة أخرى إلى إزالة إمكانية الوصول إليه.
 Discard and start new,تجاهل وبدء دفعة جديدة
 Added {0} to balance,تمت إضافة {0} إلى الرصيد
 This gift card is scheduled for delivery and will activate once delivered.,بطاقة الهدية هذه مجدولة للتسليم وسيتم تفعيلها عند التسليم.
@@ -6094,7 +6090,6 @@ Sending to customer shortly.,سيتم الإرسال إلى العميل قري�
 Customer email failed. Use Resend to try again.,فشل إرسال البريد الإلكتروني إلى العميل. استخدم إعادة الإرسال للمحاولة مرة أخرى.
 Deducted {0} from balance,تم خصم {0} من الرصيد
 We can no longer show this batch's progress. Created cards remain in your gift card list.,لم يعد بإمكاننا عرض تقدّم هذه الدفعة. تبقى البطاقات المُنشأة في قائمة بطاقات الهدايا.
-"For security, this CSV of full gift card codes can be downloaded only once. Once downloaded or after 15 minutes, the codes are deleted and cannot be retrieved again.","لأغراض الأمان، يمكن تنزيل ملف CSV هذا الذي يحتوي على رموز بطاقات الهدايا الكاملة لمرة واحدة فقط. بعد التنزيل أو بعد 15 دقيقة، تُحذف الرموز ولا يمكن استردادها مرة أخرى."
 We couldn't deliver your gift card to {0} yet. Please contact {1} for help.,لم نتمكن من تسليم بطاقة الهدية الخاصة بك إلى {0} بعد. يرجى التواصل مع {1} للمساعدة.
 We couldn't deliver your gift card to {0} yet. Please contact {1} at {2} for help.,لم نتمكن من تسليم بطاقة الهدية الخاصة بك إلى {0} بعد. يرجى التواصل مع {1} على {2} للمساعدة.
 "Delivery failed. Edit the recipient email if needed, then resend.","فشل التسليم. عدّل البريد الإلكتروني للمستلم إذا لزم الأمر، ثم أعد الإرسال."
@@ -6114,3 +6109,20 @@ Stock is not tracked for this product.,لا يتم تتبّع المخزون ل�
 "Variants you remove leave the store but are not deleted: past orders keep them, and adding the value again brings it back with its price.","المتغيّرات التي تزيلها تغادر المتجر ولكن لا تُحذف: تحتفظ بها الطلبات السابقة، وإضافة القيمة مرة أخرى تعيدها بسعرها."
 The current variants go off sale and keep their past orders.,تتوقف المتغيّرات الحالية عن البيع وتحتفظ بطلباتها السابقة.
 The current item goes off sale and keeps its past orders.,يتوقف بيع الصنف الحالي ويحتفظ بطلباته السابقة.
+Expiry date cannot be before the scheduled send date.,لا يمكن أن يسبق تاريخ انتهاء الصلاحية تاريخ الإرسال المجدول.
+Refund at least {0} to cover the purchased gift cards that this refund disables.,استرد {0} على الأقل لتغطية بطاقات الهدايا المشتراة التي يعطّلها هذا الاسترداد.
+Gift card {0} has expired. Refund its amount as a new gift card instead.,انتهت صلاحية بطاقة الهدية {0}. استرد مبلغها كبطاقة هدية جديدة بدلًا من ذلك.
+The gift card used to pay has expired. Refund this order as a new gift card instead.,انتهت صلاحية بطاقة الهدية المستخدمة في الدفع. استرد هذا الطلب كبطاقة هدية جديدة بدلًا من ذلك.
+{0} of this order was paid with a gift card that has expired. Refund that part as a new gift card.,دُفع {0} من هذا الطلب ببطاقة هدية انتهت صلاحيتها. استرد هذا الجزء كبطاقة هدية جديدة.
+This CSV download link has expired or was already cleared.,انتهت صلاحية رابط تنزيل ملف CSV هذا أو تم مسحه بالفعل.
+CSV saved and cleared,تم حفظ ملف CSV ومسح الرموز
+Download again,تنزيل مرة أخرى
+I saved the CSV,حفظت ملف CSV
+"For security, the full gift card codes stay available for up to 1 hour, or until you confirm that you saved them or clear them. After that, they cannot be retrieved again.",لأغراض الأمان، تبقى رموز بطاقات الهدايا الكاملة متاحة لمدة تصل إلى ساعة واحدة، أو حتى تؤكد أنك حفظتها أو تمسحها. بعد ذلك، لا يمكن استرجاعها مرة أخرى.
+You haven't confirmed that you saved the CSV of codes. Starting another batch permanently clears it.,لم تؤكد بعد أنك حفظت ملف CSV الذي يحتوي على الرموز. سيؤدي بدء دفعة أخرى إلى مسحه نهائيًا.
+Only record this after returning {0} to the customer for {1}. This action does not send that money. Only the gift card part is credited automatically.,سجّل العملية فقط بعد إعادة {0} إلى العميل للطلب {1}. لا يؤدي هذا الإجراء إلى إرسال ذلك المبلغ. يُضاف الجزء المدفوع ببطاقة الهدية فقط إلى رصيدها تلقائيًا.
+Select the purchased gift cards to disable and refund.,اختر بطاقات الهدايا المشتراة التي تريد تعطيلها واسترداد قيمتها.
+Select at least one purchased gift card to refund.,اختر بطاقة هدية مشتراة واحدة على الأقل لاستردادها.
+"The purchased gift cards are already used, so they cannot be refunded.",استُخدمت بطاقات الهدايا المشتراة بالفعل، لذلك لا يمكن استرداد قيمتها.
+This refund permanently disables these gift cards,يعطّل هذا الاسترداد بطاقات الهدايا هذه نهائيًا
+"Their balances drop to zero, and the codes stop working. This cannot be undone.",تصبح أرصدتها صفرًا، وتتوقف الرموز عن العمل. لا يمكن التراجع عن ذلك.

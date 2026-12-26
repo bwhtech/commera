@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   applyFullRefund,
   buildRefundPayload,
+  canRefundAsGiftCard,
   computeRefundSummary,
   createRefundAllocation,
   setPurchasedGiftCardItemIncluded,
@@ -178,45 +179,206 @@ test('gift-card-only order omits gateway_amount and sends only positive gift car
   assert.deepEqual(JSON.parse(payload.gift_card_allocations), [{ gift_card: 'GC-A', amount: 250 }])
 })
 
-test('mixed order with purchased gift cards lets staff uncheck gift cards for partial physical refund', () => {
-  const status = {
-    version: 'v6',
-    currency: 'USD',
-    precision: 2,
-    refundable_amount: 150,
-    total_refundable: 150,
-    gateway_refundable: 150,
-    gift_cards: [],
-    is_mixed_order: true,
-    non_gift_card_refundable: 50,
-    purchased_gift_cards: [
-      {
-        sales_order_item: 'SOI-GC-1',
-        title: 'Gift Card $100',
-        amount: 100,
-        is_used: false,
-        cards: [{ gift_card: 'GC-1', masked_code: '•••• 7K9P' }],
-      },
-    ],
-  }
-  const state = createRefundAllocation(status)
-  assert.deepEqual(state.selectedPurchasedGiftCardItems, ['SOI-GC-1'])
-  assert.equal(computeRefundSummary(state, status).effectiveCap, 150)
+const purchasedCard = (item, amount, lastFour, extra = {}) => ({
+  sales_order_item: item,
+  title: `Gift Card ${amount}`,
+  amount,
+  is_used: false,
+  cards: [{ gift_card: `GC-${lastFour}`, masked_code: `•••• •••• •••• ${lastFour}` }],
+  ...extra,
+})
 
-  // Unchecking the purchased gift card lowers cap to physical items ($50) and sends sales_order_items=[].
-  setPurchasedGiftCardItemIncluded(state, status, 'SOI-GC-1', false)
+const mixedStatus = (extra = {}) => ({
+  version: 'v6',
+  currency: 'USD',
+  precision: 2,
+  refundable_amount: 150,
+  total_refundable: 150,
+  gateway_refundable: 150,
+  gift_cards: [],
+  is_mixed_order: true,
+  non_gift_card_refundable: 50,
+  purchased_gift_cards: [purchasedCard('SOI-GC-1', 100, '7K9P')],
+  ...extra,
+})
+
+test('a mixed order starts with no purchased gift card selected and refunds only the other items', () => {
+  const status = mixedStatus()
+  const state = createRefundAllocation(status)
+  assert.deepEqual(state.selectedPurchasedGiftCardItems, [])
+
   const summary = computeRefundSummary(state, status)
   assert.equal(summary.effectiveCap, 50)
   assert.equal(summary.plannedTotal, 50)
   assert.equal(summary.valid, true)
+  assert.deepEqual(summary.giftCardCodesToDisable, [])
 
   const payload = buildRefundPayload('ORD-0006', state, status)
   assert.equal(payload.amount, 50)
   assert.deepEqual(JSON.parse(payload.sales_order_items), [])
 
-  // Exceeding physical cap without selecting the gift card fails validation.
+  // Exceeding the cap of the other items without selecting the gift card fails validation.
   state.gatewayAmount = '80'
-  const overCap = computeRefundSummary(state, status)
-  assert.equal(overCap.valid, false)
-  assert.ok(overCap.errors.total)
+  assert.equal(computeRefundSummary(state, status).errors.total, 'Exceeds the refundable amount for the selected items.')
+})
+
+test('selecting a purchased gift card raises the cap, names its code, and sends its order line', () => {
+  const status = mixedStatus()
+  const state = createRefundAllocation(status)
+  setPurchasedGiftCardItemIncluded(state, status, 'SOI-GC-1', true)
+
+  const summary = computeRefundSummary(state, status)
+  assert.equal(summary.effectiveCap, 150)
+  assert.equal(summary.plannedTotal, 150)
+  assert.equal(summary.selectedGiftCardTotal, 100)
+  assert.deepEqual(summary.giftCardCodesToDisable, ['•••• 7K9P'])
+  assert.equal(summary.valid, true)
+  assert.deepEqual(JSON.parse(buildRefundPayload('ORD-0006', state, status).sales_order_items), ['SOI-GC-1'])
+
+  setPurchasedGiftCardItemIncluded(state, status, 'SOI-GC-1', false)
+  assert.equal(computeRefundSummary(state, status).effectiveCap, 50)
+})
+
+test('a refund below the paid value of the selected gift cards is refused in both refund modes', () => {
+  const status = mixedStatus({ gift_cards_enabled: true })
+  const state = createRefundAllocation(status)
+  setPurchasedGiftCardItemIncluded(state, status, 'SOI-GC-1', true)
+  const tooLow = /^Refund at least .*100 to cover the purchased gift cards that this refund disables\.$/
+
+  state.gatewayAmount = '99.99'
+  assert.match(computeRefundSummary(state, status).errors.total, tooLow)
+  assert.equal(computeRefundSummary(state, status).valid, false)
+  state.gatewayAmount = '100'
+  assert.equal(computeRefundSummary(state, status).valid, true)
+
+  state.mode = 'gift_card'
+  state.giftCardRefundAmount = '1'
+  assert.match(computeRefundSummary(state, status).errors.giftCardRefund, tooLow)
+  assert.equal(computeRefundSummary(state, status).valid, false)
+  state.giftCardRefundAmount = '100'
+  assert.equal(computeRefundSummary(state, status).valid, true)
+})
+
+test('after an earlier partial refund, refunding all that is left covers a gift card that cost more', () => {
+  const status = mixedStatus({
+    gift_cards_enabled: true,
+    refundable_amount: 70,
+    total_refundable: 70,
+    gateway_refundable: 70,
+    non_gift_card_refundable: 0,
+  })
+  const state = createRefundAllocation(status)
+  setPurchasedGiftCardItemIncluded(state, status, 'SOI-GC-1', true)
+
+  const summary = computeRefundSummary(state, status)
+  assert.equal(summary.plannedTotal, 70)
+  assert.equal(summary.valid, true)
+
+  state.gatewayAmount = '69.99'
+  assert.match(computeRefundSummary(state, status).errors.total, /^Refund at least .*70 to cover/)
+  state.mode = 'gift_card'
+  assert.equal(computeRefundSummary(state, status).valid, true)
+})
+
+const expiredTender = (extra = {}) => ({
+  version: 'v8',
+  currency: 'USD',
+  precision: 2,
+  refundable_amount: 100,
+  total_refundable: 100,
+  gateway_refundable: 60,
+  gift_cards: [{ gift_card: 'GC-OLD', masked_code: '•••• 7K9P', refundable: 0, is_expired: true }],
+  gift_cards_enabled: true,
+  ...extra,
+})
+
+test('a split order with an expired card refunds the gateway part, or everything as a new gift card', () => {
+  const status = expiredTender()
+  const state = createRefundAllocation(status)
+  assert.equal(state.mode, 'tenders')
+
+  const summary = computeRefundSummary(state, status)
+  assert.deepEqual([summary.plannedTotal, summary.tenderCap, summary.reissueOnlyAmount], [60, 60, 40])
+  assert.equal(summary.valid, true)
+  const payload = buildRefundPayload('ORD-0008', state, status)
+  assert.equal(payload.gateway_amount, 60)
+  assert.deepEqual(JSON.parse(payload.gift_card_allocations), [])
+
+  state.mode = 'gift_card'
+  assert.equal(computeRefundSummary(state, status).plannedTotal, 100)
+  assert.equal(computeRefundSummary(state, status).valid, true)
+})
+
+test('an order paid only with an expired card opens on refund as a new gift card', () => {
+  const status = expiredTender({ gateway_refundable: 0 })
+  const state = createRefundAllocation(status)
+  assert.equal(state.mode, 'gift_card')
+  assert.equal(computeRefundSummary(state, status).valid, true)
+  assert.equal(buildRefundPayload('ORD-0009', state, status).amount, 100)
+
+  state.mode = 'tenders'
+  const summary = computeRefundSummary(state, status)
+  assert.equal(summary.valid, false)
+  assert.equal(
+    summary.errors.total,
+    'The gift card used to pay has expired. Refund this order as a new gift card instead.',
+  )
+})
+
+test('a gift-card-only order asks for a selection, then refunds only the selected line', () => {
+  const status = mixedStatus({
+    is_mixed_order: false,
+    non_gift_card_refundable: 0,
+    purchased_gift_cards: [purchasedCard('SOI-GC-1', 100, '7K9P'), purchasedCard('SOI-GC-2', 50, '3V2N')],
+  })
+  const state = createRefundAllocation(status)
+  let summary = computeRefundSummary(state, status)
+  assert.equal(summary.hasPurchasedGiftCards, true)
+  assert.equal(summary.valid, false)
+  assert.equal(summary.errors.total, 'Select at least one purchased gift card to refund.')
+
+  setPurchasedGiftCardItemIncluded(state, status, 'SOI-GC-2', true)
+  summary = computeRefundSummary(state, status)
+  assert.equal(summary.plannedTotal, 50)
+  assert.equal(summary.valid, true)
+  assert.deepEqual(summary.giftCardCodesToDisable, ['•••• 3V2N'])
+  assert.deepEqual(JSON.parse(buildRefundPayload('ORD-0007', state, status).sales_order_items), ['SOI-GC-2'])
+})
+
+test('a gift-card-only order whose cards are all used explains why it cannot be refunded', () => {
+  const status = mixedStatus({
+    is_mixed_order: false,
+    non_gift_card_refundable: 0,
+    purchased_gift_cards: [purchasedCard('SOI-GC-1', 150, '7K9P', { is_used: true })],
+  })
+  const summary = computeRefundSummary(createRefundAllocation(status), status)
+  assert.equal(summary.valid, false)
+  assert.equal(summary.errors.total, 'The purchased gift cards are already used, so they cannot be refunded.')
+})
+
+test('refund as a new gift card is offered only while gift cards are enabled', () => {
+  assert.equal(canRefundAsGiftCard({ gift_cards_enabled: true }), true)
+  assert.equal(canRefundAsGiftCard({ gift_cards_enabled: false }), false)
+  assert.equal(canRefundAsGiftCard({}), false)
+})
+
+test('the manual portion counts only money that no gateway sends', () => {
+  const split = {
+    precision: 2,
+    total_refundable: 150,
+    gateway_refundable: 100,
+    gift_cards: [{ gift_card: 'GC-001', masked_code: '•••• 7K9P', refundable: 50 }],
+    manual: true,
+  }
+  const state = createRefundAllocation(split)
+  assert.equal(computeRefundSummary(state, split).manualRefundAmount, 100)
+
+  state.gatewayAmount = '0'
+  assert.equal(computeRefundSummary(state, split).manualRefundAmount, 0)
+
+  state.gatewayAmount = '100'
+  assert.equal(computeRefundSummary(state, { ...split, manual: false }).manualRefundAmount, 0)
+
+  state.mode = 'gift_card'
+  assert.equal(computeRefundSummary(state, split).manualRefundAmount, 0)
 })

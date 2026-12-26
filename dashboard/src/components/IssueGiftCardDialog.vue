@@ -147,7 +147,7 @@ function openIssuedCard() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="dialogTitle" size="lg" :dismissible="!submitting">
+  <Dialog v-model:open="open" :title="dialogTitle" size="lg" :dismissible="!submitting && !hasCode">
     <template #default>
       <div v-if="hasCode && revealedCard" class="-mb-2 space-y-4">
         <Alert

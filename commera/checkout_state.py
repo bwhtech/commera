@@ -418,15 +418,17 @@ def get_checkout_version(quotation, addresses: dict | None = None) -> str:
 	}
 	if quotation.get("commera_b2b_po_no"):
 		content["po_no"] = quotation.commera_b2b_po_no
+	from commera.gift_cards.ledger import get_currency_precision
 	from commera.gift_cards.redemption import get_gift_card_allocations, get_gift_card_amount
 
 	gift_card_allocations = get_gift_card_allocations(quotation)
 	gift_card_amount = get_gift_card_amount(quotation)
 	if gift_card_allocations or gift_card_amount:
+		precision = get_currency_precision(quotation.currency)
 		content["gift_card_allocations"] = [
-			(row.get("gift_card"), flt(row.get("amount"), 2)) for row in gift_card_allocations
+			(row.get("gift_card"), flt(row.get("amount"), precision)) for row in gift_card_allocations
 		]
-		content["gift_card_amount"] = flt(gift_card_amount, 2)
+		content["gift_card_amount"] = flt(gift_card_amount, precision)
 	return sha256_hash(frappe.as_json(content))
 
 

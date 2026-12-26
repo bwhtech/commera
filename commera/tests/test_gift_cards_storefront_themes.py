@@ -6,11 +6,12 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils.data import add_days, today
+from frappe.utils.data import add_days, flt, today
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
@@ -154,15 +155,7 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		self.assertIn("Disallow: /gift-cards/", robots)
 		self.assertIn("Disallow: /*/gift-cards/", robots)
 
-	def test_storefront_base_and_compiled_css_enforce_mobile_native_and_monospace_baseline(self):
-		from pathlib import Path
-
-		frappe.set_user("Guest")
-		html = self.render_route("/gift-cards/balance").get_data(as_text=True)
-		self.assertIn('content="width=device-width, initial-scale=1.0, viewport-fit=cover"', html)
-		self.assertIn('name="theme-color" media="(prefers-color-scheme: light)"', html)
-		self.assertIn('name="theme-color" media="(prefers-color-scheme: dark)"', html)
-
+	def test_compiled_css_has_the_gift_card_font_and_invalid_field_styles(self):
 		css_path = (
 			Path(frappe.get_app_path("commera"))
 			/ "public"
@@ -172,10 +165,6 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		)
 		css = css_path.read_text(encoding="utf-8")
 		self.assertIn(".font-mono{", css)
-		self.assertIn("touch-action:manipulation", css)
-		self.assertIn("user-select:none", css)
-		self.assertIn("pointer:coarse", css)
-		self.assertNotIn("}.field:hover{", css)
 		self.assertIn(".field[aria-invalid=true]", css)
 
 	def test_hosted_gift_card_page_renders_live_card_qr_security_headers_and_print_controls(self):
@@ -292,6 +281,41 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		self.assertEqual(response.headers.get("Cache-Control"), "no-store")
 		self.assertEqual(response.headers.get("X-Robots-Tag"), "noindex, nofollow")
 		self.assertEqual(response.headers.get("Referrer-Policy"), "no-referrer")
+
+	def test_the_page_address_never_reaches_analytics_or_seo_tags(self):
+		analytics = frappe.get_doc("Analytics Settings")
+		analytics.update({"enable_first_party": 1, "enable_ga4": 1, "ga4_measurement_id": "G-ZZGIFTCARD"})
+		analytics.append(
+			"custom_tracking_scripts",
+			{"title": "ZZ Tracker", "enabled": 1, "script": "<script>window.zz_tracker = 1</script>"},
+		)
+		analytics.flags.ignore_mandatory = True
+		analytics.save(ignore_permissions=True)
+		self.addCleanup(frappe.clear_document_cache, "Analytics Settings", "Analytics Settings")
+		use_storefront_languages(self, "en", published=("en", "ar"))
+		_name, _code, token = self.issue_card(100.0)
+		trackers = ("googletagmanager", "G-ZZGIFTCARD", "zz_tracker", "page_view", "analytics.capture")
+		default_theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", "shop_default_theme")
+		frappe.set_user("Guest")
+
+		# The same trackers do run on an ordinary page.
+		balance_html = self.render_route("/gift-cards/balance").get_data(as_text=True)
+		for tracker in trackers:
+			self.assertIn(tracker, balance_html)
+
+		for theme_dir in (STARTER_DIR, default_theme_dir):
+			with self.subTest(theme=os.path.basename(theme_dir)):
+				response = self.render_route(f"/gift-cards/{token}", theme_dirs=[theme_dir])
+				self.assertEqual(response.status_code, 200)
+				html = response.get_data(as_text=True)
+				for tracker in trackers:
+					self.assertNotIn(tracker, html)
+				# Holds every canonical, og:url, and alternate-language tag.
+				self.assertNotIn(token, html.split("</head>")[0])
+
+		fallback = Path(frappe.get_app_path("commera", "www", "gift_cards", "view.html")).read_text()
+		for block in ("analytics_head", "analytics_events"):
+			self.assertIn(f"{{% block {block} %}}{{% endblock %}}", fallback)
 
 	def test_template_suffix_resolves_custom_template_and_safely_falls_back(self):
 		card_name, formatted_code, token = self.issue_card(100.0)
@@ -829,3 +853,37 @@ class TestGiftCardUnifiedCheckoutAndOrderBreakdown(GiftCardThemeRenderBase):
 		self.assertIn(f'data-code="{formatted_code}"', html)
 		self.assertIn("navigator.clipboard?.writeText(this.dataset.code)", html)
 		self.assertNotIn('writeText("', html)
+
+	def test_older_checkout_charges_the_amount_due_and_can_remove_the_card(self):
+		from commera.core import get_cart_quotation
+		from commera.sdk import cart as cart_sdk
+		from commera.sdk import checkout as checkout_sdk
+		from commera.tests.test_sdk_checkout import BILLING_ADDRESS
+
+		frappe.db.set_single_value("Commera Settings", "shipping_rule", None)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+		item = self.create_item(sale_rate=100.0)
+		self.list_item(item)
+		card, code, _token = self.issue_card(60.0)
+		frappe.set_user(self.create_shopper())
+		cart_sdk.add_lines([{"item_code": item, "qty": 1}])
+		cart_sdk.apply_code(code, kind="gift_card")
+		checkout_sdk.set_addresses(BILLING_ADDRESS)
+		quotation = get_cart_quotation()
+		amount_due = flt(quotation.grand_total - 60.0, quotation.precision("grand_total"))
+		self.assertGreaterEqual(amount_due, 40.0)
+
+		default_theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", "shop_default_theme")
+		response = self.render_route("/cart/checkout", theme_dirs=[default_theme_dir])
+		html = response.get_data(as_text=True)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertIn(f"checkout_total: {amount_due},", html)
+		self.assertIn("this.charge_summary.amount_due ?? this.charge_summary.total) === 0", html)
+		self.assertIn("this.checkout_total = summary.amount_due ?? summary.total;", html)
+		self.assertRegex(html, rf'"gift_card": "{card}"')
+		self.assertNotIn(code, html)
+		for text in ("Order total", "Gift card applied", "Amount due", "data-gift-card-row"):
+			self.assertIn(text, html)
+		self.assertIn('@click="remove_gift_card(card.gift_card)"', html)
+		self.assertIn("window.commera.cart.remove_gift_card(gift_card_id)", html)

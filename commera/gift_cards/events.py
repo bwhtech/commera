@@ -9,7 +9,7 @@ import frappe
 from frappe.utils.data import cstr, flt
 
 from commera.gift_cards.codes import mask_gift_card_code
-from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
+from commera.gift_cards.queries import GIFT_CARD_DOCTYPE, get_currency_precision
 
 EVENT_CARD_FIELDS = (
 	"name",
@@ -59,14 +59,15 @@ def fire_gift_card_event(
 
 def build_gift_card_event_payload(card_row, **extra) -> dict:
 	"""Build a non-secret event payload from allowlisted gift card fields only."""
+	precision = get_currency_precision(card_row.get("currency"))
 	payload = {
 		"gift_card": cstr(card_row.get("name")),
 		"masked_code": mask_gift_card_code(card_row.get("last_characters")),
 		"last_characters": cstr(card_row.get("last_characters")),
 		"status": cstr(card_row.get("status")),
 		"source": cstr(card_row.get("source")),
-		"initial_value": flt(card_row.get("initial_value"), 2),
-		"balance": flt(card_row.get("balance"), 2),
+		"initial_value": flt(card_row.get("initial_value"), precision),
+		"balance": flt(card_row.get("balance"), precision),
 		"currency": cstr(card_row.get("currency")),
 		"customer": card_row.get("customer") or None,
 		"sales_order": card_row.get("sales_order") or None,

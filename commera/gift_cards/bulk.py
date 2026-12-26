@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import datetime
+import hashlib
 import io
 import math
 import re
@@ -17,6 +18,7 @@ from frappe import _
 from frappe.utils import validate_email_address
 from frappe.utils.data import cint, cstr, flt, getdate, today
 
+from commera.core import run_once_per_request_key
 from commera.gift_cards.accounting import (
 	SETTINGS_DOCTYPE,
 	resolve_company_accounts,
@@ -30,16 +32,16 @@ from commera.gift_cards.codes import (
 	validate_code_prefix,
 	validate_custom_code_error,
 )
-from commera.gift_cards.gl import convert_amount_for_reporting
-from commera.gift_cards.ledger import issue_batch, resolve_expiry_date
+from commera.gift_cards.gl import summarize_reporting_amounts
+from commera.gift_cards.ledger import get_currency_precision, issue_batch, resolve_expiry_date
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE, SAFE_CARD_FIELDS, serialize_gift_card
 from commera.store_config import get_store_company, get_store_currency
 
 MAX_BULK_COUNT = 1000
 MAX_IMPORT_ROWS = 1000
 SYNC_BATCH_THRESHOLD = 50
-CSV_DOWNLOAD_TTL_SECONDS = 900
 JOB_STATE_TTL_SECONDS = 3600
+CSV_DOWNLOAD_TTL_SECONDS = JOB_STATE_TTL_SECONDS
 CSV_CACHE_PREFIX = "gc_bulk_csv:"
 JOB_CACHE_PREFIX = "gc_bulk_job:"
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -88,10 +90,52 @@ def bulk_issue_gift_cards(
 	offset_account: str | None = None,
 	csv_content: str | None = None,
 	run_in_background: int | bool | None = None,
+	request_key: str | None = None,
 ) -> dict:
-	"""Validate input and run bulk code generation or CSV migration sync or in the background."""
+	"""Issue a batch now or in the background. A repeated `request_key` returns the first batch's result."""
 	resolved_mode = cstr(mode or "generate").strip().lower()
-	if resolved_mode == "generate":
+	params = {
+		"count": count,
+		"initial_value": initial_value,
+		"currency": currency,
+		"code_prefix": code_prefix,
+		"expires_on": expires_on,
+		"note": note,
+		"post_gl": post_gl,
+		"offset_account": offset_account,
+		"run_in_background": run_in_background,
+	}
+
+	def issue() -> dict:
+		state = _start_bulk_batch(resolved_mode, csv_content=csv_content, **params)
+		# The replay result is stored as plain JSON, which has no dates.
+		return frappe.parse_json(frappe.as_json(state))
+
+	fingerprint_payload = {
+		"mode": resolved_mode,
+		"csv_sha256": hashlib.sha256(cstr(csv_content).encode()).hexdigest(),
+		**{field: cstr(value) for field, value in params.items()},
+	}
+	return run_once_per_request_key(
+		"gift_cards.bulk_issue", cstr(request_key).strip() or None, fingerprint_payload, issue
+	)
+
+
+def _start_bulk_batch(
+	mode: str,
+	*,
+	count: int | None,
+	initial_value: float | None,
+	currency: str | None,
+	code_prefix: str | None,
+	expires_on: str | None,
+	note: str | None,
+	post_gl: int | bool | None,
+	offset_account: str | None,
+	csv_content: str | None,
+	run_in_background: int | bool | None,
+) -> dict:
+	if mode == "generate":
 		payload = _validate_generate_params(
 			count=count,
 			initial_value=initial_value,
@@ -105,7 +149,7 @@ def bulk_issue_gift_cards(
 		return _dispatch_bulk_job(
 			"generate", payload["count"], payload["currency"], payload, run_in_background
 		)
-	if resolved_mode == "import":
+	if mode == "import":
 		payload = _validate_import_params(
 			csv_content=csv_content,
 			post_gl=post_gl,
@@ -153,21 +197,35 @@ def download_bulk_gift_card_csv(download_token: str) -> dict:
 	token = cstr(download_token).strip()
 	if not token:
 		frappe.throw(_("Download token is required."))
-	cache_key = f"{CSV_CACHE_PREFIX}{token}"
-	with frappe.cache.lock(f"lock:{cache_key}", timeout=5):
-		payload = frappe.cache.get_value(cache_key, expires=True, use_local_cache=False)
-		if not payload:
-			frappe.throw(_("This CSV download link has expired or has already been used."))
-		owner = payload.get("created_by")
-		if owner and frappe.session.user not in (owner, "Administrator"):
-			frappe.throw(_("You do not have permission to download this CSV."), frappe.PermissionError)
-		frappe.cache.delete_value(cache_key)
-
+	payload = _load_bulk_csv(token)
+	if not payload:
+		frappe.throw(_("This CSV download link has expired or was already cleared."))
+	_validate_bulk_csv_owner(payload)
 	return {
 		"filename": payload["filename"],
 		"csv": payload["csv"],
 		"created_count": payload["created_count"],
 	}
+
+
+def confirm_bulk_gift_card_csv_download(download_token: str) -> dict:
+	"""Clear the plaintext codes once the merchant has saved them; a repeated call changes nothing."""
+	token = cstr(download_token).strip()
+	if not token:
+		frappe.throw(_("Download token is required."))
+	if payload := _load_bulk_csv(token):
+		_validate_bulk_csv_owner(payload)
+		frappe.cache.delete_value(f"{CSV_CACHE_PREFIX}{token}")
+	return {"cleared": True}
+
+
+def _load_bulk_csv(token: str) -> dict | None:
+	return frappe.cache.get_value(f"{CSV_CACHE_PREFIX}{token}", expires=True, use_local_cache=False)
+
+
+def _validate_bulk_csv_owner(payload: dict) -> None:
+	if frappe.session.user not in (payload.get("created_by"), "Administrator"):
+		frappe.throw(_("You do not have permission to download this CSV."), frappe.PermissionError)
 
 
 def parse_migration_csv(csv_content: str | None) -> list[tuple[int, dict[str, str]]]:
@@ -226,10 +284,12 @@ def _dispatch_bulk_job(
 def _execute_bulk_batch(job_token: str, mode: str, payload: dict) -> dict:
 	if mode == "generate":
 		count = cint(payload["count"])
+		precision = get_currency_precision(payload["currency"])
+		face_value = flt(payload["initial_value"], precision)
 		items = [
 			{
-				"initial_value": flt(payload["initial_value"], 2),
-				"balance": flt(payload["initial_value"], 2),
+				"initial_value": face_value,
+				"balance": face_value,
 				"currency": payload["currency"],
 				"expires_on": payload["expires_on"],
 				"note": payload["note"],
@@ -250,14 +310,14 @@ def _execute_bulk_batch(job_token: str, mode: str, payload: dict) -> dict:
 			[
 				card["name"],
 				card["code"],
-				f"{card['balance']:.2f}",
+				f"{card['balance']:.{precision}f}",
 				card["currency"],
 				cstr(card["expires_on"] or ""),
 				_sanitize_csv_cell(card["note"] or ""),
 			]
 			for card in batch["cards"]
 		]
-		download_token = _store_one_time_csv(
+		download_token = _store_bulk_csv(
 			csv_text=_render_generated_csv(csv_rows),
 			filename=f"gift-cards-{today()}-{count}.csv",
 			created_count=count,
@@ -295,7 +355,7 @@ def _execute_bulk_batch(job_token: str, mode: str, payload: dict) -> dict:
 		total_rows = len(parsed_rows)
 
 	totals_by_currency = batch["totals_by_currency"]
-	summary_currency, total_amount = _summarize_currency_totals(totals_by_currency, default_currency)
+	summary = _summarize_currency_totals(totals_by_currency, default_currency)
 	created_names = [card["name"] for card in batch["cards"]]
 	state = {
 		"job_token": job_token,
@@ -305,8 +365,9 @@ def _execute_bulk_batch(job_token: str, mode: str, payload: dict) -> dict:
 		"processed": total_rows,
 		"created_count": len(created_names),
 		"skipped_count": len(errors),
-		"total_amount": total_amount,
-		"currency": summary_currency,
+		"total_amount": summary["amount"],
+		"currency": summary["currency"],
+		"unconverted_currencies": summary["unconverted_currencies"],
 		"totals_by_currency": totals_by_currency,
 		"journal_entry": batch["journal_entry"],
 		"journal_entries": batch["journal_entries"],
@@ -338,17 +399,18 @@ def _validate_generate_params(
 	if batch_count < 1 or batch_count > MAX_BULK_COUNT:
 		frappe.throw(_("Batch count must be between 1 and {0}.").format(MAX_BULK_COUNT))
 
-	amount = flt(initial_value, 2)
+	resolved_currency = _validate_currency(currency or get_store_currency(company))
+	precision = get_currency_precision(resolved_currency)
+	amount = flt(initial_value, precision)
 	if amount <= 0:
 		frappe.throw(_("Initial value must be greater than zero."))
 	if flt(settings.max_issue_amount) > 0 and amount > flt(settings.max_issue_amount):
 		frappe.throw(
 			_("Gift card amount cannot exceed the maximum issue limit of {0}.").format(
-				flt(settings.max_issue_amount, 2)
+				flt(settings.max_issue_amount, precision)
 			)
 		)
 
-	resolved_currency = _validate_currency(currency or get_store_currency(company))
 	clean_prefix = validate_code_prefix(code_prefix)
 	resolved_expiry = resolve_expiry_date(expires_on, settings)
 	resolved_post_gl = (
@@ -458,23 +520,24 @@ def _validate_single_import_row(
 	if code_hash in existing_hashes:
 		return None, _("A gift card with this code already exists.")
 
-	balance = _parse_positive_amount(record.get("balance"))
+	currency = cstr(record.get("currency")).strip().upper() or default_currency
+	if currency not in valid_currencies:
+		return None, _("Currency {0} does not exist.").format(currency)
+	precision = get_currency_precision(currency)
+
+	balance = _parse_positive_amount(record.get("balance"), precision)
 	if balance is None:
 		return None, _("Balance must be greater than zero.")
 
 	raw_initial = cstr(record.get("initial_value")).strip()
 	if raw_initial:
-		initial_value = _parse_positive_amount(raw_initial)
+		initial_value = _parse_positive_amount(raw_initial, precision)
 		if initial_value is None:
 			return None, _("Initial value must be greater than zero.")
 		if balance > initial_value:
 			return None, _("Remaining balance cannot exceed initial value.")
 	else:
 		initial_value = balance
-
-	currency = cstr(record.get("currency")).strip().upper() or default_currency
-	if currency not in valid_currencies:
-		return None, _("Currency {0} does not exist.").format(currency)
 
 	expires_on, date_error = _parse_import_expiry(record.get("expires_on"), today_date)
 	if date_error:
@@ -527,17 +590,10 @@ def _resolve_migration_offset_account(company: str, offset_account: str | None =
 	return resolve_company_accounts(company)["promotional_expense_account"]
 
 
-def _summarize_currency_totals(totals_by_currency: list[dict], default_currency: str) -> tuple[str, float]:
-	if len(totals_by_currency) == 1:
-		return totals_by_currency[0]["currency"], totals_by_currency[0]["amount"]
-	total_amount = flt(
-		sum(
-			convert_amount_for_reporting(row["amount"], row["currency"], default_currency)
-			for row in totals_by_currency
-		),
-		2,
-	)
-	return default_currency, total_amount
+def _summarize_currency_totals(totals_by_currency: list[dict], default_currency: str) -> dict:
+	"""One currency keeps its own total. A mixed batch is converted, and says which currencies could not be."""
+	currency = totals_by_currency[0]["currency"] if len(totals_by_currency) == 1 else default_currency
+	return summarize_reporting_amounts(totals_by_currency, currency)
 
 
 def _validate_currency(currency: str | None) -> str:
@@ -547,7 +603,7 @@ def _validate_currency(currency: str | None) -> str:
 	return code
 
 
-def _store_one_time_csv(*, csv_text: str, filename: str, created_count: int, created_by: str) -> str:
+def _store_bulk_csv(*, csv_text: str, filename: str, created_count: int, created_by: str) -> str:
 	download_token = secrets.token_urlsafe(24)
 	frappe.cache.set_value(
 		f"{CSV_CACHE_PREFIX}{download_token}",
@@ -573,6 +629,7 @@ def _build_queued_job_state(job_token: str, mode: str, total: int, currency: str
 		"skipped_count": 0,
 		"total_amount": 0.0,
 		"currency": currency,
+		"unconverted_currencies": [],
 		"totals_by_currency": [],
 		"journal_entry": None,
 		"journal_entries": [],
@@ -629,7 +686,7 @@ def _map_csv_headers(raw_headers: list[str]) -> dict[str, int]:
 	return mapping
 
 
-def _parse_positive_amount(raw: str | None) -> float | None:
+def _parse_positive_amount(raw: str | None, precision: int = 2) -> float | None:
 	text = cstr(raw).strip().replace(",", "")
 	if not text:
 		return None
@@ -639,7 +696,7 @@ def _parse_positive_amount(raw: str | None) -> float | None:
 		return None
 	if not math.isfinite(numeric):
 		return None
-	rounded = flt(numeric, 2)
+	rounded = flt(numeric, precision)
 	return rounded if rounded > 0 else None
 
 

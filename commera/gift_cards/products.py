@@ -19,6 +19,7 @@ from commera.catalog.variants import get_category, get_combination_key, sync_var
 from commera.core import get_unreserved_name
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE, ensure_gift_card_accounting
 from commera.gift_cards.checkout import get_gift_card_item_codes, is_gift_card_item
+from commera.gift_cards.queries import get_currency_precision
 from commera.product_collections import (
 	add_category_collection,
 	add_collection_products,
@@ -33,7 +34,7 @@ from commera.product_options import (
 	get_new_product_title_limit,
 	get_variant_title,
 )
-from commera.store_config import get_store_company
+from commera.store_config import get_store_company, get_store_currency
 
 DENOMINATION_ATTRIBUTE = "Denomination"
 DEFAULT_GIFT_CARD_CATEGORY = "Gift Cards"
@@ -58,7 +59,9 @@ def create_gift_card_product(
 	if not clean_title:
 		frappe.throw(_("Enter a product title."))
 
-	parsed_denominations = parse_denominations(denominations)
+	company = get_store_company()
+	currency = get_store_currency(company) if company else None
+	parsed_denominations = parse_denominations(denominations, currency)
 	resolved_expiry_days = validate_expiry_days(expiry_days)
 	clean_suffix = cstr(template_suffix).strip() or None
 
@@ -69,7 +72,6 @@ def create_gift_card_product(
 			frappe.DuplicateEntryError,
 		)
 
-	company = get_store_company()
 	accounting = resolve_product_accounting(company)
 	default_price_list, _sale_price_list = get_selling_price_lists()
 
@@ -77,7 +79,7 @@ def create_gift_card_product(
 	add_category_collection(resolved_category)
 	parsed_collections = parse_collections(collections)
 
-	labels = [format_denomination_label(amount) for amount in parsed_denominations]
+	labels = [format_denomination_label(amount, currency) for amount in parsed_denominations]
 	ensure_attribute_exists(DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, "STD")
 	ensure_attribute_exists(DENOMINATION_ATTRIBUTE, labels[0], f"D{labels[0]}")
 	canonical_labels = add_missing_attribute_values(DENOMINATION_ATTRIBUTE, labels)
@@ -165,13 +167,14 @@ def create_gift_card_product(
 	}
 
 
-def parse_denominations(denominations: list | str) -> list[float]:
+def parse_denominations(denominations: list | str, currency: str | None = None) -> list[float]:
 	raw = frappe.parse_json(denominations) if isinstance(denominations, str) else denominations
 	if not isinstance(raw, list) or not raw:
 		frappe.throw(_("Add at least one gift card denomination."))
+	precision = get_currency_precision(currency)
 	amounts = []
 	for value in raw:
-		amount = flt(value, 2)
+		amount = flt(value, precision)
 		if amount <= 0:
 			frappe.throw(_("Each gift card denomination must be greater than zero."))
 		if amount not in amounts:
@@ -188,8 +191,10 @@ def validate_expiry_days(expiry_days: int | None) -> int:
 	return days
 
 
-def format_denomination_label(amount: float) -> str:
-	return str(int(amount)) if float(amount).is_integer() else f"{flt(amount, 2):g}"
+def format_denomination_label(amount: float, currency: str | None = None) -> str:
+	if float(amount).is_integer():
+		return str(int(amount))
+	return f"{flt(amount):.{get_currency_precision(currency)}f}".rstrip("0")
 
 
 def resolve_product_accounting(company: str | None) -> dict:

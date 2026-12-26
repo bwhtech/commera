@@ -2,6 +2,10 @@
 {% set card = gift_card %}
 {% set is_redeemable = status_view.redeemable and card.redeemable %}
 
+{# The page address holds a secret token, so nothing may report it. #}
+{% block analytics_head %}{% endblock %}
+{% block analytics_events %}{% endblock %}
+
 {% block body %}
 <div class="mx-auto max-w-xl py-12 text-center">
 	<h1 class="text-2xl font-semibold text-gray-900">{{ _("Gift card") }}</h1>

@@ -86,13 +86,14 @@ from commera.discounts.selection import get_discount_codes, get_unusable_code_re
 from commera.discounts.usage import check_discount_capacity
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.checkout import has_gift_card_items
+from commera.gift_cards.recipient import validate_gift_card_line_attributes
 from commera.gift_cards.redemption import (
 	TenderSettlement,
 	get_amount_due,
 	get_cod_refusal_reason,
 	get_gift_card_amount,
+	keep_refreshed_gift_cards,
 	lock_for_placement,
-	prune_cart_gift_cards,
 	refresh_quotation_gift_cards,
 	reserve_for_gateway,
 )
@@ -143,12 +144,14 @@ def open_checkout(
 	validate_persisted_address_countries(quotation)
 	validate_delivery_option(quotation, delivery_option)
 	validate_cart(quotation)
+	# Before the steps that save the cart: a save drops an unusable card without telling the shopper.
+	drop_refused_gift_cards(quotation, persist=not pending_requests)
 	quotation.flags.strict_plugin_fees = True
 	drop_refused_codes(quotation, persist=not pending_requests)
 	update_delivery_charges(quotation, persist=not pending_requests)
-	drop_refused_gift_cards(quotation, persist=not pending_requests)
 	validate_cart_hooks(quotation)
-	validate_expected_total(quotation, payment_mode, expected_total)
+	with keep_refreshed_gift_cards(quotation):
+		validate_expected_total(quotation, payment_mode, expected_total)
 	total_charge = get_charge_amount(quotation)
 	gift_card_amount = get_gift_card_amount(quotation)
 	amount_due = get_amount_due(quotation)
@@ -371,6 +374,9 @@ def validate_cart(quotation):
 		from_quotation=True,
 	)
 	validate_cart_market(quotation)
+	validate_gift_card_line_attributes(
+		quotation.items, attribute_field="custom_line_attributes", require_future_window=True
+	)
 	if quotation.get("commera_is_wholesale") and not cstr(quotation.get("commera_b2b_po_no")).strip():
 		if frappe.get_cached_doc("Commera Settings").get("b2b_require_po_number"):
 			frappe.throw(_("Enter a purchase order number before placing your order."))
@@ -453,9 +459,6 @@ def drop_refused_gift_cards(quotation, *, persist: bool = True):
 	reasons = [entry["reason"] for entry in dropped if entry.get("reason")]
 	if not persist:
 		frappe.throw(" ".join(reasons), exc=CheckoutPriceChangedError)
-	if server_cart := get_session_cart():
-		prune_cart_gift_cards(server_cart, dropped)
-		server_cart.save(ignore_permissions=True)
 	# nosemgrep: frappe-manual-commit  # kept past the throw below so retries see the updated total
 	frappe.db.commit()
 	frappe.throw(
@@ -617,9 +620,9 @@ def record_checkout_purchase(sales_order, shopper, payment_mode, paid):
 	if paid:
 		fire_event("order_paid", "Sales Order", sales_order.name)
 		if has_gift_card_items(sales_order):
-			from commera.gift_cards.fulfillment import fulfill_order_gift_cards
+			from commera.gift_cards.fulfillment import fulfill_paid_order_gift_cards
 
-			fulfill_order_gift_cards(sales_order.name)
+			fulfill_paid_order_gift_cards(sales_order.name)
 	provider = "free"
 	if payment_mode == GIFT_CARD_PAYMENT_MODE:
 		provider = "gift_card"

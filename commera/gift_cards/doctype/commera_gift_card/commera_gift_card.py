@@ -6,6 +6,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils.data import flt
 
+from commera.gift_cards.queries import get_currency_precision
+
 VALID_STATUSES = ("Active", "Scheduled", "Frozen", "Exhausted", "Expired", "Disabled")
 VALID_SOURCES = ("Purchased", "Manual", "Refund", "Bulk Import", "Automation")
 
@@ -33,5 +35,5 @@ class CommeraGiftCard(Document):
 
 	@property
 	def available_balance(self) -> float:
-		precision = self.precision("balance") or 2
+		precision = get_currency_precision(self.currency)
 		return max(flt(flt(self.balance) - flt(self.reserved_amount), precision), 0.0)

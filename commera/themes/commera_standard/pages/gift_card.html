@@ -25,6 +25,10 @@
 {% set sender_name = card.customer.name if card.customer and card.customer.name and (not card.recipient or card.customer.name != card.recipient.name) else none %}
 {% set card_payload = {"code": (card.code if is_redeemable else "") or "", "copied_label": _("Gift card code copied"), "copy_error_label": _("Couldn't copy. Select the code to copy it manually.")} %}
 
+{# The page address holds a secret token, so nothing may report it. #}
+{% block analytics_head %}{% endblock %}
+{% block analytics_events %}{% endblock %}
+
 {% block head %}
 <style>
 	@media print {

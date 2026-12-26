@@ -9,13 +9,14 @@ import frappe
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe import _
 from frappe.query_builder.functions import Sum
-from frappe.utils.data import cstr, flt, getdate
+from frappe.utils.data import cint, cstr, flt, getdate
 
 from commera.core import system_user_session
 from commera.gift_cards.accounting import (
 	GIFT_CARD_PAYMENT_MODE,
 	resolve_company_accounts,
 )
+from commera.gift_cards.queries import get_currency_precision
 from commera.store_config import get_store_company
 
 
@@ -151,7 +152,14 @@ def post_gift_card_payment_entry(
 	reference_no: str | None = None,
 	remarks: str | None = None,
 ):
-	"""Submit a Gift Card Receive Payment Entry against `sales_invoice`."""
+	"""Submit a Gift Card Receive Payment Entry; `amount` is in the invoice currency."""
+	# Imported here because order invoicing reaches back into the gift card modules.
+	from commera.orders.invoicing import (
+		convert_invoice_amount,
+		get_rounding_tolerance,
+		set_payment_receipt,
+	)
+
 	paid_amount = flt(amount)
 	if paid_amount <= 0:
 		frappe.throw(_("Payment amount must be greater than zero."))
@@ -160,17 +168,23 @@ def post_gift_card_payment_entry(
 
 	accounts = resolve_company_accounts(sales_invoice.company)
 	liability_account = accounts["liability_account"]
+	liability_currency = frappe.get_cached_value("Account", liability_account, "account_currency")
 	reference = cstr(reference_no).strip() or sales_invoice.name
+	receipt = convert_invoice_amount(sales_invoice, paid_amount, sales_invoice.party_account_currency)
+	outstanding = flt(sales_invoice.outstanding_amount)
+	difference = flt(abs(receipt - outstanding), sales_invoice.precision("outstanding_amount"))
+	is_settled = difference <= get_rounding_tolerance(sales_invoice)
 
 	# Commera Admin and checkout flows post Gift Card Payment Entries without direct ERP Accounts rights.
 	with system_user_session():
 		payment_entry = get_payment_entry(
 			"Sales Invoice",
 			sales_invoice.name,
-			party_amount=min(paid_amount, flt(sales_invoice.outstanding_amount)),
+			party_amount=outstanding if is_settled else min(receipt, outstanding),
 			bank_account=liability_account,
-			bank_amount=paid_amount,
+			bank_amount=convert_invoice_amount(sales_invoice, paid_amount, liability_currency),
 		)
+		set_payment_receipt(payment_entry, sales_invoice, paid_amount, is_settled)
 		payment_entry.mode_of_payment = GIFT_CARD_PAYMENT_MODE
 		payment_entry.reference_no = reference
 		payment_entry.reference_date = getdate()
@@ -192,18 +206,31 @@ def get_gift_card_liability_gl_balance(
 	if not company:
 		return 0.0
 	liability_account = account or resolve_company_accounts(company)["liability_account"]
+	return get_account_net_credit(company, liability_account)
+
+
+def get_account_net_credit(company: str, account: str, *, sales_invoice: str | None = None) -> float:
+	"""Uncancelled credit minus debit on `account`, optionally for one Sales Invoice only."""
 	gl_entry = frappe.qb.DocType("GL Entry")
-	row = (
+	query = (
 		frappe.qb.from_(gl_entry)
 		.select((Sum(gl_entry.credit) - Sum(gl_entry.debit)).as_("net_credit"))
-		.where(
-			(gl_entry.company == company)
-			& (gl_entry.account == liability_account)
-			& (gl_entry.is_cancelled == 0)
-		)
-		.run(as_dict=True)
+		.where((gl_entry.company == company) & (gl_entry.account == account) & (gl_entry.is_cancelled == 0))
 	)
-	return flt(row[0].net_credit if row and row[0].net_credit is not None else 0.0, 2)
+	if sales_invoice:
+		query = query.where(
+			(gl_entry.voucher_type == "Sales Invoice") & (gl_entry.voucher_no == sales_invoice)
+		)
+	return flt(query.run(pluck=True)[0], get_company_currency_precision(company))
+
+
+def get_company_currency_precision(company: str) -> int:
+	"""Decimals ERPNext keeps on a Journal Entry in the company's ledger currency."""
+	company_currency = frappe.get_cached_value("Company", company, "default_currency")
+	return (
+		cint(frappe.get_precision("Journal Entry Account", "debit_in_account_currency", company_currency))
+		or 2
+	)
 
 
 def convert_to_company_currency(
@@ -218,9 +245,7 @@ def convert_to_company_currency(
 
 	company_currency = cstr(frappe.get_cached_value("Company", company, "default_currency")).strip().upper()
 	source_currency = cstr(currency).strip().upper() or company_currency
-	precision = (
-		frappe.get_precision("Journal Entry Account", "debit_in_account_currency", company_currency) or 2
-	)
+	precision = get_company_currency_precision(company)
 	if not source_currency or not company_currency or source_currency == company_currency:
 		return flt(amount, precision), company_currency
 
@@ -263,15 +288,40 @@ def convert_amount_for_reporting(
 	amount: float,
 	from_currency: str | None,
 	to_currency: str | None,
-	*,
-	as_of_date=None,
-) -> float:
-	"""Convert an amount to target reporting currency using stored exchange rates."""
-	numeric = flt(amount)
-	if not numeric:
-		return 0.0
-	rate = get_reporting_exchange_rate(from_currency, to_currency, as_of_date=as_of_date)
-	return flt(numeric * rate, 2) if rate > 0 else flt(numeric, 2)
+	transaction_date=None,
+) -> float | None:
+	"""Convert an amount at the stored exchange rate; None when the site has no rate for the pair."""
+	source = cstr(from_currency).strip().upper()
+	target = cstr(to_currency).strip().upper()
+	if not source or source == target:
+		return flt(amount, get_currency_precision(target))
+	rate = get_reporting_exchange_rate(source, target, as_of_date=transaction_date) if target else 0.0
+	return flt(flt(amount) * rate, get_currency_precision(target)) if rate > 0 else None
+
+
+def summarize_reporting_amounts(rows, target_currency: str, transaction_date=None) -> dict:
+	"""Total `(currency, amount)` rows in one currency, listing apart what has no exchange rate."""
+	precision = get_currency_precision(target_currency)
+	total = 0.0
+	unconverted: dict[str, float] = {}
+	for row in rows:
+		currency, amount = (row["currency"], row["amount"]) if isinstance(row, dict) else row
+		if not flt(amount):
+			continue
+		converted = convert_amount_for_reporting(amount, currency, target_currency, transaction_date)
+		if converted is None:
+			source = cstr(currency).strip().upper()
+			unconverted[source] = flt(
+				unconverted.get(source, 0.0) + flt(amount), get_currency_precision(source)
+			)
+		else:
+			total = flt(total + converted, precision)
+	return {
+		"currency": target_currency,
+		"amount": total,
+		"unconverted_currencies": sorted(unconverted),
+		"unconverted_totals": {currency: unconverted[currency] for currency in sorted(unconverted)},
+	}
 
 
 def submit_two_line_journal_entry(
@@ -297,7 +347,7 @@ def submit_two_line_journal_entry(
 			frappe.throw(_("Converted journal entry amount must be greater than zero."))
 		source_currency = cstr(currency).strip().upper()
 		final_remark = (
-			f"{remark} ({source_currency} {flt(amount, 2)} -> {company_currency} {converted_amount})"
+			f"{remark} ({source_currency} {flt(amount, get_currency_precision(source_currency))} -> {company_currency} {converted_amount})"
 			if source_currency and company_currency and source_currency != company_currency
 			else remark
 		)
@@ -383,31 +433,17 @@ def reconcile_discounted_gift_card_invoice_gl(sales_invoice, method=None) -> str
 
 	accounts = resolve_company_accounts(sales_invoice.company)
 	liability_account = accounts["liability_account"]
+	precision = get_company_currency_precision(sales_invoice.company)
 	expected_base_liability = flt(
-		sum(
-			(flt(item.base_price_list_rate) if flt(item.base_price_list_rate) > 0 else flt(item.base_rate))
-			* flt(item.qty)
-			for item in gift_card_items
-		),
-		2,
+		sum(get_base_face_rate(item) * flt(item.qty) for item in gift_card_items), precision
 	)
 	if expected_base_liability <= 0:
 		return None
 
-	gl_entry = frappe.qb.DocType("GL Entry")
-	row = (
-		frappe.qb.from_(gl_entry)
-		.select((Sum(gl_entry.credit) - Sum(gl_entry.debit)).as_("net_credit"))
-		.where(
-			(gl_entry.voucher_type == "Sales Invoice")
-			& (gl_entry.voucher_no == sales_invoice.name)
-			& (gl_entry.account == liability_account)
-			& (gl_entry.is_cancelled == 0)
-		)
-		.run(as_dict=True)
+	actual_base_credit = get_account_net_credit(
+		sales_invoice.company, liability_account, sales_invoice=sales_invoice.name
 	)
-	actual_base_credit = flt(row[0].net_credit if row and row[0].net_credit is not None else 0.0, 2)
-	shortfall = flt(expected_base_liability - actual_base_credit, 2)
+	shortfall = flt(expected_base_liability - actual_base_credit, precision)
 	if shortfall <= 0:
 		return None
 
@@ -416,7 +452,24 @@ def reconcile_discounted_gift_card_invoice_gl(sales_invoice, method=None) -> str
 	if existing:
 		return existing
 
+	return submit_promotional_journal_entry(
+		sales_invoice,
+		debit_account=accounts["promotional_expense_account"],
+		credit_account=liability_account,
+		amount=shortfall,
+		remark=f"Gift card promotional discount for {sales_invoice.name}",
+	)
+
+
+def get_base_face_rate(item) -> float:
+	return flt(item.base_price_list_rate) if flt(item.base_price_list_rate) > 0 else flt(item.base_rate)
+
+
+def submit_promotional_journal_entry(
+	sales_invoice, *, debit_account: str, credit_account: str, amount: float, remark: str
+) -> str:
 	cost_center = frappe.get_cached_value("Company", sales_invoice.company, "cost_center")
+	posting_date = sales_invoice.posting_date or getdate()
 	# Sales Invoice submit runs during checkout where shoppers have no Journal Entry create rights.
 	with system_user_session():
 		journal_entry = frappe.get_doc(
@@ -424,17 +477,13 @@ def reconcile_discounted_gift_card_invoice_gl(sales_invoice, method=None) -> str
 				"doctype": "Journal Entry",
 				"voucher_type": "Journal Entry",
 				"company": sales_invoice.company,
-				"posting_date": sales_invoice.posting_date or getdate(),
-				"cheque_no": reference,
-				"cheque_date": sales_invoice.posting_date or getdate(),
-				"user_remark": f"Gift card promotional discount for {sales_invoice.name}",
+				"posting_date": posting_date,
+				"cheque_no": get_promotional_discount_reference(sales_invoice.name),
+				"cheque_date": posting_date,
+				"user_remark": remark,
 				"accounts": [
-					build_journal_line(
-						accounts["promotional_expense_account"],
-						debit=shortfall,
-						cost_center=cost_center,
-					),
-					build_journal_line(liability_account, credit=shortfall, cost_center=cost_center),
+					build_journal_line(debit_account, debit=amount, cost_center=cost_center),
+					build_journal_line(credit_account, credit=amount, cost_center=cost_center),
 				],
 			}
 		)
@@ -443,10 +492,66 @@ def reconcile_discounted_gift_card_invoice_gl(sales_invoice, method=None) -> str
 		return journal_entry.name
 
 
+def reverse_returned_gift_card_discount(sales_invoice, credit_note) -> str | None:
+	"""Reverse the promotional discount of the gift cards `credit_note` returns, up to what is left of it."""
+	booked = frappe.db.get_value(
+		"Journal Entry",
+		{"cheque_no": get_promotional_discount_reference(sales_invoice.name), "docstatus": 1},
+		"total_debit",
+	)
+	if not booked:
+		return None
+
+	accounts = resolve_company_accounts(sales_invoice.company)
+	precision = get_company_currency_precision(sales_invoice.company)
+	invoice_items = {cstr(item.name): item for item in get_invoice_gift_card_items(sales_invoice)}
+	returned_face_value = sum(
+		get_base_face_rate(invoice_items[cstr(row.sales_invoice_item)]) * abs(flt(row.qty))
+		for row in credit_note.items
+		if cstr(row.sales_invoice_item) in invoice_items
+	)
+	returned_liability = -get_account_net_credit(
+		sales_invoice.company, accounts["liability_account"], sales_invoice=credit_note.name
+	)
+	reversed_total = sum(flt(row.total_debit) for row in get_promotional_reversals(sales_invoice.name))
+	amount = flt(min(returned_face_value - returned_liability, flt(booked) - reversed_total), precision)
+	if amount <= 0:
+		return None
+	# Referenced to the credit note, so cancelling that note cancels this reversal too.
+	return submit_promotional_journal_entry(
+		credit_note,
+		debit_account=accounts["liability_account"],
+		credit_account=accounts["promotional_expense_account"],
+		amount=amount,
+		remark=f"Gift card promotional discount returned on {credit_note.name} for {sales_invoice.name}",
+	)
+
+
+def get_promotional_reversals(sales_invoice_name: str) -> list:
+	credit_notes = frappe.get_all(
+		"Sales Invoice", filters={"return_against": sales_invoice_name, "is_return": 1}, pluck="name"
+	)
+	if not credit_notes:
+		return []
+	references = [get_promotional_discount_reference(name) for name in credit_notes]
+	return frappe.get_all(
+		"Journal Entry",
+		filters={"cheque_no": ("in", references), "docstatus": 1},
+		fields=["name", "total_debit"],
+	)
+
+
 def cancel_discounted_gift_card_invoice_gl(sales_invoice, method=None) -> None:
+	"""Cancel the invoice's promotional entry with its partial reversals, so together they net to zero."""
 	reference = get_promotional_discount_reference(sales_invoice.name)
 	journal_name = frappe.db.get_value("Journal Entry", {"cheque_no": reference, "docstatus": 1}, "name")
 	if not journal_name:
 		return
+	reversals = [row.name for row in get_promotional_reversals(sales_invoice.name)]
 	with system_user_session():
-		frappe.get_doc("Journal Entry", journal_name).cancel()
+		for name in (journal_name, *reversals):
+			cancel_journal_entry(name)
+
+
+def cancel_journal_entry(name: str) -> None:
+	frappe.get_doc("Journal Entry", name).cancel()

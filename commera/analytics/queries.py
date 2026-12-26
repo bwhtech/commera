@@ -230,9 +230,8 @@ def summarize_merchandise_orders(rows) -> tuple[float, int]:
 
 def get_gift_card_window_summary(start, end) -> dict:
 	"""Gift card activity for [start, end) plus current outstanding liability across all cards."""
-	from frappe.utils.data import cstr
-
-	from commera.gift_cards.gl import convert_amount_for_reporting
+	from commera.gift_cards.gl import summarize_reporting_amounts
+	from commera.gift_cards.queries import list_currency_amounts, merge_unconverted
 	from commera.store_config import get_store_company, get_store_currency
 
 	card = frappe.qb.DocType("Commera Gift Card")
@@ -282,47 +281,20 @@ def get_gift_card_window_summary(start, end) -> dict:
 		.groupby(transaction.currency)
 		.run(as_dict=True)
 	)
-	outstanding_by_currency = [
-		{"currency": cstr(row.currency), "amount": flt(row.outstanding_liability, 2)}
-		for row in liability_rows
-		if flt(row.outstanding_liability, 2) > 0
-	]
+	outstanding_rows = [(row.currency, row.outstanding_liability) for row in liability_rows]
+	summaries = {
+		"outstanding_liability": summarize_reporting_amounts(outstanding_rows, store_currency),
+		**{
+			metric: summarize_reporting_amounts(
+				[(row.currency, row[metric]) for row in activity_rows], store_currency
+			)
+			for metric in ("sold", "manually_issued", "redeemed", "recognized_breakage")
+		},
+	}
 	return {
-		"sold": flt(
-			sum(
-				convert_amount_for_reporting(row.sold, row.currency, store_currency) for row in activity_rows
-			),
-			2,
-		),
-		"manually_issued": flt(
-			sum(
-				convert_amount_for_reporting(row.manually_issued, row.currency, store_currency)
-				for row in activity_rows
-			),
-			2,
-		),
-		"redeemed": flt(
-			sum(
-				convert_amount_for_reporting(row.redeemed, row.currency, store_currency)
-				for row in activity_rows
-			),
-			2,
-		),
-		"outstanding_liability": flt(
-			sum(
-				convert_amount_for_reporting(row.outstanding_liability, row.currency, store_currency)
-				for row in liability_rows
-			),
-			2,
-		),
-		"outstanding_by_currency": outstanding_by_currency,
-		"recognized_breakage": flt(
-			sum(
-				convert_amount_for_reporting(row.recognized_breakage, row.currency, store_currency)
-				for row in activity_rows
-			),
-			2,
-		),
+		**{metric: summary["amount"] for metric, summary in summaries.items()},
+		"outstanding_by_currency": list_currency_amounts(outstanding_rows),
+		**merge_unconverted(**summaries),
 	}
 
 

@@ -3,9 +3,11 @@ import { computed, reactive, ref } from 'vue'
 import { Alert, Button, Checkbox, Dialog, FormControl, Switch, TextInput, toast } from 'frappe-ui'
 import { trySubmit, useMethodAction } from '../data/api'
 import { moneyIn, symbolFor } from '../data/format'
+import { compactMaskedCode } from '../data/giftCards'
 import {
   applyFullRefund,
   buildRefundPayload,
+  canRefundAsGiftCard,
   computeRefundSummary,
   createRefundAllocation,
   setPurchasedGiftCardItemIncluded,
@@ -29,7 +31,8 @@ const allocation = reactive(createRefundAllocation(status))
 const summary = computed(() => computeRefundSummary(allocation, status))
 const giftCards = computed(() => status.gift_cards ?? [])
 const purchasedGiftCards = computed(() => status.purchased_gift_cards ?? [])
-const showTenderInputs = computed(() => summary.value.hasGiftCardTenders || summary.value.isMixedPurchased)
+const showTenderInputs = computed(() => summary.value.hasGiftCardTenders || summary.value.hasPurchasedGiftCards)
+const offerGiftCardRefund = canRefundAsGiftCard(status)
 
 function isPurchasedItemSelected(salesOrderItem) {
   return (allocation.selectedPurchasedGiftCardItems ?? []).includes(salesOrderItem)
@@ -116,19 +119,26 @@ const confirmLabel = computed(() => {
   <Dialog v-model:open="open" :title="__('Refund this order')" size="md" :dismissible="!refunding">
     <template #default>
       <div class="space-y-4">
-        <p v-if="!refundAsGiftCard && !showTenderInputs" class="text-p-base text-ink-gray-7">
+        <p v-if="!refundAsGiftCard && !showTenderInputs && !status.manual" class="text-p-base text-ink-gray-7">
+          {{ __('{0} goes back to the customer on {1}, the same way they paid. This cannot be undone from here.', [money(summary.totalCap), orderId]) }}
+        </p>
+        <p v-else-if="summary.manualRefundAmount > 0" class="text-p-base text-ink-gray-7">
           {{
-            status.manual
-              ? __('Only record this after returning {0} to the customer for {1}. This action does not send money or change stock.', [money(summary.totalCap), orderId])
-              : __('{0} goes back to the customer on {1}, the same way they paid. This cannot be undone from here.', [money(summary.totalCap), orderId])
+            summary.giftCardsTotal > 0
+              ? __('Only record this after returning {0} to the customer for {1}. This action does not send that money. Only the gift card part is credited automatically.', [money(summary.manualRefundAmount), orderId])
+              : __('Only record this after returning {0} to the customer for {1}. This action does not send money or change stock.', [money(summary.manualRefundAmount), orderId])
           }}
         </p>
 
-        <div v-if="summary.isMixedPurchased" class="space-y-2.5 rounded-5 border border-outline-gray-1 p-3.5">
+        <div v-if="summary.hasPurchasedGiftCards" class="space-y-2.5 rounded-5 border border-outline-gray-1 p-3.5">
           <div>
             <p class="text-sm font-medium text-ink-gray-8">{{ __('Purchased gift cards in this order') }}</p>
             <p class="text-xs text-ink-gray-5">
-              {{ __('Choose whether to disable and reverse purchased gift cards, or leave them unchecked to refund only physical items.') }}
+              {{
+                status.is_mixed_order
+                  ? __('Choose whether to disable and reverse purchased gift cards, or leave them unchecked to refund only physical items.')
+                  : __('Select the purchased gift cards to disable and refund.')
+              }}
             </p>
           </div>
           <div class="space-y-2">
@@ -149,14 +159,27 @@ const confirmLabel = computed(() => {
                   {{ __('Already used') }}
                 </p>
                 <p v-else-if="item.cards?.length" class="font-mono text-xs text-ink-gray-5" dir="ltr">
-                  {{ item.cards.map((card) => card.masked_code).join(', ') }}
+                  {{ item.cards.map(compactMaskedCode).join(', ') }}
                 </p>
               </div>
             </div>
           </div>
+          <Alert
+            v-if="summary.giftCardCodesToDisable.length"
+            theme="amber"
+            :title="__('This refund permanently disables these gift cards')"
+          >
+            <template #description>
+              <span class="font-mono" dir="ltr">{{ summary.giftCardCodesToDisable.join(', ') }}</span>
+              <span class="block">{{ __('Their balances drop to zero, and the codes stop working. This cannot be undone.') }}</span>
+            </template>
+          </Alert>
         </div>
 
-        <div class="flex items-center justify-between gap-3 rounded-5 border border-outline-gray-1 px-3.5 py-3">
+        <div
+          v-if="offerGiftCardRefund"
+          class="flex items-center justify-between gap-3 rounded-5 border border-outline-gray-1 px-3.5 py-3"
+        >
           <div class="min-w-0">
             <p class="text-sm font-medium text-ink-gray-8">{{ __('Refund as new gift card') }}</p>
             <p class="text-xs text-ink-gray-5">
@@ -231,7 +254,9 @@ const confirmLabel = computed(() => {
                 {{
                   Number(card.refundable || 0) > 0
                     ? __('Up to {0}', [money(card.refundable)])
-                    : __('Unavailable for refund')
+                    : card.is_expired
+                      ? __('Expired')
+                      : __('Unavailable for refund')
                 }}
               </span>
             </div>
@@ -257,11 +282,22 @@ const confirmLabel = computed(() => {
             <span class="text-ink-gray-6">{{ __('Total to refund') }}</span>
             <span class="font-semibold tabular-nums text-ink-gray-9">
               {{ money(summary.plannedTotal) }}
-              <span class="font-normal text-ink-gray-5">/ {{ money(summary.effectiveCap) }}</span>
+              <span class="font-normal text-ink-gray-5">/ {{ money(summary.tenderCap) }}</span>
             </span>
           </div>
 
-          <Alert v-if="summary.errors.total" theme="red" :title="summary.errors.total" />
+          <Alert
+            v-if="summary.reissueOnlyAmount > 0 && summary.tenderCap > 0"
+            theme="amber"
+            :title="__('{0} of this order was paid with a gift card that has expired. Refund that part as a new gift card.', [money(summary.reissueOnlyAmount)])"
+          />
+
+          <!-- Opening with nothing selected is a next step, not a mistake. -->
+          <Alert
+            v-if="summary.errors.total"
+            :theme="summary.effectiveCap > 0 ? 'red' : 'gray'"
+            :title="summary.errors.total"
+          />
         </div>
 
         <p v-if="status.amount_refunded" class="text-p-sm text-ink-gray-5">

@@ -24,6 +24,7 @@ from commera.gift_cards import ledger
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE
 from commera.gift_cards.checkout import has_gift_card_items
 from commera.gift_cards.codes import find_gift_card_by_code, mask_gift_card_code
+from commera.gift_cards.ledger import get_currency_precision
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
 from commera.gift_cards.settings import is_gift_cards_enabled
 
@@ -203,6 +204,7 @@ def allocate_gift_cards_on_quotation(
 		return [], dropped
 
 	max_cards = get_max_cards_per_order(settings)
+	own_reserved = _get_own_reserved_amounts(quotation, precision)
 	remaining_due = flt(get_charge_amount(quotation), precision)
 	allocations: list[dict] = []
 	dropped: list[dict] = []
@@ -216,12 +218,12 @@ def allocate_gift_cards_on_quotation(
 				)
 			)
 			continue
-		if reason := _get_ineligible_state_reason(state, quotation.currency):
+		usable = state.usable_balance(own_reserved.get(card_id, 0.0), precision=precision) if state else 0.0
+		if reason := _get_ineligible_state_reason(state, usable, quotation.currency):
 			dropped.append(_build_dropped_entry(card_id, state, reason))
 			continue
 
-		spendable = state.available_balance
-		allocated = flt(min(spendable, remaining_due), precision)
+		allocated = flt(min(usable, remaining_due), precision)
 		remaining_due = max(flt(remaining_due - allocated, precision), 0.0)
 		allocations.append(
 			{
@@ -229,8 +231,8 @@ def allocate_gift_cards_on_quotation(
 				"masked_code": mask_gift_card_code(state.last_characters),
 				"last_characters": state.last_characters,
 				"amount": allocated,
-				"balance": spendable,
-				"remaining_balance": max(flt(spendable - allocated, precision), 0.0),
+				"balance": usable,
+				"remaining_balance": max(flt(usable - allocated, precision), 0.0),
 				"currency": state.currency,
 			}
 		)
@@ -240,7 +242,8 @@ def allocate_gift_cards_on_quotation(
 
 
 def refresh_quotation_gift_cards(quotation, *, persist: bool = True) -> list[dict]:
-	"""Recompute allocations from live balances; returns any cards dropped as ineligible."""
+	"""Recompute allocations from live balances; returns any cards dropped as ineligible.
+	A saved change sets `flags.gift_cards_refreshed` for `keep_refreshed_gift_cards`."""
 	card_ids = get_cart_gift_card_ids(quotation)
 	if not card_ids:
 		return []
@@ -257,7 +260,20 @@ def refresh_quotation_gift_cards(quotation, *, persist: bool = True) -> list[dic
 		from commera.checkout_state import save_cart_quotation
 
 		save_cart_quotation(quotation)
+		_prune_session_cart_gift_cards(dropped)
+		quotation.flags.gift_cards_refreshed = True
 	return dropped
+
+
+@contextmanager
+def keep_refreshed_gift_cards(quotation) -> Iterator[None]:
+	"""Keep a saved gift card refresh past a refused checkout, or every retry would refuse again."""
+	try:
+		yield
+	except CheckoutPriceChangedError:
+		if quotation.flags.pop("gift_cards_refreshed", False):
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		raise
 
 
 def reserve_for_gateway(
@@ -395,16 +411,6 @@ def get_cod_refusal_reason(doc) -> str | None:
 	return None
 
 
-def get_tender_summary(doc) -> dict:
-	allocations = get_gift_card_allocations(doc)
-	gift_card_total = get_gift_card_amount(doc)
-	return {
-		"applied_gift_cards": allocations,
-		"gift_card_total": gift_card_total,
-		"amount_due": get_amount_due(doc),
-	}
-
-
 def get_gift_card_allocations(doc) -> list[dict]:
 	if not doc:
 		return []
@@ -445,13 +451,6 @@ def get_cart_gift_card_ids(doc) -> list[str]:
 def get_max_cards_per_order(settings=None) -> int:
 	resolved = settings or frappe.get_cached_doc(SETTINGS_DOCTYPE)
 	return cint(resolved.max_cards_per_order) or DEFAULT_MAX_CARDS_PER_ORDER
-
-
-def get_currency_precision(currency: str | None = None) -> int:
-	field_precision = cint(frappe.get_precision(GIFT_CARD_DOCTYPE, "balance", currency))
-	if currency:
-		return max(field_precision or 2, cint(get_minor_unit_exponent(currency)))
-	return field_precision or 2
 
 
 def get_doc_precision(doc) -> int:
@@ -495,7 +494,8 @@ def _add_gift_card_to_cart(cart, code: str) -> str:
 	if card_name in existing_ids:
 		frappe.throw(_("This gift card is already applied to your cart."), GiftCardRedemptionError)
 
-	state = ledger.inspect(card_name).get(card_name)
+	precision = get_currency_precision(preview.currency)
+	state = ledger.inspect(card_name, precision=precision).get(card_name)
 	if not state or not state.is_spendable:
 		throw_invalid_gift_card()
 	if preview.currency and state.currency != cstr(preview.currency).strip().upper():
@@ -747,8 +747,46 @@ def _get_positive_allocations(allocations: Sequence[dict]) -> list[dict]:
 	)
 
 
-def _get_ineligible_state_reason(state: ledger.CardState | None, currency: str | None) -> str | None:
-	if not state or not state.is_spendable:
+def _get_own_reserved_amounts(quotation, precision: int) -> dict[str, float]:
+	"""What this checkout's own pending payments reserve per card. Unlinked holds are still in flight."""
+	quotation_name = quotation.flags.get("_commera_open_quotation") or quotation.get("name")
+	if not quotation_name:
+		return {}
+	hold = frappe.qb.DocType(HOLD_DOCTYPE)
+	payment_request = frappe.qb.DocType("Gateway Payment Request")
+	rows = (
+		frappe.qb.from_(hold)
+		.inner_join(payment_request)
+		.on(payment_request.name == hold.gateway_payment_request)
+		.select(hold.gift_card, hold.amount)
+		.where(
+			(hold.quotation == quotation_name)
+			& (hold.status == HOLD_ACTIVE)
+			& (payment_request.status == "Pending")
+		)
+		.run(as_dict=True)
+	)
+	reserved: dict[str, float] = {}
+	for row in rows:
+		card_name = cstr(row.gift_card)
+		reserved[card_name] = flt(reserved.get(card_name, 0.0) + flt(row.amount, precision), precision)
+	return reserved
+
+
+def _prune_session_cart_gift_cards(dropped: Sequence[dict]) -> None:
+	if not dropped:
+		return
+	from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+
+	server_cart = get_session_cart()
+	if server_cart and prune_cart_gift_cards(server_cart, dropped):
+		server_cart.save(ignore_permissions=True)
+
+
+def _get_ineligible_state_reason(
+	state: ledger.CardState | None, usable: float, currency: str | None
+) -> str | None:
+	if not state or state.status != ledger.STATUS_ACTIVE or state.is_expired or usable <= 0:
 		return _("Gift card is no longer available.")
 	if currency and state.currency != cstr(currency).strip().upper():
 		return _("Gift card currency {0} does not match {1}.").format(state.currency, currency)

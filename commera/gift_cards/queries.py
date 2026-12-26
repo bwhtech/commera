@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import frappe
+from bwh_payments_core.currency import get_minor_unit_exponent
 from frappe import _
 from frappe.query_builder import Case
 from frappe.query_builder.functions import Abs, Count, Sum
@@ -91,6 +92,12 @@ TRANSACTION_FIELDS = (
 )
 
 
+def get_currency_precision(currency: str | None = None) -> int:
+	"""Decimals to keep for a gift card amount: never fewer than the currency's own minor unit."""
+	field_precision = cint(frappe.get_precision(GIFT_CARD_DOCTYPE, "balance", currency)) or 2
+	return max(field_precision, cint(get_minor_unit_exponent(currency))) if currency else field_precision
+
+
 def list_gift_cards(
 	*,
 	tab: str = "all",
@@ -149,11 +156,16 @@ def get_customer_active_balances(customer: str) -> list[dict]:
 		.orderby(card.currency, order=frappe.qb.asc)
 		.run(as_dict=True)
 	)
-	return [
-		{"currency": cstr(row.currency), "amount": flt(row.amount, 2)}
-		for row in rows
-		if flt(row.amount, 2) > 0
+	return list_currency_amounts((row.currency, row.amount) for row in rows)
+
+
+def list_currency_amounts(rows) -> list[dict]:
+	"""Positive `(currency, amount)` pairs, each rounded in its own currency."""
+	amounts = [
+		{"currency": cstr(currency), "amount": flt(amount, get_currency_precision(currency))}
+		for currency, amount in rows
 	]
+	return [row for row in amounts if row["amount"] > 0]
 
 
 def get_gift_card_detail(name: str) -> dict:
@@ -183,9 +195,10 @@ def get_gift_card_detail(name: str) -> dict:
 	can_edit_recipient = can_edit_gift_card_recipient(row, delivery_status=delivery_status)
 	status = cstr(row.status)
 	expired = ledger.is_expired(row)
-	balance = flt(row.balance, 2)
-	reserved = flt(row.reserved_amount, 2)
-	available = max(flt(balance - reserved, 2), 0.0)
+	precision = get_currency_precision(row.currency)
+	balance = flt(row.balance, precision)
+	reserved = flt(row.reserved_amount, precision)
+	available = max(flt(balance - reserved, precision), 0.0)
 	has_customer_email = bool(get_customer_email_for_card(row))
 	payload["delivery_status"] = delivery_status
 	payload["can_edit_recipient"] = can_edit_recipient
@@ -214,13 +227,14 @@ def serialize_gift_card(
 	customer_name: str | None = None,
 	transactions: list[dict] | None = None,
 ) -> dict:
-	balance = flt(row.get("balance"), 2)
-	reserved_amount = flt(row.get("reserved_amount"), 2)
+	precision = get_currency_precision(row.get("currency"))
+	balance = flt(row.get("balance"), precision)
+	reserved_amount = flt(row.get("reserved_amount"), precision)
 	payload = {field: row.get(field) for field in SAFE_CARD_FIELDS}
-	payload["initial_value"] = flt(row.get("initial_value"), 2)
+	payload["initial_value"] = flt(row.get("initial_value"), precision)
 	payload["balance"] = balance
 	payload["reserved_amount"] = reserved_amount
-	payload["available_balance"] = max(flt(balance - reserved_amount, 2), 0.0)
+	payload["available_balance"] = max(flt(balance - reserved_amount, precision), 0.0)
 	payload["send_to_recipient"] = cint(row.get("send_to_recipient"))
 	payload["masked_code"] = mask_gift_card_code(row.get("last_characters"))
 	payload["customer_name"] = customer_name or ""
@@ -231,13 +245,14 @@ def serialize_gift_card(
 
 def serialize_transaction(row) -> dict:
 	payload = {field: row.get(field) for field in TRANSACTION_FIELDS}
-	payload["amount"] = flt(row.get("amount"), 2)
-	payload["balance_after"] = flt(row.get("balance_after"), 2)
+	precision = get_currency_precision(row.get("currency"))
+	payload["amount"] = flt(row.get("amount"), precision)
+	payload["balance_after"] = flt(row.get("balance_after"), precision)
 	return payload
 
 
 def get_liability_summary() -> dict:
-	from commera.gift_cards.gl import convert_amount_for_reporting
+	from commera.gift_cards.gl import summarize_reporting_amounts
 
 	card = frappe.qb.DocType(GIFT_CARD_DOCTYPE)
 	transaction = frappe.qb.DocType(TRANSACTION_DOCTYPE)
@@ -277,34 +292,36 @@ def get_liability_summary() -> dict:
 		.run(as_dict=True)
 	)
 
-	outstanding_by_currency = [
-		{"currency": cstr(row.currency), "amount": flt(row.outstanding_liability, 2)}
-		for row in card_stats
-		if flt(row.outstanding_liability, 2) > 0
-	]
-	outstanding_liability = flt(
-		sum(
-			convert_amount_for_reporting(row.outstanding_liability, row.currency, store_currency)
-			for row in card_stats
-		),
-		2,
-	)
-	active_count = sum(cint(row.active_count) for row in card_stats)
-	sold_30d = flt(
-		sum(convert_amount_for_reporting(row.total, row.currency, store_currency) for row in sold_rows),
-		2,
-	)
-	redeemed_30d = flt(
-		sum(convert_amount_for_reporting(row.total, row.currency, store_currency) for row in redeemed_rows),
-		2,
+	liability_rows = [(row.currency, row.outstanding_liability) for row in card_stats]
+	outstanding = summarize_reporting_amounts(liability_rows, store_currency)
+	sold = summarize_reporting_amounts([(row.currency, row.total) for row in sold_rows], store_currency)
+	redeemed = summarize_reporting_amounts(
+		[(row.currency, row.total) for row in redeemed_rows], store_currency
 	)
 	return {
-		"outstanding_liability": outstanding_liability,
-		"outstanding_by_currency": outstanding_by_currency,
-		"active_count": active_count,
-		"sold_30d": sold_30d,
-		"redeemed_30d": redeemed_30d,
+		"outstanding_liability": outstanding["amount"],
+		"outstanding_by_currency": list_currency_amounts(liability_rows),
+		"active_count": sum(cint(row.active_count) for row in card_stats),
+		"sold_30d": sold["amount"],
+		"redeemed_30d": redeemed["amount"],
 		"currency": store_currency,
+		**merge_unconverted(outstanding_liability=outstanding, sold_30d=sold, redeemed_30d=redeemed),
+	}
+
+
+def merge_unconverted(**summaries: dict) -> dict:
+	"""Currencies left out of any figure, their outstanding totals, and the totals behind each figure."""
+	currencies = {
+		currency for summary in summaries.values() for currency in summary["unconverted_currencies"]
+	}
+	return {
+		"unconverted_currencies": sorted(currencies),
+		"unconverted_totals": summaries["outstanding_liability"]["unconverted_totals"],
+		"unconverted_by_metric": {
+			metric: summary["unconverted_totals"]
+			for metric, summary in summaries.items()
+			if summary["unconverted_totals"]
+		},
 	}
 
 

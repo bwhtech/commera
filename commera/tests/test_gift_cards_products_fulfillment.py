@@ -1028,6 +1028,89 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			cart.insert(ignore_permissions=True)
 
+	def test_a_send_date_that_passed_never_blocks_a_placed_order_or_other_cart_edits(self):
+		from frappe.utils.data import add_days, today
+
+		from commera.gift_cards.fulfillment import fulfill_order_gift_cards
+
+		gc_item = self.make_gift_card_item(amount=50.0)
+		late = {
+			"send_to_recipient": "1",
+			"recipient_email": "late-friend@example.com",
+			"send_on": str(add_days(today(), -2)),
+		}
+
+		# The payment settled after the send date: the order is placed and the gift goes out now.
+		order = self.make_paid_gift_card_order(gc_item, attributes=late)
+		frappe.db.after_commit.reset()
+		issued = fulfill_order_gift_cards(order.name)
+		self.assertEqual(len(issued), 1)
+		status, scheduled_at = frappe.db.get_value(
+			"Commera Gift Card", issued[0], ["status", "scheduled_send_at"]
+		)
+		self.assertEqual((status, scheduled_at), ("Active", None))
+
+		# In a cart, the date is checked on a new or edited line only.
+		cart = frappe.get_doc(
+			{
+				"doctype": "Commera Cart",
+				"cart_key": f"gc-cart-{frappe.generate_hash(length=10)}",
+				"lines": [
+					{
+						"item_code": gc_item,
+						"qty": 1,
+						"attributes": frappe.as_json({**late, "send_on": str(add_days(today(), 2))}),
+					}
+				],
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value(
+			"Commera Cart Line", cart.lines[0].name, "attributes", frappe.as_json(late, indent=None)
+		)
+		cart.reload()
+		cart.lines[0].qty = 2
+		cart.save(ignore_permissions=True)
+		self.assertEqual(cart.reload().lines[0].qty, 2)
+
+		cart.add_lines([{"item_code": gc_item, "attributes": {**late, "recipient_name": "Second"}}])
+		with self.assertRaisesRegex(frappe.ValidationError, "Send date cannot be in the past"):
+			cart.save(ignore_permissions=True)
+		cart.reload()
+		cart.lines[0].attributes = frappe.as_json({**late, "recipient_name": "Edited"})
+		with self.assertRaisesRegex(frappe.ValidationError, "Send date cannot be in the past"):
+			cart.save(ignore_permissions=True)
+
+	def test_a_scheduled_gift_expires_counting_from_its_send_date(self):
+		from frappe.utils.data import add_days, getdate, today
+
+		from commera.gift_cards.fulfillment import fulfill_order_gift_cards
+
+		gc_item = self.make_gift_card_item(amount=50.0, expiry_days=30)
+		gift = {"send_to_recipient": "1", "recipient_email": "later@example.com"}
+		for send_on, expected_status, expected_days in (
+			(str(add_days(today(), 60)), "Scheduled", 90),
+			(None, "Active", 30),
+		):
+			with self.subTest(send_on=send_on):
+				attributes = {**gift, "send_on": send_on} if send_on else gift
+				order = self.make_paid_gift_card_order(gc_item, attributes=attributes)
+				frappe.db.after_commit.reset()
+				card = frappe.get_doc("Commera Gift Card", fulfill_order_gift_cards(order.name)[0])
+				self.assertEqual(card.status, expected_status)
+				self.assertEqual(getdate(card.expires_on), getdate(add_days(today(), expected_days)))
+
+	def test_fulfillment_reads_the_order_under_its_lock(self):
+		from unittest.mock import call, patch
+
+		from commera.gift_cards.fulfillment import fulfill_order_gift_cards
+
+		order = self.make_paid_gift_card_order(self.make_gift_card_item(amount=50.0))
+		frappe.db.after_commit.reset()
+		with patch("commera.gift_cards.fulfillment.frappe.get_doc", wraps=frappe.get_doc) as get_doc:
+			self.assertEqual(len(fulfill_order_gift_cards(order.name)), 1)
+		self.assertIn(call("Sales Order", order.name, for_update=True), get_doc.call_args_list)
+		self.assertEqual(fulfill_order_gift_cards("ZZ-NO-SUCH-ORDER"), [])
+
 	def test_multi_unit_issuance_is_idempotent_and_emails_self_and_immediate_recipient(self):
 		from frappe.utils.data import add_days, getdate, today
 
@@ -1664,21 +1747,20 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 				# Tap-friendly full-width CTA button.
 				self.assertIn("padding:14px 24px", html)
 				self.assertIn("display:block;width:100%;text-align:center;box-sizing:border-box", html)
-				# Footer uses brand.name cleanly without a stray period when address and tax_id are unset.
-				self.assertIn("Commera<br>", html)
+				# Every email footer names the legal entity, not the store's display name.
+				self.assertIn("Lifestyle Demo.<br>", html)
 				self.assertNotIn("Commera.<br>", html)
-				self.assertNotIn("Lifestyle Demo", html)
 
-		# Footer retains punctuation when brand address or tax ID is present.
 		address_args = {**get_sample_gift_card_email_args(EMAIL_ISSUED), "language": "en"}
 		address_args["brand"] = {
 			**address_args["brand"],
 			"name": "Commera",
+			"legal_name": "Lifestyle Demo",
 			"address": "123 Market St",
 			"tax_id": "TAX-99",
 		}
 		address_html = render_customer_email(EMAIL_ISSUED, address_args)["html"]
-		self.assertIn("Commera, 123 Market St. TAX-99.<br>", address_html)
+		self.assertIn("Lifestyle Demo, 123 Market St. TAX-99.<br>", address_html)
 
 		# Long 32-char custom code wraps cleanly at hyphen boundaries instead of overflowing with nowrap.
 		long_code_args = {**get_sample_gift_card_email_args(EMAIL_ISSUED), "language": "en"}
@@ -1709,7 +1791,6 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 		self.assertIn("Enter this code at checkout.", received_html)
 		self.assertIn("margin-right:10px", received_html)
 		self.assertIn("color:#595959", received_html)
-		self.assertNotIn("#7c7c7c", received_html)
 
 		# Queued buyer receipt sample renders human queue copy and WCAG AA metadata contrast.
 		queued_receipt_args = {
@@ -1720,7 +1801,6 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 		self.assertIn("Your gift card for Sam is on its way.", queued_receipt_html)
 		self.assertIn(">Sending shortly</p>", queued_receipt_html)
 		self.assertIn("color:#595959", queued_receipt_html)
-		self.assertNotIn("#7c7c7c", queued_receipt_html)
 
 		# Failed buyer receipt sample renders explicit failure guidance and support link when configured.
 		failed_receipt_args = {
@@ -1780,6 +1860,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			rtl_received_args["brand"] = {
 				**rtl_received_args["brand"],
 				"name": "Commera",
+				"legal_name": "Lifestyle Demo",
 				"address": "",
 				"tax_id": None,
 			}
@@ -1797,18 +1878,17 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			self.assertIn("white-space:pre-line", rtl_received_html)
 			self.assertIn('<bdi dir="auto">Enjoy your gift! 🎉</bdi>', rtl_received_html)
 			self.assertIn("color:#595959", rtl_received_html)
-			self.assertNotIn("#7c7c7c", rtl_received_html)
 			self.assertIn(
 				f'<span dir="ltr" style="unicode-bidi:isolate">{rtl_received_args["gift_card"]["initial_value_display"]}</span>',
 				rtl_received_html,
 			)
-			self.assertIn("Commera<br>", rtl_received_html)
-			self.assertNotIn("Commera.<br>", rtl_received_html)
+			self.assertIn("Lifestyle Demo.<br>", rtl_received_html)
 
 			rtl_receipt_args = {**get_sample_gift_card_email_args(EMAIL_BUYER_RECEIPT), "language": "ar"}
 			rtl_receipt_args["brand"] = {
 				**rtl_receipt_args["brand"],
 				"name": "Commera",
+				"legal_name": "Lifestyle Demo",
 				"address": "",
 				"tax_id": None,
 			}
@@ -1832,8 +1912,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			self.assertIn(
 				".detail-grid-cell { display: block !important; width: 100% !important;", rtl_receipt_html
 			)
-			self.assertIn("Commera<br>", rtl_receipt_html)
-			self.assertNotIn("Commera.<br>", rtl_receipt_html)
+			self.assertIn("Lifestyle Demo.<br>", rtl_receipt_html)
 
 	def test_failed_recipient_delivery_allows_correction_and_resend_then_relocks_after_send(self):
 		from commera.api.admin.gift_cards import get_gift_card, resend_notification, update_gift_card

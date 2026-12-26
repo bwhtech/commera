@@ -23,8 +23,10 @@ from commera.doc_events.payment_entry import (
 	refund_gateway,
 )
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE, ensure_gift_card_accounting
+from commera.gift_cards.queries import get_currency_precision
 from commera.gift_cards.refunds import (
 	credit_gift_card_for_refund,
+	get_expired_card_refund_message,
 	get_order_purchased_gift_card_context,
 	issue_refund_gift_card,
 	read_gift_card_receipt_map,
@@ -151,12 +153,19 @@ def cancel_order_invoices(invoice_names):
 			cancel_sales_invoice(invoice_name)
 
 
+def get_refund_precision(currency: str | None) -> int:
+	"""The order's own precision, widened for a currency with three or more decimals."""
+	precision = cint(frappe.get_precision("Sales Order", "grand_total", currency))
+	exponent = get_minor_unit_exponent(currency) if currency else 0
+	return max(precision, exponent) if exponent > 2 else precision
+
+
 def resolve_refund_amount(
 	refundable_amount: float, amount: float | None, currency: str | None = None
 ) -> float:
 	"""Clamp a requested refund to what the order still owes back. Only `None` means "the balance":
 	a non-numeric post coerces to 0, and `or` would read that as unspecified and pay out the max."""
-	precision = frappe.get_precision("Sales Order", "grand_total", currency)
+	precision = get_refund_precision(currency)
 	refundable_amount = flt(refundable_amount, precision)
 	refund_amount = refundable_amount if amount is None else flt(amount, precision)
 
@@ -200,7 +209,7 @@ def refund_order(
 		gateway_amount=gateway_amount,
 		gift_card_allocations=gift_card_allocations,
 	)
-	precision = frappe.get_precision("Sales Order", "grand_total", refund_status["currency"]) or 2
+	precision = get_currency_precision(refund_status["currency"])
 	planned_amount = flt(sum(leg["amount"] for leg in refund_plan), precision)
 	purchased_cards = resolve_and_lock_purchased_gift_cards_for_refund(
 		order_id,
@@ -240,8 +249,9 @@ def _refund_order_as_gift_card(
 		amount,
 		gateway_requests=gateway_requests,
 		expected_version=expected_version,
+		as_new_gift_card=True,
 	)
-	precision = frappe.get_precision("Sales Order", "grand_total", refund_status["currency"]) or 2
+	precision = get_currency_precision(refund_status["currency"])
 	target_amount = flt(sum(leg["amount"] for leg in planned_legs), precision)
 	purchased_cards = resolve_and_lock_purchased_gift_cards_for_refund(
 		order_id,
@@ -275,7 +285,7 @@ def _refund_order_as_gift_card(
 		submit_refund_payment_entry(
 			order.name,
 			leg["capture"],
-			flt(leg["amount"] * leg["conversion"], precision),
+			get_receipt_amount(leg),
 			mode_of_payment=GIFT_CARD_PAYMENT_MODE,
 			paid_from=liability_account,
 			emit_telemetry=False,
@@ -317,7 +327,11 @@ def validate_refund_status_for_execution(
 			return False
 		if not refund_status["can_refund"] and order_id and is_nothing_due(order_id):
 			return False
-		if refund_status["total_refundable"] < refund_status["remaining_captured"]:
+		# A cancellation pays back the original tenders, and an expired gift card takes no money back.
+		if (
+			refund_status.get("reissue_tenders")
+			or refund_status["total_refundable"] < refund_status["remaining_captured"]
+		):
 			frappe.throw(_("This order cannot be fully refunded online. Contact the store to cancel it."))
 	if not refund_status["can_refund"]:
 		frappe.throw(
@@ -360,6 +374,7 @@ def _plan_refund_execution(
 	expected_version: str | None = None,
 	gateway_amount: float | None = None,
 	gift_card_allocations: list | str | None = None,
+	as_new_gift_card: bool = False,
 ) -> tuple[dict, list[dict] | None]:
 	with latest_committed_reads():
 		refund_status = get_refund_status(order_id, for_update=True, gateway_requests=gateway_requests)
@@ -373,6 +388,7 @@ def _plan_refund_execution(
 			amount=amount,
 			gateway_amount=gateway_amount,
 			gift_card_allocations=gift_card_allocations,
+			as_new_gift_card=as_new_gift_card,
 		)
 		payment_entry_names = sorted({cstr(leg["payment_entry"]) for leg in legs})
 		captures = {
@@ -414,10 +430,14 @@ def allocate_refund_legs(
 	amount: float | None = None,
 	gateway_amount: float | None = None,
 	gift_card_allocations: list | str | None = None,
+	as_new_gift_card: bool = False,
 ) -> list[dict]:
 	currency = refund_status["currency"]
-	precision = frappe.get_precision("Sales Order", "grand_total", currency)
+	precision = get_refund_precision(currency)
 	tenders = refund_status["tenders"]
+	if as_new_gift_card:
+		# Money from an expired card can only leave this way, so it goes first.
+		tenders = [*refund_status.get("reissue_tenders", ()), *tenders]
 	gateway_tenders = [tender for tender in tenders if tender["kind"] == "gateway"]
 	gift_card_tenders_by_card = {
 		cstr(tender["gift_card"]): tender for tender in tenders if tender["kind"] == "gift_card"
@@ -435,6 +455,8 @@ def allocate_refund_legs(
 				continue
 			legs.append({**tender, "amount": share})
 			remaining = flt(remaining - share, precision)
+		if remaining > 0 and (reissue_tenders := refund_status.get("reissue_tenders")):
+			refuse_expired_card_refund(refund_status, reissue_tenders[0]["gift_card"])
 		return legs
 
 	legs = []
@@ -475,6 +497,7 @@ def allocate_refund_legs(
 		seen_cards.add(gift_card_name)
 		tender = gift_card_tenders_by_card.get(gift_card_name)
 		if not tender:
+			refuse_expired_card_refund(refund_status, gift_card_name)
 			frappe.throw(_("Gift card {0} was not redeemed on this order.").format(gift_card_name))
 		if gift_card_amount < 0 or gift_card_amount > flt(tender["refundable"], precision):
 			frappe.throw(
@@ -493,11 +516,24 @@ def allocate_refund_legs(
 	return legs
 
 
+def refuse_expired_card_refund(refund_status: dict, gift_card_name: str) -> None:
+	for card in refund_status["gift_cards"]:
+		if card["gift_card"] == gift_card_name and card["is_expired"]:
+			frappe.throw(get_expired_card_refund_message(card["last_characters"]))
+
+
+def get_receipt_amount(leg: dict) -> float:
+	"""A refund leg in the currency of the receipt it reverses."""
+	currency = leg["capture"].paid_from_account_currency
+	return flt(leg["amount"] * leg["conversion"], get_currency_precision(currency))
+
+
 def execute_refund_plan(order_id: str, planned_legs: list[dict], *, gateway_requests=()) -> dict:
 	payment_entries: list[str] = []
 	gateway_payment_entry = None
 	gift_card_refunds: list[dict] = []
-	total_refunded = 0.0
+	total_refunded = sum(leg["amount"] for leg in planned_legs)
+	currency = frappe.db.get_value("Sales Order", order_id, "currency")
 
 	gateway_legs = [leg for leg in planned_legs if leg["kind"] == "gateway"]
 	gift_card_legs = sorted(
@@ -514,7 +550,6 @@ def execute_refund_plan(order_id: str, planned_legs: list[dict], *, gateway_requ
 		)
 		gateway_payment_entry = gateway_payment_entry or payment_entry_name
 		payment_entries.append(payment_entry_name)
-		total_refunded = flt(total_refunded + leg["amount"], 2)
 
 	for leg in gift_card_legs:
 		gift_card_result = credit_gift_card_for_refund(
@@ -524,13 +559,12 @@ def execute_refund_plan(order_id: str, planned_legs: list[dict], *, gateway_requ
 			submit_payment_entry=lambda leg=leg: submit_refund_payment_entry(
 				order_id,
 				leg["capture"],
-				flt(leg["amount"] * leg["conversion"], 2),
+				get_receipt_amount(leg),
 				mode_of_payment=GIFT_CARD_PAYMENT_MODE,
 			),
 		)
 		gift_card_refunds.append(gift_card_result)
 		payment_entries.append(gift_card_result["payment_entry"])
-		total_refunded = flt(total_refunded + leg["amount"], 2)
 
 	return {
 		"payment_entry": payment_entries[0] if payment_entries else None,
@@ -540,7 +574,7 @@ def execute_refund_plan(order_id: str, planned_legs: list[dict], *, gateway_requ
 		"issued_gift_card": None,
 		"credit_note": None,
 		"disabled_purchased_cards": [],
-		"total_refunded": total_refunded,
+		"total_refunded": flt(total_refunded, get_refund_precision(currency)),
 	}
 
 
@@ -894,6 +928,8 @@ def get_refund_refusal(
 		"receipt": None,
 		"receipt_conversion": None,
 		"tenders": [],
+		"reissue_tenders": [],
+		"gift_cards_enabled": bool(is_gift_cards_enabled()),
 	}
 
 
@@ -1056,7 +1092,7 @@ def receipt_refund_limit(payment, captures, balance, order_currency, order_rate)
 def is_nothing_due(order_id: str) -> bool:
 	"""A fully discounted order took no payment, so cancelling it refunds nothing."""
 	order = frappe.get_doc("Sales Order", order_id)
-	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
+	precision = get_refund_precision(order.currency)
 	return flt(get_charge_amount(order), precision) == 0
 
 
@@ -1093,7 +1129,8 @@ def get_refund_status(
 			)
 		return get_refund_refusal(order, _("No payment has been captured for this order yet."))
 
-	precision = frappe.get_precision("Sales Order", "grand_total", order.currency)
+	precision = get_refund_precision(order.currency)
+	gift_cards_enabled = bool(is_gift_cards_enabled())
 	payable_total = flt(get_charge_amount(order), precision)
 	if captures is None:
 		captures = read_matching_receipts([row["entry"] for row in payments])
@@ -1120,6 +1157,8 @@ def get_refund_status(
 	pending = False
 	gateway_tenders: list[dict] = []
 	gift_card_tenders: list[dict] = []
+	# Paid with a card that has since expired: refundable only as a new gift card.
+	reissue_tenders: list[dict] = []
 	gift_cards_summary: list[dict] = []
 
 	for key, group in group_receipt_payments(payments).items():
@@ -1156,7 +1195,9 @@ def get_refund_status(
 				and payment_entry_name in gift_card_receipt_map
 			):
 				gift_card_meta = gift_card_receipt_map[payment_entry_name]
-				gift_card_refundable = 0.0 if gift_card_meta["status"] == "Disabled" else leg_limit
+				is_disabled = gift_card_meta["status"] == "Disabled"
+				is_expired = gift_card_meta["is_expired"]
+				gift_card_refundable = 0.0 if is_disabled or is_expired else leg_limit
 				gift_cards_summary.append(
 					{
 						"gift_card": gift_card_meta["gift_card"],
@@ -1166,18 +1207,20 @@ def get_refund_status(
 						"captured": flt(group_captured, precision),
 						"refunded": flt(group_refunded, precision),
 						"refundable": gift_card_refundable,
+						"is_expired": is_expired,
 					}
 				)
+				tender = {
+					"kind": "gift_card",
+					"gift_card": gift_card_meta["gift_card"],
+					"payment_entry": payment_entry_name,
+					"refundable": leg_limit,
+					"conversion": conversion,
+				}
 				if gift_card_refundable > 0:
-					gift_card_tenders.append(
-						{
-							"kind": "gift_card",
-							"gift_card": gift_card_meta["gift_card"],
-							"payment_entry": payment_entry_name,
-							"refundable": gift_card_refundable,
-							"conversion": conversion,
-						}
-					)
+					gift_card_tenders.append(tender)
+				elif is_expired and not is_disabled and gift_cards_enabled and leg_limit > 0:
+					reissue_tenders.append(tender)
 				break
 			if leg_limit > 0 and not gateway_tenders:
 				gateway_tenders.append(
@@ -1195,7 +1238,9 @@ def get_refund_status(
 	displayed_refunded = flt(displayed_refunded, precision)
 	remaining_captured = flt(sum(row["amount"] for row in payments) - total_refunded, precision)
 	gateway_refundable = flt(sum(t["refundable"] for t in gateway_tenders), precision)
-	gift_cards_refundable = flt(sum(t["refundable"] for t in gift_card_tenders), precision)
+	gift_cards_refundable = flt(
+		sum(t["refundable"] for t in [*gift_card_tenders, *reissue_tenders]), precision
+	)
 	combined_limit = flt(gateway_refundable + gift_cards_refundable, precision)
 	total_refundable = flt(min(payable_total - total_refunded, remaining_captured, combined_limit), precision)
 	refundable_amount = total_refundable
@@ -1217,7 +1262,8 @@ def get_refund_status(
 
 	# Prefer gateway receipt first for default allocation and backward-compatible `receipt` key.
 	tenders = [*gateway_tenders, *gift_card_tenders]
-	primary_tender = tenders[0]
+	payout_tenders = [*tenders, *reissue_tenders]
+	primary_tender = payout_tenders[0]
 	receipt = primary_tender["payment_entry"]
 	receipt_conversion = primary_tender["conversion"]
 
@@ -1225,7 +1271,7 @@ def get_refund_status(
 		cstr(row.name): row
 		for row in frappe.db.get_values(
 			"Payment Entry",
-			{"name": ("in", sorted({t["payment_entry"] for t in tenders}))},
+			{"name": ("in", sorted({t["payment_entry"] for t in payout_tenders}))},
 			[
 				"name",
 				"mode_of_payment",
@@ -1237,7 +1283,7 @@ def get_refund_status(
 			for_update=for_update,
 		)
 	}
-	for tender in tenders:
+	for tender in payout_tenders:
 		capture_row = payment_entries_by_name[tender["payment_entry"]]
 		if capture_row.paid_from_account_currency != capture_row.paid_to_account_currency:
 			return get_refund_refusal(
@@ -1263,6 +1309,7 @@ def get_refund_status(
 				refundable_amount,
 				gateway_refundable,
 				[(t["gift_card"], t["payment_entry"], t["refundable"]) for t in gift_card_tenders],
+				[(t["gift_card"], t["payment_entry"], t["refundable"]) for t in reissue_tenders],
 				receipt_conversion,
 				total_refunded,
 				pending,
@@ -1298,4 +1345,6 @@ def get_refund_status(
 		"receipt": receipt,
 		"receipt_conversion": receipt_conversion,
 		"tenders": tenders,
+		"reissue_tenders": reissue_tenders,
+		"gift_cards_enabled": gift_cards_enabled,
 	}

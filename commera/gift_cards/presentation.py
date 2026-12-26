@@ -164,6 +164,9 @@ def build_gift_card_page_context(context):
 	context.title = _("Gift card")
 	context.show_breadcrumb = False
 	context.seo = seo.build_page_seo({"noindex": 1}, display_name=_("Gift card"))
+	# The page address holds the card's secret token, so no tag may repeat it.
+	context.seo["url"] = ""
+	context.seo["alternates"] = []
 	return context
 
 

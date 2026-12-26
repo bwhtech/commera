@@ -25,6 +25,10 @@ const isSingleCard = computed(() => Boolean(props.giftCard?.name))
 const previewRequest = useAdminRead('gift_cards.preview_breakage', {
   immediate: false,
   quiet: true,
+  params: () => {
+    if (isSingleCard.value) return { gift_cards: JSON.stringify([props.giftCard.name]) }
+    return asOfDate.value ? { as_of_date: asOfDate.value } : {}
+  },
 })
 const recognizeAction = useAdminAction('gift_cards.recognize_breakage')
 
@@ -46,13 +50,7 @@ const dialogTitle = computed(() => {
 })
 
 function loadPreview() {
-  const params = {}
-  if (isSingleCard.value) {
-    params.gift_cards = JSON.stringify([props.giftCard.name])
-  } else if (asOfDate.value) {
-    params.as_of_date = asOfDate.value
-  }
-  previewRequest.fetch(params)
+  previewRequest.fetch()
 }
 
 watch(open, (isOpen) => {

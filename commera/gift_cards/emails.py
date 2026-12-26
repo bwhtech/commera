@@ -17,6 +17,7 @@ from frappe.translate import print_language
 from frappe.utils import add_days, cint, cstr, flt, formatdate, now_datetime, today
 
 from commera.gift_cards.codes import get_gift_card_secret_code, mask_gift_card_code
+from commera.gift_cards.ledger import get_currency_precision
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
 from commera.localization import Language, StorefrontLanguages
 from commera.localization.formatter import NO_BREAK_SPACE, Formatter, email_money
@@ -499,15 +500,16 @@ def build_gift_card_email_context(
 	support_email = get_store_support_email(card.company)
 	recipient_email_enabled = bool(is_customer_email_enabled(EMAIL_RECEIVED))
 	is_scheduled = card.status == "Scheduled"
+	precision = get_currency_precision(card.currency)
 
 	gift_card_context = {
 		"name": card.name,
 		"code": secret_code,
 		"last_characters": last_characters,
 		"masked_code": masked_code,
-		"initial_value": flt(card.initial_value, 2),
+		"initial_value": flt(card.initial_value, precision),
 		"initial_value_display": format_email_money(card.initial_value, card.currency, resolved_language),
-		"balance": flt(card.balance, 2),
+		"balance": flt(card.balance, precision),
 		"currency": card.currency,
 		"status": card.status,
 		"is_scheduled": is_scheduled,

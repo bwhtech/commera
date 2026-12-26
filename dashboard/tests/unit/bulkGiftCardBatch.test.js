@@ -37,14 +37,21 @@ function createFakeClock() {
   }
 }
 
-test('sync generate batch guards undownloaded CSV across close/reopen and enforces one-time download', async () => {
+function countingKeys() {
+  let next = 1
+  return () => `key-${next++}`
+}
+
+test('a generated CSV stays downloadable across close/reopen until the merchant confirms it is saved', async () => {
   const clock = createFakeClock()
   const submitted = []
   const downloaded = []
   const completed = []
+  const confirmed = []
   const sharedState = createBulkBatchState()
 
   const controller = createBulkGiftCardBatchController({
+    nextRequestKey: countingKeys(),
     state: sharedState,
     defaultCurrency: 'INR',
     schedule: clock.schedule,
@@ -68,6 +75,10 @@ test('sync generate batch guards undownloaded CSV across close/reopen and enforc
       },
       async downloadCsv(token) {
         return { csv: `code,balance\nGC-1,500\n#token=${token}`, filename: 'batch.csv' }
+      },
+      async confirmCsvDownload(token) {
+        confirmed.push(token)
+        return confirmed.length > 1 ? { cleared: true } : null
       },
     },
   })
@@ -93,11 +104,12 @@ test('sync generate batch guards undownloaded CSV across close/reopen and enforc
     expires_on: undefined,
     note: undefined,
     post_gl: 1,
+    request_key: 'key-1',
   })
   assert.equal(completed.length, 1)
-  assert.equal(controller.hasUndownloadedCsv.value, true)
+  assert.equal(controller.hasUnclearedCsv.value, true)
 
-  // Closing and reopening preserves the undownloaded CSV batch.
+  // Closing and reopening preserves the unconfirmed CSV batch.
   controller.onClose()
   controller.onOpen()
   assert.equal(controller.result.value?.download_token, 'dl-once-1')
@@ -107,21 +119,94 @@ test('sync generate batch guards undownloaded CSV across close/reopen and enforc
   assert.equal(controller.confirmingDiscardCsv.value, true)
   assert.equal(controller.result.value?.download_token, 'dl-once-1')
 
-  // Downloading consumes the one-time token and clears discard confirmation.
+  // A download closes the discard question but keeps the CSV available.
   assert.equal(await controller.downloadGeneratedCsv(), true)
-  assert.equal(downloaded.length, 1)
   assert.equal(downloaded[0].filename, 'batch.csv')
-  assert.equal(controller.downloadConsumed.value, true)
-  assert.equal(controller.hasUndownloadedCsv.value, false)
+  assert.equal(controller.csvDownloaded.value, true)
+  assert.equal(controller.hasUnclearedCsv.value, true)
   assert.equal(controller.confirmingDiscardCsv.value, false)
 
-  // A second download attempt is a no-op.
+  // The browser may have blocked the file, so the merchant can download it again, even after a reopen.
+  controller.onClose()
+  controller.onOpen()
+  assert.equal(await controller.downloadGeneratedCsv(), true)
+  assert.equal(downloaded.length, 2)
+  assert.deepEqual(confirmed, [])
+
+  // A failed confirmation keeps the CSV; a successful one clears it.
+  assert.equal(await controller.confirmCsvSaved(), false)
+  assert.equal(controller.hasUnclearedCsv.value, true)
+  assert.equal(await controller.confirmCsvSaved(), true)
+  assert.deepEqual(confirmed, ['dl-once-1', 'dl-once-1'])
+  assert.equal(controller.csvCleared.value, true)
+  assert.equal(controller.hasUnclearedCsv.value, false)
   assert.equal(await controller.downloadGeneratedCsv(), false)
-  assert.equal(downloaded.length, 1)
+  assert.equal(downloaded.length, 2)
 
   // Starting another batch now resets immediately.
   controller.requestStartAnotherBatch()
   assert.equal(controller.result.value, null)
+})
+
+test('discarding an unconfirmed CSV clears it on the server and starts a blank batch, even when the server fails', async () => {
+  for (const answer of [{ cleared: true }, null]) {
+    const confirmed = []
+    const controller = createBulkGiftCardBatchController({
+      nextRequestKey: countingKeys(),
+      transport: {
+        submitBatch: async () => ({ status: 'completed', mode: 'generate', created_count: 10, download_token: 'dl-2' }),
+        async confirmCsvDownload(token) {
+          confirmed.push(token)
+          return answer
+        },
+      },
+    })
+    controller.generateDraft.initialValue = '500'
+    await controller.submit()
+    controller.requestStartAnotherBatch()
+    assert.equal(controller.confirmingDiscardCsv.value, true)
+
+    await controller.discardCsv()
+    assert.deepEqual(confirmed, ['dl-2'])
+    assert.equal(controller.result.value, null)
+    assert.equal(controller.confirmingDiscardCsv.value, false)
+    assert.equal(controller.generateDraft.initialValue, '')
+  }
+})
+
+test('a retry reuses its request key; an accepted batch, a mode change, and a reset each start a new one', async () => {
+  const keys = []
+  const answers = [null, null, { status: 'completed', mode: 'generate', created_count: 10 }]
+  const controller = createBulkGiftCardBatchController({
+    nextRequestKey: countingKeys(),
+    transport: {
+      async submitBatch(payload) {
+        keys.push(payload.request_key)
+        return answers.shift() ?? null
+      },
+    },
+  })
+  controller.generateDraft.initialValue = '500'
+
+  assert.equal(await controller.submit(), false)
+  assert.equal(await controller.submit(), false)
+  assert.equal(await controller.submit(), true)
+  assert.deepEqual(keys, ['key-1', 'key-1', 'key-1'])
+
+  // The accepted batch used its key up, so the next submit is a new batch.
+  await controller.submit()
+  assert.equal(keys.at(-1), 'key-2')
+
+  controller.setMode('generate')
+  assert.equal(controller.requestKey.value, 'key-2')
+  controller.setMode('import')
+  assert.equal(controller.requestKey.value, 'key-3')
+  controller.applyCsvFile('cards.csv', BULK_CSV_SAMPLE)
+  await controller.submit()
+  assert.equal(keys.at(-1), 'key-3')
+
+  controller.resetAll()
+  assert.equal(controller.requestKey.value, 'key-4')
 })
 
 test('async batch polls with fake clock, recovers from transient disconnect across close/reopen, and stops on completion', async () => {
@@ -142,6 +227,7 @@ test('async batch polls with fake clock, recovers from transient disconnect acro
   ]
 
   const controller = createBulkGiftCardBatchController({
+    nextRequestKey: countingKeys(),
     schedule: clock.schedule,
     clearSchedule: clock.clearSchedule,
     onCompleted: (state) => completed.push(state),
@@ -199,6 +285,7 @@ test('404 / DoesNotExistError transitions async batch to expired and ignores sta
   let resolveInFlight
 
   const controller = createBulkGiftCardBatchController({
+    nextRequestKey: countingKeys(),
     schedule: clock.schedule,
     clearSchedule: clock.clearSchedule,
     onCompleted: (state) => completed.push(state),

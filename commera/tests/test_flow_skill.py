@@ -81,6 +81,7 @@ GIFT_CARD_WRITE_APIS = (
 	"commera.api.admin.gift_cards.save_gift_card_settings",
 	"commera.api.admin.gift_cards.bulk_issue_gift_cards",
 	"commera.api.admin.gift_cards.download_bulk_gift_card_csv",
+	"commera.api.admin.gift_cards.confirm_bulk_gift_card_csv_download",
 	"commera.api.admin.gift_cards.recognize_breakage",
 )
 GIFT_CARD_SECRET_KEYS = ("code", "code_secret", "code_hash", "public_token")
@@ -152,6 +153,8 @@ class TestFlowSkill(IntegrationTestCase):
 			"gift_cards.create_gift_card_product",
 			"gift_cards.bulk_issue_gift_cards",
 			"gift_cards.download_bulk_gift_card_csv",
+			"gift_cards.confirm_bulk_gift_card_csv_download",
+			"request_key",
 			"gift_cards.recognize_breakage",
 		):
 			self.assertIn(expected, content)

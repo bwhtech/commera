@@ -52,6 +52,7 @@ from commera.gift_cards.queries import (
 	GIFT_CARD_DOCTYPE,
 	TRANSACTION_DOCTYPE,
 	TRANSACTION_FIELDS,
+	get_currency_precision,
 	get_gift_card_detail,
 	serialize_transaction,
 )
@@ -113,7 +114,8 @@ class CardState:
 	last_characters: str = ""
 	breakage_journal_entry: str | None = None
 
-	def usable_balance(self, own_reserved: float = 0.0, *, precision: int = 2) -> float:
+	def usable_balance(self, own_reserved: float = 0.0, *, precision: int | None = None) -> float:
+		precision = _resolve_precision(precision, self.currency)
 		other_reserved = max(flt(self.reserved_amount - flt(own_reserved, precision), precision), 0.0)
 		return max(flt(self.balance - other_reserved, precision), 0.0)
 
@@ -123,7 +125,7 @@ def inspect(
 	*,
 	as_of_date: date | str | None = None,
 	currency: str | None = None,
-	precision: int = 2,
+	precision: int | None = None,
 	for_update: bool = False,
 ) -> dict[str, CardState]:
 	"""Evaluate canonical expiry/spendability state; locks rows in name ASC order when for_update=True."""
@@ -157,12 +159,14 @@ def inspect(
 
 
 def lock_card(name: str):
-	"""Acquire a FOR UPDATE lock on one Commera Gift Card and return its Document."""
-	with latest_committed_reads():
-		exists = frappe.db.get_value(GIFT_CARD_DOCTYPE, name, "name", for_update=True)
-	if not exists:
-		frappe.throw(_("Gift card {0} not found.").format(name), frappe.DoesNotExistError)
-	return frappe.get_doc(GIFT_CARD_DOCTYPE, name)
+	"""Acquire a FOR UPDATE lock on one Commera Gift Card and return its latest committed Document."""
+	card_name = cstr(name).strip()
+	if card_name:
+		try:
+			return _load_locked_card(card_name)
+		except frappe.DoesNotExistError:
+			frappe.clear_last_message()
+	frappe.throw(_("Gift card {0} not found.").format(card_name), frappe.DoesNotExistError)
 
 
 def lock_cards(names: Sequence[str], *, require_all: bool = False) -> dict[str, Any]:
@@ -175,7 +179,19 @@ def lock_cards(names: Sequence[str], *, require_all: bool = False) -> dict[str, 
 	if require_all and len(found_names) != len(ordered):
 		missing = next(name for name in ordered if name not in set(found_names))
 		frappe.throw(_("Gift card {0} not found.").format(missing), frappe.DoesNotExistError)
-	return {name: frappe.get_doc(GIFT_CARD_DOCTYPE, name) for name in found_names}
+	return {name: _load_locked_card(name) for name in found_names}
+
+
+def _load_locked_card(name: str):
+	# A plain read after the lock returns this transaction's older snapshot, so load with the locking read.
+	with latest_committed_reads():
+		return frappe.get_doc(GIFT_CARD_DOCTYPE, name, for_update=True)
+
+
+def _save_locked_card(card, *, ignore_permissions: bool = False) -> None:
+	# Document.save re-reads the row FOR UPDATE, which snapshot isolation refuses after another commit.
+	with latest_committed_reads():
+		card.save(ignore_permissions=ignore_permissions)
 
 
 def is_expired(card: Any, *, as_of_date: date | str | None = None) -> bool:
@@ -187,9 +203,10 @@ def is_expired(card: Any, *, as_of_date: date | str | None = None) -> bool:
 	return bool(expires_on and getdate(expires_on) < getdate(as_of_date or today()))
 
 
-def spendable_balance(card: Any, *, precision: int = 2, releasing: float = 0.0) -> float:
+def spendable_balance(card: Any, *, precision: int | None = None, releasing: float = 0.0) -> float:
 	if not card:
 		return 0.0
+	precision = _resolve_precision(precision, _field(card, "currency"))
 	balance = flt(_field(card, "balance"), precision)
 	reserved = max(
 		flt(flt(_field(card, "reserved_amount"), precision) - flt(releasing, precision), precision), 0.0
@@ -203,7 +220,7 @@ def is_spendable(
 	amount: float = 0.0,
 	currency: str | None = None,
 	as_of_date: date | str | None = None,
-	precision: int = 2,
+	precision: int | None = None,
 	releasing: float = 0.0,
 ) -> bool:
 	if not card or cstr(_field(card, "status")) != STATUS_ACTIVE:
@@ -212,6 +229,7 @@ def is_spendable(
 		return False
 	if currency and cstr(_field(card, "currency")).strip().upper() != cstr(currency).strip().upper():
 		return False
+	precision = _resolve_precision(precision, _field(card, "currency"))
 	usable = spendable_balance(card, precision=precision, releasing=releasing)
 	needed = flt(amount, precision)
 	return usable >= needed if needed > 0 else usable > 0
@@ -275,7 +293,8 @@ def issue(
 	if not resolved_company:
 		frappe.throw(_("Set a company in store settings before issuing gift cards."))
 	resolved_currency = currency or get_store_currency(resolved_company)
-	amount = flt(initial_value, 2)
+	precision = get_currency_precision(resolved_currency)
+	amount = flt(initial_value, precision)
 	if amount <= 0:
 		frappe.throw(_("Initial value must be greater than zero."))
 	if existing_card := _find_idempotent_issue(idempotency_key, amount, resolved_currency):
@@ -283,12 +302,11 @@ def issue(
 	if source == "Manual" and flt(settings.max_issue_amount) > 0 and amount > flt(settings.max_issue_amount):
 		frappe.throw(
 			_("Gift card amount cannot exceed the maximum issue limit of {0}.").format(
-				flt(settings.max_issue_amount, 2)
+				flt(settings.max_issue_amount, precision)
 			)
 		)
 
 	formatted_code, code_hash, last_characters = _prepare_code(code)
-	resolved_expiry = resolve_expiry_date(expires_on, settings)
 	is_recipient = cint(send_to_recipient)
 	resolved_send_on, resolved_offset, resolved_scheduled_at, is_scheduled = _resolve_delivery_schedule(
 		is_recipient,
@@ -296,6 +314,11 @@ def issue(
 		recipient_timezone_offset,
 		scheduled_send_at,
 	)
+	delivery_date = resolved_send_on if is_scheduled else None
+	resolved_expiry = resolve_expiry_date(
+		expires_on, settings, as_of_date=None if expires_on else delivery_date
+	)
+	_validate_expiry_after_send_date(resolved_expiry, delivery_date)
 	status = STATUS_SCHEDULED if is_scheduled else STATUS_ACTIVE
 
 	card = _insert_card_doc(
@@ -393,8 +416,9 @@ def issue_batch(
 
 	for item in items:
 		currency = cstr(item.get("currency")).strip().upper() or default_currency
-		initial_value = flt(item["initial_value"], 2)
-		balance = flt(item.get("balance", initial_value), 2)
+		precision = get_currency_precision(currency)
+		initial_value = flt(item["initial_value"], precision)
+		balance = flt(item.get("balance", initial_value), precision)
 		if item.get("code_hash") and item.get("formatted_code") and item.get("last_characters"):
 			formatted_code = item["formatted_code"]
 			code_hash = item["code_hash"]
@@ -434,13 +458,17 @@ def issue_batch(
 		created.append(entry)
 		groups[currency].append(entry)
 
+	group_totals = {
+		currency: flt(sum(entry["balance"] for entry in group), get_currency_precision(currency))
+		for currency, group in groups.items()
+	}
 	journal_entries_by_currency: dict[str, str] = {}
 	journal_entries: list[str] = []
 	if should_post_gl and created:
 		ensure_gift_card_accounting(resolved_company)
 		for card_currency in sorted(groups):
 			group = groups[card_currency]
-			group_total = flt(sum(entry["balance"] for entry in group), 2)
+			group_total = group_totals[card_currency]
 			if group_total <= 0:
 				continue
 			je = post_batch_issue_journal_entry(
@@ -474,8 +502,7 @@ def issue_batch(
 		)
 
 	totals_by_currency = [
-		{"currency": curr, "amount": flt(sum(entry["balance"] for entry in groups[curr]), 2)}
-		for curr in sorted(groups)
+		{"currency": currency, "amount": group_totals[currency]} for currency in sorted(group_totals)
 	]
 	return {
 		"cards": created,
@@ -505,7 +532,7 @@ def update(name: str, values: dict) -> dict:
 		if new_expiry and new_expiry < getdate(today()):
 			frappe.throw(_("Expiry date cannot be in the past."))
 		card.expires_on = new_expiry
-		if card.status == STATUS_EXPIRED and not card.breakage_journal_entry and flt(card.balance, 2) > 0:
+		if card.status == STATUS_EXPIRED and not card.breakage_journal_entry and flt(card.balance) > 0:
 			card.status = STATUS_ACTIVE
 	if "customer" in values:
 		card.customer = cstr(values["customer"]).strip() or None
@@ -515,10 +542,12 @@ def update(name: str, values: dict) -> dict:
 		card.template_suffix = cstr(values["template_suffix"]).strip() or None
 
 	_apply_recipient_updates(card, values)
+	if card.status == STATUS_SCHEDULED:
+		_validate_expiry_after_send_date(card.expires_on, card.send_on)
 	if retrying_failed_delivery and card.status == STATUS_SCHEDULED:
 		card.notification_sent_at = None
 		card.notification_delivery_state = None
-	card.save()
+	_save_locked_card(card)
 
 	if was_scheduled and card.status == STATUS_ACTIVE:
 		if cint(card.send_to_recipient) and card.recipient_email and not card.notification_sent_at:
@@ -545,22 +574,22 @@ def credit(
 	offset_account: str | None = None,
 ) -> dict:
 	"""Idempotently credit a gift card balance, post optional GL, append ledger row, and emit event."""
-	credit_amount = flt(amount, 2)
+	card = lock_card(name)
+	precision = get_currency_precision(card.currency)
+	credit_amount = flt(amount, precision)
 	if credit_amount <= 0:
 		frappe.throw(_("Credit amount must be greater than zero."))
-
-	card = lock_card(name)
 	if existing := _find_idempotent_transaction(card.name, idempotency_key, transaction_type, credit_amount):
 		return {"gift_card": get_gift_card_detail(card.name), "transaction": existing}
 	if card.status == STATUS_DISABLED:
 		frappe.throw(_("Cannot credit a disabled gift card."))
-	if is_expired(card) and transaction_type != "Refund":
+	if is_expired(card):
 		frappe.throw(_("Expired gift cards cannot be credited."))
 
-	card.balance = flt(flt(card.balance) + credit_amount, 2)
+	card.balance = flt(flt(card.balance) + credit_amount, precision)
 	if card.status == STATUS_EXHAUSTED:
 		card.status = STATUS_ACTIVE
-	card.save()
+	_save_locked_card(card)
 
 	settings = frappe.get_cached_doc(SETTINGS_DOCTYPE)
 	journal_entry = None
@@ -588,7 +617,7 @@ def credit(
 		card,
 		key=transaction.name,
 		amount=credit_amount,
-		balance_after=flt(card.balance, 2),
+		balance_after=flt(card.balance, precision),
 		transaction=transaction.name,
 		reason=transaction_type,
 		sales_order=reference_name if reference_doctype == "Sales Order" else (card.sales_order or None),
@@ -611,11 +640,11 @@ def debit(
 	offset_account: str | None = None,
 ) -> dict:
 	"""Idempotently debit an active gift card balance, post optional GL, append ledger row, and emit event."""
-	debit_amount = flt(amount, 2)
+	card = lock_card(name)
+	precision = get_currency_precision(card.currency)
+	debit_amount = flt(amount, precision)
 	if debit_amount <= 0:
 		frappe.throw(_("Debit amount must be greater than zero."))
-
-	card = lock_card(name)
 	if existing := _find_idempotent_transaction(card.name, idempotency_key, transaction_type, -debit_amount):
 		return {"gift_card": get_gift_card_detail(card.name), "transaction": existing}
 	if card.status != STATUS_ACTIVE:
@@ -623,14 +652,14 @@ def debit(
 	if is_expired(card):
 		frappe.throw(_("Expired gift cards cannot be debited."))
 
-	available = spendable_balance(card, precision=2)
+	available = spendable_balance(card, precision=precision)
 	if debit_amount > available:
 		frappe.throw(_("Debit amount exceeds the available balance of {0}.").format(available))
 
-	card.balance = flt(flt(card.balance) - debit_amount, 2)
+	card.balance = flt(flt(card.balance) - debit_amount, precision)
 	if card.balance == 0:
 		card.status = STATUS_EXHAUSTED
-	card.save()
+	_save_locked_card(card)
 
 	settings = frappe.get_cached_doc(SETTINGS_DOCTYPE)
 	journal_entry = None
@@ -659,7 +688,7 @@ def debit(
 		card,
 		key=transaction.name,
 		amount=debit_amount,
-		balance_after=flt(card.balance, 2),
+		balance_after=flt(card.balance, precision),
 		transaction=transaction.name,
 		sales_order=reference_name if reference_doctype == "Sales Order" else (card.sales_order or None),
 		note=transaction.note or None,
@@ -673,9 +702,10 @@ def redeem(
 	sales_order,
 	sales_invoice=None,
 	release_reserved: Mapping[str, float] | None = None,
-	precision: int = 2,
+	precision: int | None = None,
 ) -> list[dict]:
 	"""Atomically lock, debit, post Receive Payment Entries, and log Redeem rows for an order."""
+	precision = _resolve_precision(precision, sales_order.currency)
 	positive = [
 		row
 		for row in (allocations or [])
@@ -717,7 +747,7 @@ def redeem(
 		card.reserved_amount = next_reserved
 		if next_balance == 0:
 			card.status = STATUS_EXHAUSTED
-		card.save(ignore_permissions=True)
+		_save_locked_card(card, ignore_permissions=True)
 
 		transaction = _append_transaction(
 			card.name,
@@ -776,12 +806,12 @@ def redeem(
 def adjust_reservations(
 	deltas: Mapping[str, float],
 	*,
-	precision: int = 2,
+	precision: int | None = None,
 	currency: str | None = None,
 ) -> dict[str, CardState]:
 	"""Atomically adjust Commera Gift Card.reserved_amount in sorted name ASC order."""
 	cleaned = {
-		cstr(name).strip(): flt(delta, precision)
+		cstr(name).strip(): flt(delta)
 		for name, delta in (deltas or {}).items()
 		if cstr(name).strip() and flt(delta, precision) != 0
 	}
@@ -794,18 +824,21 @@ def adjust_reservations(
 
 	for card_name in sorted(cleaned):
 		card = locked[card_name]
-		delta = cleaned[card_name]
-		current_reserved = flt(card.reserved_amount, precision)
+		card_precision = _resolve_precision(precision, card.currency)
+		delta = flt(cleaned[card_name], card_precision)
+		if not delta:
+			continue
+		current_reserved = flt(card.reserved_amount, card_precision)
 		if delta > 0:
 			if not is_spendable(
-				card, amount=delta, currency=expected_currency, as_of_date=cutoff, precision=precision
+				card, amount=delta, currency=expected_currency, as_of_date=cutoff, precision=card_precision
 			):
 				frappe.throw(_("Gift card {0} no longer has sufficient available balance.").format(card_name))
-			next_reserved = flt(current_reserved + delta, precision)
+			next_reserved = flt(current_reserved + delta, card_precision)
 		else:
-			next_reserved = max(flt(current_reserved + delta, precision), 0.0)
+			next_reserved = max(flt(current_reserved + delta, card_precision), 0.0)
 		card.reserved_amount = next_reserved
-		card.save(ignore_permissions=True)
+		_save_locked_card(card, ignore_permissions=True)
 
 	return {
 		name: _build_card_state(locked[name], cutoff=cutoff, currency=expected_currency, precision=precision)
@@ -820,7 +853,7 @@ def freeze(name: str, reason: str | None = None) -> dict:
 	card.status = STATUS_FROZEN
 	card.frozen_at = now_datetime()
 	card.status_reason = cstr(reason).strip() or None
-	card.save()
+	_save_locked_card(card)
 	fire_gift_card_event(
 		"gift_card_updated",
 		card,
@@ -839,11 +872,11 @@ def unfreeze(name: str) -> dict:
 	card.status_reason = None
 	if is_expired(card):
 		card.status = STATUS_EXPIRED
-	elif flt(card.balance, 2) <= 0:
+	elif flt(card.balance) <= 0:
 		card.status = STATUS_EXHAUSTED
 	else:
 		card.status = STATUS_ACTIVE
-	card.save()
+	_save_locked_card(card)
 	fire_gift_card_event("gift_card_updated", card, repeatable=True, reason=None, note=card.note or None)
 	return get_gift_card_detail(card.name)
 
@@ -858,11 +891,11 @@ def disable(
 	card = lock_card(name)
 	if card.status == STATUS_DISABLED:
 		frappe.throw(_("This gift card is already disabled."))
-	if flt(card.reserved_amount, 2) > 0:
+	if flt(card.reserved_amount) > 0:
 		frappe.throw(_("Cannot disable a gift card with active checkout holds."))
 
 	clean_reason = cstr(reason).strip() or None
-	remaining_balance = flt(card.balance, 2)
+	remaining_balance = flt(card.balance, get_currency_precision(card.currency))
 	disable_tx = _apply_disable(card, reason=clean_reason, zero_balance=False)
 
 	if cint(recognize_breakage) and remaining_balance > 0:
@@ -870,7 +903,7 @@ def disable(
 		journal_entry = post_breakage_journal_entry(card, remaining_balance, note=clean_reason)
 		card.balance = 0.0
 		card.breakage_journal_entry = journal_entry
-		card.save()
+		_save_locked_card(card)
 		_append_transaction(
 			card.name,
 			card.currency,
@@ -913,7 +946,7 @@ def revoke(
 	_assert_cards_untouched(active_cards)
 	revoked = []
 	for card in active_cards:
-		remaining = flt(card.balance, 2)
+		remaining = flt(card.balance, get_currency_precision(card.currency))
 		idempotency_key = f"refund-disable:{sales_order}:{card.name}"
 		disable_tx = _apply_disable(
 			card,
@@ -966,7 +999,8 @@ def close_breakage(
 	totals_map: dict[str, float] = defaultdict(float)
 
 	for (card_company, card_currency), cards in sorted(groups.items()):
-		batch_total = flt(sum(flt(card.balance, 2) for card in cards), 2)
+		precision = get_currency_precision(card_currency)
+		batch_total = flt(sum(flt(card.balance, precision) for card in cards), precision)
 		if batch_total <= 0:
 			continue
 		ensure_gift_card_accounting(card_company)
@@ -978,10 +1012,10 @@ def close_breakage(
 			note=clean_note,
 		)
 		journal_entries.append(journal_entry)
-		totals_map[card_currency] = flt(totals_map[card_currency] + batch_total, 2)
+		totals_map[card_currency] = flt(totals_map[card_currency] + batch_total, precision)
 
 		for card in cards:
-			remaining = flt(card.balance, 2)
+			remaining = flt(card.balance, precision)
 			was_expired = card.status == STATUS_EXPIRED
 			card.balance = 0.0
 			card.breakage_journal_entry = journal_entry
@@ -990,7 +1024,7 @@ def close_breakage(
 				card.disabled_at = card.disabled_at or now_datetime()
 				card.frozen_at = None
 				card.status_reason = card.status_reason or close_reason
-			card.save()
+			_save_locked_card(card)
 			breakage_tx = _append_transaction(
 				card.name,
 				card.currency,
@@ -1068,7 +1102,7 @@ def _activate_single_scheduled_card(card_name: str, cutoff) -> bool:
 				email_key=EMAIL_RECEIVED,
 				persist=False,
 			)
-		card.save(ignore_permissions=True)
+		_save_locked_card(card, ignore_permissions=True)
 		fire_gift_card_event("gift_card_issued", card, note=card.note or None)
 		return True
 	except Exception:
@@ -1090,28 +1124,29 @@ def _expire_single_overdue_card(card_name: str, cutoff: date) -> bool:
 			as_dict=True,
 			for_update=True,
 		)
-	if not row or row.status not in (STATUS_ACTIVE, STATUS_FROZEN):
-		return False
-	if not row.expires_on or getdate(row.expires_on) >= cutoff:
-		return False
+		if not row or row.status not in (STATUS_ACTIVE, STATUS_FROZEN):
+			return False
+		if not row.expires_on or getdate(row.expires_on) >= cutoff:
+			return False
 
-	status_reason = _("Expired automatically.")
-	frappe.db.set_value(
-		GIFT_CARD_DOCTYPE, row.name, {"status": STATUS_EXPIRED, "status_reason": status_reason}
-	)
+		status_reason = _("Expired automatically.")
+		frappe.db.set_value(
+			GIFT_CARD_DOCTYPE, row.name, {"status": STATUS_EXPIRED, "status_reason": status_reason}
+		)
+	balance = flt(row.balance, get_currency_precision(row.currency))
 	transaction = _append_transaction(
 		row.name,
 		row.currency,
 		transaction_type="Expire",
 		amount=0.0,
-		balance_after=flt(row.balance, 2),
+		balance_after=balance,
 		note=_("Expired on {0}.").format(row.expires_on),
 	)
 	fire_gift_card_event(
 		"gift_card_expired",
 		row.name,
 		key=transaction.name,
-		remaining_balance=flt(row.balance, 2),
+		remaining_balance=balance,
 		transaction=transaction.name,
 		reason=status_reason,
 		note=transaction.note or None,
@@ -1129,7 +1164,7 @@ def _apply_disable(
 	idempotency_key: str | None = None,
 	ignore_permissions: bool = False,
 ):
-	remaining = flt(card.balance, 2)
+	remaining = flt(card.balance, get_currency_precision(card.currency))
 	tx_amount = -remaining if zero_balance else 0.0
 	balance_after = 0.0 if zero_balance else remaining
 	card.status = STATUS_DISABLED
@@ -1138,7 +1173,7 @@ def _apply_disable(
 	card.status_reason = reason
 	if zero_balance:
 		card.balance = 0.0
-	card.save(ignore_permissions=ignore_permissions)
+	_save_locked_card(card, ignore_permissions=ignore_permissions)
 	return _append_transaction(
 		card.name,
 		card.currency,
@@ -1162,10 +1197,11 @@ def _assert_cards_untouched(cards: Sequence[Any]) -> None:
 		)
 	)
 	for card in cards:
+		precision = get_currency_precision(card.currency)
 		if (
 			card.name in debited_names
-			or flt(card.balance, 2) < flt(card.initial_value, 2)
-			or flt(card.reserved_amount, 2) > 0
+			or flt(card.balance, precision) < flt(card.initial_value, precision)
+			or flt(card.reserved_amount, precision) > 0
 		):
 			frappe.throw(
 				_(
@@ -1178,7 +1214,7 @@ def _assert_cards_untouched(cards: Sequence[Any]) -> None:
 def _is_breakage_eligible(card, cutoff: date | None) -> bool:
 	if card.status not in ELIGIBLE_BREAKAGE_STATUSES:
 		return False
-	if flt(card.balance, 2) <= 0 or flt(card.reserved_amount, 2) > 0:
+	if flt(card.balance) <= 0 or flt(card.reserved_amount) > 0:
 		return False
 	if cstr(card.breakage_journal_entry).strip():
 		return False
@@ -1252,6 +1288,11 @@ def _insert_card_doc(
 	)
 	card.insert()
 	return card
+
+
+def _validate_expiry_after_send_date(expires_on, send_on) -> None:
+	if expires_on and send_on and getdate(expires_on) < getdate(send_on):
+		frappe.throw(_("Expiry date cannot be before the scheduled send date."))
 
 
 def _apply_recipient_updates(card, values: dict) -> None:
@@ -1385,16 +1426,17 @@ def _fetch_card_rows(ordered_names: list[str], *, for_update: bool) -> list[frap
 	return query.run(as_dict=True)
 
 
-def _build_card_state(row: Any, *, cutoff: date, currency: str | None, precision: int) -> CardState:
+def _build_card_state(row: Any, *, cutoff: date, currency: str | None, precision: int | None) -> CardState:
 	status = cstr(_field(row, "status"))
 	expires_raw = _field(row, "expires_on")
 	expires_date = getdate(expires_raw) if expires_raw else None
 	expired = status == STATUS_EXPIRED or bool(expires_date and expires_date < cutoff)
 	effective_status = STATUS_EXPIRED if expired and status == STATUS_ACTIVE else status
+	row_currency = cstr(_field(row, "currency")).strip().upper()
+	precision = _resolve_precision(precision, row_currency)
 	balance = flt(_field(row, "balance"), precision)
 	reserved = flt(_field(row, "reserved_amount"), precision)
 	available = max(flt(balance - reserved, precision), 0.0)
-	row_currency = cstr(_field(row, "currency")).strip().upper()
 	currency_ok = not currency or row_currency == currency
 	spendable = status == STATUS_ACTIVE and not expired and available > 0 and currency_ok
 	return CardState(
@@ -1421,7 +1463,7 @@ def _find_idempotent_transaction(
 	expected_type: str,
 	expected_amount: float,
 	*,
-	precision: int = 2,
+	precision: int | None = None,
 ) -> dict | None:
 	key = cstr(idempotency_key).strip()
 	if not key:
@@ -1434,6 +1476,7 @@ def _find_idempotent_transaction(
 	)
 	if not row:
 		return None
+	precision = _resolve_precision(precision, row.currency)
 	if (
 		row.gift_card != gift_card_name
 		or row.transaction_type != expected_type
@@ -1457,9 +1500,10 @@ def _find_idempotent_issue(
 	)
 	if not row:
 		return None
+	precision = get_currency_precision(expected_currency)
 	if (
 		row.transaction_type != "Issue"
-		or flt(row.amount, 2) != flt(expected_amount, 2)
+		or flt(row.amount, precision) != flt(expected_amount, precision)
 		or row.currency != expected_currency
 	):
 		frappe.throw(_("Idempotency key {0} was already used with different gift card details.").format(key))
@@ -1479,8 +1523,9 @@ def _append_transaction(
 	journal_entry: str | None = None,
 	idempotency_key: str | None = None,
 	note: str | None = None,
-	precision: int = 2,
+	precision: int | None = None,
 ):
+	precision = _resolve_precision(precision, currency)
 	transaction = frappe.get_doc(
 		{
 			"doctype": TRANSACTION_DOCTYPE,
@@ -1501,6 +1546,10 @@ def _append_transaction(
 	# Ledger rows are read-only for Commera Admin; callers check Commera Gift Card permissions first.
 	transaction.insert(ignore_permissions=True)
 	return transaction
+
+
+def _resolve_precision(precision: int | None, currency: str | None) -> int:
+	return get_currency_precision(currency) if precision is None else precision
 
 
 def _field(card: Any, name: str):

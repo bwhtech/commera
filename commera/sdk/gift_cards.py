@@ -5,12 +5,14 @@
 
 from __future__ import annotations
 
+from functools import reduce
+from operator import or_
 from urllib.parse import quote
 
 import frappe
 from frappe import _
 from frappe.query_builder import DocType
-from frappe.query_builder.functions import Lower
+from frappe.query_builder.functions import Coalesce, Lower
 from frappe.utils.data import cint, cstr, flt
 from pypika import Order
 
@@ -117,7 +119,7 @@ def check_balance(code: str) -> GiftCardBalance:
 	status = state.effective_status if state else cstr(card.status)
 	status_view = get_gift_card_status_presentation(status)
 	balance = state.available_balance if state else ledger.spendable_balance(card)
-	initial_value = flt(card.initial_value, 2)
+	initial_value = flt(card.initial_value, ledger.get_currency_precision(card.currency))
 	last_characters = cstr(card.last_characters)
 	return {
 		"masked_code": mask_gift_card_code(last_characters),
@@ -178,7 +180,7 @@ def get_card_view(token: str) -> GiftCardView:
 	status = state.effective_status if state else cstr(card.status)
 	status_view = get_gift_card_status_presentation(status)
 	balance = state.available_balance if state else ledger.spendable_balance(card)
-	initial_value = flt(card.initial_value, 2)
+	initial_value = flt(card.initial_value, ledger.get_currency_precision(card.currency))
 	last_four = cstr(card.last_characters)[-4:]
 	redeemable = bool(enabled and not expired and balance > 0)
 	code = get_gift_card_secret_code(card.name) if redeemable else None
@@ -251,23 +253,25 @@ def get_product_display(item_code: str | None) -> GiftCardProductView | None:
 
 
 def get_shopper_gift_card_condition(card, user: str):
+	"""Cards are matched by email: several people can sign in for one Customer and must not see each other's."""
+	conditions = []
 	email = cstr(frappe.db.get_value("User", user, "email")).strip().lower()
+	if email:
+		conditions.append((card.send_to_recipient == 0) & (Lower(card.purchaser_email) == email))
+		conditions.append((Lower(card.recipient_email) == email) & (card.status != ledger.STATUS_SCHEDULED))
 	party = get_party(user, create=False)
-	not_gifted_elsewhere = card.send_to_recipient == 0
-	if email:
-		not_gifted_elsewhere = not_gifted_elsewhere | (Lower(card.recipient_email) == email)
-
-	condition = None
-	if party:
-		condition = (card.customer == party.name) & not_gifted_elsewhere
-	if email:
-		purchaser_condition = (card.send_to_recipient == 0) & (Lower(card.purchaser_email) == email)
-		recipient_condition = (Lower(card.recipient_email) == email) & (
-			card.status != ledger.STATUS_SCHEDULED
+	if party and has_single_portal_user(party.name):
+		conditions.append(
+			(card.customer == party.name)
+			& (Coalesce(card.purchaser_email, "") == "")
+			& (card.send_to_recipient == 0)
+			& (card.status != ledger.STATUS_SCHEDULED)
 		)
-		email_condition = purchaser_condition | recipient_condition
-		condition = email_condition if condition is None else (condition | email_condition)
-	return condition
+	return reduce(or_, conditions) if conditions else None
+
+
+def has_single_portal_user(customer: str) -> bool:
+	return frappe.db.count("Portal User", {"parent": customer, "parenttype": "Customer"}) <= 1
 
 
 def read_recent_transactions(card_names: list[str]) -> dict[str, list[ShopperGiftCardTransaction]]:
@@ -282,8 +286,9 @@ def read_recent_transactions(card_names: list[str]) -> dict[str, list[ShopperGif
 		bucket = grouped.setdefault(cstr(row.gift_card), [])
 		if len(bucket) >= RECENT_TRANSACTIONS_PER_CARD:
 			continue
-		amount = flt(row.amount, 2)
-		balance_after = flt(row.balance_after, 2)
+		precision = ledger.get_currency_precision(row.currency)
+		amount = flt(row.amount, precision)
+		balance_after = flt(row.balance_after, precision)
 		bucket.append(
 			{
 				"name": cstr(row.name),
@@ -305,10 +310,11 @@ def serialize_shopper_gift_card(row, transactions: list[ShopperGiftCardTransacti
 	state = ledger.inspect([row]).get(cstr(row.name))
 	status = state.effective_status if state else cstr(row.status)
 	status_view = get_gift_card_status_presentation(status)
-	balance = flt(row.balance, 2)
-	reserved_amount = flt(row.reserved_amount, 2)
+	precision = ledger.get_currency_precision(row.currency)
+	balance = flt(row.balance, precision)
+	reserved_amount = flt(row.reserved_amount, precision)
 	available_balance = state.available_balance if state else ledger.spendable_balance(row)
-	initial_value = flt(row.initial_value, 2)
+	initial_value = flt(row.initial_value, precision)
 	last_characters = cstr(row.last_characters)
 	return {
 		"name": cstr(row.name),

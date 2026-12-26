@@ -22,7 +22,7 @@ def is_order_paid_for_gift_cards(sales_order) -> bool:
 	"""Paid orders have zero remaining due (covered by payments or a 100% discounted total)."""
 	if cint(sales_order.docstatus) != 1:
 		return False
-	if flt(get_order_due(sales_order), 2) <= 0:
+	if flt(get_order_due(sales_order), ledger.get_currency_precision(sales_order.currency)) <= 0:
 		return True
 	return bool(
 		frappe.db.exists(
@@ -48,11 +48,10 @@ def is_order_paid_for_gift_cards(sales_order) -> bool:
 def fulfill_order_gift_cards(sales_order_name: str, *, require_paid: bool = True) -> list[str]:
 	"""Idempotently issue one Commera Gift Card per purchased gift card unit on a paid Sales Order."""
 	with latest_committed_reads():
-		exists = frappe.db.get_value("Sales Order", sales_order_name, "name", for_update=True)
-	if not exists:
-		return []
-
-	sales_order = frappe.get_doc("Sales Order", sales_order_name)
+		if not frappe.db.get_value("Sales Order", sales_order_name, "name", for_update=True):
+			return []
+		# Locked too: a plain read could return the order as it was before a concurrent commit.
+		sales_order = frappe.get_doc("Sales Order", sales_order_name, for_update=True)
 	if cint(sales_order.docstatus) != 1:
 		return []
 	if require_paid and not is_order_paid_for_gift_cards(sales_order):
@@ -70,6 +69,7 @@ def fulfill_order_gift_cards(sales_order_name: str, *, require_paid: bool = True
 	item_meta = get_gift_card_item_metadata([row.item_code for row in gift_card_rows])
 	existing_units = get_existing_order_units(sales_order.name)
 	purchaser_email = get_order_recipient(sales_order)
+	precision = ledger.get_currency_precision(sales_order.currency)
 	created_cards: list[str] = []
 
 	# Shopper checkout and background order confirmation run without direct Gift Card create rights.
@@ -82,12 +82,8 @@ def fulfill_order_gift_cards(sales_order_name: str, *, require_paid: bool = True
 			recipient = validate_recipient_attributes(
 				row.get("custom_line_attributes"), require_future_window=False
 			)
-			face_value = get_line_face_value(row)
-			expires_on = (
-				add_days(today(), cint(meta.commera_gift_card_expiry_days))
-				if cint(meta.commera_gift_card_expiry_days) > 0
-				else None
-			)
+			face_value = get_line_face_value(row, precision)
+			expires_on = get_purchased_expiry_date(recipient, cint(meta.commera_gift_card_expiry_days))
 			for unit_index in range(1, qty + 1):
 				if (cstr(row.name), unit_index) in existing_units:
 					continue
@@ -129,6 +125,33 @@ def fulfill_order_gift_cards(sales_order_name: str, *, require_paid: bool = True
 	return created_cards
 
 
+def fulfill_paid_order_gift_cards(sales_order_name: str) -> list[str]:
+	"""Issue now, but never undo the paid order: a failure is logged and retried in the background."""
+	savepoint = f"gc_fulfill_{frappe.generate_hash(length=8)}"
+	frappe.db.savepoint(savepoint)
+	try:
+		return fulfill_order_gift_cards(sales_order_name)
+	except frappe.QueryDeadlockError:
+		# The database already rolled back the whole transaction, so the caller has to start again.
+		raise
+	except Exception:
+		frappe.db.rollback(save_point=savepoint)
+		frappe.log_error(
+			title="Gift card fulfillment failed",
+			reference_doctype="Sales Order",
+			reference_name=sales_order_name,
+		)
+		frappe.enqueue(
+			"commera.gift_cards.fulfillment.fulfill_order_gift_cards",
+			sales_order_name=sales_order_name,
+			queue="short",
+			job_id=f"commera-gc-fulfill-retry::{sales_order_name}",
+			deduplicate=True,
+			enqueue_after_commit=True,
+		)
+		return []
+
+
 def on_order_confirmed(sales_order_name: str) -> None:
 	"""`commera_order_confirmed` handler: enqueue idempotent digital fulfillment for paid gift card orders."""
 	if not cint(frappe.db.get_value("Sales Order", sales_order_name, "commera_contains_gift_card")):
@@ -142,9 +165,18 @@ def on_order_confirmed(sales_order_name: str) -> None:
 	)
 
 
-def get_line_face_value(row) -> float:
+def get_purchased_expiry_date(recipient: dict, expiry_days: int):
+	"""A scheduled gift's validity starts on its send date, not on the day it was bought."""
+	if expiry_days <= 0:
+		return None
+	is_scheduled = recipient["scheduled_send_at"] and recipient["send_on"]
+	return add_days(recipient["send_on"] if is_scheduled else today(), expiry_days)
+
+
+def get_line_face_value(row, precision: int = 2) -> float:
 	"""Purchased gift cards always carry full denomination face value even when a targeted promo applied."""
-	return flt(row.price_list_rate, 2) if flt(row.price_list_rate) > 0 else flt(row.rate, 2)
+	list_rate = flt(row.price_list_rate)
+	return flt(list_rate if list_rate > 0 else row.rate, precision)
 
 
 def get_gift_card_item_metadata(item_codes: list[str]) -> dict[str, frappe._dict]:

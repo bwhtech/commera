@@ -352,7 +352,8 @@ class TestGiftCardCartAndAllocation(GiftCardCheckoutBase):
 		self.enable_stripe_gateway()
 		frappe.set_user(self.shopper)
 
-		with self.assertRaises(CheckoutPriceChangedError):
+		# The refusal keeps the refreshed amount with a real commit, which would keep this test's records.
+		with patch.object(frappe.db, "commit"), self.assertRaises(CheckoutPriceChangedError):
 			checkout_sdk.start_payment(TEST_GATEWAY, expected_total=40.0, expected_version=initial_version)
 
 		quotation = get_cart_quotation()
@@ -795,7 +796,10 @@ class TestGiftCardCheckoutConcurrency(GiftCardCheckoutBase):
 			)
 
 		for shopper in shoppers:
+			cart_names = frappe.get_all("Commera Cart", {"user": shopper}, pluck="name")
+			frappe.db.delete("Commera Cart Line", {"parent": ("in", cart_names or [""])})
 			frappe.db.delete("Commera Cart", {"user": shopper})
+			frappe.db.delete("Storefront Analytics Event", {"visitor_user": shopper})
 			contact_names = frappe.get_all("Contact", {"user": shopper}, pluck="name")
 			customer_names = list(
 				set(
@@ -1463,11 +1467,15 @@ class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 		self.assertIn(email_money(20.0, order.currency), refund_emails[0]["html"])
 		self.assertNotIn(card_code, refund_emails[0]["html"])
 
-	def place_mixed_order(self, lines: list[dict], *, shopper: str | None = None):
+	def place_mixed_order(
+		self, lines: list[dict], *, shopper: str | None = None, discount_code: str | None = None
+	):
 		self.enable_stripe_gateway()
 		shopper = shopper or self.create_shopper()
 		frappe.set_user(shopper)
 		cart_sdk.add_lines(lines)
+		if discount_code:
+			cart_sdk.add_discount_code(discount_code)
 		checkout_sdk.set_addresses(BILLING_ADDRESS)
 		quotation = get_cart_quotation()
 		state = checkout_sdk.get()
@@ -1683,3 +1691,237 @@ class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 		released = _release_holds_by_names(hold_names, target_status=HOLD_RELEASED)
 		self.assertEqual(released, hold_names)
 		self.assertEqual(flt(frappe.db.get_value("Commera Gift Card", card_name, "reserved_amount"), 3), 0.0)
+
+
+class TestGiftCardRefundSafety(GiftCardCheckoutBase):
+	place_mixed_order = TestGiftCardEmailsAndInvoicePrint.place_mixed_order
+
+	def refund(self, order_name: str, **values) -> dict:
+		from commera.api.orders import create_order_refund
+
+		with (
+			patch(
+				"bwh_payments_core.connectors.stripe.gateway.StripeGateway.get_client",
+				return_value=StubStripeClient(),
+			),
+			patch.object(frappe.db, "commit"),
+		):
+			return create_order_refund(order_name, **values)
+
+	def make_gift_card_items(self, denominations: list[int]) -> list[str]:
+		frappe.set_user(self.admin_user)
+		product = create_gift_card_product(
+			title=f"ZZ Safety GC {frappe.generate_hash(length=6)}", denominations=denominations, publish=1
+		)
+		frappe.set_user("Administrator")
+		return [row["item_code"] for row in product["variants"]]
+
+	def make_gift_card_discount(self, item_codes: list[str], percentage: float) -> str:
+		frappe.db.set_single_value("Commera Gift Card Settings", "allow_targeted_discounts_on_gift_cards", 1)
+		frappe.clear_document_cache("Commera Gift Card Settings", "Commera Gift Card Settings")
+		discount = frappe.get_doc(
+			{
+				"doctype": "Commera Discount",
+				"title": f"ZZ Safety Discount {frappe.generate_hash(length=6)}",
+				"method": "Code",
+				"discount_type": "Amount Off Products",
+				"applies_to": "Specific Products",
+				"value_type": "Percentage",
+				"value": percentage,
+				"enabled": 1,
+				"targets": [
+					{"role": "Applies To", "target_type": "Item", "target": item_code}
+					for item_code in item_codes
+				],
+			}
+		)
+		discount.flags.code = f"zzsafe{frappe.generate_hash(length=6)}"
+		discount.insert(ignore_permissions=True)
+		return discount.flags.code
+
+	def read_card_state(self, order_name: str, item_code: str) -> tuple:
+		return frappe.db.get_value(
+			"Commera Gift Card", {"sales_order": order_name, "item_code": item_code}, ["status", "balance"]
+		)
+
+	def read_account_balances(self) -> tuple[float, float]:
+		"""Gift Card Liability as a credit, and Promotional Expense as a debit."""
+		from commera.gift_cards.gl import get_account_net_credit
+
+		accounts = ensure_gift_card_accounting(self.company)
+		return (
+			get_account_net_credit(self.company, accounts["liability_account"]),
+			-get_account_net_credit(self.company, accounts["promotional_expense_account"]),
+		)
+
+	def test_a_refund_smaller_than_the_gift_cards_it_disables_is_refused(self):
+		(gift_card_item,) = self.make_gift_card_items([100])
+		pure_order, _request = self.place_mixed_order([{"item_code": gift_card_item, "qty": 1}])
+		shirt = self.create_item(sale_rate=50.0)
+		self.list_item(shirt)
+		mixed_order, _request = self.place_mixed_order(
+			[{"item_code": shirt, "qty": 1}, {"item_code": gift_card_item, "qty": 1}]
+		)
+		detail = next(row.name for row in mixed_order.items if row.item_code == gift_card_item)
+
+		refused = (
+			(pure_order, {"amount": 10}),
+			(pure_order, {"amount": 10, "refund_as_gift_card": 1}),
+			(mixed_order, {"amount": 60}),
+			(mixed_order, {"amount": 50, "sales_order_items": [detail]}),
+		)
+		for order, values in refused:
+			with self.subTest(order=order.name, **values):
+				with self.assertRaisesRegex(frappe.ValidationError, "Refund at least .*100"):
+					self.refund(order.name, **values)
+				self.assertEqual(self.read_card_state(order.name, gift_card_item), ("Active", 100.0))
+				self.assertFalse(
+					frappe.db.exists("Sales Invoice", {"is_return": 1, "customer": order.customer})
+				)
+
+		covered = self.refund(mixed_order.name, amount=100, sales_order_items=[detail])
+		self.assertEqual(len(covered["disabled_purchased_cards"]), 1)
+
+	def test_an_expired_card_takes_no_refund_and_its_share_goes_to_a_new_card(self):
+		from commera.api.orders import get_sales_order_refund_status
+		from commera.gift_cards.refunds import credit_gift_card_for_refund
+		from commera.orders.refunds import get_multi_tender_refund_plan, lock_receipt_gateway_requests
+
+		card_name, card_code = self.issue_card(40.0)
+		order, _request = self.place_split_order(gift_card_codes=[card_code])
+		frappe.db.set_value("Commera Gift Card", card_name, "expires_on", add_days(today(), -1))
+
+		status = get_sales_order_refund_status(order.name)
+		self.assertIs(status["gift_cards_enabled"], True)
+		self.assertEqual((status["gateway_refundable"], status["total_refundable"]), (60, 100))
+		self.assertEqual(status["gift_cards"][0]["refundable"], 0)
+		self.assertIs(status["gift_cards"][0]["is_expired"], True)
+
+		for values in ({}, {"gift_card_allocations": [{"gift_card": card_name, "amount": 40}]}):
+			with self.subTest(**values), self.assertRaisesRegex(frappe.ValidationError, "has expired"):
+				self.refund(order.name, **values)
+		with self.assertRaisesRegex(frappe.ValidationError, "has expired"):
+			credit_gift_card_for_refund(
+				order.name, card_name, 40, submit_payment_entry=lambda: self.fail("paid an expired card")
+			)
+		with self.assertRaisesRegex(frappe.ValidationError, "cannot be fully refunded online"):
+			get_multi_tender_refund_plan(
+				order.name, gateway_requests=lock_receipt_gateway_requests(order.name), cancelling=True
+			)
+
+		reissued = self.refund(
+			order.name, amount=40, expected_version=status["version"], refund_as_gift_card=1
+		)
+		self.assertEqual((reissued["issued_gift_card"]["balance"], reissued["total_refunded"]), (40, 40))
+		self.assertEqual(frappe.db.get_value("Commera Gift Card", card_name, "balance"), 0)
+
+		after = get_sales_order_refund_status(order.name)
+		self.assertEqual((after["gateway_refundable"], after["total_refundable"]), (60, 60))
+		self.assertEqual(self.refund(order.name)["total_refunded"], 60)
+
+	def test_an_order_paid_only_with_an_expired_card_is_refundable_as_a_new_card(self):
+		from commera.api.orders import get_sales_order_refund_status
+
+		card_name, card_code = self.issue_card(100.0)
+		order, _request = self.place_split_order(gift_card_codes=[card_code])
+		frappe.db.set_value("Commera Gift Card", card_name, "expires_on", add_days(today(), -1))
+
+		status = get_sales_order_refund_status(order.name)
+		self.assertTrue(status["can_refund"])
+		self.assertEqual((status["gateway_refundable"], status["total_refundable"]), (0, 100))
+		self.assertEqual(self.refund(order.name, refund_as_gift_card=1)["issued_gift_card"]["balance"], 100)
+
+		# With gift cards off there is nothing left to refund to, as for a disabled card.
+		second_card, second_code = self.issue_card(100.0)
+		second_order, _request = self.place_split_order(gift_card_codes=[second_code])
+		frappe.db.set_value("Commera Gift Card", second_card, "expires_on", add_days(today(), -1))
+		self.enable_gift_cards(enabled=0)
+		refused = get_sales_order_refund_status(second_order.name)
+		self.assertIs(refused["can_refund"], False)
+		self.assertIs(refused["gift_cards_enabled"], False)
+
+	def test_returning_one_discounted_gift_card_reverses_only_its_share_of_the_discount(self):
+		small, large = self.make_gift_card_items([50, 100])
+		code = self.make_gift_card_discount([small, large], percentage=20)
+		liability, expense = self.read_account_balances()
+
+		def assert_balances(expected_liability, expected_expense):
+			current_liability, current_expense = self.read_account_balances()
+			self.assertEqual(flt(current_liability - liability, 2), expected_liability)
+			self.assertEqual(flt(current_expense - expense, 2), expected_expense)
+
+		order, _request = self.place_mixed_order(
+			[{"item_code": small, "qty": 1}, {"item_code": large, "qty": 1}], discount_code=code
+		)
+		self.assertEqual(flt(order.grand_total, 2), 120)
+		assert_balances(150, 30)
+
+		details = {row.item_code: row.name for row in order.items}
+		self.refund(order.name, amount=40, sales_order_items=[details[small]])
+		self.assertEqual(self.read_card_state(order.name, large), ("Active", 100.0))
+		assert_balances(100, 20)
+
+		self.refund(order.name, amount=80, sales_order_items=[details[large]])
+		assert_balances(0, 0)
+
+	def test_returning_one_of_two_discounted_cards_on_a_line_matches_the_card_left(self):
+		from commera.gift_cards.refunds import revoke_purchased_gift_cards_for_refund
+
+		(item_code,) = self.make_gift_card_items([100])
+		code = self.make_gift_card_discount([item_code], percentage=20)
+		liability, expense = self.read_account_balances()
+		order, _request = self.place_mixed_order([{"item_code": item_code, "qty": 2}], discount_code=code)
+		cards = [
+			frappe.get_doc("Commera Gift Card", name)
+			for name in frappe.get_all("Commera Gift Card", {"sales_order": order.name}, pluck="name")
+		]
+		self.assertEqual(len(cards), 2)
+
+		for card, expected in zip(cards, ((100, 20), (0, 0)), strict=True):
+			revoke_purchased_gift_cards_for_refund(order.name, [card], reverse_invoice_gl=True)
+			current_liability, current_expense = self.read_account_balances()
+			self.assertEqual(
+				(flt(current_liability - liability, 2), flt(current_expense - expense, 2)), expected
+			)
+
+	def test_a_foreign_currency_gift_card_settles_its_invoice_in_company_currency(self):
+		from commera.gift_cards.gl import get_account_net_credit, post_gift_card_payment_entry
+		from commera.tests.test_admin_customers import make_customer
+
+		frappe.db.set_single_value(
+			"Accounts Settings", "allow_multi_currency_invoices_against_single_party_account", 1
+		)
+		company_currency = frappe.get_cached_value("Company", self.company, "default_currency")
+		foreign = "USD" if company_currency != "USD" else "EUR"
+		customer = make_customer(name="ZZ Foreign Gift Card Buyer")
+		liability_account = ensure_gift_card_accounting(self.company)["liability_account"]
+
+		# (amounts paid by card, outstanding left in company currency)
+		for payments, expected_outstanding in (((100,), 0), ((40,), 4800), ((40, 60), 0)):
+			with self.subTest(payments=payments):
+				invoice = frappe.get_doc(
+					{
+						"doctype": "Sales Invoice",
+						"company": self.company,
+						"customer": customer,
+						"currency": foreign,
+						"conversion_rate": 80,
+						"ignore_pricing_rule": 1,
+						"items": [{"item_code": self.item, "qty": 1, "rate": 100}],
+					}
+				)
+				invoice.insert(ignore_permissions=True)
+				invoice.submit()
+				self.assertEqual(flt(invoice.outstanding_amount, 2), 8000)
+
+				before = get_account_net_credit(self.company, liability_account)
+				for amount in payments:
+					payment = post_gift_card_payment_entry(invoice, amount)
+					self.assertEqual(flt(payment.received_amount, 2), amount * 80)
+					self.assertEqual(flt(payment.unallocated_amount, 2), 0)
+					invoice.reload()
+				self.assertEqual(flt(invoice.outstanding_amount, 2), expected_outstanding)
+				self.assertEqual(
+					flt(before - get_account_net_credit(self.company, liability_account), 2),
+					sum(payments) * 80,
+				)

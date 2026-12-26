@@ -602,8 +602,10 @@ class TestOrderRefunds(IntegrationTestCase):
 		other_row.docstatus = 1
 		other_row.db_insert()
 
+		# Only a prepaid order plans a refund, so a COD order would pass the assertion below for free.
+		self.assertNotEqual(order.custom_ecommerce_payment_mode, "COD")
 		with (
-			patch("commera.orders.refunds.get_refund_plan") as plan,
+			patch("commera.orders.refunds.get_multi_tender_refund_plan") as plan,
 			self.assertRaisesRegex(frappe.ValidationError, "shares an invoice"),
 		):
 			cancel_order(order.name)

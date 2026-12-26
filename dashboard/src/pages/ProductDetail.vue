@@ -95,6 +95,7 @@ const activeVariantJob = useProductVariantJob(() => route.params.id, {
 
 const isLive = computed(() => product.value?.status === 'live')
 const tracksStock = computed(() => product.value?.tracks_stock !== false)
+const isGiftCard = computed(() => Boolean(product.value?.is_gift_card))
 const stats = useProductStats(product)
 
 // No color and no size: the product sells as one item, so its price and stock are edited on the
@@ -402,7 +403,7 @@ const sections = computed(() =>
     singleItem.value && { id: 'product-pricing', label: tracksStock.value ? __('Price and stock') : __('Price') },
     (product.value.options?.length || product.value.can_edit_options) && { id: 'product-options', label: __('Options') },
     product.value.options?.length && { id: 'product-variants', label: __('Variants') },
-    hasSizes.value && tracksStock.value && { id: 'product-shipping', label: __('Shipping') },
+    hasSizes.value && !isGiftCard.value && { id: 'product-shipping', label: __('Shipping') },
     !hasRail.value && { id: 'product-collections', label: __('Collections') },
     !hasRail.value && { id: 'product-tax', label: __('Tax') },
     { id: 'product-activity', label: __('Activity') },
@@ -577,7 +578,7 @@ const loadFailure = computed(() =>
               @received="reloadProduct"
             />
             <VariantEditor ref="variantEditor" :product="product" @saved="reloadProduct" />
-            <ProductShipping v-if="hasSizes && tracksStock" :draft="draft" :varies="shared.varies" :has-variants="!singleItem" />
+            <ProductShipping v-if="hasSizes && !isGiftCard" :draft="draft" :varies="shared.varies" :has-variants="!singleItem" />
             <!-- From xl up it sits at the top of the rail, beside the form. -->
             <ProductOrganization class="xl:hidden" :draft="draft" />
             <ProductTax v-if="!hasRail" :draft="draft" :product="product" />

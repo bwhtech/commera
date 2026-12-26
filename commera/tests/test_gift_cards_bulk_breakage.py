@@ -59,9 +59,10 @@ class GiftCardBulkBreakageBase(IntegrationTestCase):
 
 
 class TestBulkGiftCardGeneration(GiftCardBulkBreakageBase):
-	def test_bulk_generate_posts_single_gl_entry_and_serves_one_time_csv(self):
+	def test_bulk_generate_posts_single_gl_entry_and_serves_csv_until_confirmed(self):
 		from commera.api.admin.gift_cards import (
 			bulk_issue_gift_cards,
+			confirm_bulk_gift_card_csv_download,
 			download_bulk_gift_card_csv,
 			get_bulk_gift_card_job,
 			get_gift_card,
@@ -100,14 +101,28 @@ class TestBulkGiftCardGeneration(GiftCardBulkBreakageBase):
 			self.assertEqual(job_state["created_count"], 5)
 			self.assertNotIn("csv", job_state)
 
-			# Download succeeds once and contains all 5 unique generated plaintext codes.
+			# The download contains all 5 unique generated plaintext codes.
 			download = download_bulk_gift_card_csv(result["download_token"])
 			self.assertTrue(download["filename"].endswith(".csv"))
 			parsed_rows = list(csv.DictReader(io.StringIO(download["csv"])))
 			self.assertEqual(len(parsed_rows), 5)
 
-			# Second download attempt must fail (single-use Redis token deleted immediately).
-			with self.assertRaises(frappe.ValidationError):
+			# A download that never reached the merchant can be repeated.
+			self.assertEqual(download_bulk_gift_card_csv(result["download_token"]), download)
+
+		# Another admin can neither read nor clear the codes.
+		with self.set_user(make_staff_user(COMMERA_ADMIN)):
+			for call in (download_bulk_gift_card_csv, confirm_bulk_gift_card_csv_download):
+				with self.assertRaises(frappe.PermissionError):
+					call(result["download_token"])
+
+		with self.set_user(self.admin_user):
+			self.assertEqual(download_bulk_gift_card_csv(result["download_token"]), download)
+			for _attempt in range(2):
+				self.assertEqual(
+					confirm_bulk_gift_card_csv_download(result["download_token"]), {"cleared": True}
+				)
+			with self.assertRaisesRegex(frappe.ValidationError, "already cleared"):
 				download_bulk_gift_card_csv(result["download_token"])
 
 			# Verify every generated card, prefix, masking, GL link, and zero secret leaks in reads.
@@ -154,6 +169,102 @@ class TestBulkGiftCardGeneration(GiftCardBulkBreakageBase):
 		self.assertEqual(journal_entry.docstatus, 1)
 		self.assertEqual(flt(journal_entry.total_debit, 2), 1000.0)
 		self.assertEqual(flt(journal_entry.total_credit, 2), 1000.0)
+
+	def test_a_repeated_request_key_returns_the_first_batch(self):
+		from commera.api.admin.gift_cards import bulk_issue_gift_cards
+
+		def count_records() -> tuple[int, int]:
+			return frappe.db.count("Commera Gift Card"), frappe.db.count("Journal Entry")
+
+		csv_content = f"code,balance\r\nREPLAY-{frappe.generate_hash(length=8).upper()},25.00\r\n"
+		batches = (
+			{"mode": "generate", "count": 3, "initial_value": 40.0, "post_gl": 1},
+			{"mode": "import", "csv_content": csv_content, "post_gl": 1},
+		)
+		changes = ({"count": 4}, {"csv_content": csv_content.replace("25.00", "26.00")})
+		for batch, change in zip(batches, changes, strict=True):
+			with self.subTest(mode=batch["mode"]), self.set_user(self.admin_user):
+				key = frappe.generate_hash(length=20)
+				first = bulk_issue_gift_cards(**batch, request_key=key)
+				self.assertGreater(first["created_count"], 0)
+				records = count_records()
+
+				self.assertEqual(bulk_issue_gift_cards(**batch, request_key=key), first)
+				with self.assertRaisesRegex(frappe.ValidationError, "request key was already used"):
+					bulk_issue_gift_cards(**{**batch, **change}, request_key=key)
+				self.assertEqual(count_records(), records)
+
+		with self.set_user(self.admin_user):
+			fresh = bulk_issue_gift_cards(**batches[0], request_key=frappe.generate_hash(length=20))
+		self.assertEqual(fresh["created_count"], 3)
+		self.assertGreater(count_records()[0], records[0])
+
+	def test_a_failed_batch_can_be_retried_with_the_same_request_key(self):
+		from commera.api.admin.gift_cards import bulk_issue_gift_cards
+
+		batch = {"mode": "generate", "count": 3, "initial_value": 40.0, "post_gl": 0}
+		key = frappe.generate_hash(length=20)
+		cards = frappe.db.count("Commera Gift Card")
+		with self.set_user(self.admin_user):
+			with (
+				patch("commera.gift_cards.bulk.issue_batch", side_effect=frappe.ValidationError("No stock")),
+				self.assertRaisesRegex(frappe.ValidationError, "No stock"),
+			):
+				bulk_issue_gift_cards(**batch, request_key=key)
+			self.assertEqual(bulk_issue_gift_cards(**batch, request_key=key)["created_count"], 3)
+		self.assertEqual(frappe.db.count("Commera Gift Card"), cards + 3)
+
+	def test_a_repeated_request_key_queues_one_background_batch(self):
+		from commera.api.admin.gift_cards import bulk_issue_gift_cards
+
+		batch = {"mode": "generate", "count": 3, "initial_value": 40.0, "run_in_background": 1}
+		key = frappe.generate_hash(length=20)
+		with self.set_user(self.admin_user), patch.object(frappe, "enqueue") as enqueue:
+			first = bulk_issue_gift_cards(**batch, request_key=key)
+			second = bulk_issue_gift_cards(**batch, request_key=key)
+		self.assertEqual(second["job_token"], first["job_token"])
+		self.assertEqual(enqueue.call_count, 1)
+
+	def test_a_three_decimal_currency_keeps_its_last_digit(self):
+		from commera.api.admin.gift_cards import bulk_issue_gift_cards, download_bulk_gift_card_csv
+
+		if not frappe.db.exists("Currency", "KWD"):
+			frappe.get_doc(
+				{"doctype": "Currency", "currency_name": "KWD", "smallest_currency_fraction_value": 0.001}
+			).insert(ignore_permissions=True)
+		code = f"FILS-{frappe.generate_hash(length=8).upper()}"
+		with self.set_user(self.admin_user):
+			generated = bulk_issue_gift_cards(
+				mode="generate", count=1, initial_value=10.125, currency="KWD", post_gl=0
+			)
+			imported = bulk_issue_gift_cards(
+				mode="import", csv_content=f"code,balance,currency\r\n{code},7.375,KWD\r\n", post_gl=0
+			)
+			rows = csv.DictReader(
+				io.StringIO(download_bulk_gift_card_csv(generated["download_token"])["csv"])
+			)
+			self.assertEqual([row["initial_value"] for row in rows], ["10.125"])
+		self.assertEqual(generated["total_amount"], 10.125)
+		self.assertEqual(imported["total_amount"], 7.375)
+		for batch, balance in ((generated, 10.125), (imported, 7.375)):
+			card = batch["gift_cards"][0]["name"]
+			self.assertEqual(flt(frappe.db.get_value("Commera Gift Card", card, "balance"), 3), balance)
+
+	def test_a_mixed_batch_reports_the_currency_it_cannot_convert(self):
+		from commera.api.admin.gift_cards import bulk_issue_gift_cards
+
+		foreign = "JPY" if self.currency != "JPY" else "EUR"
+		codes = [f"MIXED-{frappe.generate_hash(length=8).upper()}" for _index in range(2)]
+		csv_content = (
+			f"code,balance,currency\r\n{codes[0]},50.00,{self.currency}\r\n{codes[1]},900,{foreign}\r\n"
+		)
+		with (
+			self.set_user(self.admin_user),
+			patch("commera.gift_cards.gl.get_reporting_exchange_rate", return_value=0.0),
+		):
+			result = bulk_issue_gift_cards(mode="import", csv_content=csv_content, post_gl=0)
+		self.assertEqual((result["currency"], result["total_amount"]), (self.currency, 50.0))
+		self.assertEqual(result["unconverted_currencies"], [foreign])
 
 	def test_bulk_generate_validates_bounds_prefix_and_max_issue_amount(self):
 		from commera.api.admin.gift_cards import bulk_issue_gift_cards
@@ -560,6 +671,7 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 			lambda: api.bulk_issue_gift_cards(mode="generate", count=1, initial_value=50),
 			lambda: api.get_bulk_gift_card_job("missing-token"),
 			lambda: api.download_bulk_gift_card_csv("missing-token"),
+			lambda: api.confirm_bulk_gift_card_csv_download("missing-token"),
 			lambda: api.preview_breakage(),
 			lambda: api.recognize_breakage(),
 		)

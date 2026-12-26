@@ -6,6 +6,7 @@ from pathlib import Path
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
+from frappe.utils.data import add_days, now_datetime
 
 from commera.api.orders import (
 	cancel_order,
@@ -13,8 +14,11 @@ from commera.api.orders import (
 	get_sales_order_refund_status,
 )
 from commera.api.utils import ORDER_DETAIL_FIELDS, get_order_detail
+from commera.order_access import reset_order_access_key
 from commera.orders.refunds import refund_order, resolve_refund_amount
 from commera.patches import set_guest_order_link_days
+from commera.sdk import account
+from commera.shop_themes.orders_view import build_order_detail_view
 from commera.shopper_auth import verify_otp
 from commera.tests.test_admin_orders import make_test_sales_order
 
@@ -72,6 +76,37 @@ class TestOrderAccess(IntegrationTestCase):
 		self.assertEqual(set(detail) - {"items"}, set(ORDER_DETAIL_FIELDS))
 		for fieldname in LEAKED_FIELDS:
 			self.assertNotIn(fieldname, detail)
+
+	def test_an_expired_link_hides_who_the_gift_is_for(self):
+		gift = {
+			"send_to_recipient": "1",
+			"recipient_name": "Maya Ali",
+			"recipient_email": "maya@example.com",
+			"recipient_message": "Enjoy your day",
+			"engraving": "M.A.",
+		}
+		frappe.db.set_value(
+			"Sales Order Item",
+			self.sales_order.items[0].name,
+			{"custom_line_attributes": frappe.as_json(gift), "commera_is_gift_card": 1},
+		)
+		self.sales_order.reload()
+		key = reset_order_access_key(self.sales_order)
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		frappe.db.set_single_value("Commera Settings", "guest_order_link_days", 7)
+		frappe.set_user("Guest")
+
+		fresh = account.get_order(self.sales_order.name, key)
+		self.assertEqual((fresh["access"], fresh["items"][0]["attributes"]), ("full", gift))
+		self.assertIn("maya@example.com", frappe.as_json(build_order_detail_view(self.sales_order.name, key)))
+
+		self.sales_order.db_set("custom_order_access_key_issued_on", add_days(now_datetime(), -10))
+		expired = account.get_order(self.sales_order.name, key)
+		self.assertEqual(expired["access"], "limited")
+		self.assertEqual(expired["items"][0]["attributes"], {"send_to_recipient": "1", "engraving": "M.A."})
+		view = frappe.as_json(build_order_detail_view(self.sales_order.name, key))
+		for private in ("Maya Ali", "maya@example.com", "Enjoy your day"):
+			self.assertNotIn(private, view)
 
 	def test_return_items_rejects_another_user(self):
 		frappe.set_user(self.outsider)

@@ -302,6 +302,81 @@ class TestGiftCardIssuanceAndReads(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			issue_gift_card(initial_value=100, code="HOLIDAY2026VIP")
 
+	def test_default_expiry_of_a_scheduled_card_counts_from_its_send_date(self):
+		from frappe.utils.data import add_days, getdate, today
+
+		from commera.api.admin.gift_cards import save_gift_card_settings
+		from commera.gift_cards import ledger
+
+		save_gift_card_settings(
+			default_expiry_policy="After Duration", default_expiry_value=30, default_expiry_unit="Days"
+		)
+		send_on = add_days(getdate(today()), 60)
+		scheduled = {
+			"send_to_recipient": 1,
+			"recipient_email": "later@example.com",
+			"send_on": str(send_on),
+			"post_gl": 0,
+		}
+
+		card = ledger.issue(100, **scheduled)["gift_card"]
+		self.assertEqual(card["status"], "Scheduled")
+		self.assertEqual(getdate(card["expires_on"]), add_days(getdate(today()), 90))
+
+		immediate = ledger.issue(100, post_gl=0)["gift_card"]
+		self.assertEqual(getdate(immediate["expires_on"]), add_days(getdate(today()), 30))
+
+		with self.assertRaisesRegex(frappe.ValidationError, "before the scheduled send date"):
+			ledger.issue(100, expires_on=str(add_days(send_on, -1)), **scheduled)
+		same_day = ledger.issue(100, expires_on=str(send_on), **scheduled)["gift_card"]
+		self.assertEqual(getdate(same_day["expires_on"]), send_on)
+
+		for values in ({"send_on": str(add_days(send_on, 1))}, {"expires_on": str(add_days(send_on, -1))}):
+			with (
+				self.subTest(**values),
+				self.assertRaisesRegex(frappe.ValidationError, "before the scheduled send date"),
+			):
+				ledger.update(same_day["name"], values)
+		moved = ledger.update(
+			same_day["name"],
+			{"send_on": str(add_days(send_on, 1)), "expires_on": str(add_days(send_on, 1))},
+		)
+		self.assertEqual(getdate(moved["expires_on"]), add_days(send_on, 1))
+
+	def test_three_decimal_currency_amounts_survive_the_whole_ledger(self):
+		from commera.gift_cards import ledger
+		from commera.gift_cards.events import build_gift_card_event_payload, resolve_card_row
+		from commera.tests.test_admin_orders import make_test_sales_order
+
+		self.assertEqual(ledger.get_currency_precision("KWD"), 3)
+		card_name = ledger.issue(10.125, currency="KWD", post_gl=0)["gift_card"]["name"]
+
+		def read_balance():
+			return float(frappe.db.get_value("Commera Gift Card", card_name, "balance"))
+
+		self.assertEqual(read_balance(), 10.125)
+		payload = build_gift_card_event_payload(resolve_card_row(card_name))
+		self.assertEqual((payload["initial_value"], payload["balance"]), (10.125, 10.125))
+		self.assertEqual(ledger.inspect(card_name)[card_name].available_balance, 10.125)
+
+		self.assertEqual(ledger.credit(card_name, 1.005, post_gl=0)["transaction"]["amount"], 1.005)
+		self.assertEqual(read_balance(), 11.13)
+		self.assertEqual(ledger.debit(card_name, 0.755, post_gl=0)["transaction"]["amount"], -0.755)
+		self.assertEqual(read_balance(), 10.375)
+
+		sales_order = make_test_sales_order()
+		sales_order.currency = "KWD"
+		(redeemed,) = ledger.redeem([{"gift_card": card_name, "amount": 0.25}], sales_order=sales_order)
+		self.assertEqual(redeemed["amount"], 0.25)
+
+		detail = ledger.get_gift_card_detail(card_name)
+		self.assertEqual((detail["initial_value"], detail["balance"]), (10.125, 10.125))
+		self.assertEqual(detail["available_balance"], 10.125)
+		self.assertCountEqual(
+			[row["amount"] for row in detail["transactions"]], [10.125, 1.005, -0.755, -0.25]
+		)
+		self.assertEqual(frappe.get_doc("Commera Gift Card", card_name).available_balance, 10.125)
+
 	def test_card_deletion_and_transaction_mutation_are_blocked(self):
 		from commera.api.admin.gift_cards import issue_gift_card
 
@@ -474,6 +549,70 @@ class TestGiftCardLifecycleAndAdjustments(IntegrationTestCase):
 		self.assertEqual(active_detail["transactions"][-1]["transaction_type"], "Expire")
 		self.assertEqual(get_gift_card(overdue_frozen)["status"], "Expired")
 		self.assertEqual(get_gift_card(future_active)["status"], "Active")
+
+
+class TestGiftCardRowLocks(IntegrationTestCase):
+	"""Commits its cards, because another connection has to change them under this transaction."""
+
+	def make_committed_card(self, value: float) -> str:
+		from commera.gift_cards import ledger
+
+		card_name = ledger.issue(value, post_gl=0)["gift_card"]["name"]
+		self.addCleanup(self.delete_committed_card, card_name)
+		return card_name
+
+	def delete_committed_card(self, card_name: str):
+		frappe.db.rollback()
+		events = frappe.get_all("Commera Event", {"reference_name": card_name}, pluck="name")
+		if events:
+			frappe.db.delete("Commera Event Delivery", {"parent": ("in", events)})
+			frappe.db.delete("Commera Event", {"name": ("in", events)})
+		frappe.db.delete("Commera Gift Card Transaction", {"gift_card": card_name})
+		frappe.db.delete("Commera Gift Card", {"name": card_name})
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+	def test_a_locked_card_shows_the_balance_committed_while_this_request_ran(self):
+		from frappe.utils.data import now
+
+		from commera.gift_cards import ledger
+		from commera.tests.test_server_cart import commit_on_other_connection
+
+		debited = self.make_committed_card(100)
+		reserved = self.make_committed_card(100)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		if frappe.db.db_type == "mariadb":
+			setting = frappe.db.sql("SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'")
+			if setting and setting[0][1] == "OFF":
+				frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
+				self.addCleanup(frappe.db.sql, "SET SESSION innodb_snapshot_isolation = OFF")
+
+		# This read fixes the snapshot that a plain read would keep returning.
+		self.assertEqual(frappe.db.get_value("Commera Gift Card", debited, "balance"), 100)
+		for card_name in (debited, reserved):
+			commit_on_other_connection(
+				"UPDATE `tabCommera Gift Card` SET balance = 60, modified = %s WHERE name = %s",
+				now(),
+				card_name,
+			)
+
+		self.assertEqual(ledger.debit(debited, 10, post_gl=0)["gift_card"]["balance"], 50)
+		with self.assertRaisesRegex(frappe.ValidationError, "exceeds the available balance"):
+			ledger.debit(debited, 55, post_gl=0)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "sufficient available balance"):
+			ledger.adjust_reservations({reserved: 80})
+		states = ledger.adjust_reservations({reserved: 25})
+		self.assertEqual((states[reserved].balance, states[reserved].reserved_amount), (60, 25))
+
+	def test_locking_a_missing_card_keeps_its_clear_error(self):
+		from commera.gift_cards import ledger
+
+		for missing in ("ZZ-NO-SUCH-CARD", ""):
+			with (
+				self.subTest(missing=missing),
+				self.assertRaisesRegex(frappe.DoesNotExistError, "Gift card .* not found"),
+			):
+				ledger.lock_card(missing)
 
 
 class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
@@ -736,12 +875,16 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 		from frappe.utils.data import add_days, getdate, today
 
 		from commera.api.admin.gift_cards import credit_gift_card, debit_gift_card, issue_gift_card
+		from commera.gift_cards import ledger
 
 		card_name = issue_gift_card(initial_value=200, post_gl=0)["gift_card"]["name"]
 		frappe.db.set_value("Commera Gift Card", card_name, "expires_on", add_days(getdate(today()), -1))
 
 		with self.assertRaisesRegex(frappe.ValidationError, "Expired gift cards cannot be credited."):
 			credit_gift_card(card_name, amount=50, post_gl=0)
+		# A refund is no exception: the shopper could never spend it.
+		with self.assertRaisesRegex(frappe.ValidationError, "Expired gift cards cannot be credited."):
+			ledger.credit(card_name, 50, transaction_type="Refund", post_gl=0)
 		with self.assertRaisesRegex(frappe.ValidationError, "Expired gift cards cannot be debited."):
 			debit_gift_card(card_name, amount=50, post_gl=0)
 

@@ -290,6 +290,7 @@ def bulk_issue_gift_cards(
 	offset_account: str | None = None,
 	csv_content: str | None = None,
 	run_in_background: int | bool | None = None,
+	request_key: str | None = None,
 ) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "create")
 	return bulk.bulk_issue_gift_cards(
@@ -304,6 +305,7 @@ def bulk_issue_gift_cards(
 		offset_account=offset_account,
 		csv_content=csv_content,
 		run_in_background=run_in_background,
+		request_key=request_key,
 	)
 
 
@@ -318,6 +320,12 @@ def get_bulk_gift_card_job(job_token: str) -> dict:
 def download_bulk_gift_card_csv(download_token: str) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "create")
 	return bulk.download_bulk_gift_card_csv(download_token)
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_bulk_gift_card_csv_download(download_token: str) -> dict:
+	require_gift_card_admin(GIFT_CARD_DOCTYPE, "write")
+	return bulk.confirm_bulk_gift_card_csv_download(download_token)
 
 
 @frappe.whitelist(methods=["GET"])

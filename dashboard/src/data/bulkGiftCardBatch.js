@@ -14,26 +14,27 @@ export const BULK_CSV_SAMPLE = [
 const CSV_CODE_HEADERS = new Set(['code', 'gift_card_code', 'card_code'])
 const CSV_BALANCE_HEADERS = new Set(['balance', 'remaining_balance', 'current_balance', 'amount'])
 
-// Retains queued, disconnected, or undownloaded batches across modal close and reopen.
+// Retains queued, disconnected, or unconfirmed CSV batches across modal close and reopen.
 export function createBulkBatchState() {
   const result = ref(null)
   const activeJobToken = ref(null)
   const pollDisconnectError = ref('')
   const jobFailedError = ref('')
   const jobExpired = ref(false)
-  const downloadConsumed = ref(false)
+  const csvDownloaded = ref(false)
+  const csvCleared = ref(false)
 
-  function hasUndownloadedCsv() {
+  function hasUnclearedCsv() {
     return Boolean(
       result.value?.status === 'completed' &&
         result.value?.mode === 'generate' &&
         result.value?.download_token &&
-        !downloadConsumed.value,
+        !csvCleared.value,
     )
   }
 
   function hasPending() {
-    return Boolean(activeJobToken.value || hasUndownloadedCsv())
+    return Boolean(activeJobToken.value || hasUnclearedCsv())
   }
 
   function shouldResumePolling() {
@@ -46,7 +47,8 @@ export function createBulkBatchState() {
     pollDisconnectError.value = ''
     jobFailedError.value = ''
     jobExpired.value = false
-    downloadConsumed.value = false
+    csvDownloaded.value = false
+    csvCleared.value = false
   }
 
   return {
@@ -55,8 +57,9 @@ export function createBulkBatchState() {
     pollDisconnectError,
     jobFailedError,
     jobExpired,
-    downloadConsumed,
-    hasUndownloadedCsv,
+    csvDownloaded,
+    csvCleared,
+    hasUnclearedCsv,
     hasPending,
     shouldResumePolling,
     clear,
@@ -65,6 +68,7 @@ export function createBulkBatchState() {
 
 export function createBulkGiftCardBatchController({
   transport,
+  nextRequestKey,
   state = createBulkBatchState(),
   defaultCurrency = 'INR',
   defaultPostGl = () => true,
@@ -80,6 +84,9 @@ export function createBulkGiftCardBatchController({
   const errors = ref({})
   const submitting = ref(false)
   const downloading = ref(false)
+  const clearingCsv = ref(false)
+  // One key per batch: a retry after a lost response returns the first batch, not a second one.
+  const requestKey = ref(nextRequestKey())
   const polling = ref(false)
   const confirmingDiscardCsv = ref(false)
   const postGlTouched = reactive({ generate: false, import: false })
@@ -114,7 +121,7 @@ export function createBulkGiftCardBatchController({
   const csvPreview = computed(() => parseGiftCardCsvPreview(importDraft.csvContent))
   const isBusy = computed(() => submitting.value || polling.value)
   const progressPercent = computed(() => bulkProgressPercent(state.result.value))
-  const hasUndownloadedCsv = computed(() => state.hasUndownloadedCsv())
+  const hasUnclearedCsv = computed(() => state.hasUnclearedCsv())
 
   const batchTotalPreview = computed(() => {
     const countValue = Number(generateDraft.count)
@@ -142,12 +149,15 @@ export function createBulkGiftCardBatchController({
     postGlTouched.generate = false
     postGlTouched.import = false
     errors.value = {}
+    requestKey.value = nextRequestKey()
     state.clear()
   }
 
   function setMode(nextMode) {
+    if (nextMode === mode.value) return
     mode.value = nextMode
     errors.value = {}
+    requestKey.value = nextRequestKey()
   }
 
   function syncDefaultPostGl(settingValue, isOpen) {
@@ -179,7 +189,7 @@ export function createBulkGiftCardBatchController({
   }
 
   function requestStartAnotherBatch() {
-    if (hasUndownloadedCsv.value) {
+    if (hasUnclearedCsv.value) {
       confirmingDiscardCsv.value = true
       return
     }
@@ -261,10 +271,13 @@ export function createBulkGiftCardBatchController({
       const payload = isImport
         ? buildCsvImportPayload(importDraft)
         : buildBulkGeneratePayload(generateDraft)
-      const data = await transport.submitBatch(payload)
+      const data = await transport.submitBatch({ ...payload, request_key: requestKey.value })
       if (!data) return false
+      // The server accepted this batch, so the next submit is a new one.
+      requestKey.value = nextRequestKey()
       state.result.value = data
-      if (!isImport) state.downloadConsumed.value = false
+      state.csvDownloaded.value = false
+      state.csvCleared.value = false
       if (data.status === 'queued' || data.status === 'running') {
         pollJob(data.job_token)
       } else if (data.status === 'completed' && (!isImport || data.created_count > 0)) {
@@ -278,19 +291,41 @@ export function createBulkGiftCardBatchController({
 
   async function downloadGeneratedCsv() {
     const token = state.result.value?.download_token
-    if (!token || state.downloadConsumed.value || downloading.value) return false
+    if (!token || state.csvCleared.value || downloading.value) return false
     downloading.value = true
     try {
       const data = await transport.downloadCsv(token)
       if (!data?.csv) return false
       downloadCsv(data.csv, data.filename)
-      state.downloadConsumed.value = true
+      state.csvDownloaded.value = true
       confirmingDiscardCsv.value = false
       onCsvDownloaded?.(data)
       return true
     } finally {
       downloading.value = false
     }
+  }
+
+  async function confirmCsvSaved() {
+    const token = state.result.value?.download_token
+    if (!token || state.csvCleared.value || clearingCsv.value) return false
+    clearingCsv.value = true
+    try {
+      const data = await transport.confirmCsvDownload(token)
+      if (!data?.cleared) return false
+      state.csvCleared.value = true
+      confirmingDiscardCsv.value = false
+      return true
+    } finally {
+      clearingCsv.value = false
+    }
+  }
+
+  // An unreachable server must not trap the merchant here: the codes expire on their own.
+  async function discardCsv() {
+    if (clearingCsv.value) return
+    await confirmCsvSaved()
+    resetAll()
   }
 
   function downloadSampleCsv() {
@@ -317,6 +352,8 @@ export function createBulkGiftCardBatchController({
     errors,
     submitting,
     downloading,
+    clearingCsv,
+    requestKey,
     polling,
     confirmingDiscardCsv,
     result: state.result,
@@ -324,11 +361,12 @@ export function createBulkGiftCardBatchController({
     pollDisconnectError: state.pollDisconnectError,
     jobFailedError: state.jobFailedError,
     jobExpired: state.jobExpired,
-    downloadConsumed: state.downloadConsumed,
+    csvDownloaded: state.csvDownloaded,
+    csvCleared: state.csvCleared,
     csvPreview,
     isBusy,
     progressPercent,
-    hasUndownloadedCsv,
+    hasUnclearedCsv,
     batchTotalPreview,
     setMode,
     syncDefaultPostGl,
@@ -340,6 +378,8 @@ export function createBulkGiftCardBatchController({
     submit,
     reconnect,
     downloadGeneratedCsv,
+    confirmCsvSaved,
+    discardCsv,
     downloadSampleCsv,
     applyCsvFile,
     clearCsvFile,

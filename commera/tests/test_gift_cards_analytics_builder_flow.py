@@ -8,7 +8,7 @@ import unittest
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils.data import cint, flt, today
+from frappe.utils.data import add_days, cint, flt, today
 
 from commera.analytics.queries import get_period_kpis, get_top_products
 from commera.api.admin.analytics import get_revenue_report, read_window_totals
@@ -318,6 +318,54 @@ class TestGiftCardRevenueAnalytics(IntegrationTestCase):
 			0.0,
 			places=2,
 		)
+
+	def test_a_currency_without_an_exchange_rate_stays_out_of_store_currency_totals(self):
+		from commera.analytics.queries import get_gift_card_window_summary
+		from commera.gift_cards.breakage import preview_breakage
+		from commera.gift_cards.gl import convert_amount_for_reporting, summarize_reporting_amounts
+		from commera.gift_cards.queries import get_liability_summary
+
+		foreign = "KWD" if self.currency != "KWD" else "BHD"
+		for field in ("from_currency", "to_currency"):
+			frappe.db.delete("Currency Exchange", {field: foreign})
+
+		def read_window():
+			return get_gift_card_window_summary(add_days(today(), -1), add_days(today(), 1))
+
+		summary_before, window_before = get_liability_summary(), read_window()
+		held_before = summary_before["unconverted_totals"].get(foreign, 0)
+		issued = [issue_gift_card(500.125, currency=foreign, post_gl=0), issue_gift_card(40, post_gl=0)]
+		summary, window = get_liability_summary(), read_window()
+
+		for before, after in ((summary_before, summary), (window_before, window)):
+			self.assertAlmostEqual(after["outstanding_liability"] - before["outstanding_liability"], 40, 2)
+			self.assertIn(foreign, after["unconverted_currencies"])
+			self.assertAlmostEqual(after["unconverted_totals"][foreign] - held_before, 500.125, 3)
+		self.assertAlmostEqual(window["manually_issued"] - window_before["manually_issued"], 40, 2)
+
+		self.assertIsNone(convert_amount_for_reporting(500, foreign, self.currency))
+		self.assertEqual(convert_amount_for_reporting(500.129, "USD", "USD"), 500.13)
+		self.assertEqual(
+			summarize_reporting_amounts(
+				[(foreign, 1.125), {"currency": foreign, "amount": 2}, (self.currency, 5)], self.currency
+			),
+			{
+				"currency": self.currency,
+				"amount": 5,
+				"unconverted_currencies": [foreign],
+				"unconverted_totals": {foreign: 3.125},
+			},
+		)
+
+		names = [row["gift_card"]["name"] for row in issued]
+		frappe.db.set_value(
+			"Commera Gift Card",
+			{"name": ("in", names)},
+			{"status": "Expired", "expires_on": add_days(today(), -1)},
+		)
+		preview = preview_breakage(gift_cards=names)
+		self.assertEqual((preview["currency"], preview["total_breakage"]), (self.currency, 40))
+		self.assertEqual(preview["unconverted_totals"], {foreign: 500.125})
 
 
 class TestGiftCardInsightsWorkbook(IntegrationTestCase):

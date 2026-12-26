@@ -1,7 +1,7 @@
 <script>
 import { createBulkBatchState } from '../data/bulkGiftCardBatch'
 
-// Persists in-flight, disconnected, or undownloaded batches across modal close and reopen.
+// Persists in-flight, disconnected, or unconfirmed CSV batches across modal close and reopen.
 const pendingBatch = createBulkBatchState()
 </script>
 
@@ -21,7 +21,7 @@ import {
   Textarea,
   toast,
 } from 'frappe-ui'
-import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
+import { newRequestKey, trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { bootValue } from '../data/boot'
 import {
   BULK_CSV_SAMPLE,
@@ -54,9 +54,11 @@ const offsetAccountOptions = computed(() => {
 const bulkAction = useAdminAction('gift_cards.bulk_issue_gift_cards')
 const jobRequest = useAdminRead('gift_cards.get_bulk_gift_card_job', { immediate: false, quiet: true })
 const downloadAction = useAdminAction('gift_cards.download_bulk_gift_card_csv')
+const confirmDownloadAction = useAdminAction('gift_cards.confirm_bulk_gift_card_csv_download')
 
 const batch = createBulkGiftCardBatchController({
   state: pendingBatch,
+  nextRequestKey: newRequestKey,
   defaultCurrency,
   defaultPostGl: () => settingsRequest.data?.post_gl_on_manual_issue ?? true,
   transport: {
@@ -71,6 +73,10 @@ const batch = createBulkGiftCardBatchController({
       const ok = await trySubmit(downloadAction, { download_token: downloadToken })
       return ok ? downloadAction.data : null
     },
+    async confirmCsvDownload(downloadToken) {
+      const ok = await trySubmit(confirmDownloadAction, { download_token: downloadToken })
+      return ok ? confirmDownloadAction.data : null
+    },
   },
   onCompleted: (state) => emit('completed', state),
   onCsvDownloaded: () => toast.success(__('Gift card CSV downloaded')),
@@ -84,6 +90,7 @@ const {
   errors,
   submitting,
   downloading,
+  clearingCsv,
   polling,
   confirmingDiscardCsv,
   result,
@@ -91,11 +98,12 @@ const {
   pollDisconnectError,
   jobFailedError,
   jobExpired,
-  downloadConsumed,
+  csvDownloaded,
+  csvCleared,
   csvPreview,
   isBusy,
   progressPercent,
-  hasUndownloadedCsv,
+  hasUnclearedCsv,
   batchTotalPreview,
 } = batch
 
@@ -124,8 +132,13 @@ function resetAll() {
   batch.resetAll()
 }
 
+function discardCsv() {
+  resetOptionalFields()
+  return batch.discardCsv()
+}
+
 function requestStartAnotherBatch() {
-  if (!hasUndownloadedCsv.value) resetOptionalFields()
+  if (!hasUnclearedCsv.value) resetOptionalFields()
   batch.requestStartAnotherBatch()
 }
 
@@ -142,10 +155,6 @@ watch(open, (isOpen) => {
   } else {
     batch.onClose()
   }
-})
-
-watch(mode, () => {
-  errors.value = {}
 })
 
 onMounted(() => {
@@ -211,9 +220,10 @@ async function onCsvFilePicked(event) {
 
       <div v-else-if="result?.status === 'completed' && result.mode === 'generate'" class="space-y-4">
         <Alert
+          v-if="!csvCleared"
           theme="amber"
           :title="__('Download your CSV now')"
-          :description="__('For security, this CSV of full gift card codes can be downloaded only once. Once downloaded or after 15 minutes, the codes are deleted and cannot be retrieved again.')"
+          :description="__('For security, the full gift card codes stay available for up to 1 hour, or until you confirm that you saved them or clear them. After that, they cannot be retrieved again.')"
         />
 
         <div class="rounded-5 border border-outline-gray-2 bg-surface-gray-1 p-4">
@@ -226,18 +236,30 @@ async function onCsvFilePicked(event) {
                 {{ __('Total value: {0}', [moneyIn(result.total_amount, result.currency)]) }}
               </p>
             </div>
-            <Button
-              v-if="!downloadConsumed"
-              variant="solid"
-              theme="gray"
-              icon-left="lucide-download"
-              :label="__('Download CSV')"
-              :loading="downloading"
-              @click="batch.downloadGeneratedCsv()"
-            />
+            <div v-if="!csvCleared" class="flex flex-wrap items-center gap-2">
+              <Button
+                :variant="csvDownloaded ? 'subtle' : 'solid'"
+                theme="gray"
+                icon-left="lucide-download"
+                :label="csvDownloaded ? __('Download again') : __('Download CSV')"
+                :loading="downloading"
+                :disabled="clearingCsv"
+                @click="batch.downloadGeneratedCsv()"
+              />
+              <Button
+                v-if="csvDownloaded"
+                variant="solid"
+                theme="gray"
+                icon-left="lucide-check"
+                :label="__('I saved the CSV')"
+                :loading="clearingCsv"
+                :disabled="downloading"
+                @click="batch.confirmCsvSaved()"
+              />
+            </div>
             <span v-else class="inline-flex items-center gap-1.5 text-sm font-medium text-ink-green-6">
               <span class="lucide-circle-check size-4" aria-hidden="true" />
-              <span>{{ __('CSV downloaded and cleared') }}</span>
+              <span>{{ __('CSV saved and cleared') }}</span>
             </span>
           </div>
         </div>
@@ -264,12 +286,12 @@ async function onCsvFilePicked(event) {
         </dl>
 
         <div
-          v-if="confirmingDiscardCsv && hasUndownloadedCsv"
+          v-if="confirmingDiscardCsv && hasUnclearedCsv"
           class="space-y-3 rounded-5 border border-outline-amber-2 bg-surface-amber-1 p-3.5"
           role="alert"
         >
           <p class="text-sm text-ink-amber-7">
-            {{ __("You haven't downloaded the one-time CSV of codes yet. Starting another batch clears access to it.") }}
+            {{ __("You haven't confirmed that you saved the CSV of codes. Starting another batch permanently clears it.") }}
           </p>
           <div class="flex flex-wrap items-center justify-end gap-2">
             <Button
@@ -277,15 +299,18 @@ async function onCsvFilePicked(event) {
               theme="red"
               size="sm"
               :label="__('Discard and start new')"
-              @click="resetAll"
+              :loading="clearingCsv"
+              :disabled="downloading"
+              @click="discardCsv"
             />
             <Button
               variant="solid"
               theme="gray"
               size="sm"
               icon-left="lucide-download"
-              :label="__('Download CSV')"
+              :label="csvDownloaded ? __('Download again') : __('Download CSV')"
               :loading="downloading"
+              :disabled="clearingCsv"
               @click="batch.downloadGeneratedCsv()"
             />
           </div>
@@ -368,7 +393,7 @@ async function onCsvFilePicked(event) {
       </div>
 
       <form v-else id="bulk-gift-card-form" class="-mb-2 space-y-4" @submit.prevent="batch.submit()">
-        <TabButtons v-model="mode" :options="modeOptions" fluid />
+        <TabButtons :model-value="mode" @update:model-value="batch.setMode($event)" :options="modeOptions" fluid />
 
         <template v-if="mode === 'generate'">
           <div class="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7.5rem] sm:gap-4">

@@ -12,11 +12,12 @@ from frappe import _
 from frappe.utils.data import cstr, flt, getdate
 
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE
-from commera.gift_cards.gl import convert_amount_for_reporting
+from commera.gift_cards.gl import summarize_reporting_amounts
 from commera.gift_cards.ledger import STATUS_DISABLED, STATUS_EXPIRED, close_breakage
 from commera.gift_cards.queries import (
 	GIFT_CARD_DOCTYPE,
 	SAFE_CARD_FIELDS,
+	get_currency_precision,
 	get_customer_names,
 	serialize_gift_card,
 )
@@ -41,15 +42,19 @@ def preview_breakage(
 	totals_map: dict[str, float] = defaultdict(float)
 	for card in serialized:
 		card_currency = cstr(card["currency"]).strip().upper() or default_currency
-		totals_map[card_currency] = flt(totals_map[card_currency] + flt(card["balance"], 2), 2)
+		totals_map[card_currency] = flt(
+			totals_map[card_currency] + flt(card["balance"]), get_currency_precision(card_currency)
+		)
 	totals_by_currency = [{"currency": curr, "amount": totals_map[curr]} for curr in sorted(totals_map)]
-	currency, total_breakage = _summarize_totals(totals_by_currency, default_currency)
+	summary = _summarize_totals(totals_by_currency, default_currency)
 	settings = frappe.get_cached_doc(SETTINGS_DOCTYPE)
 
 	return {
 		"eligible_count": len(serialized),
-		"total_breakage": total_breakage,
-		"currency": currency,
+		"total_breakage": summary["amount"],
+		"currency": summary["currency"],
+		"unconverted_currencies": summary["unconverted_currencies"],
+		"unconverted_totals": summary["unconverted_totals"],
 		"totals_by_currency": totals_by_currency,
 		"as_of_date": str(cutoff) if cutoff else None,
 		"liability_account": settings.liability_account or "",
@@ -80,7 +85,7 @@ def recognize_breakage(
 		return _empty_breakage_result(default_currency)
 
 	totals_by_currency = batch["totals_by_currency"]
-	recognized_currency, total_breakage = _summarize_totals(totals_by_currency, default_currency)
+	summary = _summarize_totals(totals_by_currency, default_currency)
 	rows = frappe.get_all(
 		GIFT_CARD_DOCTYPE,
 		filters={"name": ("in", recognized_names)},
@@ -90,8 +95,10 @@ def recognize_breakage(
 	customer_names = get_customer_names([row.customer for row in rows if row.customer])
 	return {
 		"recognized_count": len(recognized_names),
-		"total_breakage": total_breakage,
-		"currency": recognized_currency,
+		"total_breakage": summary["amount"],
+		"currency": summary["currency"],
+		"unconverted_currencies": summary["unconverted_currencies"],
+		"unconverted_totals": summary["unconverted_totals"],
 		"totals_by_currency": totals_by_currency,
 		"journal_entry": batch["journal_entry"],
 		"journal_entries": batch["journal_entries"],
@@ -101,17 +108,10 @@ def recognize_breakage(
 	}
 
 
-def _summarize_totals(totals_by_currency: list[dict], default_currency: str) -> tuple[str, float]:
-	if len(totals_by_currency) == 1:
-		return totals_by_currency[0]["currency"], totals_by_currency[0]["amount"]
-	total = flt(
-		sum(
-			convert_amount_for_reporting(row["amount"], row["currency"], default_currency)
-			for row in totals_by_currency
-		),
-		2,
-	)
-	return default_currency, total
+def _summarize_totals(totals_by_currency: list[dict], default_currency: str) -> dict:
+	# One currency needs no conversion, so it is shown as it is.
+	currency = totals_by_currency[0]["currency"] if len(totals_by_currency) == 1 else default_currency
+	return summarize_reporting_amounts(totals_by_currency, currency)
 
 
 def _query_eligible_breakage_rows(*, cutoff=None, card_names: list[str] | None = None) -> list:
@@ -175,6 +175,8 @@ def _empty_breakage_result(currency: str) -> dict:
 		"recognized_count": 0,
 		"total_breakage": 0.0,
 		"currency": currency,
+		"unconverted_currencies": [],
+		"unconverted_totals": {},
 		"totals_by_currency": [],
 		"journal_entry": None,
 		"journal_entries": [],

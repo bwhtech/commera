@@ -823,7 +823,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 			"amount": amount,
 			"is_returned": code in returned_set,
 			"is_return_pending": code in pending_return_set,
-			"recipient_summary": format_recipient_summary(base.get("attributes")),
+			"recipient_summary": (None if is_limited else format_recipient_summary(base.get("attributes"))),
 		}
 
 	unfulfilled_items = (

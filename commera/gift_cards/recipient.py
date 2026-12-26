@@ -125,7 +125,9 @@ def validate_recipient_attributes(
 	}
 
 
-def validate_gift_card_line_attributes(lines: list, attribute_field: str = "attributes") -> None:
+def validate_gift_card_line_attributes(
+	lines: list, attribute_field: str = "attributes", *, require_future_window: bool = True
+) -> None:
 	"""Validate recipient attributes on any gift card line in a cart, quotation, or order."""
 	if not lines:
 		return
@@ -138,11 +140,14 @@ def validate_gift_card_line_attributes(lines: list, attribute_field: str = "attr
 		if cint(row.get("commera_is_gift_card")) or cstr(row.get("item_code")) in gift_card_codes:
 			raw = row.get(attribute_field)
 			if raw:
-				validate_recipient_attributes(raw, require_future_window=True)
+				validate_recipient_attributes(raw, require_future_window=require_future_window)
 
 
 def validate_doc_gift_card_recipients(doc, method=None) -> None:
-	"""Validate recipient attributes on draft carts and quotations before saving."""
+	"""Validate recipient attributes on draft quotations and orders before saving.
+	A send date can pass before the payment settles, so only the cart and checkout start check it."""
 	if cint(doc.get("docstatus")) != 0:
 		return
-	validate_gift_card_line_attributes(doc.get("items") or [], attribute_field="custom_line_attributes")
+	validate_gift_card_line_attributes(
+		doc.get("items") or [], attribute_field="custom_line_attributes", require_future_window=False
+	)

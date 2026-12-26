@@ -3,7 +3,11 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from unittest.mock import patch
+
 import frappe
+from bwh_payments_core.connectors.stripe.stub import StubStripeClient
 from frappe.auth import CookieManager
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, flt, today
@@ -12,7 +16,9 @@ from werkzeug.wrappers import Request
 
 from commera.api.storefront import cart as cart_api
 from commera.api.storefront import checkout as checkout_api
-from commera.core import get_party
+from commera.checkout_state import CheckoutPriceChangedError, get_checkout_version
+from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.core import get_cart_quotation, get_party
 from commera.discounts.codes import add_code
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import ensure_gift_card_accounting
@@ -29,7 +35,10 @@ from commera.sdk.types import AppliedCodeCart, AppliedGiftCard, CheckoutState, P
 from commera.store_config import get_store_company, get_store_currency
 from commera.tests import test_cart_checkout, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
+from commera.tests.test_market_payment_methods import make_gateway
 from commera.tests.test_sdk_checkout import BILLING_ADDRESS
+
+TEST_GATEWAY = "ZZ GC SDK Gateway"
 
 
 class GiftCardStorefrontSdkBase(IntegrationTestCase):
@@ -462,6 +471,47 @@ class TestStorefrontMyGiftCardsApi(GiftCardStorefrontSdkBase):
 		other_cards = gift_cards_sdk.list_my_gift_cards()
 		self.assertEqual({card["name"] for card in other_cards}, {other_name})
 
+	def test_two_people_buying_for_one_customer_cannot_see_each_others_cards(self):
+		from commera.sdk import gift_cards as gift_cards_sdk
+
+		frappe.set_user(self.shopper)
+		customer = get_party(self.shopper).name
+		frappe.set_user("Administrator")
+		customer_doc = frappe.get_doc("Customer", customer)
+		customer_doc.append("portal_users", {"user": self.other_shopper})
+		customer_doc.save(ignore_permissions=True)
+		self.assertEqual(get_party(self.other_shopper, create=False).name, customer)
+
+		bought, _code = self.issue_card(
+			50.0, customer=customer, purchaser_email=self.shopper, source="Purchased"
+		)
+		refunded, _code = self.issue_card(
+			40.0, customer=customer, purchaser_email=self.shopper, source="Refund"
+		)
+		colleagues, _code = self.issue_card(30.0, customer=customer, purchaser_email=self.other_shopper)
+		# No email says whose card it is, so neither colleague is shown it.
+		unclaimed, _code = self.issue_card(20.0, customer=customer)
+		surprise, _code = self.issue_card(
+			60.0,
+			customer=customer,
+			purchaser_email=self.shopper,
+			send_to_recipient=1,
+			recipient_email=self.other_shopper,
+			send_on=add_days(today(), 10),
+		)
+
+		def list_names(user: str) -> set[str]:
+			with self.set_user(user):
+				return {card["name"] for card in gift_cards_sdk.list_my_gift_cards()}
+
+		self.assertEqual(list_names(self.shopper), {bought, refunded})
+		self.assertEqual(list_names(self.other_shopper), {colleagues})
+		self.assertNotIn(unclaimed, list_names(self.shopper) | list_names(self.other_shopper))
+
+		frappe.db.set_value("Commera Gift Card", surprise, "status", "Active")
+		self.assertEqual(list_names(self.other_shopper), {colleagues, surprise})
+		self.assertEqual(list_names(self.shopper), {bought, refunded})
+
 	def test_staff_who_issues_gift_cards_cannot_see_them_in_shopper_wallet(self):
 		from commera.api.admin.gift_cards import bulk_issue_gift_cards
 		from commera.api.admin.gift_cards import issue_gift_card as admin_issue
@@ -650,3 +700,274 @@ class TestStorefrontGiftCardViewApi(GiftCardStorefrontSdkBase):
 				gift_cards_api.get_card_view("bad-token")
 		with self.assertRaises(frappe.RateLimitExceededError):
 			gift_cards_api.get_card_view("bad-token")
+
+
+class TestGiftCardPaymentStart(GiftCardStorefrontSdkBase):
+	def setUp(self):
+		super().setUp()
+		make_gateway(TEST_GATEWAY, "Stripe Gateway Settings")
+		self.make_mode_of_payment()
+		self.addCleanup(frappe.clear_document_cache, "Stripe Gateway Settings", "Stripe Gateway Settings")
+		frappe.db.set_single_value("Stripe Gateway Settings", "success_url", "https://example.com/paid")
+		frappe.clear_document_cache("Stripe Gateway Settings", "Stripe Gateway Settings")
+		client = patch(
+			"bwh_payments_core.connectors.stripe.gateway.StripeGateway.get_client",
+			return_value=StubStripeClient(),
+		)
+		client.start()
+		self.addCleanup(client.stop)
+		# A real commit would keep this test's records.
+		commit = patch.object(frappe.db, "commit")
+		self.commit = commit.start()
+		self.addCleanup(commit.stop)
+
+	def make_mode_of_payment(self):
+		"""A paid order links to the gateway's mode of payment, and books its receipt in that account."""
+		if frappe.db.exists("Mode of Payment", TEST_GATEWAY):
+			return
+		cash_account = frappe.get_cached_value("Company", self.company, "default_cash_account")
+		frappe.get_doc(
+			{
+				"doctype": "Mode of Payment",
+				"mode_of_payment": TEST_GATEWAY,
+				"enabled": 1,
+				"type": "Bank",
+				"accounts": [{"company": self.company, "default_account": cash_account}],
+			}
+		).insert(ignore_permissions=True)
+
+	def start_checkout(self, shopper: str, code: str) -> dict:
+		frappe.set_user(shopper)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		cart_sdk.apply_code(code, kind="gift_card")
+		return checkout_sdk.set_addresses(BILLING_ADDRESS)
+
+	def get_payment_requests(self, quotation: str) -> list:
+		return frappe.get_all(
+			"Gateway Payment Request",
+			filters={"ref_doctype": "Quotation", "ref_docname": quotation},
+			fields=["name", "status", "amount"],
+			order_by="creation asc, name asc",
+		)
+
+	@contextmanager
+	def failed_request(self):
+		"""Undo the work of a refused request, as Frappe does, but keep what the code committed."""
+		savepoint = "gc_failed_request"
+		frappe.db.savepoint(savepoint)
+		self.commit.side_effect = lambda: frappe.db.savepoint(savepoint)
+		try:
+			with self.assertRaises(CheckoutPriceChangedError):
+				yield
+		finally:
+			self.commit.side_effect = None
+			frappe.db.rollback(save_point=savepoint)
+
+	def test_going_back_from_the_gateway_keeps_the_card_for_a_second_try(self):
+		card, code = self.issue_card(60.0)
+		state = self.start_checkout(self.shopper, code)
+		self.assertEqual(flt(state["summary"]["amount_due"], 2), 40.0)
+
+		checkout_sdk.start_payment(TEST_GATEWAY, expected_total=40.0, expected_version=state["version"])
+		self.assertEqual(flt(frappe.db.get_value("Commera Gift Card", card, "reserved_amount")), 60.0)
+
+		# Back in the store: this checkout's own hold is not someone else's money.
+		cart = cart_sdk.get_priced_cart()
+		self.assertEqual([row["gift_card"] for row in cart["applied_gift_cards"]], [card])
+		self.assertNotIn("dropped_gift_cards", cart)
+		returned = checkout_sdk.get()
+		self.assertEqual(returned["version"], state["version"])
+		self.assertEqual(flt(returned["summary"]["amount_due"], 2), 40.0)
+
+		checkout_sdk.start_payment(TEST_GATEWAY, expected_total=40.0, expected_version=returned["version"])
+
+		requests = self.get_payment_requests(state["cart"])
+		self.assertEqual(len(requests), 2)
+		self.assertEqual([row.status for row in requests].count("Pending"), 1)
+		self.assertEqual([flt(row.amount, 2) for row in requests], [40.0, 40.0])
+		holds = frappe.get_all(
+			"Commera Gift Card Hold",
+			filters={"gift_card": card},
+			fields=["status", "amount", "gateway_payment_request"],
+		)
+		active = [hold for hold in holds if hold.status == "Active"]
+		self.assertEqual([flt(hold.amount, 2) for hold in active], [60.0])
+		pending = next(row.name for row in requests if row.status == "Pending")
+		self.assertEqual(active[0].gateway_payment_request, pending)
+		self.assertEqual(flt(frappe.db.get_value("Commera Gift Card", card, "reserved_amount")), 60.0)
+
+	def test_another_checkouts_hold_still_counts_as_spent(self):
+		card, code = self.issue_card(60.0)
+		self.start_checkout(self.other_shopper, code)
+		state = self.start_checkout(self.shopper, code)
+		checkout_sdk.start_payment(TEST_GATEWAY, expected_total=40.0, expected_version=state["version"])
+
+		frappe.set_user(self.other_shopper)
+		cart = cart_sdk.get_priced_cart()
+		self.assertEqual(cart["applied_gift_cards"], [])
+		self.assertEqual([row["gift_card"] for row in cart["dropped_gift_cards"]], [card])
+
+	def test_a_balance_drop_is_refused_once_then_checkout_goes_through(self):
+		for shopper, sends_version in ((self.shopper, True), (self.other_shopper, False)):
+			with self.subTest(sends_version=sends_version):
+				card, code = self.issue_card(60.0)
+				state = self.start_checkout(shopper, code)
+				frappe.db.set_value("Commera Gift Card", card, "balance", 25.0)
+
+				with self.failed_request():
+					checkout_sdk.start_payment(
+						TEST_GATEWAY,
+						expected_total=40.0,
+						expected_version=state["version"] if sends_version else None,
+					)
+				self.assertEqual(self.get_payment_requests(state["cart"]), [])
+
+				refreshed = checkout_sdk.get()
+				self.assertNotEqual(refreshed["version"], state["version"])
+				self.assertEqual(flt(refreshed["summary"]["amount_due"], 2), 75.0)
+				checkout_sdk.start_payment(
+					TEST_GATEWAY,
+					expected_total=75.0,
+					expected_version=refreshed["version"] if sends_version else None,
+				)
+				requests = self.get_payment_requests(state["cart"])
+				self.assertEqual([(row.status, flt(row.amount, 2)) for row in requests], [("Pending", 75.0)])
+
+	def test_a_frozen_card_leaves_the_cart_even_though_the_request_fails(self):
+		card, code = self.issue_card(60.0)
+		state = self.start_checkout(self.shopper, code)
+		frappe.set_user("Administrator")
+		freeze_gift_card(card, reason="Under review")
+		frappe.set_user(self.shopper)
+
+		# No expected total or version: the shopper must still hear that they would pay more.
+		with self.failed_request():
+			checkout_sdk.start_payment(TEST_GATEWAY)
+
+		self.assertFalse(get_session_cart(for_update=False).gift_cards)
+		quotation = get_cart_quotation()
+		self.assertEqual(flt(quotation.commera_gift_card_amount), 0.0)
+		self.assertNotEqual(get_checkout_version(quotation), state["version"])
+		checkout_sdk.start_payment(TEST_GATEWAY, expected_total=100.0)
+		self.assertEqual(
+			[flt(row.amount, 2) for row in self.get_payment_requests(state["cart"])],
+			[100.0],
+		)
+
+	def test_checkout_refuses_a_gift_whose_send_date_has_passed(self):
+		gc_item = self.make_gift_card_variant()
+		gift = {"send_to_recipient": "1", "recipient_email": "friend@example.com"}
+		frappe.set_user(self.shopper)
+		with self.assertRaisesRegex(frappe.ValidationError, "Send date cannot be in the past"):
+			cart_sdk.add_lines(
+				[{"item_code": gc_item, "attributes": {**gift, "send_on": str(add_days(today(), -2))}}]
+			)
+
+		cart_sdk.add_lines(
+			[{"item_code": gc_item, "attributes": {**gift, "send_on": str(add_days(today(), 2))}}]
+		)
+		state = checkout_sdk.set_addresses(BILLING_ADDRESS)
+		late = frappe.as_json({**gift, "send_on": str(add_days(today(), -2))}, indent=None)
+		line = get_session_cart(for_update=False).lines[0]
+		frappe.db.set_value(line.doctype, line.name, "attributes", late)
+		frappe.db.set_value("Quotation Item", {"parent": state["cart"]}, "custom_line_attributes", late)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "Send date cannot be in the past"):
+			checkout_sdk.start_payment(TEST_GATEWAY)
+		self.assertEqual(self.get_payment_requests(state["cart"]), [])
+
+	def test_a_failed_card_issue_never_undoes_the_paid_order(self):
+		from commera.gift_cards.fulfillment import fulfill_order_gift_cards
+
+		gc_item = self.make_gift_card_variant()
+		frappe.set_user(self.shopper)
+		cart_sdk.add_lines([{"item_code": gc_item, "qty": 2}])
+		state = checkout_sdk.set_addresses(BILLING_ADDRESS)
+		checkout_sdk.start_payment(TEST_GATEWAY, expected_version=state["version"])
+
+		frappe.set_user("Administrator")
+		request = frappe.get_doc("Gateway Payment Request", self.get_payment_requests(state["cart"])[0].name)
+		StubStripeClient.pay(request.order_ref)
+		issue = ledger.issue
+		issued = []
+
+		def fail_on_the_second_card(**kwargs):
+			if issued:
+				raise RuntimeError("ZZ issue failure")
+			issued.append(issue(**kwargs))
+			return issued[0]
+
+		with (
+			patch("commera.gift_cards.fulfillment.ledger.issue", side_effect=fail_on_the_second_card),
+			patch("commera.gift_cards.fulfillment.frappe.enqueue") as enqueue,
+		):
+			request.status = "Paid"
+			request.save(ignore_permissions=True)
+
+		self.assertEqual(len(issued), 1)
+		request.reload()
+		self.assertEqual(request.ref_doctype, "Sales Order")
+		order = request.ref_docname
+		self.assertEqual(frappe.db.get_value("Sales Order", order, "docstatus"), 1)
+		invoice = frappe.db.get_value("Sales Invoice Item", {"sales_order": order, "docstatus": 1}, "parent")
+		self.assertTrue(invoice)
+		self.assertTrue(
+			frappe.db.exists("Payment Entry Reference", {"reference_name": invoice, "docstatus": 1})
+		)
+		self.assertFalse(frappe.db.exists("Commera Gift Card", {"sales_order": order}))
+
+		retry = next(
+			call
+			for call in enqueue.call_args_list
+			if call.kwargs.get("job_id") == f"commera-gc-fulfill-retry::{order}"
+		)
+		self.assertEqual(retry.args, ("commera.gift_cards.fulfillment.fulfill_order_gift_cards",))
+		self.assertTrue(retry.kwargs["enqueue_after_commit"])
+		self.assertEqual(len(fulfill_order_gift_cards(retry.kwargs["sales_order_name"])), 2)
+		self.assertEqual(fulfill_order_gift_cards(order), [])
+
+
+class TestGiftCardCartTotals(GiftCardStorefrontSdkBase):
+	def test_the_cart_amount_due_includes_tax_added_on_top(self):
+		from commera.core import system_user_session
+		from commera.discounts.preview import get_preview_quotation
+		from commera.gift_cards.redemption import allocate_gift_cards_on_quotation
+
+		tax_account = frappe.db.get_value(
+			"Account", {"company": self.company, "root_type": "Liability", "is_group": 0}, "name"
+		)
+
+		def price_with_tax(*args, **kwargs):
+			quotation = get_preview_quotation(*args, **kwargs)
+			quotation.append(
+				"taxes",
+				{
+					"charge_type": "On Net Total",
+					"account_head": tax_account,
+					"description": "ZZ VAT",
+					"rate": 10.0,
+				},
+			)
+			with system_user_session():
+				quotation.calculate_taxes_and_totals()
+				allocate_gift_cards_on_quotation(quotation)
+			return quotation
+
+		_partial, partial_code = self.issue_card(60.0)
+		_cover, cover_code = self.issue_card(500.0)
+		frappe.set_user(self.shopper)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		cart_sdk.apply_code(partial_code, kind="gift_card")
+
+		with patch(
+			"commera.commera_ecommerce.doctype.commera_cart.commera_cart.get_preview_quotation",
+			side_effect=price_with_tax,
+		):
+			cart = cart_sdk.get_priced_cart()
+			self.assertEqual(flt(cart["total"], 2), 100.0)
+			self.assertEqual(flt(cart["amount_due"], 2), 50.0)
+
+			cart_sdk.apply_code(cover_code, kind="gift_card")
+			covered = cart_sdk.get_priced_cart()
+			self.assertEqual(flt(covered["gift_card_total"], 2), 110.0)
+			self.assertEqual(flt(covered["amount_due"], 2), 0.0)

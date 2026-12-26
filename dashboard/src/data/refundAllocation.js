@@ -1,3 +1,5 @@
+import { moneyIn } from './format.js'
+import { compactMaskedCode } from './giftCards.js'
 import { __ } from './translation.js'
 
 function roundAmount(value, precision = 2) {
@@ -28,22 +30,42 @@ export function gatewayRefundableOf(status) {
   return roundAmount(status?.gateway_refundable ?? fallback, precision)
 }
 
-export function isMixedPurchasedGiftCardOrder(status) {
-  return Boolean(status?.is_mixed_order && (status?.purchased_gift_cards?.length ?? 0) > 0)
+// What the original payment methods can take back. An expired gift card's share is in the total but not here.
+function tenderRefundableOf(status) {
+  const precision = status?.precision ?? 2
+  return (status?.gift_cards ?? []).reduce(
+    (sum, card) => roundAmount(sum + Number(card.refundable ?? 0), precision),
+    gatewayRefundableOf(status),
+  )
+}
+
+function hasPurchasedGiftCards(status) {
+  return (status?.purchased_gift_cards?.length ?? 0) > 0
+}
+
+export function canRefundAsGiftCard(status) {
+  return Boolean(status?.gift_cards_enabled)
+}
+
+function selectedPurchasedItems(state, status) {
+  const selected = new Set(state?.selectedPurchasedGiftCardItems ?? [])
+  return (status?.purchased_gift_cards ?? []).filter((item) => selected.has(item.sales_order_item))
+}
+
+function selectedGiftCardTotalOf(state, status) {
+  const precision = status?.precision ?? 2
+  return selectedPurchasedItems(state, status).reduce(
+    (sum, item) => roundAmount(sum + Number(item.amount ?? 0), precision),
+    0,
+  )
 }
 
 export function computeEffectiveRefundCap(state, status) {
   const precision = status?.precision ?? 2
   const totalCap = totalRefundableOf(status)
-  if (!isMixedPurchasedGiftCardOrder(status)) return totalCap
-  const selected = new Set(state?.selectedPurchasedGiftCardItems ?? [])
+  if (!hasPurchasedGiftCards(status)) return totalCap
   const nonGiftCardCap = roundAmount(status?.non_gift_card_refundable ?? 0, precision)
-  const selectedGiftCardTotal = (status?.purchased_gift_cards ?? []).reduce(
-    (sum, item) =>
-      selected.has(item.sales_order_item) ? roundAmount(sum + Number(item.amount ?? 0), precision) : sum,
-    0,
-  )
-  return Math.min(totalCap, roundAmount(nonGiftCardCap + selectedGiftCardTotal, precision))
+  return Math.min(totalCap, roundAmount(nonGiftCardCap + selectedGiftCardTotalOf(state, status), precision))
 }
 
 function allocateAmountToTenders(state, status, targetAmount) {
@@ -80,19 +102,43 @@ export function setPurchasedGiftCardItemIncluded(state, status, salesOrderItem, 
 }
 
 export function createRefundAllocation(status) {
-  const defaultSelected = isMixedPurchasedGiftCardOrder(status)
-    ? (status.purchased_gift_cards ?? [])
-        .filter((item) => !item.is_used)
-        .map((item) => item.sales_order_item)
-    : []
   const state = {
     mode: 'tenders',
     gatewayAmount: '0',
     giftCardAmounts: {},
     giftCardRefundAmount: '0',
-    selectedPurchasedGiftCardItems: defaultSelected,
+    // Selecting a card disables it for good, so the merchant must opt in to each one.
+    selectedPurchasedGiftCardItems: [],
+  }
+  if (tenderRefundableOf(status) <= 0 && totalRefundableOf(status) > 0 && canRefundAsGiftCard(status)) {
+    state.mode = 'gift_card'
   }
   return applyFullRefund(state, status)
+}
+
+// Limits that apply to the whole refund, however it is split across tenders.
+function refundTotalError(plannedTotal, { status, asGiftCard, totalCap, effectiveCap, tenderCap, minimumTotal }) {
+  if (hasPurchasedGiftCards(status) && effectiveCap <= 0) {
+    return status.purchased_gift_cards.every((item) => item.is_used)
+      ? __('The purchased gift cards are already used, so they cannot be refunded.')
+      : __('Select at least one purchased gift card to refund.')
+  }
+  if (!asGiftCard && tenderCap <= 0 && effectiveCap > 0) {
+    return __('The gift card used to pay has expired. Refund this order as a new gift card instead.')
+  }
+  if (plannedTotal <= 0) return __('Enter a refund amount greater than zero.')
+  if (plannedTotal > effectiveCap) {
+    if (effectiveCap < totalCap) return __('Exceeds the refundable amount for the selected items.')
+    return asGiftCard
+      ? __('Cannot exceed the refundable balance.')
+      : __('Combined refund exceeds the remaining refundable balance.')
+  }
+  if (plannedTotal < minimumTotal) {
+    return __('Refund at least {0} to cover the purchased gift cards that this refund disables.', [
+      moneyIn(minimumTotal, status.currency, status.precision),
+    ])
+  }
+  return ''
 }
 
 export function computeRefundSummary(state, status) {
@@ -104,29 +150,43 @@ export function computeRefundSummary(state, status) {
   const hasGatewayTender = gatewayCap > 0
   const hasGiftCardTenders = giftCards.length > 0
   const isSplitOrder = hasGatewayTender && hasGiftCardTenders
-  const isMixedPurchased = isMixedPurchasedGiftCardOrder(status)
+  const selectedGiftCardTotal = selectedGiftCardTotalOf(state, status)
+  const tenderCap = Math.min(effectiveCap, tenderRefundableOf(status))
+  const limits = {
+    status,
+    asGiftCard: state.mode === 'gift_card',
+    totalCap,
+    effectiveCap,
+    tenderCap,
+    // Earlier refunds may leave less than the cards cost, so refunding all that is left stays allowed.
+    minimumTotal: Math.min(selectedGiftCardTotal, totalCap),
+  }
+  const shared = {
+    isSplitOrder,
+    hasPurchasedGiftCards: hasPurchasedGiftCards(status),
+    hasGatewayTender,
+    hasGiftCardTenders,
+    gatewayCap,
+    totalCap,
+    effectiveCap,
+    tenderCap,
+    reissueOnlyAmount: roundAmount(effectiveCap - tenderCap, precision),
+    selectedGiftCardTotal,
+    giftCardCodesToDisable: selectedPurchasedItems(state, status).flatMap((item) =>
+      (item.cards ?? []).map(compactMaskedCode),
+    ),
+  }
   const errors = { gateway: '', giftCards: {}, giftCardRefund: '', total: '' }
 
   if (state.mode === 'gift_card') {
     const parsed = parseInputAmount(state.giftCardRefundAmount, precision)
     const plannedTotal = parsed.valid ? parsed.value : 0
-    if (!parsed.valid || parsed.value <= 0) {
-      errors.giftCardRefund = __('Enter an amount greater than zero.')
-    } else if (parsed.value > effectiveCap) {
-      errors.giftCardRefund = isMixedPurchased && effectiveCap < totalCap
-        ? __('Exceeds the refundable amount for the selected items.')
-        : __('Cannot exceed the refundable balance.')
-    }
+    errors.giftCardRefund = refundTotalError(plannedTotal, limits)
     return {
-      isSplitOrder,
-      isMixedPurchased,
-      hasGatewayTender,
-      hasGiftCardTenders,
-      gatewayCap,
-      totalCap,
-      effectiveCap,
+      ...shared,
       gatewayTotal: 0,
       giftCardsTotal: 0,
+      manualRefundAmount: 0,
       plannedTotal,
       remainingRefundable: Math.max(0, roundAmount(effectiveCap - plannedTotal, precision)),
       errors,
@@ -161,27 +221,17 @@ export function computeRefundSummary(state, status) {
   }
 
   const plannedTotal = roundAmount(gatewayTotal + giftCardsTotal, precision)
-  if (plannedTotal <= 0) {
-    errors.total = __('Enter a refund amount greater than zero.')
-  } else if (plannedTotal > effectiveCap) {
-    errors.total = isMixedPurchased && effectiveCap < totalCap
-      ? __('Exceeds the refundable amount for the selected items.')
-      : __('Combined refund exceeds the remaining refundable balance.')
-  }
+  errors.total = refundTotalError(plannedTotal, limits)
 
   const hasCardError = Object.keys(errors.giftCards).length > 0
   const valid = !errors.gateway && !hasCardError && !errors.total
 
   return {
-    isSplitOrder,
-    isMixedPurchased,
-    hasGatewayTender,
-    hasGiftCardTenders,
-    gatewayCap,
-    totalCap,
-    effectiveCap,
+    ...shared,
     gatewayTotal,
     giftCardsTotal,
+    // This portion is only recorded: no gateway sends it to the customer.
+    manualRefundAmount: status?.manual ? gatewayTotal : 0,
     plannedTotal,
     remainingRefundable: Math.max(0, roundAmount(effectiveCap - plannedTotal, precision)),
     errors,
@@ -192,7 +242,7 @@ export function computeRefundSummary(state, status) {
 export function buildRefundPayload(orderId, state, status) {
   const precision = status?.precision ?? 2
   const summary = computeRefundSummary(state, status)
-  const mixedItems = summary.isMixedPurchased
+  const purchasedItems = summary.hasPurchasedGiftCards
     ? { sales_order_items: JSON.stringify(state.selectedPurchasedGiftCardItems ?? []) }
     : {}
 
@@ -202,7 +252,7 @@ export function buildRefundPayload(orderId, state, status) {
       amount: summary.plannedTotal,
       expected_version: status.version,
       refund_as_gift_card: 1,
-      ...mixedItems,
+      ...purchasedItems,
     }
   }
 
@@ -211,7 +261,7 @@ export function buildRefundPayload(orderId, state, status) {
     amount: summary.plannedTotal,
     expected_version: status.version,
     refund_as_gift_card: 0,
-    ...mixedItems,
+    ...purchasedItems,
   }
 
   if (summary.hasGiftCardTenders) {

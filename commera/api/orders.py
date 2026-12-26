@@ -5,7 +5,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 
 from commera.orders.payments import can_record_payment, payment_read_scope, require_payment_permission
-from commera.orders.refunds import cancel_shopper_order, get_refund_status, refund_order
+from commera.orders.refunds import cancel_shopper_order, get_refund_precision, get_refund_status, refund_order
 from commera.utils import validate_document_access
 
 
@@ -42,7 +42,14 @@ def create_order_refund(
 def get_sales_order_refund_status(order_id: str):
 	validate_document_access("Sales Order", order_id)
 	status = get_refund_status(order_id, permitted_payments=payment_read_scope())
-	status["precision"] = frappe.get_precision("Sales Order", "grand_total", status["currency"])
-	for key in ("fully_refunded", "remaining_captured", "receipt", "receipt_conversion", "tenders"):
+	status["precision"] = get_refund_precision(status["currency"])
+	for key in (
+		"fully_refunded",
+		"remaining_captured",
+		"receipt",
+		"receipt_conversion",
+		"tenders",
+		"reissue_tenders",
+	):
 		del status[key]
 	return {**status, "can_record_payment": can_record_payment(order_id)}
