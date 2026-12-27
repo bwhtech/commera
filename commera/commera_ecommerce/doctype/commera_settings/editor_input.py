@@ -31,6 +31,9 @@ def require_value(value, message):
 
 def require_safe_url(value, message):
 	value = require_value(value, message)
+	# A fragment ("#", "#faq") stays on the page and cannot carry a scheme. Legacy footers use "#" as a placeholder.
+	if value.startswith("#"):
+		return value
 	if not validate_url(value, valid_schemes=SAFE_URL_SCHEMES):
 		frappe.throw(frappe._("Link URL {0} uses a scheme that is not allowed.").format(value))
 	return value
