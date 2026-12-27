@@ -5,6 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera.checkout.addresses import add_billing_address, add_customer_address, add_shipping_address
 from commera.core import get_address_docs, get_recipient_name
+from commera.notifications import get_order_addresses
 from commera.sdk import account
 from commera.utils import format_addresses
 
@@ -28,6 +29,23 @@ class TestAddressRecipientName(IntegrationTestCase):
 					account.get_address_result(address, self.customer)["recipient_name"],
 					self.customer.customer_name,
 				)
+
+	def test_an_order_names_the_customer_not_the_checkout_address_title(self):
+		billing = add_billing_address(self.customer.name, {"billing_address": self.checkout_address("6")})
+		shipping = add_shipping_address(self.customer.name, {"shipping_address": self.checkout_address("7")})
+		order = frappe._dict(
+			customer=self.customer.name,
+			customer_name=self.customer.customer_name,
+			customer_address=billing.name,
+			address_display="6 Recipient Street",
+			shipping_address_name=shipping.name,
+			shipping_address="7 Recipient Street",
+		)
+
+		addresses = get_order_addresses(order)
+		for address_type in ("shipping", "billing"):
+			with self.subTest(address_type=address_type):
+				self.assertEqual(addresses[address_type]["name"], self.customer.customer_name)
 
 	def test_a_checkout_address_follows_a_changed_customer_name(self):
 		address = add_shipping_address(self.customer.name, {"shipping_address": self.checkout_address("4")})

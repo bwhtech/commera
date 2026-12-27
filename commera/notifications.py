@@ -11,7 +11,7 @@ from frappe.utils.jinja import get_email_from_template
 
 from commera.branding import get_configured_brand_assets
 from commera.cart_charges import get_charge_amount
-from commera.core import COD_PAYMENT_MODE, get_user_email
+from commera.core import COD_PAYMENT_MODE, get_recipient_name, get_user_email
 from commera.discounts.allocations import get_price_discount_rows
 from commera.localization import Language, StorefrontLanguages
 from commera.localization.formatter import Formatter
@@ -679,20 +679,21 @@ def get_order_totals(sales_order, items: list[dict], total: float) -> dict:
 
 def get_order_addresses(sales_order) -> dict:
 	address_names = {sales_order.shipping_address_name, sales_order.customer_address} - {None, ""}
-	titles = dict(
+	party = frappe._dict(name=sales_order.customer, customer_name=sales_order.customer_name)
+	addresses = (
 		frappe.get_all(
 			"Address",
 			filters={"name": ("in", list(address_names))},
 			fields=["name", "address_title"],
-			as_list=True,
 		)
 		if address_names
 		else ()
 	)
+	recipients = {address.name: get_recipient_name(address, party) for address in addresses}
 	shipping_lines = get_address_lines(sales_order.shipping_address)
 	shipping = (
 		{
-			"name": titles.get(sales_order.shipping_address_name) or sales_order.customer_name,
+			"name": recipients.get(sales_order.shipping_address_name) or sales_order.customer_name,
 			"lines": shipping_lines,
 		}
 		if shipping_lines
@@ -701,7 +702,7 @@ def get_order_addresses(sales_order) -> dict:
 	billing = None
 	if sales_order.customer_address and sales_order.customer_address != sales_order.shipping_address_name:
 		billing = {
-			"name": titles.get(sales_order.customer_address) or sales_order.customer_name,
+			"name": recipients.get(sales_order.customer_address) or sales_order.customer_name,
 			"lines": get_address_lines(sales_order.address_display),
 		}
 	return {"shipping": shipping, "billing": billing}
