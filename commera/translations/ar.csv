@@ -3567,7 +3567,6 @@ New menu,قائمة جديدة
 No entries yet,لا توجد عناصر بعد
 No menus yet,لا توجد قوائم بعد
 Pick a {0} menu.,اختر قائمة من نوع {0}.
-Pick it in the theme settings to show it on your storefront.,اخترها في إعدادات القالب لعرضها في متجرك.
 Pick whether this is a header or a footer menu.,اختر ما إذا كانت هذه قائمة ترويسة أم تذييل.
 That entry is not part of this menu.,هذا العنصر ليس جزءًا من هذه القائمة.
 The menu and every entry in it are removed. Products and pages are not deleted.,ستُحذف القائمة وكل عناصرها. لن تُحذف المنتجات والصفحات.
@@ -3783,7 +3782,6 @@ Choose an option first.,اختر خيارًا أولًا.
 Top level,المستوى الأعلى
 "Discard changes to ""{0}""?",تجاهل التغييرات على «{0}»؟
 Your unsaved edits will be lost.,ستفقد التعديلات غير المحفوظة.
-Add to {0},إضافة إلى {0}
 Add entry,إضافة عنصر
 1 linked group,مجموعة مرتبطة واحدة
 {0} linked groups,{0} مجموعات مرتبطة
@@ -3800,11 +3798,8 @@ Collapse,طي
 Expand,توسيع
 Unpublished — hidden on your store,غير منشور — مخفي في متجرك
 Hidden from menu,مخفي من القائمة
-Hidden because a parent section is hidden,مخفي لأن القسم الرئيسي مخفي
 Label is required.,التسمية مطلوبة.
 URL is required.,الرابط مطلوب.
-Storefront link,رابط واجهة المتجر
-Hidden entries and anything nested inside them stay off your store.,تبقى العناصر المخفية وكل ما بداخلها مخفية في متجرك.
 Menu renamed,تمت إعادة تسمية القائمة
 Menu type updated,تم تحديث نوع القائمة
 Pick another menu in Theme before changing this menu type.,اختر قائمة أخرى في السمة قبل تغيير نوع هذه القائمة.
@@ -3812,7 +3807,6 @@ Shown in footer,معروضة في التذييل
 Shown in header,معروضة في الترويسة
 Change in Theme,تغيير في السمة
 This menu is live on your store. Pick another menu in Theme before deleting it.,هذه القائمة معروضة حالياً في متجرك. اختر قائمة أخرى في السمة قبل حذفها.
-Removes this menu and every entry in it. Products and pages are not deleted.,يحذف هذه القائمة وكل العناصر بداخلها. لن تُحذف المنتجات أو الصفحات.
 Heading only,عنوان فقط
 e.g. New arrivals,مثال: وصل حديثًا
 https:// or /pages/about,https:// أو /pages/about
@@ -3823,23 +3817,15 @@ This menu could not be found,تعذّر العثور على هذه القائم�
 You do not have access to this menu,ليس لديك صلاحية الوصول إلى هذه القائمة
 Ask a store admin if you need permission to edit menus.,اطلب من مدير المتجر منحك صلاحية تعديل القوائم.
 Back to menus,العودة إلى القوائم
-No destination picked yet,لم يتم اختيار وجهة بعد
-Missing destination,وجهة مفقودة
-Not published — hidden on your store,غير منشور — مخفي في متجرك
 Entry details,تفاصيل العنصر
 {0} pixels,{0} بكسل
 Pick a destination for this link.,اختر وجهة لهذا الرابط.
 Updates on save,يتحدّث عند الحفظ
-Hidden right now because a parent section is hidden.,مخفي حالياً لأن القسم الرئيسي مخفي.
-Live menus cannot change type or be deleted. Pick another menu in Theme first.,لا يمكن تغيير نوع القوائم المعروضة أو حذفها. اختر قائمة أخرى في السمة أولاً.
 No link (heading),بلا رابط (عنوان)
 "This collection is not published yet, so shoppers do not see this entry.","هذه المجموعة غير منشورة بعد، لذا لن يراها المتسوقون."
-{0} of {1} shown,{0} من {1} معروضة
 Something went wrong while loading this menu. Try again.,حدث خطأ أثناء تحميل هذه القائمة. أعد المحاولة.
 1 nested,عنصر فرعي واحد
 {0} nested,{0} عناصر فرعية
-Pick another menu in Theme first.,اختر قائمة أخرى في السمة أولاً.
-Something went wrong while loading this menu.,حدث خطأ أثناء تحميل هذه القائمة.
 Packing,قيد التعبئة
 Start packing,بدء التعبئة
 Split into packages,تقسيم إلى طرود
@@ -6382,3 +6368,18 @@ Unused unique code,رمز فريد غير مستخدم
 This discount isn't in the cart. Add one of its codes to include it.,هذا الخصم ليس في السلة. أضف أحد رموزه لإدراجه.
 This discount isn't in the cart. Fill in its Code in the form to include it.,هذا الخصم ليس في السلة. أدخل رمزه في النموذج لإدراجه.
 {0} per order,{0} لكل طلب
+Add entry inside {0},إضافة عنصر داخل {0}
+Could not load menus,تعذّر تحميل القوائم
+"To show it on your store, pick it in Theme.",لعرضها في متجرك، اخترها في السمة.
+Removes the menu and its entries. Products and pages stay.,يحذف القائمة وعناصرها. تبقى المنتجات والصفحات.
+None yet,لا يوجد بعد
+Nested entries,العناصر المتداخلة
+Nested entries are hidden too.,تُخفى العناصر المتداخلة أيضًا.
+Link on your store,الرابط في متجرك
+No destination,بلا وجهة
+e.g. Main menu,مثال: القائمة الرئيسية
+Locked while this menu is live.,مقفل ما دامت هذه القائمة معروضة.
+Live menus cannot be deleted.,لا يمكن حذف القوائم المعروضة.
+Pick in Theme,اختر في السمة
+"Hidden because ""{0}"" is hidden.","مخفي لأن ""{0}"" مخفي."
+"Show ""{0}""","إظهار ""{0}"""

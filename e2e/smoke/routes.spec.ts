@@ -19,7 +19,7 @@ const ROUTES = [
 	['/analytics/inventory', 'This report needs Frappe Insights'],
 	['/analytics/customers', 'This report needs Frappe Insights'],
 	['/storefront/theme', 'Current theme'],
-	['/storefront/menus', 'Create menu'],
+	['/storefront/menus', 'Menu settings'],
 	['/storefront/translations', 'Add language'],
 	['/storefront/pages', 'Create page'],
 	['/settings', 'Manage your settings'],
