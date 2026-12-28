@@ -1,29 +1,29 @@
-import { canUseFlow, isAdmin } from '../data/boot'
+import { computed } from 'vue'
+import { b2bEnabled, canUseFlow, isAdmin } from '../data/boot'
 import { __ } from '../data/translation'
 import { FlowIcon } from './moduleIcons'
 import { CORE_SECTIONS } from './navItems'
 import { pluginNavItems } from './plugins'
 import { search } from './search'
 
-const ITEM = {
-  search: {
-    label: __('Search'),
-    icon: 'lucide-search',
-    shortcut: 'Mod+K',
-    onClick: () => (search.open = true),
-  },
-  flow: {
-    label: __('Flow'),
-    icon: FlowIcon,
-    shortcut: 'Mod+I',
-    onClick: () => window.flow?.toggle(),
-  },
+export const searchItem = {
+  label: __('Search'),
+  icon: 'lucide-search',
+  shortcut: 'Mod+K',
+  onClick: () => (search.open = true),
+}
+
+const flowItem = {
+  label: __('Flow'),
+  icon: FlowIcon,
+  shortcut: 'Mod+I',
+  onClick: () => window.flow?.toggle(),
 }
 
 const [primary, ...groupedSections] = CORE_SECTIONS
-const [home, ...dailyItems] = primary.items
+const [home, ...overviewItems] = primary.items
 const coreSections = [
-  { ...primary, items: [home, ITEM.search, ...(canUseFlow ? [ITEM.flow] : []), ...dailyItems] },
+  { ...primary, items: [home, searchItem, ...(canUseFlow ? [flowItem] : []), ...overviewItems] },
   ...groupedSections,
 ]
 
@@ -33,6 +33,14 @@ const pluginItems = pluginNavItems()
 const pluginSections = pluginItems.length ? [{ id: 'plugins', label: __('Plugins'), items: pluginItems }] : []
 
 export const sections = isAdmin ? [...coreSections, ...pluginSections] : pluginSections
+
+// Quotes is a destination only while B2B is on.
+export const visibleSections = computed(() =>
+  sections.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => item.to !== '/quotes' || b2bEnabled.value),
+  })),
+)
 
 // SidebarItem only matches exact routes. Use the longest matching path for detail pages
 // and map unlisted tools to their parent sections.

@@ -14,6 +14,8 @@ const builtInReportRoutes = [
 
 const routes = [
   { path: '/', name: 'Home', component: () => import('./pages/Home.vue') },
+  // The phone's list of every page without a tab.
+  { path: '/menu', name: 'Menu', component: () => import('./pages/Menu.vue') },
   { path: '/orders', name: 'Orders', component: () => import('./pages/Orders.vue') },
   { path: '/orders/:id', name: 'OrderDetail', component: () => import('./pages/OrderDetail.vue'), meta: { split: true } },
   { path: '/quotes', name: 'Quotes', component: () => import('./pages/Quotes.vue') },
@@ -143,7 +145,7 @@ router.beforeEach((to) => {
 })
 
 router.beforeEach((to) => {
-  if (isAdmin || to.path.startsWith('/plugins/') || to.name === SETTINGS_ROUTE_NAME) return true
+  if (isAdmin || to.name === 'Menu' || to.name === SETTINGS_ROUTE_NAME || to.path.startsWith('/plugins/')) return true
   const target = firstPluginRoute() ?? '/no-pages'
   return to.path === target ? true : { path: target, replace: true }
 })

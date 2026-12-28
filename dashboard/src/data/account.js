@@ -11,7 +11,7 @@ function openStorefront() {
   window.open('/', '_blank', 'noopener')
 }
 
-// What the desktop store menu and the phone's More sheet both offer: the things that
+// What the desktop store menu and the phone's Menu page both offer: the things that
 // are about the account, not about the page you are on.
 export function useAccountMenu() {
   const logoutAction = useMethodAction('logout', { quiet: true })

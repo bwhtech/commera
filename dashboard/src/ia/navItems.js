@@ -55,23 +55,17 @@ export const NAV_ITEMS = {
 }
 
 export const CORE_SECTIONS = [
-  {
-    id: 'primary',
-    items: [
-      NAV_ITEMS.home,
-      NAV_ITEMS.orders,
-      NAV_ITEMS.quotes,
-      NAV_ITEMS.customers,
-      NAV_ITEMS.discounts,
-      NAV_ITEMS.giftCards,
-      NAV_ITEMS.automations,
-      NAV_ITEMS.analytics,
-    ],
-  },
+  { id: 'primary', items: [NAV_ITEMS.home, NAV_ITEMS.analytics] },
   { id: 'catalog', label: __('Catalog'), items: [NAV_ITEMS.products, NAV_ITEMS.stock, NAV_ITEMS.collections, NAV_ITEMS.attributes] },
+  { id: 'selling', label: __('Selling'), items: [NAV_ITEMS.orders, NAV_ITEMS.quotes, NAV_ITEMS.customers] },
+  {
+    id: 'marketing',
+    label: __('Marketing'),
+    items: [NAV_ITEMS.discounts, NAV_ITEMS.giftCards, NAV_ITEMS.automations, NAV_ITEMS.reviews],
+  },
   {
     id: 'storefront',
     label: __('Storefront'),
-    items: [NAV_ITEMS.theme, NAV_ITEMS.navigation, NAV_ITEMS.pages, NAV_ITEMS.translations, NAV_ITEMS.reviews],
+    items: [NAV_ITEMS.theme, NAV_ITEMS.navigation, NAV_ITEMS.pages, NAV_ITEMS.translations],
   },
 ]
