@@ -12,7 +12,8 @@
   "theme_type",
   "module",
   "is_standard",
-  "from_commera_cloud",
+  "marketplace_theme",
+  "version",
   "use_as_starter",
   "theme_settings",
   "column_break_main",
@@ -35,11 +36,18 @@
    "unique": 1
   },
   {
-   "default": "0",
-   "depends_on": "from_commera_cloud",
-   "fieldname": "from_commera_cloud",
-   "fieldtype": "Check",
-   "label": "From Commera Cloud",
+   "depends_on": "marketplace_theme",
+   "fieldname": "marketplace_theme",
+   "fieldtype": "Data",
+   "label": "Marketplace Theme",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "depends_on": "marketplace_theme",
+   "fieldname": "version",
+   "fieldtype": "Data",
+   "label": "Version",
    "no_copy": 1,
    "read_only": 1
   },

@@ -1,5 +1,5 @@
 <script setup>
-import { Badge, Button } from 'frappe-ui'
+import { Badge, Button, Dropdown } from 'frappe-ui'
 import ThemeCard from './ThemeCard.vue'
 import { __ } from '../../data/translation'
 import { useThemeSummary } from '../../utils/useThemeSummary'
@@ -10,9 +10,13 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
 })
 
-defineEmits(['activate'])
+const emit = defineEmits(['activate', 'delete'])
 
 const { isBuilder, isClassic, summary, editorRoute, thumbnail } = useThemeSummary(() => props.theme)
+
+const actions = [
+  { label: __('Delete'), icon: 'lucide-trash-2', theme: 'red', onClick: () => emit('delete', props.theme) },
+]
 </script>
 
 <template>
@@ -26,6 +30,16 @@ const { isBuilder, isClassic, summary, editorRoute, thumbnail } = useThemeSummar
       <Badge :label="__('Classic')" theme="gray" variant="subtle" />
     </template>
     <template #actions>
+      <Dropdown v-if="theme.can_delete" :options="actions" align="end">
+        <Button
+          class="relative after:absolute after:-inset-1.5"
+          size="md"
+          variant="ghost"
+          icon="lucide-ellipsis"
+          :label="__('{0} actions', [theme.theme_name])"
+          :disabled="disabled"
+        />
+      </Dropdown>
       <Button
         v-if="editorRoute"
         class="relative after:absolute after:-inset-1.5"

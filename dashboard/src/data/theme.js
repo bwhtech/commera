@@ -59,6 +59,22 @@ function confirmSwitch(theme) {
   })
 }
 
+function confirmDelete(theme) {
+  dialog.danger({
+    title: __('Delete {0}?', [theme.theme_name]),
+    message: __('Changes you made to it will be lost.'),
+    confirmLabel: __('Delete theme'),
+    onConfirm: async () => {
+      const data = await call('delete_theme', { theme: theme.name })
+      if (!data) return
+      toast.dismiss(INSTALLED_TOAST)
+      themes.value = data.themes ?? []
+      toast.success(__('{0} deleted', [theme.theme_name]))
+      loadStore()
+    },
+  })
+}
+
 async function loadStore() {
   storeLoading.value = true
   const { data, error } = await attempt('get_store_themes', {}, { quiet: true })
@@ -106,6 +122,7 @@ export function useTheme() {
     loadStore,
     activatingName,
     confirmSwitch,
+    confirmDelete,
     installStoreTheme,
     createBuilderTheme,
   }

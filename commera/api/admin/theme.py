@@ -45,7 +45,7 @@ def build_themes(active_theme):
 			"description",
 			"parent_theme",
 			"is_standard",
-			"from_commera_cloud",
+			"marketplace_theme",
 			"theme_settings",
 			"theme_type",
 			"thumbnail",
@@ -55,8 +55,12 @@ def build_themes(active_theme):
 		order_by="theme_name asc",
 	)
 
+	can_delete_files = frappe.has_permission("Shop Theme File", ptype="delete")
 	for theme in themes:
 		theme.live = theme.name == active_theme
+		theme.can_delete = (
+			can_delete_files and not theme.live and theme.theme_type == "Sections" and not theme.is_standard
+		)
 		theme.is_base = theme.name == BASE_THEME
 		theme.source = get_theme_source(theme)
 		theme.description = frappe._(theme.description or "")
@@ -77,7 +81,7 @@ def get_builder_editor_url(theme_name):
 
 
 def get_theme_source(theme):
-	if theme.from_commera_cloud:
+	if theme.marketplace_theme:
 		return "Commera"
 	if not theme.is_standard or not theme.app:
 		return frappe._("Made on this site")
@@ -152,7 +156,6 @@ def activate_theme(theme: str):
 
 @frappe.whitelist(methods=["GET", "POST"])
 def get_store_themes():
-	"""Commera Cloud themes this user can install."""
 	if not frappe.has_permission("Shop Theme File", ptype="create"):
 		return []
 	return theme_store.get_store_themes()
@@ -160,9 +163,25 @@ def get_store_themes():
 
 @frappe.whitelist(methods=["POST"])
 def install_store_theme(theme: str):
-	"""Add a Commera Cloud theme to the theme library. Returns the refreshed screen."""
 	frappe.has_permission("Shop Theme File", ptype="create", throw=True)
 	theme_store.install_store_theme(theme)
+	return build_editor_data()
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_theme(theme: str):
+	frappe.has_permission("Shop Theme File", ptype="delete", throw=True)
+	doc = frappe.get_doc("Shop Theme", theme)
+	if theme == resolve_active_theme():
+		frappe.throw(frappe._("{0} is the live theme. Switch to another theme first.").format(theme))
+	if not doc.is_in_desk():
+		frappe.throw(frappe._("{0} comes with an app, so it cannot be deleted here.").format(theme))
+	if child_theme := frappe.db.exists("Shop Theme", {"parent_theme": theme}):
+		frappe.throw(frappe._("{0} is built on {1}. Delete {0} first.").format(child_theme, theme))
+
+	for layout in frappe.get_all("Theme Layout", {"theme": theme}, pluck="name"):
+		frappe.delete_doc("Theme Layout", layout)
+	doc.delete()
 	return build_editor_data()
 
 

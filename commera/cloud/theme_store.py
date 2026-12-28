@@ -13,7 +13,6 @@ DOWNLOAD_TIMEOUT_SECONDS = 30
 
 
 def get_store_themes() -> list[dict]:
-	"""The marketplace themes that this site does not have yet."""
 	themes_url = get_themes_url()
 	if not themes_url:
 		return []
@@ -29,7 +28,6 @@ def get_store_themes() -> list[dict]:
 @redis_cache(ttl=CATALOG_TTL_SECONDS)
 def fetch_catalog(themes_url: str) -> list[dict]:
 	response = requests.get(themes_url, timeout=CATALOG_TIMEOUT_SECONDS, allow_redirects=False)
-	# A marketplace without themes yet.
 	if response.status_code == 404:
 		return []
 	response.raise_for_status()
@@ -37,7 +35,6 @@ def fetch_catalog(themes_url: str) -> list[dict]:
 
 
 def install_store_theme(slug: str) -> str:
-	"""Copy a marketplace theme into this site's Desk theme files. The live theme stays as it is."""
 	theme_url = get_theme_url(slug)
 	if not theme_url:
 		frappe.throw(_("This site does not use the Commera marketplace"))
@@ -54,7 +51,8 @@ def install_store_theme(slug: str) -> str:
 		description=bundle.get("description"),
 		theme_type="Sections",
 		parent_theme=bundle["parent_theme"],
-		from_commera_cloud=1,
+		marketplace_theme=slug,
+		version=bundle.get("version"),
 	)
 	theme.flags.has_own_files = True
 	theme.insert()
@@ -79,22 +77,29 @@ def download_assets(bundle: dict) -> dict[str, bytes]:
 
 
 def add_theme_files(theme, bundle: dict, assets: dict[str, bytes]) -> None:
-	file_urls = {
-		url: save_file(url.rsplit("/", 1)[-1], content, theme.doctype, theme.name, is_private=0).file_url
-		for url, content in assets.items()
-	}
+	file_urls = {}
+	# Stylesheets go last, because they link to the fonts and images.
+	for url, content in sorted(assets.items(), key=lambda asset: asset[0].endswith(".css")):
+		if url.endswith(".css"):
+			content = use_local_files(content.decode(), file_urls).encode()
+		file = save_file(url.rsplit("/", 1)[-1], content, theme.doctype, theme.name, is_private=0)
+		file_urls[url] = file.file_url
 	# The Tailwind input goes last: with it in place, every saved file runs a CSS build.
 	for file in sorted(bundle["files"], key=lambda file: file["path"] == INPUT_CSS):
 		content = file.get("content")
-		for url, file_url in file_urls.items():
-			content = content and content.replace(url, file_url)
 		frappe.new_doc(
 			"Shop Theme File",
 			theme=theme.name,
 			path=file["path"],
-			content=content,
+			content=content and use_local_files(content, file_urls),
 			file=file_urls.get(file.get("url")),
 		).insert()
 	theme.db_set(
 		{field: file_urls.get(bundle.get(field)) for field in ("thumbnail", "thumbnail_dark")}, notify=True
 	)
+
+
+def use_local_files(content: str, file_urls: dict[str, str]) -> str:
+	for url, file_url in file_urls.items():
+		content = content.replace(url, file_url)
+	return content

@@ -27,6 +27,7 @@ const {
   loadStore,
   activatingName,
   confirmSwitch,
+  confirmDelete,
   installStoreTheme,
 } = useTheme()
 
@@ -133,6 +134,7 @@ const showStore = computed(
             :disabled="Boolean(activatingName)"
             :data-library-theme="theme.name"
             @activate="confirmSwitch"
+            @delete="confirmDelete"
           />
         </div>
       </section>

@@ -6151,3 +6151,8 @@ Could not reach the Commera marketplace.,تعذّر الوصول إلى متجر
 Could not load theme,تعذّر تحميل القالب
 Switch theme to {0},تغيير القالب إلى {0}
 A clean storefront for any catalog,واجهة متجر أنيقة تناسب أي كتالوج
+Changes you made to it will be lost.,ستفقد التغييرات التي أجريتها عليه.
+Delete theme,حذف القالب
+{0} is the live theme. Switch to another theme first.,{0} هو القالب المباشر. انتقل إلى قالب آخر أولًا.
+"{0} comes with an app, so it cannot be deleted here.","{0} جزء من تطبيق، لذلك لا يمكن حذفه من هنا."
+{0} is built on {1}. Delete {0} first.,{0} مبني على {1}. احذف {0} أولًا.
