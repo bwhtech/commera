@@ -1,0 +1,16 @@
+GST screenshots by Resilient Tech and contributors, distributed under
+the GNU General Public License v3.0. See LICENSE.txt in this directory.
+
+Source files and capture scripts
+https://github.com/resilient-tech/india-compliance-web/tree/5e54fe819d30c50741b9db850abcc10282be0885
+
+e-invoice.webp  pages/docs/configuration/assets/exports_and_sez_stills_e_invoice.webp
+e-invoice-settings.webp  pages/docs/ewaybill-and-einvoice/assets/gst_settings_stills_e_invoice.webp
+gstr-1.webp     pages/docs/gst-reports/assets/gstr1_stills_books.webp
+purchases.webp  pages/docs/purchase-reconciliation/assets/reconciling_purchase_stills_match_summary.webp
+gstr-3b.webp    pages/docs/gst-reports/assets/gstr3b_stills_download.webp
+                pages/docs/gst-reports/assets/gstr3b_stills_generated.webp
+
+Adapted for Commera on 28 December 2026. The reports have been padded
+to match, the two GSTR-3B views have been stacked, and smaller previews
+have been generated for the website.

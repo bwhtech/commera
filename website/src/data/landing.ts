@@ -42,6 +42,7 @@ export const LINKS = {
 	fulfilment: '/features/order-fulfilment/',
 	aiAgents: '/features/ai-agents/',
 	accounting: '/features/accounting/',
+	india: '/india/',
 	inventory: '/features/inventory-management/',
 	customisations: '/features/customisations/',
 	framework: 'https://frappe.io/framework',

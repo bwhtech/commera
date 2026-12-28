@@ -1,0 +1,189 @@
+---
+import Feature from '../layouts/Feature.astro';
+import FeatureStage from '../components/FeatureStage.astro';
+import EInvoice from '../components/india/EInvoice.astro';
+import CheckoutExample from '../components/india/CheckoutExample.astro';
+import GstExample from '../components/india/GstExample.astro';
+import Icon from '../components/Icon.astro';
+import { ACCOUNTING_IMAGES, INDIA_GST_SECTION } from '../data/accounting';
+import { GST, INDIA, INDIA_IMAGES, PARTNERS, REPORTS, STOREFRONT } from '../data/india';
+import scooter from '../assets/india/scooter-1280.webp';
+import smallScooter from '../assets/india/scooter-640.webp';
+---
+
+<Feature name="india" social="/og/india.png?v=3" target="#gst" fitScreenshots>
+	<img
+		slot="art"
+		class="scooter"
+		src={scooter.src}
+		srcset={`${smallScooter.src} 640w, ${scooter.src} 1280w`}
+		sizes="(max-width: 830px) min(80vw, 420px), min(39vw, 510px)"
+		width={scooter.width}
+		height={scooter.height}
+		fetchpriority="high"
+		alt={INDIA.art}
+	/>
+
+	<section class="wrap section fs-section" id="bastar-art" aria-labelledby="store-title">
+		<div class="fs-head">
+			<h2 id="store-title">{STOREFRONT.title}</h2>
+			<p>{STOREFRONT.copy}</p>
+		</div>
+		<div class="fs-stage storefront">
+			{STOREFRONT.screens.map(({ id, label, alt }, index) => {
+				const full = INDIA_IMAGES + id + '.webp';
+				const preview = INDIA_IMAGES + 'previews/' + id;
+				return (
+					<a class="fs-shot has-open" data-screenshot="wide" data-title={label} aria-label={`View screenshot. ${label}. ${alt}`} href={full}>
+						<picture class="fs-preview">
+							<source media="(max-width: 600px)" srcset={INDIA_IMAGES + id + '-mobile.webp'} width="780" height="1648" />
+							<img
+								src={preview + '-1440.webp'}
+								srcset={`${preview}-720.webp 720w, ${preview}-1440.webp 1440w, ${full} 2200w`}
+								sizes="min(52vw, 630px)"
+								width="2200"
+								height="1440"
+								alt={alt}
+								loading={index === 0 ? 'eager' : 'lazy'}
+								decoding="async"
+							/>
+						</picture>
+						<span class="fs-open"><Icon id="expand" size={15} />{label}</span>
+					</a>
+				);
+			})}
+		</div>
+		<p class="sample">Bastar Art · Sample store using the Commera Standard theme</p>
+	</section>
+
+	<section class="wrap section fs-section" id="gst" aria-labelledby="gst-title">
+		<div class="fs-head">
+			<h2 id="gst-title">{GST.title}</h2>
+			<p>{GST.copy}</p>
+		</div>
+		<FeatureStage
+			groupId="gst"
+			switchLabel="Explore GST setup and invoicing"
+			imagesBase={ACCOUNTING_IMAGES}
+			tabs={GST.tabs}
+			width={INDIA_GST_SECTION.width}
+			height={INDIA_GST_SECTION.height}
+		/>
+		<p class="sample">Sample tax invoice and GST settings</p>
+		<ul class="fs-pillars fs-grid-2">
+			{GST.points.map(({ title, copy }) => (
+				<li><h3>{title}</h3><p>{copy}</p></li>
+			))}
+		</ul>
+	</section>
+
+	<EInvoice />
+	<GstExample />
+
+	<section class="wrap section fs-section" id="gst-reports" aria-labelledby="reports-title">
+		<div class="fs-head">
+			<h2 id="reports-title">{REPORTS.title}</h2>
+			<p>{REPORTS.copy}</p>
+		</div>
+		<FeatureStage
+			groupId="reports"
+			switchLabel="Explore GST reports"
+			imagesBase={INDIA_IMAGES}
+			tabs={REPORTS.tabs}
+			width={1920}
+			height={1446}
+		/>
+		<p class="sample">Sample GST reports</p>
+	</section>
+
+	<section class="wrap section fs-section partners" aria-labelledby="partners-title">
+		<h2 id="partners-title">Payments and shipping.</h2>
+		<div class="methods">
+			{PARTNERS.map(({ logos, title, copy, link, href }) => (
+				<div>
+					<div class="logos">
+						{logos.map(({ name, file, width, height }) => (
+							<img src={`/assets/landing/integrations/${file}`} alt={name} width={width} height={height} loading="lazy" />
+						))}
+					</div>
+					<h3>{title}</h3>
+					<p>{copy}</p>
+					<a href={href}>{link} <Icon id="arrow-right" size={17} /></a>
+				</div>
+			))}
+		</div>
+		<CheckoutExample />
+	</section>
+</Feature>
+
+<style>
+	.scooter { display: block; width: 90%; height: auto; margin: 0 auto; }
+	:global(.hero:has(.scooter)) { padding-block: clamp(32px, 4vw, 64px); gap: 24px; }
+	:global(main:has(#e-invoicing) .wrap.section) { padding-block: clamp(44px, 5vw, 76px); }
+	.fs-section :global(.fs-switch button[aria-pressed="true"]) { color: light-dark(#a33d00, #ffa966); }
+	.storefront {
+		isolation: isolate;
+		grid-template-columns: 38% 24% 38%;
+		align-items: start;
+		gap: 0;
+	}
+	.storefront .fs-shot {
+		grid-row: 1;
+		grid-column: 1 / 3;
+		z-index: 1;
+		box-shadow: var(--shadow-float), 0 0 0 1px var(--float-edge);
+	}
+	.storefront .fs-shot:last-child {
+		grid-column: 2 / 4;
+		margin-top: 21%;
+		z-index: 0;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.storefront .fs-shot:hover { z-index: 2; }
+	}
+	.storefront .fs-shot:focus-visible { z-index: 3; }
+	.storefront .fs-open { justify-content: flex-start; padding-inline: 16px; font-size: 14px; min-height: 44px; }
+	.storefront .fs-shot:last-child .fs-open { flex-direction: row-reverse; }
+	.fs-pillars p { font-size: 16px; line-height: 24px; }
+	.fs-pillars h3 { font-size: 18px; }
+	@media (min-width: 761px) {
+		#gst :global([data-fs-panel="india-gst-settings"] .fs-preview) { aspect-ratio: 1.285; }
+		#gst :global([data-fs-panel="india-gst-settings"] img) {
+			max-width: none;
+			width: 134%;
+			margin: -13% 0 0 -30.5%;
+		}
+		#gst :global([data-fs-panel="gst-tax-invoice"] .fs-preview) { padding-block: 4.75%; background: white; }
+	}
+	@media (max-width: 830px) {
+		:global(.hero:has(.scooter)) { gap: 18px; }
+		#gst-reports :global(.fs-switch) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+		#gst-reports :global(.fs-switch button) { grid-column: auto; padding: 0 4px; min-height: 44px; }
+		#gst :global(.fs-switch button) { min-height: 44px; }
+	}
+	@media (max-width: 600px) {
+		.storefront { grid-template-columns: 41% 18% 41%; }
+		.storefront .fs-shot:last-child { margin-top: calc(75% + 36px); }
+		.storefront .fs-open { font-size: 12px; gap: 4px; padding-inline: 8px; min-height: 36px; }
+	}
+	@media (max-width: 440px) {
+		.fs-section :global(.fs-switch button svg) { display: none; }
+	}
+	:global(main:has(#e-invoicing) .sample) { margin-top: 18px; text-align: center; font-size: 14px; }
+	#partners-title { grid-column: 1 / -1; text-align: center; font-size: clamp(34px, 3.6vw, 52px); }
+	.partners { display: grid; grid-template-columns: 1fr 1fr; gap: 44px 6%; align-items: center; }
+	.methods { display: grid; gap: 40px; }
+	.methods > div + div { border-top: 1px solid var(--border); padding-top: 36px; }
+	.logos { display: flex; align-items: center; gap: 24px; min-height: 38px; }
+	.partners h3 { margin-block: 24px 14px; font-size: clamp(26px, 2.35vw, 34px); }
+	.partners a { display: inline-flex; gap: 7px; align-items: center; margin-top: 20px; font-weight: 600; }
+	.partners a:hover { text-decoration: underline; text-underline-offset: 4px; }
+	:global(:root[data-theme="dark"]) .logos img { filter: brightness(0) invert(1); }
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme])) .partners img { filter: brightness(0) invert(1); }
+	}
+	@media (max-width: 850px) {
+		#partners-title { text-align: left; }
+		.partners { grid-template-columns: 1fr; gap: 36px; max-width: 680px; }
+	}
+</style>

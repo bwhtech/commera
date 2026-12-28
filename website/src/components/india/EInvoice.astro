@@ -1,0 +1,73 @@
+---
+import { E_INVOICE, INDIA_IMAGES } from '../../data/india';
+import Icon from '../Icon.astro';
+
+const settings = INDIA_IMAGES + 'e-invoice-settings.webp';
+const invoice = E_INVOICE.path + '.webp';
+---
+
+<section class="wrap section fs-split" id="e-invoicing" aria-labelledby="e-invoice-title">
+	<div class="fs-split-copy">
+		<h2 id="e-invoice-title">{E_INVOICE.title}</h2>
+		<p class="fs-split-intro">{E_INVOICE.copy}</p>
+	</div>
+	<figure>
+		<div class="proof">
+			<a class="fs-shot" data-screenshot="wide" data-title="e-Invoice settings" href={settings}>
+				<span class="settings">
+					<img src={settings} width="1920" height="1160" loading="lazy"
+						alt="Automatic e-Invoice generation on invoice submission and e-Waybill generation enabled." />
+				</span>
+				<span class="fs-open"><Icon id="expand" size={16} /> View screenshot</span>
+			</a>
+			<a class="fs-shot" data-screenshot="wide" data-title="Registered e-Invoice" href={invoice}>
+				<span class="registration">
+					<span class="details">
+						<strong>Sample e-Invoice</strong>
+						<span>IRN</span>
+						<code>50404ebe99b11e08<wbr />3b65a9ee0f9f33fc<wbr />a1ed95eaf124c254<wbr />f8841c9b981cd690</code>
+					</span>
+					<span class="qr">
+						<img src={invoice} width="1920" height="568" alt="Signed QR code" loading="lazy" />
+					</span>
+				</span>
+				<span class="fs-open"><Icon id="expand" size={16} /> View screenshot</span>
+			</a>
+		</div>
+		<figcaption class="sample">Sample settings and registered e-Invoice</figcaption>
+	</figure>
+</section>
+
+<style>
+	figure { margin: 0; min-width: 0; }
+	.proof {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 18px;
+		padding: 5%;
+		background: var(--wash);
+		border: 1px solid var(--border);
+		border-radius: 18px;
+	}
+	.proof a { position: relative; background: var(--surface); box-shadow: var(--shadow-float); }
+	.settings { display: block; overflow: hidden; aspect-ratio: 2.02; background: white; }
+	.settings img { width: 215%; max-width: none; margin-left: -5%; }
+	strong { text-wrap: balance; }
+	.registration { display: flex; align-items: center; gap: 6%; padding: 5%; }
+	.details { flex: 1; min-width: 0; display: grid; gap: 5px; }
+	.details span { color: var(--quiet); margin-top: 6px; font-size: 14px; }
+	code { font: 14px/1.45 monospace; overflow-wrap: anywhere; }
+	.qr { width: 30%; overflow: hidden; aspect-ratio: 1; border-radius: 5px; }
+	.qr img { width: 500%; max-width: none; margin: -16% 0 0 -332.5%; }
+	@media (max-width: 620px) {
+		.proof { gap: 14px; padding: 3.5%; }
+		.settings { aspect-ratio: 378 / 177; }
+		.settings img { width: 211.64%; margin: -0.8% 0 0 -4.76%; }
+		strong { font-size: 16px; }
+		.registration { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+		.details { display: contents; }
+		.details span { margin-top: 0; }
+		code { grid-column: 1 / -1; }
+		.qr { grid-area: 1 / 2 / 3; width: 76px; }
+	}
+</style>
