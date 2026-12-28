@@ -9,6 +9,8 @@ const props = defineProps({
   entry: { type: Object, default: null },
   labelError: { type: String, default: '' },
   targetError: { type: String, default: '' },
+  // Said before anything is typed, so it warns in the row's own colour instead of as an error.
+  targetNotice: { type: String, default: '' },
 })
 
 const LINK_TYPES = [
@@ -127,7 +129,6 @@ const notPublishedNotice = computed(() => {
       :filterable="false"
       :loading="collectionSearch.results.loading"
       :label="__('Collection')"
-      :description="notPublishedNotice"
       :error="targetError"
       :placeholder="__('Search collections')"
     />
@@ -141,7 +142,6 @@ const notPublishedNotice = computed(() => {
       :filterable="false"
       :loading="productSearch.results.loading"
       :label="__('Product')"
-      :description="notPublishedNotice"
       :error="targetError"
       :placeholder="__('Search products')"
     />
@@ -155,7 +155,6 @@ const notPublishedNotice = computed(() => {
       :filterable="false"
       :loading="pageSearch.results.loading"
       :label="__('Page')"
-      :description="notPublishedNotice"
       :error="targetError"
       :placeholder="__('Search pages')"
     />
@@ -182,5 +181,9 @@ const notPublishedNotice = computed(() => {
       dir="ltr"
       required
     />
+
+    <p v-if="props.targetNotice || notPublishedNotice" class="!mt-1.5 text-p-sm text-ink-amber-8">
+      {{ props.targetNotice || notPublishedNotice }}
+    </p>
   </div>
 </template>

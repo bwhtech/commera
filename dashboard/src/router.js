@@ -77,13 +77,20 @@ const routes = [
   },
   { path: '/storefront/navigation', redirect: '/storefront/menus' },
   { path: '/storefront/navigation/:menu', redirect: (to) => `/storefront/menus/${to.params.menu}` },
-  { path: '/storefront/menus', name: 'StorefrontNavigation', component: () => import('./pages/storefront/Navigation.vue') },
   {
-    path: '/storefront/menus/:menu',
-    name: 'StorefrontNavigationMenu',
-    component: () => import('./pages/storefront/NavigationMenu.vue'),
-    props: true,
+    path: '/storefront/menus',
+    component: () => import('./pages/storefront/Navigation.vue'),
     meta: { split: true },
+    children: [
+      // No component: with no menu picked, the parent fills the space beside its list.
+      { path: '', name: 'StorefrontNavigation' },
+      {
+        path: ':menu',
+        name: 'StorefrontNavigationMenu',
+        component: () => import('./pages/storefront/NavigationMenu.vue'),
+        props: true,
+      },
+    ],
   },
   { path: '/storefront/translations', name: 'StorefrontTranslations', component: () => import('./pages/storefront/Translations.vue') },
   {

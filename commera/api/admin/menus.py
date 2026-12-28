@@ -30,25 +30,6 @@ def get_menus():
 	return commera_menu.get_menus()
 
 
-@frappe.whitelist()
-def list_menus(
-	tab: str = "all", search: str | None = None, start: int | str = 0, page_length: int | str = 20
-):
-	frappe.has_permission(MENU_DOCTYPE, "read", throw=True)
-	needle = cstr(search).strip().casefold()
-	searched = [row for row in commera_menu.get_menus() if needle in row["title"].casefold()]
-	tab_counts = {
-		menu_type: sum(row["menu_type"] == menu_type for row in searched) for menu_type in MAX_DEPTH
-	}
-	rows = searched if tab == "all" else [row for row in searched if row["menu_type"] == tab]
-	start = cint(start)
-	return {
-		"menus": rows[start : start + (cint(page_length) or 20)],
-		"total": len(rows),
-		"tab_counts": tab_counts,
-	}
-
-
 @frappe.whitelist(methods=["POST"])
 def create_menu(title: str, menu_type: str):
 	frappe.has_permission(MENU_DOCTYPE, "create", throw=True)
