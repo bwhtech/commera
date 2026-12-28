@@ -10,7 +10,12 @@ const { fit = false } = Astro.props;
 		{fit && (
 			<>
 				<strong></strong>
-				<button class="zoom" type="button"><Icon id="expand" size={16} /><span>Zoom in</span></button>
+				<span class="pan-hint">Scroll to explore the screenshot</span>
+				<button class="zoom" type="button">
+					<Icon id="plus" size={16} />
+					<Icon id="minus" size={16} />
+					<span>Zoom in</span>
+				</button>
 			</>
 		)}
 		<button class="close" aria-label="Close screenshot"><Icon id="x" /></button>
@@ -185,6 +190,17 @@ const { fit = false } = Astro.props;
 	}
 	#release-viewer.fit form button { position: static; min-width: 44px; height: 44px; }
 	#release-viewer.fit strong { margin-inline: 8px auto; font-size: 15px; }
+	#release-viewer.fit:not(.enlarged) .zoom :global(svg:last-of-type),
+	#release-viewer.enlarged .zoom :global(svg:first-of-type),
+	#release-viewer .pan-hint { display: none; }
+	@media (min-width: 720px) {
+		#release-viewer.enlarged:has([data-state="ready"]) .pan-hint {
+			display: block;
+			margin-right: 16px;
+			color: var(--quiet);
+			font-size: 14px;
+		}
+	}
 	#release-viewer.fit .zoom {
 		display: flex;
 		gap: 6px;
