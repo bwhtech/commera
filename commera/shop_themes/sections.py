@@ -486,7 +486,7 @@ def validate_products(products):
 def validate_collections(collections):
 	if not collections:
 		return
-	handles = {collection["handle"] for collection in commera.sdk.catalog.list_collections()}
+	handles = {collection["handle"] for collection in commera.sdk.catalog.list_collections(menu_only=False)}
 	for owner_id, handle in collections:
 		if handle not in handles:
 			frappe.throw(_("{0}: collection {1} does not exist.").format(owner_id, handle))
