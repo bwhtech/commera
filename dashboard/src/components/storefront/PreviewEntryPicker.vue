@@ -80,12 +80,12 @@ const model = computed({
       <Button
         variant="ghost"
         icon-right="lucide-chevron-down"
-        class="max-w-72"
+        class="min-w-0 max-w-72 !shrink"
         :aria-label="__('Preview with {0}', [current?.title ?? copy.empty])"
         data-preview-entry-picker
       >
         <span class="flex min-w-0 gap-1">
-          <span class="shrink-0 text-ink-gray-5">{{ __('Preview with') }}</span>
+          <span class="hidden shrink-0 text-ink-gray-5 sm:inline">{{ __('Preview with') }}</span>
           <span class="truncate" :class="current ? 'text-ink-gray-8' : 'text-ink-gray-5'">
             {{ current?.title ?? copy.empty }}
           </span>
