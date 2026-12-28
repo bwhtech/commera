@@ -13,7 +13,7 @@ export const INDIA = {
 		subtitle: ['Built-in GST and e-Invoicing.', 'UPI and cash on delivery.'],
 		illustration: 'india.svg',
 		illustrationLeft: 655,
-		alt: 'A mobile storefront, a rupee coin, a GST receipt, and a parcel.',
+		alt: 'An orange delivery scooter carrying parcels in front of a GST invoice.',
 	},
 	secondaryCta: 'See GST in action',
 	closingCta: {
