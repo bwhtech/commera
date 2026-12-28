@@ -2,7 +2,7 @@ import { openSettings } from '../ia/settings'
 import { useMethodAction } from './api'
 import { openAppearancePicker } from '../ia/appearancePicker'
 import { openLanguagePicker } from '../ia/languagePicker'
-import { canOpenSettings, isAdmin } from './boot'
+import { canBuildCustomPlugins, isAdmin } from './boot'
 import { __ } from './translation'
 
 // The storefront is served by this same site, so it is the origin's root — a
@@ -25,9 +25,9 @@ export function useAccountMenu() {
     window.location.replace('/login')
   }
 
-  // Appearance and language belong to this browser/user, so staff without Settings can pick them.
   return [
-    canOpenSettings && { label: __('Settings'), icon: 'lucide-settings', onClick: () => openSettings() },
+    { label: __('Profile'), icon: 'lucide-circle-user-round', onClick: () => openSettings('profile') },
+    (isAdmin || canBuildCustomPlugins) && { label: __('Settings'), icon: 'lucide-settings', onClick: () => openSettings() },
     { label: __('Appearance'), icon: 'lucide-sun-moon', onClick: openAppearancePicker },
     { label: __('Language'), icon: 'lucide-languages', onClick: openLanguagePicker },
     isAdmin && { label: __('View storefront'), icon: 'lucide-external-link', onClick: openStorefront },

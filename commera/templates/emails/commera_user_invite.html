@@ -1,0 +1,13 @@
+{%- import "commera/templates/emails/macros.html" as email -%}
+{%- call email.layout(_("Accept by {0} to open the store dashboard.").format(expires_on), language) -%}
+{{ email.header(brand) }}
+{%- call email.card(first=True) %}
+{{ email.heading(_("Join {0}").format(brand.name), fit_mobile=True) }}
+{{ email.intro(_("{0} invited you to the store dashboard.").format(inviter)) }}
+{{ email.detail_grid([[
+	{"label": _("Accept by"), "value": expires_on},
+]]) }}
+{{ email.button(invite_url, _("Accept invite"), full_width=True) }}
+{%- endcall %}
+{{ email.footer(brand, _("Not expecting this? You can ignore this email.")) }}
+{%- endcall -%}

@@ -1,13 +1,13 @@
 import { computed, shallowRef } from 'vue'
 import { START_LOCATION } from 'vue-router'
-import { isAdmin } from '../data/boot.js'
+import { canBuildCustomPlugins, isAdmin } from '../data/boot.js'
 
 // Settings is a dialog *and* a URL. The route renders nothing (see router.js): the page it
 // was opened over stays mounted behind it.
 export const SETTINGS_ROUTE_NAME = 'Settings'
 
-// A builder who is no admin has only the Plugins tab.
-export const DEFAULT_SETTINGS_TAB = isAdmin ? 'general' : 'plugins'
+const LIMITED_DEFAULT_TAB = canBuildCustomPlugins ? 'plugins' : 'profile'
+export const DEFAULT_SETTINGS_TAB = isAdmin ? 'general' : LIMITED_DEFAULT_TAB
 
 // Handed over by router.js rather than imported: importing it back would be a cycle.
 let router = null

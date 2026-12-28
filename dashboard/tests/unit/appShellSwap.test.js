@@ -36,7 +36,6 @@ function renderApp({ fullscreen = false, arriving = false, failed = false, route
     FrappeUIProvider: shellStub('provider'),
     moduleIcons: '',
     isAdmin: false,
-    canOpenSettings: false,
     storeSetup: {},
     onboardingOpen: Vue.ref(false),
     visibleRoute: Vue.computed(() => ({ meta: {} })),

@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { INSIGHTS_DASHBOARDS } from './data/analytics'
-import { canOpenSettings, hasInsights, isAdmin } from './data/boot'
+import { hasInsights, isAdmin } from './data/boot'
 import { customPluginEntry, firstPageRoute, firstPluginRoute } from './ia/plugins'
 import { ia } from './ia/store'
 import { SETTINGS_TABS } from './ia/settings'
@@ -143,8 +143,7 @@ router.beforeEach((to) => {
 })
 
 router.beforeEach((to) => {
-  if (isAdmin || to.path.startsWith('/plugins/')) return true
-  if (canOpenSettings && to.name === SETTINGS_ROUTE_NAME) return true
+  if (isAdmin || to.path.startsWith('/plugins/') || to.name === SETTINGS_ROUTE_NAME) return true
   const target = firstPluginRoute() ?? '/no-pages'
   return to.path === target ? true : { path: target, replace: true }
 })
