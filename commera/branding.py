@@ -10,6 +10,7 @@ LEGACY_SETTINGS = "Commera Settings"
 BUNDLED_LOGO = "/assets/commera/images/meta/commera-mark.svg"
 BUNDLED_FOOTER_LOGO = "/assets/commera/images/meta/commera-mark.svg"
 BUNDLED_FAVICON = "/assets/commera/images/meta/favicon-32x32.png"
+BUNDLED_EMAIL_LOGO = "/assets/commera/images/meta/commera-icon-512.png"
 
 # Website Settings labels `banner_image` "Brand Image" - that is the storefront's header logo.
 BRAND_ASSET_FIELDS = {

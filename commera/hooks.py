@@ -36,6 +36,7 @@ auth_hooks = [
 ]
 
 website_route_rules = [
+	{"from_route": "/commera/join", "to_route": "/commera-join"},
 	# SPA client-side routing: every /commera deep link resolves to the same shell so a reload does not 404.
 	{"from_route": "/commera/<path:app_path>", "to_route": "/commera"},
 	# -> Products
@@ -67,6 +68,13 @@ website_route_rules = [
 
 on_session_creation = "commera.commera_ecommerce.doctype.commera_cart.commera_cart.keep_guest_cart"
 on_login = "commera.roles.save_commera_default_app"
+
+user_invitation = {
+	"allowed_roles": {
+		"System Manager": ["Commera Admin"],
+		"Commera Admin": ["Commera Admin"],
+	},
+}
 
 # Runs before every core renderer (frappe/website/path_resolver.py); the private-store gate must stay first.
 page_renderer = [
@@ -848,6 +856,7 @@ extend_doctype_class = {
 	"Mode of Payment": ["commera.gift_cards.mode_of_payment.GiftCardModeOfPayment"],
 	"Payment Entry": ["commera.doc_events.payment_entry.OrderPaymentEntry"],
 	"Shipping Rule": ["commera.shipping.shipping_rule.StoreShippingRule"],
+	"User Invitation": ["commera.doc_events.user_invitation.StoreUserInvitation"],
 }
 
 # Document Events

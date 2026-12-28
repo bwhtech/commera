@@ -17,7 +17,6 @@ export const isAdmin = bootValue('is_admin', false)
 export const isSystemManager = bootValue('is_system_manager', false)
 export const currentUser = bootValue('user', 'Administrator')
 export const canBuildCustomPlugins = bootValue('can_build_custom_plugins', false)
-export const canOpenSettings = isAdmin || canBuildCustomPlugins
 export const canUseFlow = bootValue('can_use_flow', false)
 export const hasInsights = bootValue('insights_installed', false)
 export const canPublish = bootValue('can_publish', false)

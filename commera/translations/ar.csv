@@ -6142,3 +6142,84 @@ Heading font,خط العناوين
 Each top-level entry is a footer column.,كل عنصر في المستوى الأعلى هو عمود في التذييل.
 Show,إظهار
 Could not load {0},تعذّر تحميل {0}
+Users,المستخدمون
+Remove {0} users?,إزالة {0} من المستخدمين؟
+They can no longer open this dashboard. Their account is kept.,لن يتمكنوا من فتح لوحة التحكم هذه بعد الآن. تبقى حساباتهم محفوظة.
+{0} users removed,تمت إزالة {0} من المستخدمين
+Invite sent again to {0},أُرسلت الدعوة مجددًا إلى {0}
+Cancel this invite?,إلغاء هذه الدعوة؟
+"The link sent to {0} stops working, and they get an email about it.",يتوقف الرابط المُرسل إلى {0} عن العمل، ويصله بريد إلكتروني بذلك.
+Cancel invite,إلغاء الدعوة
+Keep invite,الإبقاء على الدعوة
+Invite to {0} cancelled,أُلغيت الدعوة المرسلة إلى {0}
+Send again,إرسال مجددًا
+People who can open this dashboard.,الأشخاص الذين يمكنهم فتح لوحة التحكم هذه.
+Add users,إضافة مستخدمين
+Users could not be loaded,تعذّر تحميل المستخدمين
+Managed in ERPNext,تتم إدارته في ERPNext
+Search users,البحث عن مستخدمين
+Bulk actions,إجراءات جماعية
+No users match,لا يوجد مستخدمون مطابقون
+No users yet,لا يوجد مستخدمون بعد
+Invited,تمت دعوته
+You,أنت
+Actions for {0},إجراءات {0}
+{0} is not an email address.,{0} ليس عنوان بريد إلكتروني.
+"{0} added, {1} invited",تمت إضافة {0}، ودعوة {1}
+{0} users added,تمت إضافة {0} من المستخدمين
+Invite sent to {0},أُرسلت الدعوة إلى {0}
+{0} invites sent,تم إرسال {0} من الدعوات
+Everyone here is already added or invited,جميع هؤلاء مضافون أو مدعوون بالفعل
+People who already have an account join right away. Everyone else gets an email invite.,ينضم من لديهم حساب بالفعل على الفور. ويتلقى الباقون دعوة بالبريد الإلكتروني.
+This store cannot send email yet,لا يمكن لهذا المتجر إرسال البريد الإلكتروني بعد
+"You can add people who already have an account. To invite others, set up an outgoing email account in ERPNext.",يمكنك إضافة من لديهم حساب بالفعل. لدعوة آخرين، أعدّ حساب بريد إلكتروني صادر في ERPNext.
+Only a store admin can manage users.,لا يمكن إلا لمدير المتجر إدارة المستخدمين.
+Set up an outgoing email account to invite people who do not have an account yet: {0},أعدّ حساب بريد إلكتروني صادر لدعوة من ليس لديهم حساب بعد: {0}
+The account for {0} is disabled. Enable it in ERPNext first.,حساب {0} معطّل. فعّله في ERPNext أولًا.
+You cannot change your own access.,لا يمكنك تغيير صلاحية وصولك.
+You cannot change access for {0}.,لا يمكنك تغيير صلاحية وصول {0}.
+{0} gets their role from a Role Profile. Change it in ERPNext.,يحصل {0} على دوره من ملف تعريف الأدوار. غيّره من ERPNext.
+{0} invited you to {1},دعاك {0} إلى {1}
+Your invite to {0} was cancelled,أُلغيت دعوتك إلى {0}
+Your invite to {0} expired,انتهت صلاحية دعوتك إلى {0}
+Accept by {0} to open the store dashboard.,اقبل الدعوة قبل {0} لفتح لوحة تحكم المتجر.
+Join {0},انضم إلى {0}
+{0} invited you to the store dashboard.,دعاك {0} إلى لوحة تحكم المتجر.
+Accept by,اقبل قبل
+Accept invite,قبول الدعوة
+Not expecting this? You can ignore this email.,لم تكن تتوقع هذه الرسالة؟ يمكنك تجاهلها.
+Your invite was cancelled,أُلغيت دعوتك
+Your invite expired,انتهت صلاحية دعوتك
+The link to join {0} no longer works. Ask the store for a new invite if you still need access.,لم يعد رابط الانضمام إلى {0} يعمل. اطلب من المتجر دعوة جديدة إذا كنت لا تزال بحاجة إلى الوصول.
+You're receiving this because {0} invited this email address.,تتلقى هذه الرسالة لأن {0} دعا عنوان البريد الإلكتروني هذا.
+This link no longer works. Ask the store for a new invite.,لم يعد هذا الرابط يعمل. اطلب من المتجر دعوة جديدة.
+Log in as {0} to join.,سجّل الدخول باسم {0} للانضمام.
+Choose a password.,اختر كلمة مرور.
+This link no longer works,لم يعد هذا الرابط يعمل
+"It was already used, or it has expired. If you joined before, log in. If not, ask the store for a new invite.",تم استخدامه من قبل أو انتهت صلاحيته. إذا انضممت سابقًا فسجّل الدخول، وإلا فاطلب من المتجر دعوة جديدة.
+This invite is for {0}. You are logged in as {1}.,هذه الدعوة موجهة إلى {0}. أنت مسجّل الدخول باسم {1}.
+You already have an account as {0}.,لديك حساب بالفعل باسم {0}.
+Log out and switch account,تسجيل الخروج وتبديل الحساب
+Log in to join,سجّل الدخول للانضمام
+Choose a password,اختر كلمة مرور
+Show password,إظهار كلمة المرور
+Joining,جارٍ الانضمام
+Join store,الانضمام إلى المتجر
+Enter your name.,اكتب اسمك.
+You do not log in to this store with a password.,أنت لا تسجّل الدخول إلى هذا المتجر بكلمة مرور.
+Choose a password you are not using now.,اختر كلمة مرور غير التي تستخدمها الآن.
+Your current password is not right.,كلمة المرور الحالية غير صحيحة.
+Set password,تعيين كلمة المرور
+Change password,تغيير كلمة المرور
+Password set,تم تعيين كلمة المرور
+Password changed,تم تغيير كلمة المرور
+You stay logged in here. Your other devices are logged out.,ستبقى مسجّل الدخول هنا. وسيتم تسجيل الخروج من أجهزتك الأخرى.
+Current password,كلمة المرور الحالية
+New password,كلمة المرور الجديدة
+Choose an image file,اختر ملف صورة
+Photo saved,تم حفظ الصورة
+Photo removed,تمت إزالة الصورة
+Name saved,تم حفظ الاسم
+Edit name,تعديل الاسم
+Change photo,تغيير الصورة
+Upload photo,رفع صورة

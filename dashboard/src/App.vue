@@ -4,7 +4,7 @@ import { START_LOCATION, routeLocationKey } from 'vue-router'
 import { useDebounceFn, useEventListener, useMounted } from '@vueuse/core'
 import { FrappeUIProvider, PageHeader, Spinner } from 'frappe-ui'
 import moduleIcons from '../../commera/public/icons/module-icons.svg?raw'
-import { canOpenSettings, isAdmin } from './data/boot'
+import { isAdmin } from './data/boot'
 import { storeSetup } from './data/onboarding'
 import { onboardingOpen } from './ia/onboarding'
 import { arrivalFailed, isArriving, shellRoute, visibleRoute } from './ia/settingsRoute'
@@ -94,7 +94,7 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
     </div>
 
     <!-- Both shells share these dialogs. Settings and search fetch on mount and must wait for onboarding. -->
-    <AppSettingsDialog v-if="canOpenSettings && !onboardingOpen" />
+    <AppSettingsDialog v-if="!onboardingOpen" />
     <template v-if="isAdmin">
       <SearchPalette v-if="!onboardingOpen" />
       <ImportDialog />
