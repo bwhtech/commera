@@ -70,6 +70,12 @@ const routes = [
     props: true,
   },
   {
+    path: '/storefront/theme/:name',
+    name: 'StorefrontThemeDetail',
+    component: () => import('./pages/storefront/ThemeDetail.vue'),
+    props: true,
+  },
+  {
     path: '/storefront/theme/:theme/editor',
     name: 'StorefrontThemeEditor',
     component: () => import('./pages/storefront/ThemeEditorRoute.vue'),

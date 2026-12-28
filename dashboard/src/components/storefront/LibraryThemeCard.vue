@@ -12,7 +12,7 @@ const props = defineProps({
 
 const emit = defineEmits(['activate', 'delete'])
 
-const { isBuilder, isClassic, summary, editorRoute, thumbnail } = useThemeSummary(() => props.theme)
+const { isBuilder, isClassic, summary, editorRoute, detailRoute, thumbnail } = useThemeSummary(() => props.theme)
 
 const actions = [
   { label: __('Delete'), icon: 'lucide-trash-2', theme: 'red', onClick: () => emit('delete', props.theme) },
@@ -25,6 +25,7 @@ const actions = [
     :image="thumbnail"
     :description="summary"
     :muted="isClassic"
+    :to="detailRoute"
   >
     <template v-if="isClassic" #badge>
       <Badge :label="__('Classic')" theme="gray" variant="subtle" />

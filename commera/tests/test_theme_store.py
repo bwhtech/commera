@@ -63,9 +63,9 @@ class TestThemeStore(IntegrationTestCase):
 			patch("commera.cloud.theme_store.requests.get", side_effect=lambda url, **_: self.responses[url])
 		)
 
-	def test_an_installed_theme_joins_the_library_and_leaves_the_store(self):
+	def test_an_installed_theme_joins_the_library_and_is_marked_in_the_store(self):
 		live_theme = resolve_active_theme()
-		self.assertEqual([theme["theme_name"] for theme in get_store_themes()], [THEME])
+		self.assertIsNone(get_store_themes()[0]["installed_theme"])
 
 		screen = install_store_theme("zz-store")
 
@@ -73,7 +73,31 @@ class TestThemeStore(IntegrationTestCase):
 		self.assertEqual(installed["source"], "Commera")
 		self.assertEqual(installed["description"], "ZZ look")
 		self.assertEqual(resolve_active_theme(), live_theme)
-		self.assertEqual(get_store_themes(), [])
+		self.assertEqual(get_store_themes()[0]["installed_theme"], THEME)
+
+	def test_a_running_install_shows_in_the_store_and_refuses_a_second_one(self):
+		seen = []
+		download = self.get.side_effect
+
+		def open_page_while_downloading(url, **kwargs):
+			if url == IMAGE_URL:
+				seen.append(get_store_themes()[0]["installing"])
+				self.assertRaisesRegex(frappe.ValidationError, "already being", install_store_theme, "zz-store")
+			return download(url, **kwargs)
+
+		self.get.side_effect = open_page_while_downloading
+		install_store_theme("zz-store")
+		self.assertEqual(seen, [True])
+
+	def test_a_failed_install_can_be_tried_again(self):
+		bundle = self.responses[f"{STORE_URL}/v1/themes/zz-store"]
+		self.responses[f"{STORE_URL}/v1/themes/zz-store"] = make_response({}, status_code=503)
+		self.assertRaises(frappe.ValidationError, install_store_theme, "zz-store")
+		frappe.db.rollback()
+
+		self.assertFalse(get_store_themes()[0]["installing"])
+		self.responses[f"{STORE_URL}/v1/themes/zz-store"] = bundle
+		install_store_theme("zz-store")
 
 	def test_an_installed_theme_has_only_its_own_files_and_uses_local_images(self):
 		install_store_theme("zz-store")
@@ -114,7 +138,7 @@ class TestThemeStore(IntegrationTestCase):
 		self.assertFalse(
 			frappe.db.exists("File", {"attached_to_doctype": "Shop Theme", "attached_to_name": THEME})
 		)
-		self.assertEqual([theme["theme_name"] for theme in get_store_themes()], [THEME])
+		self.assertIsNone(get_store_themes()[0]["installed_theme"])
 
 	def test_only_a_spare_theme_kept_in_desk_can_be_deleted(self):
 		install_store_theme("zz-store")

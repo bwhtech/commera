@@ -10,6 +10,7 @@ from commera.shop_themes.theme_css import INPUT_CSS
 CATALOG_TTL_SECONDS = 10 * 60
 CATALOG_TIMEOUT_SECONDS = 5
 DOWNLOAD_TIMEOUT_SECONDS = 30
+INSTALL_LOCK_SECONDS = 3 * 60
 
 
 def get_store_themes() -> list[dict]:
@@ -21,8 +22,25 @@ def get_store_themes() -> list[dict]:
 	except (requests.RequestException, KeyError, ValueError):
 		frappe.logger("commera").warning("Could not read the marketplace themes", exc_info=True)
 		frappe.throw(_("Could not reach Commera Cloud."))
-	installed = {frappe.scrub(name) for name in frappe.get_all("Shop Theme", pluck="theme_name")}
-	return [theme for theme in themes if frappe.scrub(theme["theme_name"]) not in installed]
+	installed = {frappe.scrub(name): name for name in frappe.get_all("Shop Theme", pluck="name")}
+	store_themes = []
+	for theme in themes:
+		installed_theme = installed.get(frappe.scrub(theme["theme_name"]))
+		installing = not installed_theme and bool(frappe.cache.exists(get_install_key(theme["name"])))
+		store_themes.append({**theme, "installed_theme": installed_theme, "installing": installing})
+	return store_themes
+
+
+def get_install_key(slug: str) -> str:
+	return f"commera_theme_install:{slug}"
+
+
+def lock_install(slug: str) -> None:
+	key = frappe.cache.make_key(get_install_key(slug))
+	if not frappe.cache.set(key, 1, nx=True, ex=INSTALL_LOCK_SECONDS):
+		frappe.throw(_("This theme is already being installed."))
+	frappe.db.after_commit.add(lambda: frappe.cache.expire(key, 2))
+	frappe.db.after_rollback.add(lambda: frappe.cache.delete(key))
 
 
 @redis_cache(ttl=CATALOG_TTL_SECONDS)
@@ -38,6 +56,7 @@ def install_store_theme(slug: str) -> str:
 	theme_url = get_theme_url(slug)
 	if not theme_url:
 		frappe.throw(_("This site does not use Commera Cloud"))
+	lock_install(slug)
 	try:
 		bundle = fetch(theme_url).json()
 		assets = download_assets(bundle)

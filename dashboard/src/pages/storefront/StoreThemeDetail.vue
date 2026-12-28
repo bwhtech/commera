@@ -1,29 +1,21 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Button, Skeleton } from 'frappe-ui'
 import AppPageHeader from '../../components/AppPageHeader.vue'
 import PageBody from '../../components/PageBody.vue'
 import EmptyState from '../../components/EmptyState.vue'
-import Thumb from '../../components/Thumb.vue'
+import ThemeGallery from '../../components/storefront/ThemeGallery.vue'
 import { useTheme } from '../../data/theme'
 import { __ } from '../../data/translation'
 
 const props = defineProps({ name: { type: String, required: true } })
 
-const route = useRoute()
 const router = useRouter()
-const { storeThemes, storeError, installingName, loadStore, installStoreTheme } = useTheme()
+const { storeCatalog, storeError, storeLoading, installingName, loadStore, installStoreTheme } = useTheme()
 
-const findTheme = () => storeThemes.value.find((storeTheme) => storeTheme.name === props.name) ?? null
-
-// A copy, because installing takes the theme out of the store list while this page still shows it.
-const theme = ref(findTheme())
-const loading = ref(!theme.value)
-const selectedIndex = ref(0)
-
-const screenshots = computed(() => theme.value?.screenshots ?? [])
-const selectedScreenshot = computed(() => screenshots.value[selectedIndex.value])
+const theme = computed(() => storeCatalog.value.find((storeTheme) => storeTheme.name === props.name) ?? null)
+const loading = computed(() => storeLoading.value && !theme.value)
 const installing = computed(() => installingName.value === props.name)
 const title = computed(() => theme.value?.theme_name ?? __('Theme'))
 const breadcrumbs = computed(() => [
@@ -31,21 +23,15 @@ const breadcrumbs = computed(() => [
   ...(theme.value ? [{ label: title.value }] : []),
 ])
 
-async function load() {
-  loading.value = true
-  await loadStore()
-  theme.value = findTheme()
-  loading.value = false
-}
-
 onMounted(() => {
-  if (!theme.value) load()
+  if (!theme.value) loadStore()
 })
 
-async function install() {
-  const installed = await installStoreTheme(theme.value)
-  if (installed && route.name === 'StorefrontStoreTheme') router.replace({ name: 'StorefrontTheme' })
-}
+watch(
+  () => theme.value?.installed_theme,
+  (name) => name && router.replace({ name: 'StorefrontThemeDetail', params: { name } }),
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -62,7 +48,7 @@ async function install() {
         theme="gray"
         :loading="installing"
         :disabled="loading || Boolean(installingName)"
-        @click="install"
+        @click="installStoreTheme(theme)"
       />
     </template>
   </AppPageHeader>
@@ -82,7 +68,7 @@ async function install() {
       :title="__('Could not load theme')"
     >
       <template #actions>
-        <Button :label="__('Try again')" @click="load" />
+        <Button :label="__('Try again')" @click="loadStore" />
       </template>
     </EmptyState>
 
@@ -90,7 +76,6 @@ async function install() {
       v-else-if="!theme"
       icon="lucide-search-x"
       :title="__('Theme not found')"
-      :description="__('It may already be in your theme library.')"
     >
       <template #actions>
         <Button :label="__('Back to themes')" :route="{ name: 'StorefrontTheme' }" />
@@ -102,40 +87,7 @@ async function install() {
         {{ theme.description }}
       </p>
 
-      <Thumb
-        :image="selectedScreenshot?.image ?? theme.thumbnail"
-        :alt="selectedScreenshot ? `${theme.theme_name}: ${selectedScreenshot.label}` : theme.theme_name"
-        size="aspect-video w-full"
-        class="border border-outline-gray-2 object-top"
-      />
-
-      <ul v-if="screenshots.length > 1" class="mt-4 grid grid-cols-3 gap-3 sm:flex sm:flex-wrap">
-        <li v-for="(screenshot, index) in screenshots" :key="screenshot.image" class="sm:w-40">
-          <button
-            type="button"
-            class="group w-full touch-manipulation rounded-4 text-start transition-transform duration-150 ease-out-strong active:scale-[0.97] focus-visible:outline-none motion-reduce:transition-none motion-reduce:active:scale-100"
-            :aria-pressed="index === selectedIndex"
-            @click="selectedIndex = index"
-          >
-            <Thumb
-              :image="screenshot.image"
-              size="aspect-video w-full"
-              class="border object-top group-focus-visible:ring-2 group-focus-visible:ring-outline-gray-5 group-focus-visible:ring-offset-2"
-              :class="
-                index === selectedIndex
-                  ? 'border-outline-gray-5 ring-1 ring-outline-gray-5'
-                  : 'border-outline-gray-2 can-hover:group-hover:border-outline-gray-4'
-              "
-            />
-            <span
-              class="mt-1.5 block truncate text-xs sm:text-sm"
-              :class="index === selectedIndex ? 'text-ink-gray-9' : 'text-ink-gray-5'"
-            >
-              {{ screenshot.label }}
-            </span>
-          </button>
-        </li>
-      </ul>
+      <ThemeGallery :name="theme.theme_name" :image="theme.thumbnail" :screenshots="theme.screenshots" />
 
       <Button
         class="mt-6 w-full sm:hidden"
@@ -145,7 +97,7 @@ async function install() {
         theme="gray"
         :loading="installing"
         :disabled="Boolean(installingName)"
-        @click="install"
+        @click="installStoreTheme(theme)"
       />
     </article>
   </PageBody>
