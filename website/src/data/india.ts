@@ -53,18 +53,12 @@ export const GST = {
 	tabs: [
 		{
 			...settings,
-			summary: {
-				title: 'India GST settings',
-				rows: [['GSTIN', '27AABCK4821M1Z5'], ['Business address', 'Mumbai, MH'], ['e-Invoice', 'On'], ['e-Waybill', 'On']],
-			},
+			mobileCrop: [447, 183, 565, 559],
 		},
 		{
 			...invoice,
 			label: 'Tax invoice',
-			summary: {
-				title: 'Kora Studio · Tax invoice',
-				rows: [['Taxable value', '₹17,900'], ['CGST', '₹1,479'], ['SGST', '₹1,479'], ['Total', '₹20,858']],
-			},
+			mobileCrop: [697, 880, 510, 211],
 		},
 	] as const,
 	points: [
@@ -117,10 +111,7 @@ export const REPORTS = {
 			purpose: 'Sales',
 			icon: 'receipt-text',
 			alt: 'October GSTR-1 summary with two business invoices, an export, and a credit note reducing taxable sales by ₹20,000.',
-			summary: {
-				title: 'October · Net GST liability',
-				rows: [['IGST', '₹14,400'], ['CGST', '₹9,000'], ['SGST', '₹9,000'], ['Cess', '₹0']],
-			},
+			mobileCrop: [45, 667, 845, 607],
 			title: 'Review sales in GSTR-1',
 			copy: 'Compare sales and credit notes with the GST Portal before you upload and file GSTR-1.',
 		},
@@ -130,10 +121,7 @@ export const REPORTS = {
 			purpose: 'Purchases',
 			icon: 'layers',
 			alt: 'Purchase reconciliation showing an exact match, a ₹1,800 tax mismatch, and bills missing from either the books or GSTR-2B.',
-			summary: {
-				title: 'September · Purchase matching',
-				rows: [['Exact match', '1 bill'], ['Tax mismatch', '₹1,800'], ['Only in GSTR-2B', '1 bill'], ['Only in books', '1 bill']],
-			},
+			mobileCrop: [59, 671, 883, 772],
 			title: 'Match bills with GSTR-2B',
 			copy: 'Match bills with supplier records to spot missing invoices and differences in input tax credit.',
 		},
@@ -143,10 +131,7 @@ export const REPORTS = {
 			purpose: 'Tax return',
 			icon: 'book-open',
 			alt: 'November GSTR-3B download options and a summary of taxable sales with integrated, central, and state tax amounts.',
-			summary: {
-				title: 'November · Taxable sales',
-				rows: [['Taxable value', '₹1,60,000'], ['IGST', '₹10,800'], ['CGST', '₹9,000'], ['SGST', '₹9,000']],
-			},
+			mobileCrop: [922, 18, 990, 472],
 			title: 'Prepare GSTR-3B',
 			copy: 'Review tax and input credits. Download JSON, Excel, or PDF, and file GSTR-3B on the GST Portal.',
 		},

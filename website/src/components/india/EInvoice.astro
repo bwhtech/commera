@@ -18,11 +18,6 @@ const invoice = E_INVOICE.path + '.webp';
 					<img src={settings} width="1920" height="1160" loading="lazy"
 						alt="Automatic e-Invoice generation on invoice submission and e-Waybill generation enabled." />
 				</span>
-				<span class="summary">
-					<strong>e-Invoice settings</strong>
-					<span><Icon id="check" size={16} /> Generate on submission</span>
-					<span><Icon id="check" size={16} /> Include e-Waybill if eligible</span>
-				</span>
 				<span class="fs-open"><Icon id="expand" size={16} /> View screenshot</span>
 			</a>
 			<a class="fs-shot" data-screenshot="wide" data-title="Registered e-Invoice" href={invoice}>
@@ -57,10 +52,7 @@ const invoice = E_INVOICE.path + '.webp';
 	.proof a { position: relative; background: var(--surface); box-shadow: var(--shadow-float); }
 	.settings { display: block; overflow: hidden; aspect-ratio: 2.02; background: white; }
 	.settings img { width: 215%; max-width: none; margin-left: -5%; }
-	.summary { display: none; }
 	strong { text-wrap: balance; }
-	.summary span { display: flex; align-items: center; gap: 8px; }
-	.summary :global(svg) { color: var(--positive); }
 	.registration { display: flex; align-items: center; gap: 6%; padding: 5%; }
 	.details { flex: 1; min-width: 0; display: grid; gap: 5px; }
 	.details span { color: var(--quiet); margin-top: 6px; font-size: 14px; }
@@ -69,8 +61,8 @@ const invoice = E_INVOICE.path + '.webp';
 	.qr img { width: 500%; max-width: none; margin: -16% 0 0 -332.5%; }
 	@media (max-width: 620px) {
 		.proof { gap: 14px; padding: 3.5%; }
-		.settings { display: none; }
-		.summary { display: grid; gap: 8px; padding: 5%; font-size: 15px; }
+		.settings { aspect-ratio: 378 / 177; }
+		.settings img { width: 211.64%; margin: -0.8% 0 0 -4.76%; }
 		strong { font-size: 16px; }
 		.registration { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 		.details { display: contents; }
