@@ -38,12 +38,14 @@ Read the order again before each change. A teammate may have shipped it.
 | Hold and release | `fulfilment.hold_package(sales_order, delivery_note, reason, note)`, `fulfilment.release_package_hold(sales_order, delivery_note)` |
 | Tracking | `fulfilment.set_package_tracking(sales_order, delivery_note, courier, number, url, notify)`. `notify=1` emails the customer. Ask first. |
 | Delivered | `fulfilment.mark_package_delivered(sales_order, delivery_note, collected, amount)` |
+| Marked delivered by mistake | `fulfilment.mark_package_not_delivered(sales_order, delivery_note)`. The package is shipped again. |
 | Undo a shipment | `fulfilment.cancel_package_fulfilment(sales_order, delivery_note)` |
 
 - `items` is `[{"so_detail": "", "qty": 1}]` for lines not packed yet, and `[{"dn_detail": "", "qty": 1}]` to split or remove from a package. `fulfil_items`, `mark_processing` and `add_to_package` take every unshipped line when you leave it out.
 - Do not use `orders.fulfil_order`. It records the cash of a cash on delivery order as already collected.
 - `reason` is Waiting for stock, Address needs checking, Customer asked to wait, Courier pickup delayed, or Other.
 - `collected` is cash or upi when the courier or shop took the money for a cash on delivery order. Leave it out otherwise.
+- `mark_package_not_delivered` does not take back a payment. When cash was recorded with the delivery, say that it is still on the order and that a person must cancel that Payment Entry in ERPNext.
 - **"Ship A, hold the rest"**: `fulfil_items` with A, then `mark_processing` for the rest, then `hold_package` on the new package.
 - **Many orders**: list them with the customer and total, get one yes for the list, then ship one by one. Report the ones that failed and why.
 

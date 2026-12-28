@@ -1,6 +1,6 @@
 ---
 name: store-setup
-description: Sets up a Commera store and gets it live - launch checklist, store name, logo, and contact details, delivery options and charges, courier accounts, taxes and GST, payment gateways such as Razorpay and Stripe, cash on delivery, guest checkout, return period, and store pickup. Use when the user asks what is left to do, how to go live, or to change delivery charges, tax, payment or checkout settings.
+description: Sets up a Commera store and gets it live - launch checklist, store name, logo, and contact details, delivery options and charges, courier accounts, taxes and GST, payment gateways such as Razorpay and Stripe, cash on delivery, guest checkout, return period, store pickup, and Google Analytics or Meta Pixel tracking. Use when the user asks what is left to do, how to go live, to add, turn off, or delete a delivery option, or to change delivery charges, tax, payment, checkout, or tracking settings.
 ---
 
 # Store setup
@@ -27,6 +27,7 @@ APIs are `commera.api.admin.` + the name, called with `call_api`. Reads run at o
 | Add or change a price step | `delivery_options.save_shipping_rule_row(name, values)`, `values` = `{"shipping_service": "<option>", "from_value": 0, "shipping_amount": 50}` |
 | Remove a price step | `delivery_options.delete_shipping_rule_row(name)` |
 | Turn an option on or off | `delivery_options.toggle_delivery_option(name, enabled)` |
+| Delete an option and its price steps | `delivery_options.delete_delivery_option(name)`. Refused once an order used it: turn it off instead, which can be undone. |
 | Check the result | `delivery_options.preview_delivery(country, subtotal)` |
 
 - Each step runs from its `from_value` up to the next step. An amount of 0 is free. "₹50, free from ₹999" is two rows: from 0 at 50, from 999 at 0.
@@ -51,6 +52,7 @@ Never choose a tax rate or say whether the user must charge tax. That is for the
 
 - `payments.get_payment_integrations()` lists each gateway: `enabled`, `missing` fields, `test_mode`, `docs_url`.
 - `payments.save_payment_integration(slug, enabled, values)` turns one on or off and sets fields that are not secret. Tell the user when `test_mode` is on: no real money is taken.
+- `payments.test_payment_integration(slug)` tries the saved keys with the gateway. It works only when `can_test_connection` is true. Run it after new keys are saved, and give the user the answer as it is.
 - `settings.get_tab_settings(tab)` and `settings.save_tab_settings(tab, ...)`, each field beside `tab`:
   - tab `payments`: cod_enabled, cod_charge, cod_charge_applicable_below
   - tab `checkout`: allow_guest_checkout, return_period (days), guest_order_link_days
@@ -64,6 +66,20 @@ Never ask for a key, secret, password, or token in the chat, and never put one i
 3. Save the fields that are not secret, then turn it on with `save_payment_integration` or `shipping.save_shipping_integration(slug, enabled, values)`.
 
 If `request_secret` is refused, send the user to `/commera/settings/payments` or `/commera/settings/shipping`.
+
+## Analytics and tracking
+
+`analytics.get_analytics_settings()`, then `analytics.save_analytics_settings(...)` with only what changes, each field as its own argument. Both need the System Manager role.
+
+| Tracking | Fields | Secret |
+|---|---|---|
+| Commera's own storefront report | enable_first_party | none |
+| Google Analytics 4 | enable_ga4, ga4_measurement_id (`G-…`), ga4_property_id (digits only) | ga4_service_account_json |
+| Meta Pixel | enable_facebook, fb_pixel_id (digits only) | fb_access_token |
+
+- The measurement ID and pixel ID are not secret, so the user can type them here. For the secrets, follow Keys with `Analytics Settings` as both `doctype` and `name`.
+- Ask for the ID. Never make one up.
+- Do not add custom tracking scripts. They run on every shopper's page. Send the user to `/commera/settings/analytics`.
 
 ## Pickup
 

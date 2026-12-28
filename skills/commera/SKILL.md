@@ -1,6 +1,6 @@
 ---
 name: commera
-description: Overview of a Commera online store - how it is doing, sales and stock reports, finding customers and customer notes, plus the data model and the rules for changing store records. Use for store performance, reports or customers, and for any Commera request no other Commera skill covers.
+description: Overview of a Commera online store - which Commera skill does which job, the data model, and the rules for changing store records. Use for a request that covers more than one area, or that no other Commera skill covers.
 ---
 
 # Commera
@@ -13,17 +13,22 @@ Call `load_skill` with the name:
 
 | The user wants to | Skill |
 |---|---|
-| Add, change, price, publish, stock, import or group products | `commera/products` |
+| See how the store is doing, sales and stock reports, best sellers, or customers | `commera/customers-and-reports` |
+| Add, change, price, publish, stock, import, or group products, or change attributes and swatches | `commera/products` |
 | Ship, track, take payment for, return, refund, or cancel an order | `commera/orders` |
-| Make or change a discount, code or free shipping offer | `commera/discounts` |
+| Make or change a discount, code, or free shipping offer | `commera/discounts` |
 | Issue, freeze, or check gift cards | `commera/gift-cards` |
-| Set up delivery, taxes, payments, pickup, logo, contact details, or go live | `commera/store-setup` |
+| Set up delivery, taxes, payments, pickup, tracking, logo, contact details, or go live | `commera/store-setup` |
 | Change info pages or the header and footer menus | `commera/storefront-content` |
-| Win back carts, send automatic emails, handle reviews | `commera/marketing` |
+| Win back carts, change automatic and order emails, handle reviews | `commera/marketing` |
 | Approve wholesale buyers or price quotes | `commera/wholesale` |
 | Sell in another country, currency, or language | `commera/markets-languages` |
 | Change how the store looks | `commera/commera-themes` |
 | Add a tool or page to the dashboard | `commera/custom-plugins` |
+
+Load one skill per job. When a request needs two, finish the first before you load the next.
+
+When `commera/commera-themes` or `commera/custom-plugins` is not in your list of skills, you cannot do that work. Tell the user to ask the Flow assistant in Desk.
 
 ## Data model
 
@@ -51,28 +56,6 @@ Item (product template, has_variants=1)       name = item_template
 - Never guess a price, quantity, address, or tax rate. Ask.
 - Read at most 50 rows in one call. Page with `start` and `page_length`.
 
-## Read
-
-| Task | API |
-|---|---|
-| Revenue and order stats, recent orders, low stock, options that need attention | `orders.get_overview()` |
-| Sales by month | `analytics.get_revenue_report(months)` |
-| Inventory value | `analytics.get_inventory_report(months)` |
-| Storefront traffic | `analytics.get_storefront_report(months)` |
-| Best sellers | `catalog.get_top_products(limit)` |
-| Customers | `customers.get_customers(search, tab, sort_by, sort_order, start, page_length)`. `tab` is all, repeat, or no_orders. `sort_by` is name, orders, spent, since, or last_order. |
-| One customer with orders and spending | `customers.get_customer(customer)` |
-
-`get_overview` lists only the newest few orders, and its orders to ship include unconfirmed ones. For a count, read `total` from `orders.get_orders(status="to_ship", stage="confirm", page_length=1)`.
-
-The three reports need the System Manager role. Without it, answer from `get_overview`.
-
-## Write
-
-| Task | API |
-|---|---|
-| Customer note, seen only by staff | `customers.save_customer_note(customer, note)` replaces the note, so keep the text that is there |
-
 ## Links
 
-Link each record you mention: `/commera/customers/<id>`, `/commera/orders/<name>`, `/commera/products/<name>`, `/commera/analytics`.
+Link each record you mention: `/commera/products/<name>`, `/commera/orders/<name>`, `/commera/customers/<id>`.

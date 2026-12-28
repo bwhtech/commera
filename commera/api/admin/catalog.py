@@ -220,6 +220,7 @@ def remove_products_from_collection(item_templates: list | str, collection: str)
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_attribute_values(attribute: str):
 	"""The colours and sizes this store already uses, so the create form suggests instead of retypes."""
 	frappe.has_permission("Item Attribute", doc=attribute, ptype="read", throw=True)

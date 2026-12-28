@@ -74,8 +74,13 @@ def format_custom_tracking_scripts(settings):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_analytics_settings():
 	"""Everything the Analytics tab renders. Secrets are reported as set/not-set, never returned."""
+	return read_analytics_settings()
+
+
+def read_analytics_settings():
 	settings = get_analytics_settings_doc()
 
 	data = {fieldname: settings.get(fieldname) for fieldname in PLAIN_FIELDS}
@@ -136,7 +141,7 @@ def save_analytics_settings(**kwargs):
 
 	settings.save()
 	frappe.clear_document_cache(ANALYTICS_SETTINGS_DOCTYPE)
-	return get_analytics_settings()
+	return read_analytics_settings()
 
 
 # Report screens: /analytics/revenue, /analytics/inventory, /analytics/storefront

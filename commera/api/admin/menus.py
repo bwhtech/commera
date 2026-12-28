@@ -84,6 +84,7 @@ def rename_menu(name: str, title: str):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_type_change_preview(name: str, menu_type: str):
 	frappe.has_permission(MENU_DOCTYPE, "read", throw=True)
 	menu = get_menu(name)
@@ -174,6 +175,7 @@ def update_node(
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_delete_preview(name: str):
 	frappe.has_permission(MENU_DOCTYPE, "read", throw=True)
 	entry = get_entry(name)
