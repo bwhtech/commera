@@ -55,8 +55,17 @@ def install_test_accelerators():
 	from frappe.model import meta as meta_mod
 
 	frappe.local.conf["disable_global_search"] = True
-	for attr in ("notify_update", "save_version", "reset_seen"):
+	for attr in ("notify_update", "reset_seen"):
 		setattr(doc_mod.Document, attr, _noop)
+
+	orig_save_version = doc_mod.Document.save_version
+
+	def save_version_when_asked(self):
+		# A test of a record's history turns in_test off, as Frappe itself needs, to get real versions.
+		if not frappe.in_test:
+			orig_save_version(self)
+
+	doc_mod.Document.save_version = save_version_when_asked
 
 	local_metas: dict[str, object] = {}
 	orig_get_meta = meta_mod.get_meta
