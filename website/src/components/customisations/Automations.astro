@@ -1,0 +1,38 @@
+---
+import FeatureStage from '../FeatureStage.astro';
+import Icon from '../Icon.astro';
+import { AUTOMATIONS } from '../../data/customisations';
+---
+
+<section class="wrap section fs-section" id="automations" aria-labelledby="automations-heading">
+	<div class="fs-head">
+		<div class="fs-badge"><Icon id="workflow" size={18} /> Automations</div>
+		<h2 id="automations-heading" data-copy-field="Automations heading">{AUTOMATIONS.title}</h2>
+		<p data-copy-field="Automations description">{AUTOMATIONS.copy}</p>
+	</div>
+	<FeatureStage
+		groupId="automations"
+		switchLabel="Explore the workflow builder and automation templates"
+		imagesBase={AUTOMATIONS.images}
+		tabs={AUTOMATIONS.tabs}
+		width={2000}
+		height={1274}
+	/>
+	{AUTOMATIONS.tabs.map(({ id, label, caption }) => (
+		<p class={id} data-copy-field={label + ' caption'}>{caption}</p>
+	))}
+</section>
+
+<style>
+	section > p {
+		margin: 24px auto 0;
+		max-width: 76ch;
+		font-size: 15px;
+		line-height: 1.5;
+		text-align: center;
+	}
+	@media (scripting: enabled) {
+		:global([data-active="workflow"]) ~ .templates,
+		:global([data-active="templates"]) ~ .workflow { display: none; }
+	}
+</style>

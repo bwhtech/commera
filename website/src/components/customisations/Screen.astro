@@ -1,0 +1,55 @@
+---
+import Icon from '../Icon.astro';
+import { SCREENS } from '../../data/customisations';
+
+interface Props {
+	name: keyof typeof SCREENS;
+	wide?: boolean;
+	eager?: boolean;
+}
+
+const { name, wide, eager } = Astro.props;
+const { path, height, alt } = SCREENS[name];
+---
+
+<a href={path + '.webp'} data-screenshot="wide" aria-label={'Expand screenshot. ' + alt}>
+	<img
+		src={path + '-1200.webp'}
+		srcset={`${path}-720.webp 720w, ${path}-1200.webp 1200w, ${path}.webp 2000w`}
+		sizes={wide ? 'min(90vw, 1000px)' : '(max-width: 830px) 90vw, min(52vw, 690px)'}
+		width="2000" height={height} alt={alt}
+		loading={eager ? 'eager' : 'lazy'} decoding="async"
+	/>
+	<span><Icon id="expand" size={17} /></span>
+</a>
+
+<style>
+	a {
+		display: block;
+		position: relative;
+		border: 1px solid var(--border);
+		border-radius: 17px;
+		overflow: hidden;
+		cursor: zoom-in;
+	}
+	img { width: 100%; }
+	span {
+		position: absolute;
+		inset: auto 10px 10px auto;
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border-radius: 50%;
+		background: var(--surface);
+		box-shadow: var(--shadow-float);
+		transition: transform .18s var(--ease-out);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		a:hover span { transform: scale(1.09); }
+	}
+	@media (max-width: 540px) {
+		a { border-radius: 11px; }
+		span { width: 28px; height: 28px; inset: auto 5px 5px auto; }
+	}
+</style>

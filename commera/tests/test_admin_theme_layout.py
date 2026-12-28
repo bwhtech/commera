@@ -83,6 +83,16 @@ class TestAdminThemeLayout(IntegrationTestCase):
 		for section in editor["default_layout"]["sections"]:
 			self.assertIn(section["type"], schemas)
 
+	def test_get_editor_says_where_the_images_of_the_theme_are_served(self):
+		image = "images/banner-banner-media2.webp"
+		layout = copy.deepcopy(self.file_layout)
+		hero = next(section for section in layout["sections"] if section["type"] == "hero")
+		hero["blocks"] = [{"id": "theme_image", "type": "slide", "settings": {"image": image}}]
+		save_draft(STARTER_THEME, "index", layout)
+
+		image_urls = get_editor(STARTER_THEME, "index")["image_urls"]
+		self.assertEqual(image_urls[image], f"/assets/commera/themes/commera_standard/{image}")
+
 	def test_save_draft_round_trips_without_touching_the_live_layout(self):
 		layout = self.edited_layout("ZZ Draft Heading")
 

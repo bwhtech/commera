@@ -1396,9 +1396,9 @@ Remove block,إزالة الكتلة
 Remove section,إزالة القسم
 In {0},في {0}
 Hidden. It stays in the layout but the store does not show it.,مخفي. يبقى في التخطيط لكن المتجر لا يعرضه.
-This section has no settings of its own. Add a {0} with the + on its row in the list.,لا توجد إعدادات خاصة بهذا القسم. أضف {0} بالزر + في صفه في القائمة.
-This block has no settings. Drag it in the list to move it.,لا توجد إعدادات لهذه الكتلة. اسحبها في القائمة لنقلها.
-This section has no settings. Drag it in the list to move it.,لا توجد إعدادات لهذا القسم. اسحبه في القائمة لنقله.
+This section has no settings of its own. Add a {0} to it in the list.,لا توجد إعدادات خاصة بهذا القسم. أضف {0} إليه في القائمة.
+This block has no settings.,لا توجد إعدادات لهذه الكتلة.
+This section has no settings.,لا توجد إعدادات لهذا القسم.
 Select a section,اختر قسمًا
 Click it in the preview or in the list to change its settings.,انقر عليه في المعاينة أو في القائمة لتغيير إعداداته.
 "Heading only, no link",عنوان فقط، بلا رابط
@@ -3644,8 +3644,8 @@ The menu and every entry in it are removed. Products and pages are not deleted.,
 "{0} is a menu entry, not a menu.",{0} عنصر في قائمة وليس قائمة.
 "{0} is a menu, not a menu entry.",{0} قائمة وليس عنصرًا في قائمة.
 {0} is shown on your storefront. Pick another menu in the theme settings first.,{0} معروضة في متجرك. اختر قائمة أخرى في إعدادات القالب أولًا.
-Header Menu,قائمة الترويسة
-Footer Menu,قائمة التذييل
+Header menu,قائمة الترويسة
+Footer menu,قائمة التذييل
 The Header menu the storefront shows in its navigation bar.,قائمة الترويسة التي يعرضها المتجر في شريط التنقل.
 The Footer menu the storefront shows in its footer: top-level entries are the columns.,قائمة التذييل التي يعرضها المتجر في تذييله: العناصر العليا هي الأعمدة.
 Search menus,ابحث في القوائم
@@ -6127,3 +6127,18 @@ Select at least one purchased gift card to refund.,اختر بطاقة هدية 
 This refund permanently disables these gift cards,يعطّل هذا الاسترداد بطاقات الهدايا هذه نهائيًا
 "Their balances drop to zero, and the codes stop working. This cannot be undone.",تصبح أرصدتها صفرًا، وتتوقف الرموز عن العمل. لا يمكن التراجع عن ذلك.
 Marketing,التسويق
+No sections yet,لا توجد أقسام بعد
+Product page,صفحة المنتج
+Collection page,صفحة المجموعة
+Content page,صفحة المحتوى
+Loading sections,جارٍ تحميل الأقسام
+Loading preview,جارٍ تحميل المعاينة
+Back to themes,العودة إلى السمات
+Colour scheme,نظام الألوان
+Brand colour,لون العلامة التجارية
+Text on brand colour,لون النص فوق لون العلامة التجارية
+Heading font,خط العناوين
+"Without a logo, the header shows your store name.",بدون شعار، يعرض رأس الصفحة اسم متجرك.
+Each top-level entry is a footer column.,كل عنصر في المستوى الأعلى هو عمود في التذييل.
+Show,إظهار
+Could not load {0},تعذّر تحميل {0}

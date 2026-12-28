@@ -51,8 +51,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-    name: Server (${{ matrix.shard }}/2)
+        # A pull request that can't affect the server needs one runner, for the string check alone.
+        shard: ${{ fromJSON(needs.changes.outputs.server == 'true' && '[1, 2]' || '[1]') }}
+    name: ${{ needs.changes.outputs.server == 'true' && format('Server ({0}/2)', matrix.shard) || 'Dashboard Strings' }}
 
     steps:
       - name: Clone
@@ -87,6 +88,7 @@ jobs:
 
           - name: Restore site snapshot cache
             id: site-cache
+            if: needs.changes.outputs.server == 'true'
             uses: actions/cache/restore@v6
             with:
               path: /home/runner/.cache/commera-site-be
@@ -106,20 +108,28 @@ jobs:
           path: /home/runner/pilot
           key: ${{ steps.cache-keys.outputs.bench_key }}
 
+      # The Arabic check in the server tests reads dashboard/src, so it still runs without them.
+      - name: Check dashboard translations
+        if: needs.changes.outputs.server != 'true'
+        working-directory: /home/runner/pilot/benches/frappe-bench/sites
+        run: ../env/bin/python "$GITHUB_WORKSPACE/.github/scripts/check-translations.py"
+
       - name: Setup MariaDB test sites
+        if: needs.changes.outputs.server == 'true'
         env:
           SITE_HIT: ${{ steps.site-cache.outputs.cache-hit }}
         run: bash .github/scripts/setup-mariadb-sites.sh be 6
 
       - parallel:
           - name: Save site snapshot cache
-            if: matrix.shard == 1 && steps.site-cache.outputs.cache-hit != 'true'
+            if: needs.changes.outputs.server == 'true' && matrix.shard == 1 && steps.site-cache.outputs.cache-hit != 'true'
             uses: actions/cache/save@v6
             with:
               path: /home/runner/.cache/commera-site-be
               key: ${{ steps.cache-keys.outputs.site_key }}
 
           - name: Run Tests
+            if: needs.changes.outputs.server == 'true'
             working-directory: /home/runner/pilot/benches/frappe-bench
             env:
               TYPE: server
