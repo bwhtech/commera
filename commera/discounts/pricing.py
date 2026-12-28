@@ -7,7 +7,7 @@ from frappe.utils.data import flt
 from commera.compat import set_payment_schedule
 from commera.discounts.allocations import ALLOCATIONS_FIELD, get_allocation, get_allocations, set_allocations
 from commera.discounts.cart_context import get_cart_context
-from commera.discounts.codes import get_code_discount
+from commera.discounts.codes import get_code_owner
 from commera.discounts.doctype.commera_discount.commera_discount import ORDER, PRODUCT, SHIPPING
 from commera.discounts.selection import (
 	Selection,
@@ -509,7 +509,7 @@ def get_shipping_allocations(doc) -> list[dict]:
 	discount = doc.get("custom_shipping_discount_id")
 	if not discount or not flt(doc.get("custom_shipping_discount")):
 		return []
-	code = next((code for code in get_discount_codes(doc) if get_code_discount(code) == discount), None)
+	code = next((code for code in get_discount_codes(doc) if get_code_owner(code) == discount), None)
 	return [get_allocation(Selection(get_discount(discount), code), SHIPPING, doc.custom_shipping_discount)]
 
 

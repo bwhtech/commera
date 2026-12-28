@@ -5,6 +5,7 @@ from frappe.model.document import Document
 from frappe.utils.data import cint, flt, getdate, today
 from frappe.utils.nestedset import get_descendants_of
 
+from commera.discounts.activity import get_discount_activities
 from commera.discounts.codes import add_code, normalize_code
 from commera.product_collections import get_mirrored_categories, get_product_categories
 
@@ -27,6 +28,9 @@ class DiscountCodeError(frappe.ValidationError):
 
 class CommeraDiscount(Document):
 	"""flags.code: the code a new Code discount is made with; its title defaults to it."""
+
+	def get_additional_activities(self) -> list[dict]:
+		return get_discount_activities(self)
 
 	def validate(self):
 		self.validate_code()
@@ -72,6 +76,15 @@ class CommeraDiscount(Document):
 			percentages.append(self.get_value)
 		if any(flt(percentage) > 100 for percentage in percentages):
 			frappe.throw(_("A percentage cannot be more than 100."))
+		if self.enabled and self.discount_type == "Amount Off Order" and self.tiered and not self.tiers:
+			frappe.throw(_("Add at least one spend tier, or turn spend tiers off."))
+		thresholds = [flt(tier.minimum_subtotal) for tier in self.tiers]
+		if (
+			self.discount_type == "Amount Off Order"
+			and self.tiered
+			and len(set(thresholds)) < len(thresholds)
+		):
+			frappe.throw(_("Each spend tier needs a different spend amount."))
 
 	def validate_targets(self):
 		roles = {target.role for target in self.targets}
