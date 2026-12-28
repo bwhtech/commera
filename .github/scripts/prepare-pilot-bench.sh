@@ -2,6 +2,8 @@
 set -euo pipefail
 
 mode="${1:?mode required (be or e2e)}"
+# Frappe and ERPNext release from the same branch names. Builder has one branch for both.
+branch="${FRAPPE_BRANCH:-develop}"
 export PATH="$HOME/pilot/bin:$HOME/.local/bin:$PATH"
 printf '%s\n' "$HOME/pilot/bin" "$HOME/.local/bin" >> "$GITHUB_PATH"
 bench_dir="$HOME/pilot/benches/frappe-bench"
@@ -21,9 +23,9 @@ elif [[ -x "$bench_dir/env/bin/python" && -d "$bench_dir/apps/commera" && -d "$b
 	echo "::notice::Pilot bench prefix cache HIT (${mode}) — fast-updating apps in place"
 	cd "$bench_dir"
 	old_pyproj="$(sha256sum apps/commera/pyproject.toml 2>/dev/null | awk '{print $1}' || true)"
-	update_repo apps/frappe origin develop &
+	update_repo apps/frappe origin "$branch" &
 	p1=$!
-	update_repo apps/erpnext origin develop &
+	update_repo apps/erpnext origin "$branch" &
 	p2=$!
 	update_repo apps/builder origin develop &
 	p3=$!
@@ -43,7 +45,7 @@ else
 	[[ "${GITHUB_ACTIONS:-}" == "true" ]] && rm -rf "$HOME/pilot"
 	echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
 	curl -fsSL https://raw.githubusercontent.com/frappe/pilot/develop/install.sh | sh -s -- --ci
-	pilot new frappe-bench --frappe-branch develop --database mariadb
+	pilot new frappe-bench --frappe-branch "$branch" --database mariadb
 	pilot -b frappe-bench set-bench-config admin_allow_site_to_pilot_communication false
 	pilot -b frappe-bench set-bench-config mariadb_existing true
 	pilot -b frappe-bench set-bench-config mariadb_host 127.0.0.1
@@ -61,7 +63,7 @@ else
 
 	cd "$bench_dir"
 	git -C "$GITHUB_WORKSPACE" branch -f ci-head HEAD
-	CI=Yes pilot get-app https://github.com/frappe/erpnext.git --branch develop --skip-assets
+	CI=Yes pilot get-app https://github.com/frappe/erpnext.git --branch "$branch" --skip-assets
 	CI=Yes pilot get-app "$GITHUB_WORKSPACE" --branch ci-head --skip-assets
 	CI=Yes pilot get-app https://github.com/frappe/builder.git --branch develop --skip-assets
 

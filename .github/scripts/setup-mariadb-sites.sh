@@ -30,7 +30,7 @@ SQL
 	rm -rf "sites/$site"
 	cp -a "$template_dir" "sites/$site"
 	jq --arg db "$db" --arg pass "$pass" \
-		'. + {db_name: $db, db_user: $db, db_password: $pass, db_socket: "/run/mysqld/mysqld.sock"}' \
+		'. + {db_name: $db, db_user: $db, db_password: $pass, db_socket: "/run/mysqld/mysqld.sock", throttle_user_limit: 5000}' \
 		"$template_dir/site_config.json" > "sites/$site/site_config.json"
 }
 
@@ -46,7 +46,8 @@ ALTER USER '$db_user'@'localhost' IDENTIFIED BY '$db_pass';
 GRANT ALL ON \`$db_name\`.* TO '$db_user'@'localhost';
 FLUSH PRIVILEGES;
 SQL
-	jq '. + {allow_tests: true, db_socket: "/run/mysqld/mysqld.sock"}' "sites/$site/site_config.json" > "$RUNNER_TEMP/${site}_config.json"
+	# The tests make more users than the 60 per hour that Frappe allows.
+	jq '. + {allow_tests: true, throttle_user_limit: 5000, db_socket: "/run/mysqld/mysqld.sock"}' "sites/$site/site_config.json" > "$RUNNER_TEMP/${site}_config.json"
 	mv "$RUNNER_TEMP/${site}_config.json" "sites/$site/site_config.json"
 	# Shop Theme records sync on migrate, not on install-app.
 	pilot frappe --site "$site" migrate

@@ -15,7 +15,7 @@ ln -sfn ../../apps/commera/commera/public sites/assets/commera
 if [[ ! -s sites/assets/locale/ar/LC_MESSAGES/frappe.mo ]]; then
 	(
 		cd sites
-		../env/bin/python -c "from frappe.gettext.translate import compile_translations; compile_translations('frappe', 'ar', verbose=False); compile_translations('commera', 'ar', verbose=False)"
+		../env/bin/python -c "from frappe.gettext.translate import compile_translations; compile_translations('frappe', 'ar'); compile_translations('commera', 'ar')"
 	)
 fi
 

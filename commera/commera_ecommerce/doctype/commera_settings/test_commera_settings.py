@@ -6,6 +6,19 @@ from frappe.tests import IntegrationTestCase
 
 from commera.tests.test_order_access import make_website_user
 
+# Frappe 16 cannot build the test records of these: their links lead to Payment Gateway, which no app here has.
+IGNORE_TEST_RECORD_DEPENDENCIES = [
+	"Account",
+	"Company",
+	"Item Group",
+	"Item Tax Template",
+	"OAuth Client",
+	"Print Format",
+	"Sales Taxes and Charges Template",
+	"Shipping Rule",
+	"Warehouse",
+]
+
 
 class TestCommeraSettings(IntegrationTestCase):
 	def test_a_shopper_cannot_run_the_settings_actions(self):

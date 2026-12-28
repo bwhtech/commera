@@ -51,8 +51,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Stores run Frappe 16. develop is the coming Frappe 17.
+        frappe: [develop, version-16]
         shard: [1, 2]
-    name: Server (${{ matrix.shard }}/2)
+    name: Server (${{ matrix.shard }}/2${{ matrix.frappe == 'version-16' && ', Frappe 16' || '' }})
+    env:
+      FRAPPE_BRANCH: ${{ matrix.frappe }}
 
     steps:
       - name: Clone

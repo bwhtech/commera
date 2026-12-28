@@ -36,7 +36,11 @@ class TestMoveBwhPaymentsIntoCommera(IntegrationTestCase):
 
 		with (
 			patch.object(frappe, "get_installed_apps", return_value=installed_apps),
-			patch.object(move_bwh_payments_into_commera, "remove_from_installed_apps") as remove_app,
+			patch.object(
+				move_bwh_payments_into_commera,
+				"remove_from_installed_apps",
+				side_effect=installed_apps.remove,
+			) as remove_app,
 		):
 			move_bwh_payments_into_commera.execute()
 
