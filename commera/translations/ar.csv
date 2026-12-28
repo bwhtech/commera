@@ -1476,10 +1476,9 @@ Desktop and mobile,سطح المكتب والجوال
 More preview options,مزيد من خيارات المعاينة
 Device,الجهاز
 Preview language,لغة المعاينة
-Built with sections · {0},مبني بالأقسام · {0}
 Customize {0},تخصيص {0}
 Classic,كلاسيكي
-Switch Theme,تغيير القالب
+Switch theme,تغيير القالب
 Theme settings,إعدادات القالب
 Close theme settings,إغلاق إعدادات القالب
 Activate {0} to change its settings.,فعّل {0} لتغيير إعداداته.
@@ -1981,7 +1980,6 @@ Shoppers see {0} straight away.,يرى المتسوقون {0} فورًا.
 {0} is now the live theme,{0} هو القالب المنشور الآن
 Could not load themes,تعذّر تحميل القوالب
 No themes installed,لا توجد قوالب مثبّتة
-A theme ships with the app it belongs to. Install one to style the storefront.,يأتي القالب مع التطبيق الذي ينتمي إليه. ثبّت قالبًا لتنسيق واجهة المتجر.
 Live theme,القالب المنشور
 Theme library,مكتبة القوالب
 Shoppers only see the live theme.,لا يرى المتسوقون إلا القالب المنشور.
@@ -3672,8 +3670,7 @@ Pick the header and footer menus in,اختر قوائم الرأس والتذي�
 Collapse all,طي الكل
 Expand all,توسيع الكل
 Add custom domain,إضافة نطاق مخصص
-Current Theme,القالب الحالي
-Theme Library,مكتبة القوالب
+Current theme,القالب الحالي
 New option,خيار جديد
 Options are shared across products. Any product can turn one into a variant option.,الخيارات مشتركة بين المنتجات. ويمكن لأي منتج أن يحوّل أحدها إلى خيار للمتغيّرات.
 "Options are the choices a shopper picks, like size, colour, or format.",الخيارات هي الاختيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة.
@@ -6223,3 +6220,20 @@ Name saved,تم حفظ الاسم
 Edit name,تعديل الاسم
 Change photo,تغيير الصورة
 Upload photo,رفع صورة
+Install,تثبيت
+Install {0},تثبيت {0}
+More themes,المزيد من القوالب
+{0} installed,تم تثبيت {0}
+Could not download the theme. Please try again.,تعذّر تنزيل القالب. حاول مرة أخرى.
+This site does not use Commera Cloud,هذا الموقع لا يستخدم Commera Cloud
+Theme not found,لم يتم العثور على القالب
+It may already be in your theme library.,قد يكون موجودًا بالفعل في مكتبة القوالب لديك.
+Could not reach Commera Cloud.,تعذّر الوصول إلى Commera Cloud.
+Could not load theme,تعذّر تحميل القالب
+Switch theme to {0},تغيير القالب إلى {0}
+A clean storefront for any catalog,واجهة متجر أنيقة تناسب أي كتالوج
+Changes you made to it will be lost.,ستفقد التغييرات التي أجريتها عليه.
+Delete theme,حذف القالب
+{0} is the live theme. Switch to another theme first.,{0} هو القالب المباشر. انتقل إلى قالب آخر أولًا.
+"{0} comes with an app, so it cannot be deleted here.","{0} جزء من تطبيق، لذلك لا يمكن حذفه من هنا."
+{0} is built on {1}. Delete {0} first.,{0} مبني على {1}. احذف {0} أولًا.

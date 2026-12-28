@@ -1,49 +1,79 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { Button, Skeleton, dialog, toast } from 'frappe-ui'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { Button, Skeleton } from 'frappe-ui'
 import AppPageHeader from '../../components/AppPageHeader.vue'
 import PageBody from '../../components/PageBody.vue'
 import EmptyState from '../../components/EmptyState.vue'
-import ThemeRow from '../../components/storefront/ThemeRow.vue'
+import CurrentTheme from '../../components/storefront/CurrentTheme.vue'
+import LibraryThemeCard from '../../components/storefront/LibraryThemeCard.vue'
+import StoreThemeCard from '../../components/storefront/StoreThemeCard.vue'
 import NewBuilderThemeDialog from '../../components/storefront/NewBuilderThemeDialog.vue'
 import { useTheme } from '../../data/theme'
 import { captureMissingThumbnails } from '../../data/storePreview'
-import { errorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
 import { useCreateQuery } from '../../utils/useCreateQuery'
 
-const { themes, loadError, loading, builderInstalled, load, activate } = useTheme()
+const {
+  themes,
+  storeThemes,
+  storeError,
+  storeLoading,
+  installingName,
+  installedName,
+  loadError,
+  loading,
+  builderInstalled,
+  load,
+  loadStore,
+  activatingName,
+  confirmSwitch,
+  confirmDelete,
+  installStoreTheme,
+} = useTheme()
+
+const DEFAULT_THEME = 'Shop Default Theme'
 
 onMounted(async () => {
+  loadStore()
   await load()
+  showInstalled()
   captureMissingThumbnails(themes.value, load)
 })
 
-const activatingName = ref(null)
+async function scrollTo(selector) {
+  await nextTick()
+  document.querySelector(selector)?.scrollIntoView({ block: 'nearest' })
+}
+
+async function showInstalled() {
+  if (!installedName.value) return
+  await scrollTo(`[data-library-theme="${CSS.escape(installedName.value)}"]`)
+  installedName.value = null
+}
+watch(installedName, showInstalled)
+
 const creatingTheme = ref(false)
 useCreateQuery(() => (creatingTheme.value = true))
 
 const liveTheme = computed(() => themes.value.find((theme) => theme.live) ?? null)
-const libraryThemes = computed(() => themes.value.filter((theme) => !theme.live && !theme.is_base))
+watch(
+  () => liveTheme.value?.name,
+  (name, previousName) => previousName && scrollTo('[data-live-theme]'),
+)
+const libraryThemes = computed(() =>
+  themes.value.filter((theme) => !theme.live && !theme.is_base && theme.name !== DEFAULT_THEME),
+)
+// Waits for the library above it, so the cards do not jump down when that arrives.
+const showStoreSkeleton = computed(
+  () => !themes.value.length || (storeLoading.value && !storeThemes.value.length),
+)
 
-function confirmActivate(theme) {
-  const previous = liveTheme.value?.theme_name
-  dialog.confirm({
-    title: __('Switch to {0}?', [theme.theme_name]),
-    message: previous
-      ? __('Shoppers see {0} straight away. {1} moves to the theme library and keeps all its changes.', [theme.theme_name, previous])
-      : __('Shoppers see {0} straight away.', [theme.theme_name]),
-    confirmLabel: __('Switch Theme'),
-    onConfirm: async () => {
-      activatingName.value = theme.name
-      try {
-        if (await activate(theme.name)) toast.success(__('{0} is now the live theme', [theme.theme_name]))
-      } finally {
-        activatingName.value = null
-      }
-    },
-  })
-}
+const showStore = computed(
+  () =>
+    !loadError.value &&
+    (loading.value || themes.value.length > 0) &&
+    (storeLoading.value || Boolean(storeError.value) || storeThemes.value.length > 0),
+)
 </script>
 
 <template>
@@ -53,18 +83,19 @@ function confirmActivate(theme) {
     :breadcrumbs="[{ label: __('Home'), route: '/' }, { label: __('Themes') }]"
   >
     <template v-if="builderInstalled" #actions>
-      <Button :label="__('New theme')" icon-left="lucide-plus" variant="solid" theme="gray" @click="creatingTheme = true" />
+      <Button :label="__('New theme')" icon-left="lucide-plus" @click="creatingTheme = true" />
     </template>
   </AppPageHeader>
 
   <PageBody width="wide">
-    <div v-if="loading && !themes.length" aria-hidden="true">
-      <Skeleton class="h-3.5 w-24 rounded-4" />
-      <div class="mt-2 flex items-center gap-4 rounded-5 border border-outline-gray-2 px-4 py-5">
-        <Skeleton class="aspect-video w-28 shrink-0 rounded-4 sm:w-44" />
-        <div class="min-w-0 flex-1">
-          <Skeleton class="h-4 w-32 rounded-4" />
-          <Skeleton class="mt-2 h-3.5 w-56 max-w-full rounded-4" />
+    <div v-if="loading && !themes.length" aria-busy="true">
+      <h2 class="text-base-semibold text-ink-gray-8">{{ __('Current theme') }}</h2>
+      <div class="mt-3 overflow-hidden rounded-5 border border-outline-gray-2 sm:grid sm:grid-cols-2 sm:items-center sm:gap-x-4 lg:grid-cols-3">
+        <Skeleton class="aspect-video w-full rounded-none lg:col-span-2" />
+        <div class="p-4 sm:ps-0">
+          <Skeleton class="h-6 w-48 max-w-full rounded-4" />
+          <Skeleton class="mt-2 h-4 w-56 max-w-full rounded-4" />
+          <Skeleton class="mt-4 h-8 w-full rounded-4 sm:w-24" />
         </div>
       </div>
     </div>
@@ -73,41 +104,78 @@ function confirmActivate(theme) {
       v-else-if="loadError"
       icon="lucide-triangle-alert"
       :title="__('Could not load themes')"
-      :description="errorMessage(loadError)"
     >
-      <Button :label="__('Try again')" variant="subtle" theme="gray" :loading="loading" @click="load()" />
+      <template #actions>
+        <Button :label="__('Try again')" :loading="loading" @click="load" />
+      </template>
     </EmptyState>
 
     <EmptyState
       v-else-if="!themes.length"
       icon="lucide-palette"
       :title="__('No themes installed')"
-      :description="__('A theme ships with the app it belongs to. Install one to style the storefront.')"
     />
 
     <template v-else>
-      <section v-if="liveTheme" data-live-theme>
-        <h2 class="text-base-semibold text-ink-gray-8">{{ __('Current Theme') }}</h2>
-        <div class="mt-2 overflow-hidden rounded-5 border border-outline-gray-2">
-          <ThemeRow :theme="liveTheme" featured />
-        </div>
+      <section v-if="liveTheme" class="scroll-mt-6" data-live-theme>
+        <h2 class="text-base-semibold text-ink-gray-8">{{ __('Current theme') }}</h2>
+        <CurrentTheme class="mt-3" :theme="liveTheme" />
       </section>
 
-      <section v-if="libraryThemes.length" class="mt-8">
-        <h2 class="text-base-semibold text-ink-gray-8">{{ __('Theme Library') }}</h2>
-        <div class="mt-2 divide-y divide-outline-gray-1 overflow-hidden rounded-5 border border-outline-gray-2">
-          <ThemeRow
+      <section v-if="libraryThemes.length" class="mt-10">
+        <h2 class="text-base-semibold text-ink-gray-8">{{ __('Theme library') }}</h2>
+        <div class="mt-3 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+          <LibraryThemeCard
             v-for="theme in libraryThemes"
             :key="theme.name"
+            class="scroll-mb-36 scroll-mt-6 sm:scroll-mb-6"
             :theme="theme"
             :activating="activatingName === theme.name"
             :disabled="Boolean(activatingName)"
             :data-library-theme="theme.name"
-            @activate="confirmActivate"
+            @activate="confirmSwitch"
+            @delete="confirmDelete"
           />
         </div>
       </section>
     </template>
+
+    <section v-if="showStore" class="mt-10" :aria-busy="showStoreSkeleton" data-store-themes>
+      <h2 class="text-base-semibold text-ink-gray-8">{{ __('More themes') }}</h2>
+      <div class="mt-3 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+        <EmptyState
+          v-if="storeError && !storeLoading"
+          class="aspect-video rounded-4 border border-outline-gray-2"
+          compact
+          icon="lucide-triangle-alert"
+          :title="__('Could not load themes')"
+        >
+          <template #actions>
+            <Button size="md" :label="__('Try again')" @click="loadStore" />
+          </template>
+        </EmptyState>
+        <template v-else-if="showStoreSkeleton">
+          <div v-for="index in 2" :key="index" aria-hidden="true">
+            <Skeleton class="aspect-video w-full rounded-4 border border-outline-gray-2" />
+            <div class="mt-2 flex h-8 items-center justify-between gap-3">
+              <Skeleton class="h-4 w-28 rounded-4" />
+              <Skeleton class="h-8 w-16 rounded-4" />
+            </div>
+            <Skeleton class="mt-1 h-3.5 w-48 max-w-full rounded-4" />
+          </div>
+        </template>
+        <template v-else>
+          <StoreThemeCard
+            v-for="theme in storeThemes"
+            :key="theme.name"
+            :theme="theme"
+            :installing="installingName === theme.name"
+            :disabled="Boolean(installingName)"
+            @install="installStoreTheme"
+          />
+        </template>
+      </div>
+    </section>
   </PageBody>
 
   <NewBuilderThemeDialog v-if="builderInstalled" v-model:open="creatingTheme" />

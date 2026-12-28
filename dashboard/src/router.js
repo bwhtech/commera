@@ -64,6 +64,12 @@ const routes = [
   },
   { path: '/storefront/theme', name: 'StorefrontTheme', component: () => import('./pages/storefront/Themes.vue') },
   {
+    path: '/storefront/theme/store/:name',
+    name: 'StorefrontStoreTheme',
+    component: () => import('./pages/storefront/StoreThemeDetail.vue'),
+    props: true,
+  },
+  {
     path: '/storefront/theme/:theme/editor',
     name: 'StorefrontThemeEditor',
     component: () => import('./pages/storefront/ThemeEditorRoute.vue'),
