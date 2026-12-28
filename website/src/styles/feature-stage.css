@@ -451,14 +451,14 @@
 .fs-switch small { display: block; font-size: 13px; font-weight: 450; }
 .fs-switch button:has(small) { min-height: 60px; line-height: 20px; }
 .fs-purpose { max-width: 660px; margin: 0 auto 22px; text-align: center; text-wrap: balance; }
-.fs-stage:has(.has-crop) {
+.fs-stage:has(.has-open) {
 	padding: 3%;
 	border: 1px solid var(--border);
 	background: var(--wash);
 	box-shadow: none;
 	border-radius: 18px;
 }
-.fs-shot.has-crop { position: relative; background: var(--surface); box-shadow: var(--shadow-float); }
+.fs-shot.has-open { position: relative; background: var(--surface); box-shadow: var(--shadow-float); }
 .fs-preview { display: block; overflow: hidden; }
 .fs-open {
 	display: flex;

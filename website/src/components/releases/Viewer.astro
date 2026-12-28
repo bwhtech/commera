@@ -104,11 +104,15 @@ const { fit = false } = Astro.props;
 				return;
 			}
 			const preview = link.querySelector('img')!;
-			const width = Number(preview.getAttribute('width'));
-			const height = Number(preview.getAttribute('height'));
+			const phone = link.querySelector<HTMLSourceElement>('.fs-preview source');
+			const usePhone = phone && matchMedia(phone.media).matches;
+			const src = usePhone ? new URL(phone.srcset, document.baseURI).href : link.href;
+			const size = usePhone ? phone : preview;
+			const width = Number(size.getAttribute('width'));
+			const height = Number(size.getAttribute('height'));
 			if (title) title.textContent = link.dataset.title || 'Screenshot';
-			if (overview) overview.src = link.href;
-			setZoom(Boolean(overview && matchMedia('(max-width: 600px) and (min-height: 600px)').matches));
+			if (overview) overview.src = src;
+			setZoom(Boolean(overview && !usePhone && matchMedia('(max-width: 600px) and (min-height: 600px)').matches));
 			image.alt = preview.alt;
 			image.width = width;
 			image.height = height;
@@ -116,14 +120,14 @@ const { fit = false } = Astro.props;
 			viewer.classList.toggle('portrait', height > width && link.dataset.screenshot !== 'compact');
 			viewer.classList.toggle('compact', link.dataset.screenshot === 'compact');
 			// Clear any previous bitmap so its aspect ratio cannot size the dialog while the new image loads.
-			if (image.getAttribute('src') !== link.href || detail.dataset.state === 'error') {
+			if (image.getAttribute('src') !== src || detail.dataset.state === 'error') {
 				if (status) {
 					status.textContent = 'Loading screenshot…';
 					status.hidden = false;
 				}
 				detail.dataset.state = 'loading';
 				image.removeAttribute('src');
-				image.src = link.href;
+				image.src = src;
 				if (image.complete && image.naturalWidth) markReady();
 			}
 			viewer.showModal();
@@ -257,6 +261,7 @@ const { fit = false } = Astro.props;
 	#release-viewer.fit:not(.enlarged) .detail { padding-block: 12px; }
 	#release-viewer.fit img { min-width: 0; max-height: calc(89dvh - 78px); object-fit: contain; cursor: zoom-in; }
 	#release-viewer.enlarged img { width: max(1150px, 135%); max-width: none; max-height: none; cursor: zoom-out; }
+	#release-viewer.enlarged.portrait .detail img { width: auto; }
 	#release-viewer.fit [role="status"] { position: absolute; inset: 50% 12px auto; margin: 0; text-align: center; color: #595858; }
 	#release-viewer.fit .detail[data-state="error"] img { visibility: hidden; }
 </style>
