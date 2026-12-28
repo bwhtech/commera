@@ -91,19 +91,43 @@ export function canAddBlocks(schema) {
 
 export const SECTION_GROUPS = ['header_group', 'footer_group']
 
-const GROUP_LABELS = { header_group: __('Header group'), footer_group: __('Footer group') }
+// "Product" beside "Products" reads as one page twice, so the pages every theme has get their own names.
+const PAGE_LABELS = {
+  header_group: __('Header group'),
+  footer_group: __('Footer group'),
+  index: __('Home page'),
+  product: __('Product page'),
+  products: __('Collection page'),
+  search: __('Search results'),
+  page: __('Content page'),
+}
 
-export function pageLabel(page) {
-  if (GROUP_LABELS[page]) return GROUP_LABELS[page]
-  if (page === 'index') return __('Home page')
-  return readableName(page)
+export const pageLabel = (page) => PAGE_LABELS[page] ?? readableName(page)
+
+export function inPageOrder(pages) {
+  const order = Object.keys(PAGE_LABELS)
+  const rank = (page) => (order.includes(page) ? order.indexOf(page) : order.length)
+  return [...pages].sort((a, b) => rank(a) - rank(b))
 }
 
 const PART_ORDER = ['header_group', null, 'footer_group']
 
 export function acceptsSection(schema, group) {
   const allowed = schema.groups ?? ['pages']
-  return allowed.includes(SECTION_GROUPS.includes(group) ? group : 'pages')
+  if (SECTION_GROUPS.includes(group)) return allowed.includes(group)
+  return allowed.includes('pages') && (!schema.pages?.length || schema.pages.includes(group))
+}
+
+// The server refuses a page without its required section, so the last shown one can't be hidden or removed.
+export function isLastRequired(sections, section, schema) {
+  if (!schema?.required || section.hidden) return false
+  return sections.filter((entry) => entry.type === section.type && !entry.hidden).length === 1
+}
+
+export function blockLabel(section, block, sectionSchema) {
+  const name = sectionSchema?.blocks?.[block.type]?.name ?? block.type
+  const alike = (section.blocks ?? []).filter((entry) => entry.type === block.type)
+  return alike.length > 1 ? `${name} ${alike.findIndex((entry) => entry.id === block.id) + 1}` : name
 }
 
 function createPart(group, data) {
@@ -126,10 +150,12 @@ export function createLayoutEditor(theme) {
   const state = reactive({
     theme,
     page: 'index',
+    requestedPage: 'index',
     pages: [],
     hasPreviewEntries: false,
     previewEntry: null,
     schemas: [],
+    imageUrls: {},
     settings: { doctype: null, groups: [] },
     live: false,
     parts: [],
@@ -149,6 +175,8 @@ export function createLayoutEditor(theme) {
   const hasUnpublishedChanges = computed(() => state.parts.some(isUnpublished))
 
   const busy = computed(() => layoutCaller.loading.value || themeCaller.loading.value)
+
+  const isSwitchingPage = computed(() => state.loaded && !state.loadError && state.requestedPage !== state.page)
 
   const pagePart = computed(() => state.parts.find((part) => part.group === state.page) ?? null)
 
@@ -173,7 +201,8 @@ export function createLayoutEditor(theme) {
     const section = findSection(selection.group, selection.section)
     const sectionSchema = schemaByType.value[section?.type]
     if (!section || !sectionSchema) return null
-    const base = { group: selection.group, section, sectionSchema }
+    const locked = isLastRequired(findPart(selection.group).layout.sections, section, sectionSchema)
+    const base = { group: selection.group, section, sectionSchema, locked }
     if (selection.kind === 'section') return { ...base, kind: 'section', schema: sectionSchema, owner: section }
 
     const block = findBlock(selection.group, selection.section, selection.block)
@@ -216,15 +245,16 @@ export function createLayoutEditor(theme) {
     if (state.selection && !selected.value) state.selection = null
   }
 
-  // Two quick page picks each load; get_editor is one shared request, so the second aborts the
-  // first, and the first's loop over the header and footer would abort the second in turn. Only
-  // the newest load may write the editor's state.
+  // get_editor is one shared request, so a second page pick aborts the first, whose header and footer
+  // reads would abort the second in turn. Only the newest load may write the editor's state.
   const loads = createSequence()
   let settingsAdopted = false
 
   async function load(page = state.page) {
     const ticket = loads.next()
-    const { data, error } = await layoutCaller.attempt('get_editor', { theme, page })
+    state.requestedPage = page
+    // Quiet: the page shows this error itself.
+    const { data, error } = await layoutCaller.attempt('get_editor', { theme, page }, { quiet: true })
     if (!loads.isLatest(ticket)) return false
     state.loadError = error
     if (data) {
@@ -239,6 +269,7 @@ export function createLayoutEditor(theme) {
       state.hasPreviewEntries = data.has_preview_entries
       state.previewEntry = data.has_preview_entries ? rememberedPreviewEntry(theme, data.page) : null
       state.schemas = data.section_schemas
+      state.imageUrls = Object.assign({}, ...[data, ...groupData].map((part) => part?.image_urls))
       // Theme settings belong to the theme, not the page, and saveThemeSettings() keeps this copy
       // current. Re-adopting them on a page switch would wipe what is typed in the open panel.
       if (!settingsAdopted) {
@@ -299,7 +330,13 @@ export function createLayoutEditor(theme) {
   }
 
   async function switchPage(page) {
-    if (page === state.page || !(await saveIfChanged())) return
+    if (page === state.page && !state.loadError) return
+    // Set before the save, so the screen locks the old page's sections until the new page is here.
+    state.requestedPage = page
+    if (!(await saveIfChanged())) {
+      state.requestedPage = state.page
+      return
+    }
     state.selection = null
     await load(page)
   }
@@ -311,8 +348,9 @@ export function createLayoutEditor(theme) {
   }
 
   function addSection(group, type) {
-    const part = findPart(group)
-    if (!part) return
+    const part = state.parts.find((candidate) => candidate.group === group)
+    const schema = schemaByType.value[type]
+    if (!part || !schema || !acceptsSection(schema, group)) return
     const section = {
       id: uniqueId(type, part.layout.sections),
       type,
@@ -449,6 +487,7 @@ export function createLayoutEditor(theme) {
     selected,
     hasUnsavedChanges,
     hasUnpublishedChanges,
+    isSwitchingPage,
     busy,
     load,
     save,
