@@ -1,0 +1,135 @@
+---
+import { Image } from 'astro:assets';
+import Icon from '../Icon.astro';
+import { STOREFRONT } from '../../data/india';
+import deer from '../../assets/india/bastar-deer.webp';
+import comb from '../../assets/india/bastar-comb.webp';
+import box from '../../assets/india/bastar-box.webp';
+
+const products = [
+	{ name: 'Dhokra deer pair', price: 2400, image: deer, alt: 'Two brass deer with open latticework' },
+	{ name: 'Wooden fish comb', price: 450, image: comb, alt: 'A wooden comb carved in the shape of a fish' },
+	{ name: 'Keepsake box', price: 1250, image: box, alt: 'A sliding wooden box with a carved bird on the lid' },
+];
+---
+
+<section class="wrap section fs-section" id="bastar-art" aria-labelledby="store-title">
+	<div class="fs-head">
+		<h2 id="store-title">{STOREFRONT.title}</h2>
+		<p>{STOREFRONT.copy}</p>
+	</div>
+	<div class="store" role="group" aria-label="Bastar Art sample storefront">
+		<div class="masthead">
+			<div class="identity">
+				<svg width="44" height="44" viewBox="0 0 44 44" fill="currentColor" aria-hidden="true">
+					{Array.from({ length: 12 }, (_, i) => (
+						<path d="M22 0 25 8 22 12 19 8Z" transform={`rotate(${i * 30} 22 22)`} />
+					))}
+					<circle cx="22" cy="22" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+					<circle cx="22" cy="22" r="4" />
+				</svg>
+				<div><h3>Bastar Art</h3><span>Jagdalpur, Chhattisgarh</span></div>
+			</div>
+			<div class="bag" role="status" aria-atomic="true" hidden>
+				<Icon id="shopping-bag" /><span>Bag</span><strong>₹0</strong>
+			</div>
+		</div>
+		<ul>
+			{products.map(({ name, price, image, alt }) => (
+				<li>
+					<Image src={image} alt={alt} widths={[240, 480, 720]} sizes="(max-width: 760px) 25vw, 30vw" />
+					<div>{name}<span>₹{price.toLocaleString('en-IN')}</span></div>
+					<button type="button" aria-label={`Add ${name} to bag`} data-price={price} data-name={name} hidden>
+						<Icon id="plus" />
+						<Icon id="minus" />
+					</button>
+				</li>
+			))}
+		</ul>
+	</div>
+	<p class="sample">Sample storefront · Prices include GST</p>
+</section>
+
+<script>
+	const store = document.querySelector('#bastar-art')!;
+	const bag = store.querySelector<HTMLElement>('.bag')!;
+	const total = bag.querySelector('strong')!;
+	const buttons = store.querySelectorAll<HTMLButtonElement>('button[data-price]');
+	bag.hidden = false;
+	for (const button of buttons) {
+		button.hidden = false;
+		button.addEventListener('click', () => {
+			const added = button.toggleAttribute('data-added');
+			const name = button.dataset.name;
+			button.setAttribute('aria-label', added ? `Remove ${name} from bag` : `Add ${name} to bag`);
+			let amount = 0;
+			for (const item of buttons) {
+				if (item.hasAttribute('data-added')) amount += Number(item.dataset.price);
+			}
+			total.textContent = '₹' + amount.toLocaleString('en-IN');
+		});
+	}
+</script>
+
+<style>
+	.store {
+		--clay: light-dark(#94431e, #ffa875);
+		margin-top: 36px;
+		padding: clamp(20px, 3vw, 38px);
+		background: light-dark(#fcf8f1, #241f19);
+		border: 1px solid light-dark(#e8dfd1, #44392e);
+		border-radius: 18px;
+	}
+	.masthead, .identity, .bag { display: flex; align-items: center; gap: 12px; }
+	.masthead { justify-content: space-between; margin-bottom: 26px; }
+	.identity { color: var(--clay); }
+	h3 { font: 600 clamp(26px, 2.4vw, 34px)/1 Georgia, serif; letter-spacing: -.05em; }
+	.identity span { color: var(--quiet); font-size: 14px; }
+	.bag { gap: 8px; font-size: 16px; }
+	.bag strong { font-weight: 650; }
+	ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.4%; }
+	li {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: center;
+		gap: 16px 8px;
+		font-size: clamp(16px, 1.5vw, 20px);
+		font-weight: 600;
+		letter-spacing: -.025em;
+	}
+	li img { grid-column: 1 / -1; width: 100%; border-radius: var(--radius); }
+	li span { display: block; color: var(--quiet); font-weight: 450; margin-top: 3px; font-size: 16px; }
+	button {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		border: 1px solid var(--clay);
+		border-radius: 50%;
+		color: var(--clay);
+	}
+	button[data-added] { background: var(--clay); color: var(--paper); }
+	button:not([data-added]) :global(svg:last-child), button[data-added] :global(svg:first-child) { display: none; }
+	@media (hover: hover) {
+		button:hover { box-shadow: 0 0 0 4px light-dark(#94431e18, #ffa87526); }
+	}
+	@media (max-width: 760px) {
+		.store { margin-top: 26px; padding: clamp(14px, 4vw, 24px); }
+		.masthead { margin-bottom: 20px; }
+		.identity { gap: 8px; }
+		.identity svg { width: 34px; }
+		.identity span { font-size: 12px; }
+		.bag { gap: 5px; font-size: 15px; }
+		ul { grid-template-columns: 1fr; gap: 16px; }
+		li { grid-template-columns: min(25vw, 132px) 1fr auto; gap: 12px; line-height: 1.25; }
+		li img { grid-column: auto; }
+		li span { font-size: 15px; }
+	}
+	@media (max-width: 480px) {
+		.bag span { position: absolute; clip-path: inset(50%); }
+	}
+	@media (max-width: 370px) {
+		.identity svg { display: none; }
+		li { gap: 8px; font-size: 15px; }
+	}
+</style>

@@ -45,6 +45,11 @@ export const INDIA = {
 	more: ['Explore accounting and tax', LINKS.accounting],
 } as const;
 
+export const STOREFRONT = {
+	title: 'Take your local shop online.',
+	copy: 'Choose a theme, add product photos, and set prices in rupees. Show GST in the listed price or add it at checkout.',
+};
+
 const [settings, invoice] = INDIA_GST_SECTION.tabs;
 
 export const GST = {
@@ -64,6 +69,8 @@ export const GST = {
 	points: [
 		{
 			title: 'Different rates for different products',
+			path: ACCOUNTING_IMAGES + settings.id,
+			alt: settings.alt,
 			copy: 'Add an HSN or SAC code to each product. Override the default rate for items in another slab or mark them exempt.',
 		},
 		{
@@ -72,8 +79,6 @@ export const GST = {
 		},
 		{
 			title: 'Itemised tax invoices',
-			path: ACCOUNTING_IMAGES + invoice.id,
-			alt: invoice.alt,
 			copy: 'Customers can download a PDF with the place of supply, HSN codes, taxable amounts, and a breakdown of GST by rate.',
 		},
 		{
@@ -159,7 +164,11 @@ export const PARTNERS = [
 ];
 
 export const MARKDOWN_STORIES = [
-	{ title: GST.title, copy: GST.copy, path: ACCOUNTING_IMAGES + settings.id, alt: settings.alt },
+	{
+		...STOREFRONT,
+		copy: STOREFRONT.copy + ' In the sample Bastar Art store, prices for woodcraft and Dhokra pieces include GST.',
+	},
+	{ title: GST.title, copy: GST.copy, path: ACCOUNTING_IMAGES + invoice.id, alt: invoice.alt },
 	...GST.points,
 	E_INVOICE,
 	{

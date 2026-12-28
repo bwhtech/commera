@@ -4,6 +4,7 @@ import FeatureStage from '../components/FeatureStage.astro';
 import EInvoice from '../components/india/EInvoice.astro';
 import CheckoutExample from '../components/india/CheckoutExample.astro';
 import GstExample from '../components/india/GstExample.astro';
+import StorefrontExample from '../components/india/StorefrontExample.astro';
 import Icon from '../components/Icon.astro';
 import { ACCOUNTING_IMAGES, INDIA_GST_SECTION } from '../data/accounting';
 import { GST, INDIA, INDIA_IMAGES, PARTNERS, REPORTS } from '../data/india';
@@ -24,6 +25,8 @@ import smallScooter from '../assets/india/scooter-640.webp';
 		alt={INDIA.art}
 	/>
 
+	<StorefrontExample />
+
 	<section class="wrap section fs-section" id="gst" aria-labelledby="gst-title">
 		<div class="fs-head">
 			<h2 id="gst-title">{GST.title}</h2>
@@ -36,9 +39,8 @@ import smallScooter from '../assets/india/scooter-640.webp';
 			tabs={GST.tabs}
 			width={INDIA_GST_SECTION.width}
 			height={INDIA_GST_SECTION.height}
-			eagerFirst
 		/>
-		<p class="sample">Sample GST settings and tax invoice</p>
+		<p class="sample">Sample tax invoice and GST settings</p>
 		<ul class="fs-pillars fs-grid-2">
 			{GST.points.map(({ title, copy }) => (
 				<li><h3>{title}</h3><p>{copy}</p></li>
