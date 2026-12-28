@@ -111,6 +111,7 @@ after_install = ["commera.migrate.after_install", "commera.cloud.link.queue_init
 extend_bootinfo = "commera.cloud.link.queue_link_on_boot"
 
 after_migrate = "commera.migrate.after_migrate"
+flow_agents = ["commera.flow_agents.get_agents"]
 before_uninstall = [
 	"commera.customizations.delete_customizations",
 	"commera.roles.remove_commera_permissions",
