@@ -48,17 +48,15 @@ export const INDIA = {
 export const STOREFRONT = {
 	title: 'Take your local shop online.',
 	copy: 'Choose a theme, add product photos, and set prices in rupees. Show GST in the listed price or add it at checkout.',
-	tabs: [
+	screens: [
 		{
 			id: 'bastar-list',
 			label: 'Product list',
-			icon: 'store',
 			alt: 'Bastar Art lists a Dhokra deer pair, a wooden fish comb, and a carved keepsake box with prices in rupees.',
 		},
 		{
 			id: 'bastar-detail',
 			label: 'Product details',
-			icon: 'tag',
 			alt: 'The Dhokra deer pair costs ₹2,400 including taxes, with a quantity selector and an Add to cart button.',
 		},
 	],
@@ -181,14 +179,14 @@ export const MARKDOWN_STORIES = [
 	{
 		title: STOREFRONT.title,
 		copy: STOREFRONT.copy,
-		path: INDIA_IMAGES + STOREFRONT.tabs[0].id,
-		alt: STOREFRONT.tabs[0].alt,
+		path: INDIA_IMAGES + STOREFRONT.screens[0].id,
+		alt: STOREFRONT.screens[0].alt,
 	},
 	{
-		title: STOREFRONT.tabs[1].label,
+		title: STOREFRONT.screens[1].label,
 		copy: 'The Bastar Art sample store shows the tax-inclusive price before shoppers add an item to their cart.',
-		path: INDIA_IMAGES + STOREFRONT.tabs[1].id,
-		alt: STOREFRONT.tabs[1].alt,
+		path: INDIA_IMAGES + STOREFRONT.screens[1].id,
+		alt: STOREFRONT.screens[1].alt,
 	},
 	{ title: GST.title, copy: GST.copy, path: ACCOUNTING_IMAGES + invoice.id, alt: invoice.alt },
 	...GST.points,

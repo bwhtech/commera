@@ -29,16 +29,30 @@ import smallScooter from '../assets/india/scooter-640.webp';
 			<h2 id="store-title">{STOREFRONT.title}</h2>
 			<p>{STOREFRONT.copy}</p>
 		</div>
-		<FeatureStage
-			groupId="bastar"
-			switchLabel="Explore the Bastar Art storefront"
-			imagesBase={INDIA_IMAGES}
-			tabs={STOREFRONT.tabs}
-			width={2200}
-			height={1440}
-			mobileScreenshot={{ width: 780, height: 1648 }}
-			eagerFirst
-		/>
+		<div class="fs-stage storefront">
+			{STOREFRONT.screens.map(({ id, label, alt }, index) => {
+				const full = INDIA_IMAGES + id + '.webp';
+				const preview = INDIA_IMAGES + 'previews/' + id;
+				return (
+					<a class="fs-shot has-open" data-screenshot="wide" data-title={label} href={full}>
+						<picture class="fs-preview">
+							<source media="(max-width: 600px)" srcset={INDIA_IMAGES + id + '-mobile.webp'} width="780" height="1648" />
+							<img
+								src={preview + '-1440.webp'}
+								srcset={`${preview}-720.webp 720w, ${preview}-1440.webp 1440w, ${full} 2200w`}
+								sizes="min(82vw, 880px)"
+								width="2200"
+								height="1440"
+								alt={alt}
+								loading={index === 0 ? 'eager' : 'lazy'}
+								decoding="async"
+							/>
+						</picture>
+						<span class="fs-open"><strong>{label}</strong><Icon id="expand" size={16} /> View screenshot</span>
+					</a>
+				);
+			})}
+		</div>
 		<p class="sample">Bastar Art · Sample store using the Commera Standard theme</p>
 	</section>
 
@@ -107,6 +121,9 @@ import smallScooter from '../assets/india/scooter-640.webp';
 	:global(.hero:has(.scooter)) { padding-block: clamp(32px, 4vw, 64px); gap: 24px; }
 	:global(main:has(#e-invoicing) .wrap.section) { padding-block: clamp(44px, 5vw, 76px); }
 	.fs-section :global(.fs-switch button[aria-pressed="true"]) { color: light-dark(#a33d00, #ffa966); }
+	.storefront { max-width: 940px; margin-inline: auto; gap: clamp(16px, 2.4vw, 32px); }
+	.storefront .fs-open { padding-inline: 20px; font-size: 14px; }
+	.storefront strong { margin-right: auto; font-size: 1.08em; font-weight: 600; }
 	.fs-pillars p { font-size: 16px; line-height: 24px; }
 	.fs-pillars h3 { font-size: 18px; }
 	@media (min-width: 761px) {
@@ -122,10 +139,11 @@ import smallScooter from '../assets/india/scooter-640.webp';
 		:global(.hero:has(.scooter)) { gap: 18px; }
 		#gst-reports :global(.fs-switch) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 		#gst-reports :global(.fs-switch button) { grid-column: auto; padding: 0 4px; min-height: 44px; }
-		:is(#bastar-art, #gst) :global(.fs-switch button) { min-height: 44px; }
+		#gst :global(.fs-switch button) { min-height: 44px; }
 	}
 	@media (max-width: 600px) {
-		#bastar-art :global(.fs-stage) { max-width: 420px; margin-inline: auto; }
+		.storefront { max-width: 420px; }
+		.storefront .fs-open { font-size: 13px; gap: 5px; padding-inline: 10px; }
 	}
 	@media (max-width: 440px) {
 		.fs-section :global(.fs-switch button svg) { display: none; }
