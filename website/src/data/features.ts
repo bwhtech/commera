@@ -1,3 +1,4 @@
+import { INDIA } from './india';
 import { LINKS } from './landing';
 import { INTRO as FULFILMENT_INTRO, QUESTIONS as FULFILMENT_QUESTIONS } from './fulfilment';
 import { INTRO as AI_INTRO, QUESTIONS as AI_QUESTIONS } from './ai-agents';
@@ -95,6 +96,7 @@ export const FEATURES = {
 		},
 		faq: 'FAQs',
 		questions: ACCOUNTING_QUESTIONS,
+		more: ['Explore ecommerce for India', LINKS.india],
 	},
 	inventory: {
 		href: LINKS.inventory,
@@ -119,3 +121,5 @@ export const FEATURES = {
 		questions: INVENTORY_QUESTIONS,
 	},
 } as const satisfies Record<string, FeaturePage>;
+
+export const PRODUCT_PAGES = { ...FEATURES, india: INDIA } as const satisfies Record<string, FeaturePage>;
