@@ -616,35 +616,19 @@ Specific products,منتجات محددة
 Specific collections,مجموعات محددة
 Specific brands,علامات تجارية محددة
 Skip items already on sale,تخطّي المنتجات المخفّضة بالفعل
-Items priced below their regular price get no extra discount.,المنتجات المسعّرة بأقل من سعرها الأصلي لا تحصل على خصم إضافي.
 Excluded products,المنتجات المستثناة
-Exclude products,استثناء منتجات
 Customer buys,يشتري العميل
-Minimum quantity,الحد الأدنى للكمية
-Minimum amount,الحد الأدنى للمبلغ
 Quantity,الكمية
 Amount,المبلغ
-Buys any of,يشتري أيًّا من
 Customer gets,يحصل العميل على
-These items must be in the cart; the discount does not add them.,يجب أن تكون هذه المنتجات في السلة؛ فالخصم لا يضيفها.
-Gets any of,يحصل على أيٍّ من
-At a discounted value,بقيمة مخفّضة
 Percentage off,خصم بنسبة مئوية
 Amount off each,خصم مبلغ على كل قطعة
-Discount (%),الخصم (%)
-Discount amount,مبلغ الخصم
-Maximum uses per order,الحد الأقصى للاستخدام في الطلب الواحد
 0 means as many times as the cart allows.,0 يعني عدد المرات التي تسمح بها السلة.
 Automatic,تلقائي
 {0} codes created,تم إنشاء {0} رموز
-How it applies,طريقة التطبيق
 Generate,توليد
-Shoppers type this at checkout. Matching ignores case.,يكتبه المتسوقون عند إتمام الطلب. المطابقة لا تميّز بين الأحرف الكبيرة والصغيرة.
 Unique codes,رموز فريدة
 {0} of {1} used,استُخدم {0} من {1}
-Download as CSV,تنزيل بصيغة CSV
-"Single-use codes for influencers, emails or receipts, sharing these rules.",رموز للاستخدام مرة واحدة للمؤثرين أو الرسائل أو الإيصالات، تتبع هذه القواعد نفسها.
-"Save the discount first, then generate single-use codes that share these rules.",احفظ الخصم أولًا، ثم ولّد رموزًا للاستخدام مرة واحدة تتبع هذه القواعد.
 Generate codes,توليد رموز
 Diwali sale,تخفيضات ديوالي
 Shoppers see this in the cart and at checkout.,يرى المتسوقون هذا في السلة وعند إتمام الطلب.
@@ -652,36 +636,25 @@ Generate unique codes,توليد رموز فريدة
 How many,العدد
 "Up to 5,000 at a time.","حتى 5,000 في المرة الواحدة."
 Prefix,البادئة
-Each code is the prefix and 8 random letters.,كل رمز هو البادئة متبوعة بـ 8 أحرف عشوائية.
 No minimum,بلا حد أدنى
 Everyone,الجميع
 Any payment method,أي طريقة دفع
-"Choose at least one group. Without one, nobody can use this discount.",اختر مجموعة واحدة على الأقل. بدونها لن يتمكن أحد من استخدام هذا الخصم.
-"Choose at least one customer. Without one, nobody can use this discount.",اختر عميلًا واحدًا على الأقل. بدونه لن يتمكن أحد من استخدام هذا الخصم.
 Minimum purchase,الحد الأدنى للشراء
-Minimum subtotal,الحد الأدنى للمجموع الفرعي
-Minimum number of items,الحد الأدنى لعدد المنتجات
 Who can use it,من يمكنه استخدامه
-"Everyone, guests included",الجميع، بمن فيهم الزوار
 First order only,الطلب الأول فقط
-"Checked by customer and email, so guests count too.",يُتحقق منه بالعميل والبريد الإلكتروني، لذا يُحتسب الزوار أيضًا.
 Customer groups,مجموعات العملاء
 Specific customers,عملاء محددون
-"Signed-in customers only, up to 100.",العملاء المسجّلون فقط، حتى 100.
 Choose customer groups,اختر مجموعات العملاء
 Chosen customers,العملاء المختارون
 Search customers,ابحث في العملاء
-Prepaid only (not cash on delivery),الدفع المسبق فقط (لا الدفع عند الاستلام)
 Cash on delivery only,الدفع عند الاستلام فقط
 Combinations,الجمع بين الخصومات
-Two discounts stack only when each allows the other.,لا يُجمع خصمان إلا إذا سمح كل منهما بالآخر.
 Product discounts,خصومات المنتجات
 Order discounts,خصومات الطلب
 Shipping discounts,خصومات الشحن
 Discount given,الخصم الممنوح
 Budget left,الميزانية المتبقية
 Test a cart,تجربة سلة
-"Priced the way checkout prices it, with this draft.",مسعّرة كما يسعّرها إتمام الطلب، مع هذه المسودة.
 Search items,ابحث في الأصناف
 Item on line {0},الصنف في السطر {0}
 Quantity on line {0},الكمية في السطر {0}
@@ -691,15 +664,11 @@ Any customer,أي عميل
 Clear customer,مسح العميل
 Prepaid,دفع مسبق
 Shopper,المتسوق
-Returning shopper,متسوق عائد
-New shopper,متسوق جديد
 Total,الإجمالي
-Create a discount,إنشاء خصم
 No limits,بلا حدود
 Active dates,فترة التفعيل
 Starts on,يبدأ في
 Ends on,ينتهي في
-Set an end date,تحديد تاريخ انتهاء
 Limits,الحدود
 Total uses,إجمالي مرات الاستخدام
 0 means no limit.,0 يعني بلا حد.
@@ -707,34 +676,17 @@ Budget,الميزانية
 Stops once this much discount is given.,يتوقف بعد منح هذا القدر من الخصم.
 Once per customer,مرة واحدة لكل عميل
 "Matched by customer, email or phone.",يُطابَق بالعميل أو البريد الإلكتروني أو الهاتف.
-Reporting and accounting,التقارير والمحاسبة
-Optional. Kept on every order the discount touches.,اختياري. يُحفظ في كل طلب يشمله الخصم.
 Campaign,الحملة
-The marketing campaign orders using this discount are tagged with.,الحملة التسويقية التي تُوسم بها الطلبات التي تستخدم هذا الخصم.
 Discount account,حساب الخصم
-Used when Discount Accounting is on.,يُستخدم عند تفعيل محاسبة الخصومات.
 Delivery options,طرق التوصيل
 Every delivery option,كل طرق التوصيل
-Off the delivery charge (%),خصم على رسوم التوصيل (%)
-100 makes delivery free.,100 تجعل التوصيل مجانيًا.
-Skip rates above,تخطّي الأسعار التي تزيد على
-Keeps expensive options at full price. 0 means no limit.,يُبقي الخيارات المكلفة بسعرها الكامل. 0 يعني بلا حد.
 Percentage,نسبة مئوية
 Fixed amount,مبلغ ثابت
 Value,القيمة
 Value type,نوع القيمة
 Currency,العملة
-Carts in another currency get it converted.,تُحوَّل القيمة للسلال التي بعملة أخرى.
 Maximum discount,الحد الأقصى للخصم
-"“10% off, up to 200”. 0 means no cap.",“خصم 10%، حتى 200”. 0 يعني بلا سقف.
-The amount comes off,يُخصم المبلغ من
-Each eligible item,كل منتج مؤهّل
-"Once per order, spread over eligible items",مرة واحدة لكل طلب، موزّعًا على المنتجات المؤهّلة
-Their amount does not count towards the discount.,لا تُحتسب قيمتها ضمن الخصم.
 "Spend more, save more",اشترِ أكثر، وفّر أكثر
-The best tier the subtotal reaches applies.,يُطبَّق أفضل مستوى يبلغه المجموع الفرعي.
-Subtotal from,المجموع الفرعي من
-Tier {0} subtotal from,المجموع الفرعي للمستوى {0} من
 Tier {0} {1},المستوى {0} {1}
 Remove tier {0},إزالة المستوى {0}
 Add tier,إضافة مستوى
@@ -1494,29 +1446,15 @@ Replace this store with demo data?,استبدال هذا المتجر ببيان
 Demo data queued,البيانات التجريبية في قائمة الانتظار
 It runs in the background and takes a few minutes.,يعمل في الخلفية ويستغرق بضع دقائق.
 Amount off products,خصم على المنتجات
-"A percentage or amount off chosen products, collections or brands.",نسبة مئوية أو مبلغ يُخصم من منتجات أو مجموعات أو علامات تجارية مختارة.
 Amount off order,خصم على الطلب
-"Off the order subtotal, with optional spend tiers and a cap.",يُخصم من المجموع الفرعي للطلب، مع مستويات إنفاق وسقف اختياريين.
 Buy X get Y,اشترِ X واحصل على Y
-"Buy a quantity or amount of some products, get others free or cheaper.",اشترِ كمية أو مبلغًا من منتجات معيّنة، واحصل على أخرى مجانًا أو بسعر أقل.
 Free shipping,شحن مجاني
-"Free or cheaper delivery above a spend, on chosen delivery options.",توصيل مجاني أو أرخص فوق مبلغ إنفاق معيّن، على طرق توصيل مختارة.
 Untitled discount,خصم بلا عنوان
 {0} unique codes,عدد الرموز الفريدة: {0}
 No code yet,لا يوجد رمز بعد
 Brands,العلامات التجارية
-Free delivery,توصيل مجاني
-{0}% off delivery,خصم {0}% على التوصيل
-{0}+ gets {1},{0}+ يحصل على {1}
-"{0} off the order, up to {1}",{0} خصم على الطلب، حتى {1}
-"{0} off products, up to {1}",{0} خصم على المنتجات، حتى {1}
 {0} off the order,{0} خصم على الطلب
-{0} off products,{0} خصم على المنتجات
 "Buy {0}, get {1} free",اشترِ {0}، واحصل على {1} مجانًا
-"Buy {0}, get {1} {2}% off",اشترِ {0}، واحصل على {1} بخصم {2}%
-"Buy {0}, get {1} {2} off each",اشترِ {0}، واحصل على {1} بخصم {2} لكل قطعة
-Minimum subtotal {0},الحد الأدنى للمجموع الفرعي {0}
-Minimum {0} items,{0} منتجات على الأقل
 Chosen customer groups,مجموعات العملاء المختارة
 Prepaid orders only,الطلبات المدفوعة مسبقًا فقط
 product,المنتجات
@@ -1722,16 +1660,12 @@ No customers match that search,لا يوجد عملاء يطابقون هذا ا
 Try a different search term.,جرّب كلمة بحث مختلفة.
 Setup,الإعداد
 Conditions,الشروط
-Limits and dates,الحدود والتواريخ
 New discount,خصم جديد
 Discard unsaved changes?,تجاهل التغييرات غير المحفوظة؟
 The changes to this discount have not been saved.,لم تُحفظ التغييرات على هذا الخصم.
 Discard,تجاهل
 Discount created,تم إنشاء الخصم
 Saved,تم الحفظ
-Discount switched on,تم تفعيل الخصم
-Discount switched off,تم إيقاف الخصم
-Shoppers can no longer use it. Discounts already used on orders can't be deleted; switch it off instead.,لن يتمكن المتسوقون من استخدامه بعد الآن. لا يمكن حذف الخصومات المستخدمة في طلبات؛ أوقفها بدلًا من ذلك.
 Delete discount,حذف الخصم
 Discount deleted,تم حذف الخصم
 Could not load this discount,تعذّر تحميل هذا الخصم
@@ -1741,7 +1675,6 @@ Type,النوع
 Method,الطريقة
 Used,الاستخدام
 No discounts yet,لا توجد خصومات بعد
-"Create a code shoppers type at checkout, or a discount that applies on its own.",أنشئ رمزًا يكتبه المتسوقون عند إتمام الطلب، أو خصمًا يُطبَّق تلقائيًا.
 No discounts match,لا توجد خصومات مطابقة
 Try another tab or search.,جرّب تبويبًا أو بحثًا آخر.
 your store,متجرك
@@ -4404,7 +4337,6 @@ Missing collection,المجموعة مفقودة
 Start with a draft. Add photos and stock on the next screen.,ابدأ بمسودة. أضف الصور والمخزون في الشاشة التالية.
 Enter a non-negative delivery charge.,أدخل تكلفة توصيل غير سالبة.
 Delivery after discounts,التوصيل بعد الخصومات
-Enter a rate to estimate checkout,أدخل تعرفة لتقدير مبلغ الدفع
 After discount,بعد الخصم
 COD fee,رسوم الدفع عند الاستلام
 Other charges and tax,الرسوم الأخرى والضريبة
@@ -4700,7 +4632,6 @@ Search all movements,ابحث في كل الحركات
 Most products,الأكثر منتجات
 Fewest products,الأقل منتجات
 Most used,الأكثر استخدامًا
-Most given,الأكثر خصمًا
 Nothing is running low,لا يوجد مخزون منخفض
 Sizes at or under their low stock level show up here.,تظهر هنا المقاسات التي بلغت حد المخزون المنخفض أو دونه.
 Nothing is out of stock,لا يوجد مخزون نافد
@@ -6237,3 +6168,217 @@ Delete theme,حذف القالب
 {0} is the live theme. Switch to another theme first.,{0} هو القالب المباشر. انتقل إلى قالب آخر أولًا.
 "{0} comes with an app, so it cannot be deleted here.","{0} جزء من تطبيق، لذلك لا يمكن حذفه من هنا."
 {0} is built on {1}. Delete {0} first.,{0} مبني على {1}. احذف {0} أولًا.
+See what a shopper would pay.,اعرف ما سيدفعه المتسوق.
+Other discount code,رمز خصم آخر
+Number of items,عدد المنتجات
+Amount spent,المبلغ المنفق
+Amount off,مبلغ الخصم
+Any of these products,أي من هذه المنتجات
+Limit uses per order,حدّد مرات الاستخدام لكل طلب
+Shoppers add these to the cart themselves.,يضيف المتسوقون هذه المنتجات إلى السلة بأنفسهم.
+Uses per order,مرات الاستخدام لكل طلب
+Limit delivery price,حدّد سعر التوصيل
+Off the delivery charge,الخصم من رسوم التوصيل
+100% makes delivery free.,‏100% تجعل التوصيل مجانيًا.
+Only when delivery costs up to,فقط عندما لا يتجاوز سعر التوصيل
+Any price,أي سعر
+Making {0} codes. Reload in a minute to download them.,يجري إنشاء {0} رمز. أعد التحميل بعد دقيقة لتنزيلها.
+How shoppers get it,كيف يحصل عليه المتسوقون
+Such as {0},مثل {0}
+Shoppers type this at checkout.,يكتبه المتسوقون عند إتمام الشراء.
+"One-time codes with the same rules, one per person.",رموز تُستخدم مرة واحدة بالقواعد نفسها، رمز لكل شخص.
+Download,تنزيل
+Generate more,توليد المزيد
+Starts with,يبدأ بـ
+Eight random letters follow it.,تليه ثمانية أحرف عشوائية.
+Add maximum discount,إضافة حد أقصى للخصم
+Taken off,يُخصم من
+Each product,كل منتج
+Once per order,مرة واحدة لكل طلب
+Converted for carts in another currency.,يُحوَّل للسلال بعملة أخرى.
+Give a bigger discount on bigger orders.,امنح خصمًا أكبر على الطلبات الأكبر.
+Spend from,الإنفاق من
+Tier {0} spend from,الشريحة {0}: الإنفاق من
+At least this many items,هذا العدد من المنتجات على الأقل
+Spend at least,إنفاق لا يقل عن
+They must be signed in.,يجب أن يكونوا مسجّلي الدخول.
+Prepaid only,الدفع المسبق فقط
+Stops once shoppers have saved this much.,يتوقف عندما يوفّر المتسوقون هذا المبلغ.
+Works together with other discounts that also allow it.,يعمل مع الخصومات الأخرى التي تسمح بذلك أيضًا.
+Campaign and accounting,الحملة والمحاسبة
+Add exclusions,إضافة استثناءات
+Remove end date,إزالة تاريخ الانتهاء
+Add end date,إضافة تاريخ انتهاء
+Pick a date,اختر تاريخًا
+Starts by itself on {0}.,يبدأ تلقائيًا في {0}.
+Summary,الملخص
+Take a percentage or an amount off some or all products.,اخصم نسبة أو مبلغًا من بعض المنتجات أو كلها.
+Take a percentage or an amount off the whole order.,اخصم نسبة أو مبلغًا من الطلب كاملًا.
+"Make delivery free, or charge less for it.",اجعل التوصيل مجانيًا أو بسعر أقل.
+"Up to {0} off, by spend",خصم يصل إلى {0} حسب الإنفاق
+{0} off all products,خصم {0} على كل المنتجات
+{0} off chosen products,خصم {0} على منتجات مختارة
+{0} off once per order,خصم {0} مرة واحدة لكل طلب
+{0} off each product,خصم {0} على كل منتج
+"Buy {0}, get {1} at {2}% off",اشترِ {0} واحصل على {1} بخصم {2}%
+"Buy {0}, get {1} at {2} off each",اشترِ {0} واحصل على {1} بخصم {2} لكل منها
+{0} off from {1},خصم {0} ابتداءً من {1}
+Up to {0} off,خصم حتى {0}
+Only {0},{0} فقط
+{0} and {1} more,{0} و{1} أخرى
+Orders from {0},الطلبات من {0}
+At least {0} items,{0} منتجات على الأقل
+Ended {0},انتهى {0}
+Starts {0},يبدأ {0}
+Ends {0},ينتهي {0}
+No end date,بلا تاريخ انتهاء
+Enter a percentage from 1 to 100.,أدخل نسبة من 1 إلى 100.
+Enter an amount.,أدخل مبلغًا.
+Choose the products to buy.,اختر المنتجات المطلوب شراؤها.
+Choose the products they get.,اختر المنتجات التي يحصلون عليها.
+Add at least one tier.,أضف مستوى واحدًا على الأقل.
+"Choose at least one, or pick All products.",اختر عنصرًا واحدًا على الأقل، أو حدّد كل المنتجات.
+"Enter a code, or generate one.",أدخل رمزًا أو ولّد واحدًا.
+Enter a name shoppers will see.,أدخل اسمًا سيراه المتسوقون.
+The end date is before the start date.,تاريخ الانتهاء يسبق تاريخ البدء.
+Choose at least one group.,اختر مجموعة واحدة على الأقل.
+Choose at least one customer.,اختر عميلًا واحدًا على الأقل.
+No active discounts,لا توجد خصومات نشطة
+Discounts shoppers can use now show up here.,تظهر هنا الخصومات التي يمكن للمتسوقين استخدامها الآن.
+Nothing scheduled,لا شيء مجدول
+Discounts with a later start date show up here.,تظهر هنا الخصومات التي تبدأ لاحقًا.
+Discounts that reached their limit or budget show up here.,تظهر هنا الخصومات التي بلغت حدّها أو ميزانيتها.
+No expired discounts,لا توجد خصومات منتهية
+Discounts past their end date show up here.,تظهر هنا الخصومات التي تجاوزت تاريخ انتهائها.
+No disabled discounts,لا توجد خصومات معطّلة
+Discounts you deactivate show up here.,تظهر هنا الخصومات التي تعطّلها.
+"No discounts match ""{0}""","لا توجد خصومات تطابق ""{0}"""
+"No discounts match ""{0}"" in {1}","لا توجد خصومات تطابق ""{0}"" في {1}"
+No discounts match these filters,لا توجد خصومات تطابق عوامل التصفية هذه
+{0} used,استُخدم {0}
+Not used yet,لم يُستخدم بعد
+Could not load discounts,تعذّر تحميل الخصومات
+Search all discounts,البحث في كل الخصومات
+Discount activated,تم تفعيل الخصم
+Discount deactivated,تم تعطيل الخصم
+Ended on {0}.,انتهى في {0}.
+Change dates,تغيير التواريخ
+Raise limit,رفع الحد
+of {0} allowed,من {0} مسموح بها
+Average order,متوسط الطلب
+Discount not found,الخصم غير موجود
+Back to discounts,العودة إلى الخصومات
+Shoppers can't use it today. This is what it would give.,لا يمكن للمتسوقين استخدامه اليوم. هذا ما كان سيمنحه.
+Returning,عائد
+Delivery charge,رسوم التوصيل
+Add another code,إضافة رمز آخر
+Add a code,إضافة رمز
+Remove code,إزالة الرمز
+Add delivery charge,إضافة رسوم التوصيل
+Remove delivery charge,إزالة رسوم التوصيل
+Remove limit,إزالة الحد
+Discount on these,الخصم على هذه المنتجات
+Remove maximum discount,إزالة الحد الأقصى للخصم
+Use another currency,استخدام عملة أخرى
+Use store currency,استخدام عملة المتجر
+Any amount,أي مبلغ
+Not filled in yet,لم يُملأ بعد
+Orders must meet this as well as a spend tier.,يجب أن تستوفي الطلبات هذا الشرط بالإضافة إلى شريحة إنفاق.
+Remove exclusions,إزالة الاستثناءات
+{0}% off shipping,خصم {0}% على الشحن
+No percentage yet,لا توجد نسبة بعد
+No amount yet,لا يوجد مبلغ بعد
+{0} off chosen collections,خصم {0} على مجموعات مختارة
+{0} off chosen brands,خصم {0} على علامات تجارية مختارة
+{0} off any order,خصم {0} على أي طلب
+Buys: {0},يشتري: {0}
+Gets: {0},يحصل على: {0}
+Goes live on {0},يبدأ للمتسوقين في {0}
+Goes live when you create it,يبدأ للمتسوقين بمجرد إنشائه
+Enter a minimum amount.,أدخل حدًا أدنى للمبلغ.
+"Pick an end date, or remove it.",اختر تاريخ انتهاء أو أزله.
+Nothing used up,لا شيء مستنفد
+Highest discount given,أعلى خصم ممنوح
+"Give shoppers a code, or take money off automatically.",امنح المتسوقين رمزًا، أو طبّق الخصم تلقائيًا.
+Shoppers will no longer be able to use it. This can't be undone.,لن يتمكن المتسوقون من استخدامه بعد الآن. لا يمكن التراجع عن ذلك.
+Raise limits,رفع الحدود
+Raise budget,رفع الميزانية
+Shoppers can't use this discount.,لا يمكن للمتسوقين استخدام هذا الخصم.
+"All {0} uses are taken, so shoppers can't use it.",استُنفدت كل مرات الاستخدام البالغة {0}، لذا لا يمكن للمتسوقين استخدامه.
+"Its uses and budget are used up, so shoppers can't use it.",استُنفدت مرات استخدامه وميزانيته، لذا لا يمكن للمتسوقين استخدامه.
+"The budget of {0} is spent, so shoppers can't use it.",أُنفقت الميزانية البالغة {0}، لذا لا يمكن للمتسوقين استخدامه.
+"Save your changes, then activate it.",احفظ تغييراتك ثم فعّله.
+"Such as buy 2 shirts, get 1 free.",مثل: اشترِ قميصين واحصل على الثالث مجانًا.
+Would apply,سينطبق
+"Add at least one spend tier, or turn spend tiers off.",أضف شريحة إنفاق واحدة على الأقل، أو أوقف شرائح الإنفاق.
+name,الاسم
+how shoppers get it,طريقة حصول المتسوقين عليه
+start date,تاريخ البدء
+end date,تاريخ الانتهاء
+value type,نوع القيمة
+discount,الخصم
+maximum discount,الحد الأقصى للخصم
+what the amount comes off,ما يُخصم منه المبلغ
+currency,العملة
+"spend more, save more",أنفق أكثر، وفّر أكثر
+what it applies to,ما ينطبق عليه
+skip items already on sale,تخطي المنتجات المخفضة
+what the customer buys,ما يشتريه العميل
+quantity or amount to buy,الكمية أو المبلغ المطلوب شراؤه
+uses per order,مرات الاستخدام لكل طلب
+quantity the customer gets,الكمية التي يحصل عليها العميل
+discount on those items,الخصم على تلك المنتجات
+delivery options,خيارات التوصيل
+discount on delivery,الخصم على التوصيل
+highest delivery price,أعلى سعر توصيل
+minimum purchase,الحد الأدنى للشراء
+who can use it,من يمكنه استخدامه
+combining with product discounts,الجمع مع خصومات المنتجات
+combining with order discounts,الجمع مع خصومات الطلبات
+combining with shipping discounts,الجمع مع خصومات الشحن
+total uses,إجمالي مرات الاستخدام
+once per customer,مرة واحدة لكل عميل
+budget,الميزانية
+campaign,الحملة
+discount account,حساب الخصم
+changed the spend tiers,غيّر شرائح الإنفاق
+changed the products,غيّر المنتجات
+changed the customer groups,غيّر مجموعات العملاء
+changed the customers,غيّر العملاء
+{0} created this discount,أنشأ {0} هذا الخصم
+{0} activated this discount,فعّل {0} هذا الخصم
+{0} deactivated this discount,أوقف {0} هذا الخصم
+turned on {0},فعّل {0}
+turned off {0},أوقف {0}
+removed the {0},أزال {0}
+set {0} to,ضبط {0} على
+changed {0},غيّر {0}
+changed the code from {0} to {1},غيّر الرمز من {0} إلى {1}
+generated {0} unique codes,أنشأ {0} من الرموز الفريدة
+Only on {0},على {0} فقط
+Only when delivery costs up to {0},فقط عندما لا تتجاوز تكلفة التوصيل {0}
+Up to {0} times per order,حتى {0} مرات لكل طلب
+Enter a different spend amount for this tier.,أدخل مبلغ إنفاق مختلفًا لهذه الشريحة.
+Each spend tier needs a different spend amount.,يجب أن يكون لكل شريحة إنفاق مبلغ مختلف.
+This can't be undone.,لا يمكن التراجع عن هذا.
+changed the collections,غيّر المجموعات
+changed the brands,غيّر العلامات التجارية
+Retired,متوقف
+"Replaced by another code. Shoppers can't use it, and past orders keep it.",استُبدل برمز آخر. لا يمكن للمتسوقين استخدامه، وتحتفظ به الطلبات السابقة.
+"Could not reach the store. Check your connection, then try again.",تعذّر الوصول إلى المتجر. تحقق من اتصالك ثم حاول مجددًا.
+"Spend {0}, get {1} free",أنفق {0}، واحصل على {1} مجانًا
+"Spend {0}, get {1} at {2}% off",أنفق {0} واحصل على {1} بخصم {2}%
+"Spend {0}, get {1} at {2} off each",أنفق {0} واحصل على {1} بخصم {2} لكل منها
+Enter a code to replace {0}.,أدخل رمزًا ليحل محل {0}.
+Enter a whole quantity of 1 or more.,أدخل كمية صحيحة من 1 فأكثر.
+Limited to the {0} left in the budget.,محدود بالمبلغ المتبقي من الميزانية وهو {0}.
+code,الرمز
+"Enter a whole number, or leave it empty for no limit.",أدخل عددًا صحيحًا، أو اتركه فارغًا لعدم وضع حد.
+{0} must be a whole number.,يجب أن يكون {0} عددًا صحيحًا.
+Shoppers couldn't use it with these limits. This is what it would give.,لن يتمكن المتسوقون من استخدامه بهذه الحدود. هذا ما كان سيمنحه.
+Replaced code,رمز مستبدَل
+Used unique code,رمز فريد مستخدم
+Unused unique code,رمز فريد غير مستخدم
+This discount isn't in the cart. Add one of its codes to include it.,هذا الخصم ليس في السلة. أضف أحد رموزه لإدراجه.
+This discount isn't in the cart. Fill in its Code in the form to include it.,هذا الخصم ليس في السلة. أدخل رمزه في النموذج لإدراجه.
+{0} per order,{0} لكل طلب
