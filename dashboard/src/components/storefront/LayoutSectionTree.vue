@@ -222,14 +222,14 @@ function rowActions(node) {
         </div>
         <span
           v-else-if="node.hidden && !isSelected(node)"
-          class="grid size-6 shrink-0 place-items-center group-focus-within/row:hidden group-hover/row:hidden"
+          class="grid size-6 shrink-0 place-items-center group-focus-within/row:hidden group-hover/row:hidden group-has-[[data-state=open]]/row:hidden"
           aria-hidden="true"
         >
           <span class="lucide-eye-off size-4 text-ink-gray-4" />
         </span>
         <div
           v-if="node.kind !== 'part'"
-          class="shrink-0 items-center focus-within:flex group-hover/row:flex"
+          class="shrink-0 items-center focus-within:flex group-hover/row:flex has-[[data-state=open]]:flex"
           :class="isSelected(node) ? 'flex' : 'hidden'"
           @click.stop
         >

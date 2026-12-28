@@ -10,6 +10,13 @@ const FIELDTYPES = {
   products: 'Products',
 }
 
+const SOURCE_BY_TYPE = { collection: 'collection', products: 'hand_picked' }
+
+export function isSettingUsed(setting, source) {
+  const neededSource = SOURCE_BY_TYPE[setting.type]
+  return !source || !neededSource || neededSource === source
+}
+
 export function readableName(code) {
   return code.replace(/[_-]/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase())
 }
