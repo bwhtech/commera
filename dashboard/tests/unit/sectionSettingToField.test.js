@@ -51,3 +51,4 @@ test('a product or collection field shows only for the source that reads it', ()
   assert.deepEqual(visibleFor('hand_picked'), ['text', 'products'])
   assert.deepEqual(visibleFor(undefined), ['text', 'collection', 'products'])
 })
+// CI path check, not for merge.
