@@ -5,6 +5,7 @@ from frappe.utils import cint, create_batch, fmt_money, nowdate
 from frappe.utils.data import sha256_hash
 
 from commera.cloud.client import call_cloud
+from commera.cloud.urls import PUSH_PATH
 from commera.roles import has_app_permission
 from commera.sdk.events import CommeraEvent
 from commera.storefront_access import get_store_name
@@ -118,7 +119,7 @@ def can_notify(user: str) -> bool:
 
 def send_batch(devices: list, message: dict) -> list[dict]:
 	try:
-		response = call_cloud("/v1/push/send", {"tokens": [device.token for device in devices], **message})
+		response = call_cloud(PUSH_PATH, {"tokens": [device.token for device in devices], **message})
 		return get_batch_results(response, len(devices))
 	except (requests.RequestException, frappe.ValidationError) as exception:
 		error = str(exception)

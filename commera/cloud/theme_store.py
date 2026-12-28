@@ -4,7 +4,7 @@ from frappe import _
 from frappe.utils.caching import redis_cache
 from frappe.utils.file_manager import save_file
 
-from commera.marketplace import get_marketplace_url, get_theme_url, get_themes_url
+from commera.cloud.urls import get_cloud_url, get_theme_url, get_themes_url
 from commera.shop_themes.theme_css import INPUT_CSS
 
 CATALOG_TTL_SECONDS = 10 * 60
@@ -20,7 +20,7 @@ def get_store_themes() -> list[dict]:
 		themes = fetch_catalog(themes_url)
 	except (requests.RequestException, KeyError, ValueError):
 		frappe.logger("commera").warning("Could not read the marketplace themes", exc_info=True)
-		frappe.throw(_("Could not reach the Commera marketplace."))
+		frappe.throw(_("Could not reach Commera Cloud."))
 	installed = {frappe.scrub(name) for name in frappe.get_all("Shop Theme", pluck="theme_name")}
 	return [theme for theme in themes if frappe.scrub(theme["theme_name"]) not in installed]
 
@@ -37,7 +37,7 @@ def fetch_catalog(themes_url: str) -> list[dict]:
 def install_store_theme(slug: str) -> str:
 	theme_url = get_theme_url(slug)
 	if not theme_url:
-		frappe.throw(_("This site does not use the Commera marketplace"))
+		frappe.throw(_("This site does not use Commera Cloud"))
 	try:
 		bundle = fetch(theme_url).json()
 		assets = download_assets(bundle)
@@ -67,12 +67,12 @@ def fetch(url: str, timeout: int = DOWNLOAD_TIMEOUT_SECONDS) -> requests.Respons
 
 
 def download_assets(bundle: dict) -> dict[str, bytes]:
-	marketplace_url = get_marketplace_url()
+	cloud_url = get_cloud_url()
 	urls = {file["url"] for file in bundle["files"] if file.get("url")}
 	urls.update(bundle[field] for field in ("thumbnail", "thumbnail_dark") if bundle.get(field))
 	for url in urls:
-		if not url.startswith(f"{marketplace_url}/"):
-			raise ValueError(f"{url} is not on {marketplace_url}")
+		if not url.startswith(f"{cloud_url}/"):
+			raise ValueError(f"{url} is not on {cloud_url}")
 	return {url: fetch(url).content for url in urls}
 
 

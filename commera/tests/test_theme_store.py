@@ -13,12 +13,12 @@ from commera.api.admin.theme import (
 	install_store_theme,
 )
 from commera.cloud.theme_store import fetch_catalog
-from commera.marketplace import MARKETPLACE_URL_CONFIG_KEY
+from commera.cloud.urls import CLOUD_URL_CONFIG_KEY
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context, resolve_active_theme
 from commera.shop_themes.theme_records import get_records
 from commera.shop_themes.theme_resolver import find_theme_file, read_template_source
 
-STORE_URL = "https://marketplace.example.test"
+STORE_URL = "https://cloud.example.test"
 THEME = "ZZ Store Theme"
 IMAGE_URL = f"{STORE_URL}/assets/zz-store-hero.webp"
 FONT_URL = f"{STORE_URL}/assets/zz-store.woff2"
@@ -51,7 +51,7 @@ class TestThemeStore(IntegrationTestCase):
 		self.addCleanup(fetch_catalog.clear_cache)
 		self.addCleanup(frappe.set_user, "Administrator")
 		fetch_catalog.clear_cache()
-		self.enterContext(patch.dict(frappe.conf, {MARKETPLACE_URL_CONFIG_KEY: STORE_URL}))
+		self.enterContext(patch.dict(frappe.conf, {CLOUD_URL_CONFIG_KEY: STORE_URL}))
 		self.responses = {
 			f"{STORE_URL}/v1/themes": make_response({"themes": [CARD]}),
 			f"{STORE_URL}/v1/themes/zz-store": make_response(BUNDLE),
@@ -151,8 +151,8 @@ class TestThemeStore(IntegrationTestCase):
 		self.responses[f"{STORE_URL}/v1/themes"] = catalog
 		self.assertEqual([theme["theme_name"] for theme in get_store_themes()], [THEME])
 
-	def test_an_empty_marketplace_url_makes_no_request(self):
-		with patch.dict(frappe.conf, {MARKETPLACE_URL_CONFIG_KEY: ""}):
+	def test_an_empty_cloud_url_makes_no_request(self):
+		with patch.dict(frappe.conf, {CLOUD_URL_CONFIG_KEY: ""}):
 			self.assertEqual(get_store_themes(), [])
 		self.get.assert_not_called()
 
