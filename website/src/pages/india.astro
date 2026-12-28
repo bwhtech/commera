@@ -34,13 +34,13 @@ import smallScooter from '../assets/india/scooter-640.webp';
 				const full = INDIA_IMAGES + id + '.webp';
 				const preview = INDIA_IMAGES + 'previews/' + id;
 				return (
-					<a class="fs-shot has-open" data-screenshot="wide" data-title={label} href={full}>
+					<a class="fs-shot has-open" data-screenshot="wide" data-title={label} aria-label={`View screenshot. ${label}. ${alt}`} href={full}>
 						<picture class="fs-preview">
 							<source media="(max-width: 600px)" srcset={INDIA_IMAGES + id + '-mobile.webp'} width="780" height="1648" />
 							<img
 								src={preview + '-1440.webp'}
 								srcset={`${preview}-720.webp 720w, ${preview}-1440.webp 1440w, ${full} 2200w`}
-								sizes="min(82vw, 880px)"
+								sizes="min(52vw, 630px)"
 								width="2200"
 								height="1440"
 								alt={alt}
@@ -48,7 +48,7 @@ import smallScooter from '../assets/india/scooter-640.webp';
 								decoding="async"
 							/>
 						</picture>
-						<span class="fs-open"><strong>{label}</strong><Icon id="expand" size={16} /> View screenshot</span>
+						<span class="fs-open"><Icon id="expand" size={15} />{label}</span>
 					</a>
 				);
 			})}
@@ -121,9 +121,29 @@ import smallScooter from '../assets/india/scooter-640.webp';
 	:global(.hero:has(.scooter)) { padding-block: clamp(32px, 4vw, 64px); gap: 24px; }
 	:global(main:has(#e-invoicing) .wrap.section) { padding-block: clamp(44px, 5vw, 76px); }
 	.fs-section :global(.fs-switch button[aria-pressed="true"]) { color: light-dark(#a33d00, #ffa966); }
-	.storefront { max-width: 940px; margin-inline: auto; gap: clamp(16px, 2.4vw, 32px); }
-	.storefront .fs-open { padding-inline: 20px; font-size: 14px; }
-	.storefront strong { margin-right: auto; font-size: 1.08em; font-weight: 600; }
+	.storefront {
+		isolation: isolate;
+		grid-template-columns: 38% 24% 38%;
+		align-items: start;
+		gap: 0;
+	}
+	.storefront .fs-shot {
+		grid-row: 1;
+		grid-column: 1 / 3;
+		z-index: 1;
+		box-shadow: var(--shadow-float), 0 0 0 1px var(--float-edge);
+	}
+	.storefront .fs-shot:last-child {
+		grid-column: 2 / 4;
+		margin-top: 21%;
+		z-index: 0;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.storefront .fs-shot:hover { z-index: 2; }
+	}
+	.storefront .fs-shot:focus-visible { z-index: 3; }
+	.storefront .fs-open { justify-content: flex-start; padding-inline: 16px; font-size: 14px; min-height: 44px; }
+	.storefront .fs-shot:last-child .fs-open { flex-direction: row-reverse; }
 	.fs-pillars p { font-size: 16px; line-height: 24px; }
 	.fs-pillars h3 { font-size: 18px; }
 	@media (min-width: 761px) {
@@ -142,8 +162,9 @@ import smallScooter from '../assets/india/scooter-640.webp';
 		#gst :global(.fs-switch button) { min-height: 44px; }
 	}
 	@media (max-width: 600px) {
-		.storefront { max-width: 420px; }
-		.storefront .fs-open { font-size: 13px; gap: 5px; padding-inline: 10px; }
+		.storefront { grid-template-columns: 41% 18% 41%; }
+		.storefront .fs-shot:last-child { margin-top: calc(75% + 36px); }
+		.storefront .fs-open { font-size: 12px; gap: 4px; padding-inline: 8px; min-height: 36px; }
 	}
 	@media (max-width: 440px) {
 		.fs-section :global(.fs-switch button svg) { display: none; }
