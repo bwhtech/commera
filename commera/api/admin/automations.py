@@ -59,6 +59,7 @@ FLOW_LIST_FIELDS = (
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_automations(
 	tab: str = "all",
 	search: str | None = None,
@@ -124,6 +125,7 @@ def delete_automation(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_automation_runs(
 	automation: str,
 	start: int = 0,
@@ -168,6 +170,7 @@ def get_automation_runs(
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_automation_templates() -> dict:
 	frappe.has_permission(FLOW_DOCTYPE, ptype="read", throw=True)
 	return {"templates": list_automation_templates()}

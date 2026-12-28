@@ -33,6 +33,7 @@ TEMPLATE_OPTION_LIMIT = 100
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_customer_emails() -> list[dict]:
 	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
 	settings = frappe.get_cached_doc(SETTINGS_DOCTYPE)
@@ -58,6 +59,7 @@ def set_email_template(email: str, email_template: str | None = None) -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_email_template_options(search_text: str | None = None) -> list[dict]:
 	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
 	filters = {"name": ("like", f"%{cstr(search_text)}%")} if search_text else {}

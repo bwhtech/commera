@@ -1,0 +1,85 @@
+---
+import { FEATURES } from '../../data/features';
+import shop640 from '../../assets/customisations/motion/shop-640.webp';
+import shop1280 from '../../assets/customisations/motion/shop-1280.webp';
+import pencil640 from '../../assets/customisations/motion/pencil-640.webp';
+import pencil1280 from '../../assets/customisations/motion/pencil-1280.webp';
+import ruler640 from '../../assets/customisations/motion/ruler-640.webp';
+import ruler1280 from '../../assets/customisations/motion/ruler-1280.webp';
+import spanner640 from '../../assets/customisations/motion/spanner-640.webp';
+import spanner1280 from '../../assets/customisations/motion/spanner-1280.webp';
+import brush640 from '../../assets/customisations/motion/brush-640.webp';
+import brush1280 from '../../assets/customisations/motion/brush-1280.webp';
+
+function layer(small: ImageMetadata, large: ImageMetadata) {
+	return {
+		src: large.src,
+		srcset: `${small.src} ${small.width}w, ${large.src} ${large.width}w`,
+		sizes: '(max-width: 830px) min(88vw, 480px), min(43vw, 564px)',
+		width: large.width,
+		height: large.height,
+		alt: '',
+	};
+}
+---
+
+<div class="toolbox">
+	<div role="img" aria-label={FEATURES.customisations.art}>
+		<img {...layer(shop640, shop1280)} fetchpriority="high" />
+		<div class="tools">
+			<img class="pencil" {...layer(pencil640, pencil1280)} />
+			<img class="ruler" {...layer(ruler640, ruler1280)} />
+			<img class="spanner" {...layer(spanner640, spanner1280)} />
+			<img class="brush" {...layer(brush640, brush1280)} />
+		</div>
+	</div>
+	<button type="button" aria-label="Replay the toolbox animation" hidden></button>
+</div>
+
+<script>
+	const scene = document.querySelector<HTMLElement>('.toolbox');
+	if (scene && document.documentElement.hasAttribute('data-demos-armed')) {
+		const replay = scene.querySelector('button')!;
+		const observer = new IntersectionObserver(([entry]) => {
+			if (entry.intersectionRatio < .5) return;
+			observer.disconnect();
+			Promise.allSettled(Array.from(scene.querySelectorAll('img'), image => image.decode()))
+				.then(() => {
+					scene.setAttribute('data-ready', '');
+					replay.hidden = false;
+				});
+		}, { threshold: .5 });
+		observer.observe(scene);
+
+		replay.addEventListener('click', () => {
+			const wave = scene.getAnimations({ subtree: true });
+			if (wave.some(animation => animation.playState === 'running')) return;
+			for (const animation of wave) animation.play();
+		});
+	}
+</script>
+
+<style>
+	.toolbox { position: relative; aspect-ratio: 5 / 4; }
+	.tools, img { position: absolute; inset: 0; width: 100%; }
+	/* The top edge of the awning hides the ends of the moving tools. */
+	.tools { clip-path: polygon(0 0, 100% 0, 100% 63.17%, 0 45.76%); }
+	.pencil { transform-origin: 30.44% 50.98%; --tilt: 8deg; --delay: .12s; }
+	.ruler { transform-origin: 42.4% 50.41%; --tilt: 3deg; --delay: .2s; }
+	.spanner { transform-origin: 52.28% 54.82%; --tilt: -3deg; --delay: .27s; }
+	.brush { transform-origin: 68% 57.37%; --tilt: -8deg; --delay: .32s; }
+	button { display: none; position: absolute; inset: 4% 12% 9%; border-radius: 12%; }
+	@media (prefers-reduced-motion: no-preference) {
+		button:not([hidden]) { display: block; }
+		[data-ready] .tools img { animation: wave .78s ease-in-out var(--delay) both; }
+	}
+	@keyframes wave {
+		0%, 100% { transform: none; }
+		24% {
+			transform: translateY(12%) rotate(var(--tilt));
+			animation-timing-function: var(--ease-out);
+		}
+		58% { transform: translateY(-4%) rotate(calc(var(--tilt) * -.25)); }
+		80% { transform: translateY(.8%) rotate(calc(var(--tilt) * .06)); }
+	}
+</style>

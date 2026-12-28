@@ -1,0 +1,66 @@
+---
+import { AGENT_GUIDE, SKILLS, TOUR } from '../../data/customisations';
+import { LINKS } from '../../data/landing';
+import Icon from '../Icon.astro';
+import Screen from './Screen.astro';
+---
+
+<section class="tour" id="example" aria-label="Ways to customise your store">
+	{TOUR.map((step, index) => {
+		const { screen, label, icon, title, copy } = step;
+		return (
+			<div id={screen} class:list={['step', screen]}>
+				<div class="wrap section pair">
+					<div class="text">
+						<div class="label"><Icon id={icon} size={18} /> {label}</div>
+						<h2 data-copy-field={label + ' heading'}>{title}</h2>
+						<p data-copy-field={label + ' description'}>{copy}</p>
+						{screen === 'builder' && <a href={LINKS.themeGuide}>Build a theme <Icon id="arrow-up-right" size={16} /></a>}
+					</div>
+					<figure>
+						<Screen name={screen} wide={screen === 'studio'} eager={index === 0} />
+						{'example' in step && <figcaption data-copy-field={label + ' example'}>{step.example}</figcaption>}
+					</figure>
+				</div>
+			</div>
+		);
+	})}
+	<div class="wrap skills">
+		<Icon id="sparkles" size={24} />
+		<div>
+			<h3 data-copy-field="Skills heading">Work with your own AI agent</h3>
+			<p data-copy-field="Skills description">{SKILLS}</p>
+			<a href={AGENT_GUIDE}>Connect your agent <Icon id="arrow-right" size={16} /></a>
+		</div>
+	</div>
+</section>
+
+<style>
+	figure { margin: 0; }
+	figcaption { margin: 14px auto 0; max-width: 62ch; font-size: 15px; line-height: 1.5; color: var(--quiet); text-align: center; }
+	.editor, .studio { background: var(--wash); }
+	.pair { display: grid; grid-template-columns: 36% 58%; gap: 6%; align-items: center; }
+	.builder .pair { grid-template-columns: 58% 36%; }
+	.builder .text { order: 1; }
+	.label, a { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+	.label { color: var(--quiet); font-size: 15px; }
+	h2 { margin-block: 16px; font-size: clamp(32px, 3.4vw, 48px); }
+	a { margin-top: 20px; }
+	a:hover { text-decoration: underline; text-underline-offset: 4px; }
+	.studio .pair { display: block; max-width: 1000px; }
+	.studio .text { max-width: 660px; text-align: center; margin: 0 auto 38px; }
+	.skills {
+		display: flex;
+		gap: 18px;
+		max-width: 780px;
+		padding-bottom: clamp(62px, 7vw, 108px);
+	}
+	.skills > :global(svg) { color: var(--accent); margin-top: 4px; }
+	h3 { margin-bottom: 12px; font-size: clamp(25px, 2.4vw, 33px); }
+	@media (max-width: 830px) {
+		.pair, .builder .pair, .studio .pair { grid-template-columns: 1fr; max-width: 660px; gap: 28px; }
+		.builder .text { order: 0; }
+		.studio .text { text-align: start; margin-bottom: 28px; }
+		.skills { max-width: 660px; gap: 12px; }
+	}
+</style>

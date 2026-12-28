@@ -1,3 +1,4 @@
+import { MARKDOWN_STORIES as CUSTOMISATION_STORIES } from '../../data/customisations';
 import { MARKDOWN_STORIES as INDIA_STORIES } from '../../data/india';
 import { FEATURES, PRODUCT_PAGES } from '../../data/features';
 import { MARKDOWN_STORIES as AI_STORIES } from '../../data/ai-agents';
@@ -18,6 +19,7 @@ const stories: Record<keyof typeof PRODUCT_PAGES, FeatureStoryMarkdown[]> = {
 	aiAgents: AI_STORIES,
 	accounting: ACCOUNTING_STORIES,
 	inventory: INVENTORY_STORIES,
+	customisations: CUSTOMISATION_STORIES,
 	india: INDIA_STORIES,
 };
 
