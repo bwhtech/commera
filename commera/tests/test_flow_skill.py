@@ -14,9 +14,11 @@ from commera.api.admin.catalog import create_product
 from commera.api.admin.discounts import EDITABLE_FIELDS, TABLES, save_discount
 from commera.api.admin.gift_cards import bulk_issue_gift_cards, issue_gift_card
 from commera.api.admin.orders import ORDER_TABS
+from commera.api.admin.theme_files import check_theme
 from commera.gift_cards.bulk import CSV_CACHE_PREFIX, JOB_CACHE_PREFIX
 from commera.migrate import COMMERA_FLOW_SKILLS, enable_commera_flow_skill
 from commera.plugins.custom import get_custom_plugins, has_studio_islands
+from commera.shop_themes.theme_css import can_build_css
 from commera.tests.test_admin_orders import ITEM_GROUP, make_test_sales_order
 from commera.www import commera as dashboard
 
@@ -278,6 +280,17 @@ def split_top_level(text: str) -> list[str]:
 	return [part.strip() for part in [*parts, current] if part.strip()]
 
 
+def get_code_blocks(text, language):
+	return re.findall(rf"```{language}\n(.*?)```", text, re.DOTALL)
+
+
+def save_theme_file(theme, path, content):
+	name = frappe.db.get_value("Shop Theme File", {"theme": theme, "path": path})
+	entry = frappe.get_doc("Shop Theme File", name) if name else frappe.new_doc("Shop Theme File")
+	entry.update({"theme": theme, "path": path, "content": content})
+	entry.save()
+
+
 def skill_api_calls(text: str) -> list[tuple[str, list[str]]]:
 	"""Every `module.function(args)` the skill names, as a dotted path and its argument names."""
 	return [
@@ -318,6 +331,51 @@ class TestSkillMatchesTheCode(IntegrationTestCase):
 				self.assertIn(function, frappe.whitelisted, f"{path} is not whitelisted")
 				params = inspect.signature(function).parameters
 				self.assertFalse(set(args) - set(params), f"{path} has no argument {set(args) - set(params)}")
+
+	@unittest.skipUnless(can_build_css(), "The Tailwind CLI is not installed")
+	def test_the_theme_looks_and_sections_build_a_working_theme(self):
+		self.addCleanup(frappe.clear_cache)
+		self.addCleanup(frappe.db.rollback)
+		folder = SKILLS_FOLDER / "commera-themes"
+		imports, *looks = get_code_blocks((folder / "looks.md").read_text(), "css")
+		parts = re.split(r"^## ", (folder / "sections.md").read_text(), flags=re.MULTILINE)
+		sections = {part.split("\n", 1)[0]: part for part in parts if "```jinja" in part}
+		self.assertGreaterEqual(len(looks), 6)
+		theme = frappe.get_doc(
+			doctype="Shop Theme",
+			theme_name="ZZ Skill Theme",
+			theme_type="Sections",
+			parent_theme="Commera Standard",
+		).insert()
+
+		for section, part in sections.items():
+			for extension, language in (("json", "json"), ("html", "jinja")):
+				save_theme_file(
+					theme.name, f"sections/{section}.{extension}", get_code_blocks(part, language)[0]
+				)
+		text = {"title": "Made well", "text": "Cut and sewn by hand."}
+		rows = [
+			{
+				"id": section,
+				"type": section,
+				"hidden": False,
+				"settings": {"heading": "Made well"} if '"id": "heading"' in part else {"title": "Made well"},
+				"blocks": [],
+			}
+			for section, part in sections.items()
+		]
+		notes = next(row for row in rows if row["type"] == "notes")
+		notes["blocks"] = [{"id": "care", "type": "note", "settings": text}]
+		save_theme_file(theme.name, "layouts/index.json", frappe.as_json({"sections": rows}))
+
+		for look in looks:
+			font_links, styles = look.split("\n\n", 1)
+			self.assertIn("https://fonts.googleapis.com/", font_links)
+			save_theme_file(theme.name, "tailwind.input.css", f"{font_links}\n{imports}\n{styles}")
+			result = check_theme(theme.name)
+			self.assertTrue(result["css_built"])
+			self.assertFalse(result["classes_without_css"] + result["sections_without_schema"])
+			self.assertFalse([page for page in result["pages"] if page.get("failures")])
 
 	def test_the_order_tabs_and_discount_fields_the_skills_name_are_accepted(self):
 		for status in ("to_ship", "unpaid", "shipped", "closed"):
