@@ -320,6 +320,7 @@ COMMERA_FLOW_SKILLS = (
 	"commera/commera",
 	"commera/commera-themes",
 	"commera/custom-plugins",
+	"commera/customers-and-reports",
 	"commera/discounts",
 	"commera/gift-cards",
 	"commera/marketing",

@@ -47,6 +47,9 @@ READ_APIS = (
 	"commera.api.admin.analytics.get_revenue_report",
 	"commera.api.admin.analytics.get_inventory_report",
 	"commera.api.admin.analytics.get_storefront_report",
+	"commera.api.admin.customer_emails.get_email_template_options",
+	"commera.api.admin.analytics.get_analytics_settings",
+	"commera.api.admin.theme.get_editor_data",
 	"commera.api.admin.theme_files.get_theme_files",
 	"commera.api.admin.theme_files.get_theme_file",
 	"commera.api.admin.theme_files.check_theme",
@@ -63,7 +66,10 @@ SKILLS_FOLDER = Path(frappe.get_app_path("commera")).parent / "skills"
 SKILLS = tuple(f"commera/{path.parent.name}" for path in sorted(SKILLS_FOLDER.glob("*/SKILL.md")))
 API_CALL = re.compile(r"`(?!commera\.format\.)((?:commera\.)?[\w.]+)\.(\w+)\(([^`]*)\)`")
 READ_NAMES = ("get_", "list_", "search_", "test_discount", "preview_", "validate_", "match_")
-ASKS_FIRST = ("commera.api.admin.imports.match_import_images",)
+ASKS_FIRST = (
+	"commera.api.admin.imports.match_import_images",
+	"commera.api.admin.customer_emails.get_email_preview",
+)
 DETAIL_APIS = (
 	"commera.api.admin.catalog.get_product",
 	"commera.api.admin.orders.get_order",

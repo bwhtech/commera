@@ -1,6 +1,6 @@
 ---
 name: products
-description: Adds and changes products in a Commera store - titles, options and sizes, photos, prices and sale prices, stock counts, low-stock levels, collections, tax codes, publishing, and importing products from an Excel or CSV file. Use when the user asks to add, edit, price, set a sale price on, restock, publish, hide, group, import, or delete products.
+description: Adds and changes products in a Commera store - titles, options and sizes, photos, prices and sale prices, stock counts, low-stock levels, collections, attributes such as Color and Size with their swatches, tax codes, publishing, and importing products from an Excel or CSV file. Use when the user asks to add, edit, price, set a sale price on, restock, publish, hide, group, import, or delete products, to add, rename, or delete a collection (never delete a Commera Collection record directly), or to add a color or size.
 ---
 
 # Products
@@ -20,7 +20,7 @@ APIs are `commera.api.admin.` + the name, called with `call_api`. Reads run at o
 | Stock received lately | `inventory.get_stock_movements(start, page_length)` |
 | Collections | `catalog.list_collections(search)`, `catalog.get_collection_detail(collection)` |
 | Categories | `catalog.search_product_categories(query)`, then use `name` |
-| Options in use, with their colors | `catalog.get_attributes()` |
+| Attributes such as Color and Size, with values, swatches, and how many products use each | `catalog.get_attributes()`, `catalog.get_attribute_values(attribute)` for one |
 | Tax rates and tax codes | `taxes.get_product_tax_options()`, `taxes.search_hsn_codes(query)` |
 | Photos already uploaded | `files.get_image_files(search)` |
 | A background job | `catalog.get_variant_job_status(job_id)` |
@@ -58,7 +58,6 @@ New products are drafts until step 6. Ask before you publish.
 | Price sizes one by one | `catalog.save_product_prices(style_attribute_variant, size_prices=[{"item_code": "", "default_rate": 0, "sale_rate": 0}])` |
 | Weight and package size | `catalog.save_all_variant_values(item_template, weight, length, width, height)` |
 | Photo order, or remove one | `catalog.move_product_image(style_attribute_variant, file_url, position)` (0 is the cover), `catalog.remove_product_image(style_attribute_variant, file_url)` |
-| Color of a swatch | `catalog.set_swatch(attribute, value, color)`, `color` as hex |
 | Correct a count | `inventory.set_stock(counts=[{"item_code": "", "quantity": 8, "expected_quantity": 10}])`. `expected_quantity` is the count you just read. |
 | Low-stock level | `catalog.set_restock_level(item_template, level, item_codes)`. Leave out `item_codes` for every size. |
 | Delete | `catalog.delete_product(item_template)`. Works only when it was never sold or stocked. Otherwise unpublish it. |
@@ -69,11 +68,29 @@ New products are drafts until step 6. Ask before you publish.
 
 ## Collections
 
-`catalog.create_collection(title)`, `catalog.rename_collection(collection, title)`, `catalog.add_products_to_collection(item_templates, collection)`, `catalog.remove_products_from_collection(item_templates, collection)`. `collection` is its `name`.
+`catalog.create_collection(title)`, `catalog.rename_collection(collection, title)`, `catalog.add_products_to_collection(item_templates, collection)`, `catalog.remove_products_from_collection(item_templates, collection)`, `catalog.delete_collection(collection)`. `collection` is its `name`.
+
+Deleting a collection keeps its products, but its page and any menu link to it stop working. Say how many products are in it, and check the menus with `menus.get_menus()` and `menus.get_editor_data(menu)`.
 
 `update_product` with `collections` replaces every collection of the product. To add one, use `add_products_to_collection`.
 
 A new collection is not in the store's menu. Offer to add it with the `commera/storefront-content` skill.
+
+## Attributes
+
+An attribute is a choice such as Color or Size. Its values are what products pick from.
+
+| Task | API |
+|---|---|
+| New attribute | `catalog.create_attribute(name, values)`, `values` as one string: `"Cotton, Linen"` |
+| Add a value | `catalog.add_attribute_value(attribute, value)` |
+| Correct a value | `catalog.rename_attribute_value(attribute, value, new_value)`. Refused once a product uses it. |
+| Swatch | `catalog.set_swatch(attribute, value, color, image)`. `color` is hex, `image` is an uploaded file's URL. It replaces both, so send the one you want to keep too. |
+| Remove a swatch | `catalog.clear_swatch(attribute, value)` |
+
+- Look in `get_attributes` first. Do not add "Colour" beside "Color", or "Dark Red" when "Maroon" is what the user means.
+- No API deletes an attribute or a value. Link `/commera/attributes` and say it cannot be done here.
+- A new value is not on any product yet. Add it to one with `save_product_options`.
 
 ## Import a file
 
@@ -81,4 +98,4 @@ When the user has a spreadsheet or CSV, call `load_skill` with name `commera/pro
 
 ## Links
 
-Product `/commera/products/<item_template>`, collections `/commera/collections`, inventory `/commera/inventory`, prices `/commera/pricing`.
+Product `/commera/products/<item_template>`, collections `/commera/collections`, attributes `/commera/attributes`, inventory `/commera/inventory`, prices `/commera/pricing`.
