@@ -16,10 +16,11 @@
             // 'idle', 'paying', then 'leaving' while the payment or order page loads.
             payment_status: 'idle',
             address_loading: false,
+            removing_gift_card: null,
             payment_gateway_loading:false,
             delivery_option: 'home_delivery',
             charge_summary: {{ checkout_summary | tojson }},
-            checkout_total: parseFloat('{{checkout_summary.total or 0}}'),
+            checkout_total: {{ (checkout_summary.amount_due if checkout_summary.amount_due is defined else (checkout_summary.total or 0)) | tojson }},
             is_free_delivery: {{ (checkout_summary.get("free_delivery_above") is not none and not checkout_summary.get("free_delivery_shortfall")) | tojson }},
             delivery_charge: parseFloat('{{delivery_charge or 0}}'),
 
@@ -66,13 +67,25 @@
                 } catch (error) {}
             },
             get no_payment_due() {
-                return this.charge_summary.total === 0;
+                return (this.charge_summary.amount_due ?? this.charge_summary.total) === 0;
             },
             calculate_checkout_total() {
                 const summary = !this.no_payment_due && this.payment_mode === COD_PAYMENT_MODE
                     ? this.charge_summary.cash_on_delivery
                     : this.charge_summary;
-                this.checkout_total = summary.total;
+                this.checkout_total = summary.amount_due ?? summary.total;
+            },
+            async remove_gift_card(gift_card_id) {
+                if (this.removing_gift_card || this.payment_status !== 'idle') return;
+                this.removing_gift_card = gift_card_id;
+                try {
+                    await window.commera.cart.remove_gift_card(gift_card_id);
+                    // The server draws the totals, so the page reloads to show them without the card.
+                    window.location.reload();
+                } catch (error) {
+                    this.removing_gift_card = null;
+                    toast(error.message, { type: "danger" });
+                }
             },
             async apply_shipping_rule() {
                 let data;

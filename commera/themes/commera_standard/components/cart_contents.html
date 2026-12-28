@@ -26,6 +26,7 @@
 					<p class="tabular whitespace-nowrap text-md font-medium" x-show="line.available !== false" x-html="$store.cart.money(line.amount)"></p>
 				</div>
 				<p class="mt-1 text-base text-ink-gray-6 [overflow-wrap:anywhere]" x-show="line.product?.variant_title"><bdi x-text="line.product?.variant_title"></bdi></p>
+				<p class="mt-1 text-sm text-ink-gray-6 [overflow-wrap:anywhere]" x-show="$store.cart.recipient_summary(line.attributes)"><bdi x-text="$store.cart.recipient_summary(line.attributes)"></bdi></p>
 				<p class="mt-1 text-base text-ink-red-7" x-show="line.available === false">{{ unavailable_label() }}</p>
 				<p class="tabular mt-0.5 text-base text-ink-gray-6" x-show="line.qty > 1 && line.available !== false"><span x-html="$store.cart.money(line.rate)"></span> {{ _("each") | e }}</p>
 				<div class="mt-auto flex items-center justify-between pt-3">

@@ -17,6 +17,13 @@ WEBHOOK_EVENTS: tuple[str, ...] = (
 	"collection_updated",
 	"page_updated",
 	"menu_updated",
+	"gift_card_issued",
+	"gift_card_updated",
+	"gift_card_redeemed",
+	"gift_card_credited",
+	"gift_card_debited",
+	"gift_card_disabled",
+	"gift_card_expired",
 )
 
 INTERNAL_EVENTS: tuple[str, ...] = (

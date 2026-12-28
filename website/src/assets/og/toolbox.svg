@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="460" viewBox="0 0 500 460">
+	<title>Shop toolbox with a pencil, ruler, spanner, and paintbrush</title>
+	<g fill="none" stroke="#452616" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M66 220v-51q0-30 30-30h308q30 0 30 30v51" stroke-width="19"/>
+		<path d="M66 220v-51q0-30 30-30h308q30 0 30 30v51" stroke="#ffbc74" stroke-width="9"/>
+		<rect x="167" y="122" width="166" height="34" rx="13" fill="#ad6645"/>
+
+		<g transform="translate(130 216) rotate(-19)">
+			<path d="M-23 0v-109l23-53 23 53V0Z" fill="#ff771e"/>
+			<path d="M-23-109 0-162l23 53-15-6-8 6-9-6Z" fill="#ffe3bf"/>
+			<path d="M-8-144 0-162l8 18Z" fill="#452616"/>
+			<path d="M-9-113V0M8-113V0" stroke-width="4"/>
+		</g>
+		<g transform="translate(205 216) rotate(-7)">
+			<rect x="-32" y="-180" width="64" height="194" rx="8" fill="#ffca50"/>
+			<circle cy="-157" r="7" fill="#fffdf7"/>
+			<path d="M-32-137h23m-23 15h12m-12 15h12m-12 15h23m-23 15h12m-12 15h12m-12 15h23m-23 15h12m-12 15h12" stroke-width="4"/>
+		</g>
+		<g transform="translate(277 218) rotate(13)">
+			<path d="M-17 0v-60q0-7-8-12a47 47 0 0 1 4-82v42l21 12 21-12v-42a47 47 0 0 1 4 82q-8 5-8 12V0Z" fill="#dbe1e6"/>
+			<path d="M0-51V0" stroke="#fffdf7" stroke-width="8"/>
+		</g>
+		<g transform="translate(365 218) rotate(21)">
+			<path d="M-12 0v-34q0-9-15-17h54q-15 8-15 17V0Z" fill="#ffbc74"/>
+			<rect x="-29" y="-133" width="58" height="61" rx="4" fill="#ffe3bf"/>
+			<path d="M-16-107v27M0-107v27m16-27v27" stroke="#cc8441" stroke-width="4"/>
+			<path d="M-30-130q0-6 6-6h48q6 0 6 6v26H17v8a7 7 0 0 1-14 0v-8h-13a7 7 0 0 1-14 0h-6Z" fill="#ff771e"/>
+			<rect x="-32" y="-81" width="64" height="32" rx="5" fill="#fffdf7"/>
+			<path d="M-31-70h62" stroke-width="4"/>
+		</g>
+
+		<path d="M66 228h368v168H66Z" fill="#ffbc74"/>
+		<rect x="89" y="269" width="210" height="104" rx="4" fill="#fffdf7"/>
+		<path d="M101 283h186v77H101Z" fill="#ffe3bf" stroke-width="4"/>
+		<path d="M326 271h86v125h-86Z" fill="#ff771e"/>
+		<path d="M338 282h62v101h-62Z" fill="#ffe3bf" stroke-width="4"/>
+		<path d="M110 327l21-21m126 11 15-15m83 24 24-24m-9 37 17-17" stroke="#fffdf7" stroke-width="6"/>
+		<path d="M349 338v18" stroke-width="7"/>
+		<g stroke-width="4">
+			<path d="M154 319h40l4 42h-48Z" fill="#ff771e"/>
+			<path d="M164 325v-10a10 10 0 0 1 20 0v10"/>
+			<path d="M221 328h32l3 33h-38Z" fill="#a7d575"/>
+			<path d="M229 333v-9a8 8 0 0 1 16 0v9"/>
+		</g>
+		<rect x="82" y="361" width="224" height="14" rx="3" fill="#fffdf7"/>
+		<rect x="54" y="390" width="392" height="14" rx="4" fill="#ffbc74"/>
+		<path d="M20 404h444m11 0h7"/>
+
+		<rect x="68" y="191" width="364" height="27" rx="9" fill="#ff771e"/>
+		<path d="M68 205h364l34 49v7a24 24 0 0 1-48 0 24 24 0 0 1-48 0 24 24 0 0 1-48 0 24 24 0 0 1-48 0 24 24 0 0 1-48 0 24 24 0 0 1-48 0 24 24 0 0 1-48 0 24 24 0 0 1-48 0 24 24 0 0 1-48 0v-7Z" fill="#fffdf7"/>
+		<g fill="#ff771e">
+			<path d="M68 205h40l-26 49v7a24 24 0 0 1-48 0v-7Z"/>
+			<path d="M149 205h40l-11 49v7a24 24 0 0 1-48 0v-7Z"/>
+			<path d="M230 205h40l4 49v7a24 24 0 0 1-48 0v-7Z"/>
+			<path d="M311 205h40l19 49v7a24 24 0 0 1-48 0v-7Z"/>
+			<path d="M392 205h40l34 49v7a24 24 0 0 1-48 0v-7Z"/>
+		</g>
+		<path d="M34 254h432"/>
+
+		<rect x="30" y="341" width="94" height="63" rx="5" fill="#ffbc74"/>
+		<path d="M66 341v22l11-6 11 6v-22Z" fill="#ff771e" stroke-width="4"/>
+		<rect x="41" y="373" width="41" height="20" rx="3" fill="#fffdf7" stroke="none"/>
+		<path d="M47 378v10m7-10v10m5-10v10m9-10v10m7-10v10" stroke-width="3"/>
+
+		<path d="M381 24q4 21 22 24-18 4-22 24-4-20-22-24 18-3 22-24Z" fill="#ffca50" stroke-width="4"/>
+		<path d="M38 81q3 15 16 18-13 3-16 18-3-15-16-18 13-3 16-18Z" fill="#ff771e" stroke-width="4"/>
+	</g>
+</svg>

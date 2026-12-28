@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import frappe
 from frappe.query_builder import Case, Order
-from frappe.query_builder.functions import Coalesce, Count, Min, Sum
+from frappe.query_builder.functions import Abs, Coalesce, Count, Min, NullIf, Sum
+from frappe.utils import create_batch
 from frappe.utils.data import add_days, cint, date_diff, flt, getdate
 from pypika.terms import PseudoColumn
 
@@ -121,27 +122,215 @@ def get_provider_health(provider, configured):
 	}
 
 
+def get_gift_card_order_exclusions(order_names: list[str]) -> dict[str, dict]:
+	"""Return gift card line totals and line counts for orders containing gift card items."""
+	unique_names = list(dict.fromkeys(name for name in order_names if name))
+	if not unique_names:
+		return {}
+	sales_order_item = frappe.qb.DocType("Sales Order Item")
+	is_gift_card = Coalesce(sales_order_item.commera_is_gift_card, 0)
+	line_amount = Coalesce(NullIf(sales_order_item.base_net_amount, 0), sales_order_item.base_amount)
+	gift_card_lines_expr = Sum(Case().when(is_gift_card == 1, 1).else_(0))
+
+	exclusions: dict[str, dict] = {}
+	for chunk in create_batch(unique_names, 500):
+		rows = (
+			frappe.qb.from_(sales_order_item)
+			.select(
+				sales_order_item.parent.as_("sales_order"),
+				Sum(Case().when(is_gift_card == 1, line_amount).else_(0)).as_("gift_card_amount"),
+				gift_card_lines_expr.as_("gift_card_lines"),
+				Sum(Case().when(is_gift_card == 0, 1).else_(0)).as_("merchandise_lines"),
+			)
+			.where(sales_order_item.parent.isin(chunk))
+			.groupby(sales_order_item.parent)
+			.having(gift_card_lines_expr > 0)
+			.run(as_dict=True)
+		)
+		for row in rows:
+			exclusions[row.sales_order] = {
+				"gift_card_amount": flt(row.gift_card_amount),
+				"gift_card_lines": cint(row.gift_card_lines),
+				"merchandise_lines": cint(row.merchandise_lines),
+			}
+	return exclusions
+
+
+def get_gift_card_returned_amounts(order_names: list[str]) -> dict[str, float]:
+	"""Return credited gift card item totals from submitted return Sales Invoices per Sales Order."""
+	unique_names = list(dict.fromkeys(name for name in order_names if name))
+	if not unique_names:
+		return {}
+	sales_invoice = frappe.qb.DocType("Sales Invoice")
+	sales_invoice_item = frappe.qb.DocType("Sales Invoice Item")
+	line_amount = Abs(Coalesce(NullIf(sales_invoice_item.base_net_amount, 0), sales_invoice_item.base_amount))
+
+	returned: dict[str, float] = {}
+	for chunk in create_batch(unique_names, 500):
+		rows = (
+			frappe.qb.from_(sales_invoice_item)
+			.inner_join(sales_invoice)
+			.on(sales_invoice.name == sales_invoice_item.parent)
+			.select(sales_invoice_item.sales_order, Sum(line_amount).as_("returned_amount"))
+			.where(
+				(sales_invoice.docstatus == 1)
+				& (sales_invoice.is_return == 1)
+				& (sales_invoice_item.sales_order.isin(chunk))
+				& (Coalesce(sales_invoice_item.commera_is_gift_card, 0) == 1)
+			)
+			.groupby(sales_invoice_item.sales_order)
+			.run(as_dict=True)
+		)
+		for row in rows:
+			returned[row.sales_order] = flt(row.returned_amount)
+	return returned
+
+
+def get_merchandise_order_revenue(row, exclusions: dict[str, dict]) -> tuple[float, bool]:
+	"""Return (merchandise_revenue, counts_as_merchandise_order) after excluding gift card items."""
+	info = exclusions.get(row.name)
+	if not info or not info["gift_card_lines"]:
+		return flt(row.base_grand_total), True
+	if info["merchandise_lines"] == 0:
+		return 0.0, False
+	return max(flt(row.base_grand_total) - flt(info["gift_card_amount"]), 0.0), True
+
+
+def get_merchandise_order_refund(
+	order_name: str,
+	raw_refund: float,
+	order_revenue: float,
+	is_merchandise_order: bool,
+	exclusions: dict[str, dict],
+	gift_card_returned: dict[str, float],
+) -> float:
+	"""Exclude gift card liability refunds from merchandise refund totals."""
+	if not is_merchandise_order:
+		return 0.0
+	refund = flt(raw_refund)
+	if order_name not in exclusions:
+		return refund
+	merchandise_refund = max(refund - flt(gift_card_returned.get(order_name, 0.0)), 0.0)
+	return min(merchandise_refund, max(flt(order_revenue), 0.0))
+
+
+def summarize_merchandise_orders(rows) -> tuple[float, int]:
+	if not rows:
+		return 0.0, 0
+	exclusions = get_gift_card_order_exclusions([row.name for row in rows])
+	total_revenue = 0.0
+	order_count = 0
+	for row in rows:
+		revenue, is_merchandise = get_merchandise_order_revenue(row, exclusions)
+		if is_merchandise:
+			total_revenue += revenue
+			order_count += 1
+	return total_revenue, order_count
+
+
+def get_gift_card_window_summary(start, end) -> dict:
+	"""Gift card activity for [start, end) plus current outstanding liability across all cards."""
+	from commera.gift_cards.gl import summarize_reporting_amounts
+	from commera.gift_cards.queries import list_currency_amounts, merge_unconverted
+	from commera.store_config import get_store_company, get_store_currency
+
+	card = frappe.qb.DocType("Commera Gift Card")
+	transaction = frappe.qb.DocType("Commera Gift Card Transaction")
+	company = get_store_company()
+	store_currency = get_store_currency(company) if company else ""
+
+	liability_rows = (
+		frappe.qb.from_(card)
+		.select(
+			card.currency,
+			Sum(Case().when(card.balance > 0, card.balance).else_(0)).as_("outstanding_liability"),
+		)
+		.groupby(card.currency)
+		.orderby(card.currency, order=Order.asc)
+		.run(as_dict=True)
+	)
+	activity_rows = (
+		frappe.qb.from_(transaction)
+		.left_join(card)
+		.on(card.name == transaction.gift_card)
+		.select(
+			transaction.currency,
+			Sum(
+				Case()
+				.when(
+					(transaction.transaction_type == "Issue") & (card.source == "Purchased"),
+					transaction.amount,
+				)
+				.else_(0)
+			).as_("sold"),
+			Sum(
+				Case()
+				.when(
+					(transaction.transaction_type == "Issue") & (card.source == "Manual"), transaction.amount
+				)
+				.else_(0)
+			).as_("manually_issued"),
+			Sum(Case().when(transaction.transaction_type == "Redeem", Abs(transaction.amount)).else_(0)).as_(
+				"redeemed"
+			),
+			Sum(
+				Case().when(transaction.transaction_type == "Breakage", Abs(transaction.amount)).else_(0)
+			).as_("recognized_breakage"),
+		)
+		.where(in_window(transaction.processed_at, start, end))
+		.groupby(transaction.currency)
+		.run(as_dict=True)
+	)
+	outstanding_rows = [(row.currency, row.outstanding_liability) for row in liability_rows]
+	summaries = {
+		"outstanding_liability": summarize_reporting_amounts(outstanding_rows, store_currency),
+		**{
+			metric: summarize_reporting_amounts(
+				[(row.currency, row[metric]) for row in activity_rows], store_currency
+			)
+			for metric in ("sold", "manually_issued", "redeemed", "recognized_breakage")
+		},
+	}
+	return {
+		**{metric: summary["amount"] for metric, summary in summaries.items()},
+		"outstanding_by_currency": list_currency_amounts(outstanding_rows),
+		**merge_unconverted(**summaries),
+	}
+
+
 def read_period_order_kpis(start, end):
 	sales_order = frappe.qb.DocType("Sales Order")
-	previous_buyers = (
+	order_rows = (
 		frappe.qb.from_(sales_order)
-		.select(sales_order.customer)
-		.where(is_webshop_order(sales_order))
-		.where(sales_order.transaction_date < start)
-	)
-	order_row = (
-		frappe.qb.from_(sales_order)
-		.select(
-			Sum(sales_order.base_grand_total),
-			Count(sales_order.name),
-			Count(sales_order.customer).distinct(),
-			Count(Case().when(sales_order.customer.isin(previous_buyers), sales_order.customer)).distinct(),
-		)
+		.select(sales_order.name, sales_order.base_grand_total, sales_order.customer)
 		.where(is_webshop_order(sales_order))
 		.where(in_window(sales_order.transaction_date, start, end))
-		.run()
-	)[0]
-	return flt(order_row[0]), cint(order_row[1]), cint(order_row[2]), cint(order_row[3])
+		.run(as_dict=True)
+	)
+	exclusions = get_gift_card_order_exclusions([row.name for row in order_rows])
+	total_sales = 0.0
+	orders = 0
+	customers = set()
+	for row in order_rows:
+		revenue, is_merchandise = get_merchandise_order_revenue(row, exclusions)
+		if not is_merchandise:
+			continue
+		total_sales += revenue
+		orders += 1
+		if row.customer:
+			customers.add(row.customer)
+	returning_customers = 0
+	if customers:
+		returning_rows = (
+			frappe.qb.from_(sales_order)
+			.select(Count(sales_order.customer).distinct())
+			.where(is_webshop_order(sales_order))
+			.where(sales_order.transaction_date < start)
+			.where(sales_order.customer.isin(list(customers)))
+			.run()
+		)
+		returning_customers = cint(returning_rows[0][0]) if returning_rows else 0
+	return flt(total_sales), orders, len(customers), returning_customers
 
 
 def format_period_kpis(total_sales, orders, customers, returning_customers, sessions, purchase_sessions):
@@ -261,6 +450,7 @@ def get_top_products(from_date: str, to_date: str, sort_by: str = "revenue", lim
 		.select(order_item.item_code, units, revenue)
 		.where(is_webshop_order(sales_order))
 		.where(in_window(sales_order.transaction_date, start, end))
+		.where(Coalesce(order_item.commera_is_gift_card, 0) == 0)
 		.groupby(order_item.item_code)
 		.orderby(units if sort_by == "units" else revenue, order=Order.desc)
 		.limit(cint(limit) or 10)

@@ -374,6 +374,7 @@ def download_codes(name: str):
 
 
 @frappe.whitelist(methods=["POST"])
+@frappe.read_only()
 def test_discount(
 	discount: dict | str,
 	lines: list | str,
@@ -495,6 +496,7 @@ def get_test_outcome(quotation, selections: list[Selection]) -> tuple[list[dict]
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_editor_options() -> dict:
 	frappe.has_permission(DOCTYPE, ptype="read", throw=True)
 	company = frappe.defaults.get_global_default("company")
@@ -532,6 +534,7 @@ def get_delivery_option_titles() -> list[str]:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def search_targets(target_type: str, search: str | None = None, sellable: int = 0) -> list[dict]:
 	# sellable returns variants (each size), not the template products.
 	search = f"%{cstr(search)}%"

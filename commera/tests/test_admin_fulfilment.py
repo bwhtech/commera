@@ -65,12 +65,12 @@ def make_order_totalling(total):
 
 
 def record_queries(action) -> list[str]:
-	"""Lower-cased SQL that `action` runs, in order."""
+	"""Lower-cased SQL that `action` runs, in order, with identifier quotes normalised to `"`."""
 	queries = []
 	run_sql = frappe.db.sql
 
 	def record(query, *args, **kwargs):
-		queries.append(str(query).lower())
+		queries.append(str(query).lower().replace("`", '"'))
 		return run_sql(query, *args, **kwargs)
 
 	with patch.object(frappe.db, "sql", side_effect=record):
@@ -79,7 +79,7 @@ def record_queries(action) -> list[str]:
 
 
 def locking_reads_before_insert(queries: list[str], doctype: str) -> list[str]:
-	insert = f"insert into `tab{doctype.lower()}` "
+	insert = f'insert into "tab{doctype.lower()}" '
 	end = next(index for index, query in enumerate(queries) if query.lstrip().startswith(insert))
 	return [query for query in queries[:end] if "for update" in query]
 
@@ -107,7 +107,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 	def test_split_cod_refund_is_counted_once_per_entry(self):
 		from commera.api.admin.analytics import get_refund_totals_by_order
 		from commera.api.admin.customers import get_customer
-		from commera.api.orders import create_refund_payment_entry
+		from commera.api.orders import create_order_refund
 
 		order = make_multi_item_order(is_cod=True)
 		dn = fulfil_items(order.name)["delivery_note"]
@@ -115,8 +115,8 @@ class TestAdminFulfilment(IntegrationTestCase):
 		before = get_customer(order.customer)["spent"]
 		mark_package_delivered(order.name, dn, collected="cash", amount=half)
 		record_payment(order.name, half)
-		first = create_refund_payment_entry(order.name, half)
-		second = create_refund_payment_entry(order.name, half)
+		first = create_order_refund(order.name, half)["payment_entry"]
+		second = create_order_refund(order.name, half)["payment_entry"]
 		detail = get_order(order.name)
 		self.assertCountEqual([row["name"] for row in detail["refunds"]], [first, second])
 		self.assertAlmostEqual(get_customer(order.customer)["spent"], before)
@@ -1053,11 +1053,11 @@ class TestAdminFulfilment(IntegrationTestCase):
 
 		queries = record_queries(lambda: fulfil_items(order.name))
 		locks = locking_reads_before_insert(queries, "Delivery Note")
-		self.assertTrue(any("from `tabdelivery note item`" in query for query in locks))
+		self.assertTrue(any('from "tabdelivery note item"' in query for query in locks))
 
 		queries = record_queries(lambda: record_payment(order.name, 1))
 		locks = locking_reads_before_insert(queries, "Payment Entry")
-		self.assertTrue(any("`tabpayment entry reference`" in query for query in locks))
+		self.assertTrue(any('"tabpayment entry reference"' in query for query in locks))
 
 	def test_payments_that_add_up_to_the_total_fire_order_paid(self):
 		order = make_order_totalling(31)
@@ -1084,7 +1084,14 @@ class TestAdminFulfilment(IntegrationTestCase):
 				self.assertEqual(read_order_payments_detail(order.name), [])
 				snapshot_open.set()
 				self.assertTrue(start_lock.wait(timeout=10))
-				return get_order_due(lock_sales_order(order.name))
+				from commera.core import retry_on_deadlock
+
+				def read_due():
+					return get_order_due(lock_sales_order(order.name))
+
+				if frappe.db.db_type == "postgres":
+					read_due = retry_on_deadlock(read_due)
+				return read_due()
 			finally:
 				frappe.destroy()
 

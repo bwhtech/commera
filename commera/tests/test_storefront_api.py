@@ -222,9 +222,13 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 		for sort_by in catalog.SORT_KEYS:
 			with self.subTest(sort_by=sort_by), patch.object(frappe.db, "sql", wraps=sql) as run:
 				utils.get_product_list_qb(page_length=2, sort_by=sort_by)
-				listing = "FROM `tabStyle Attribute Variant` LEFT JOIN `tabItem`"
-				query = next(str(call.args[0]) for call in run.call_args_list if listing in str(call.args[0]))
-				self.assertRegex(query, r"`tabStyle Attribute Variant`\.`name` ASC LIMIT")
+				listing = 'FROM "tabStyle Attribute Variant" LEFT JOIN "tabItem"'
+				query = next(
+					str(call.args[0]).replace("`", '"')
+					for call in run.call_args_list
+					if listing in str(call.args[0]).replace("`", '"')
+				)
+				self.assertRegex(query, r'"tabStyle Attribute Variant"\."name" ASC LIMIT')
 
 	def test_an_unknown_sort_is_refused(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "Sort must be one of"):

@@ -1,7 +1,7 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Button } from 'frappe-ui'
-import { acceptsSection } from '../../data/themeLayout'
+import { acceptsSection, pageLabel } from '../../data/themeLayout'
 import { __ } from '../../data/translation'
 
 const props = defineProps({
@@ -11,6 +11,12 @@ const props = defineProps({
 
 const emit = defineEmits(['pick', 'back'])
 
+const header = ref(null)
+onMounted(() => header.value.querySelector('button').focus())
+
+// Headings over one section each group nothing, so a short list goes without them.
+const HEADINGS_FROM = 8
+
 const categories = computed(() => {
   const grouped = new Map()
   for (const schema of props.schemas) {
@@ -19,29 +25,30 @@ const categories = computed(() => {
     if (!grouped.has(category)) grouped.set(category, [])
     grouped.get(category).push(schema)
   }
+  const accepted = [...grouped.values()].flat()
+  if (accepted.length < HEADINGS_FROM) return [{ label: null, schemas: accepted }]
   return [...grouped.entries()].map(([label, schemas]) => ({ label, schemas }))
 })
 </script>
 
 <template>
   <div class="flex flex-col gap-3" data-section-picker>
-    <div class="flex items-center gap-1">
+    <div ref="header" class="touch-bar sticky -top-2 z-10 -mx-2 -mt-2 flex items-center gap-1 bg-surface-base px-2 pt-2 pb-1">
       <Button variant="ghost" icon="lucide-arrow-left rtl:-scale-x-100" :aria-label="__('Back to sections')" @click="emit('back')" />
-      <h2 class="text-base font-medium text-ink-gray-9">{{ __('Add section') }}</h2>
+      <h2 class="min-w-0 truncate text-base font-medium text-ink-gray-9">{{ __('Add section to {0}', [pageLabel(group)]) }}</h2>
     </div>
 
     <div v-for="category in categories" :key="category.label">
-      <p class="px-2 text-sm text-ink-gray-5">{{ category.label }}</p>
+      <p v-if="category.label" class="px-8 [@media(pointer:coarse)]:px-11 text-sm text-ink-gray-5">{{ category.label }}</p>
       <div class="mt-1 flex flex-col">
         <button
           v-for="schema in category.schemas"
           :key="schema.type"
           type="button"
-          class="flex items-center gap-2 rounded-4 px-2 py-1.5 text-start text-base text-ink-gray-8 hover:bg-surface-gray-2"
+          class="truncate rounded-5 px-8 py-2 text-start [@media(pointer:coarse)]:px-11 [@media(pointer:coarse)]:py-3 text-base text-ink-gray-8 hover:bg-surface-gray-2 active:bg-surface-gray-3"
           :data-section-type="schema.type"
           @click="emit('pick', schema.type)"
         >
-          <span class="lucide-layout-template size-4 text-ink-gray-5" aria-hidden="true" />
           {{ schema.name ?? schema.type }}
         </button>
       </div>

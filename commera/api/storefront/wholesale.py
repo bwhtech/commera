@@ -26,6 +26,7 @@ from commera.sdk.cart import get_open_cart_quotation
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=3600, user_based=True)
+@retry_on_deadlock
 def apply_for_b2b(company_name: str, notes: str | None = None) -> dict:
 	"""The applicant may request review of their own account, never edit its ERP identity or terms."""
 	if frappe.session.user == "Guest" or not is_b2b_enabled():
@@ -54,6 +55,7 @@ def apply_for_b2b(company_name: str, notes: str | None = None) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=60, seconds=3600, user_based=True)
+@retry_on_deadlock
 def set_checkout_po_number(po_no: str | None = None, expected_version: str | None = None) -> dict:
 	customer = get_wholesale_customer()
 	if not customer:
@@ -81,6 +83,7 @@ def set_checkout_po_number(po_no: str | None = None, expected_version: str | Non
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=3600, user_based=True)
+@retry_on_deadlock
 def request_quote(
 	po_no: str | None = None,
 	needed_by: str | None = None,
@@ -139,6 +142,7 @@ def start_quote_payment(
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=3600, user_based=True)
+@retry_on_deadlock
 def decline_quote(quote_name: str, reason: str | None = None) -> dict:
 	quotation, _ = load_buyer_quote(quote_name)
 	return decline_quote_doc(quotation, reason=reason, by_buyer=True)

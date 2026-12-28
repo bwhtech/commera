@@ -1,7 +1,7 @@
 """Commera domain events registered with Frappe's automation_engine."""
 
 import frappe
-from frappe.utils import cstr
+from frappe.utils import cstr, flt
 
 SALES_ORDER_CORRELATION_OPTIONS = [
 	{"label": "This order", "value": "{{ doc.name }}"},
@@ -11,6 +11,11 @@ SALES_ORDER_CORRELATION_OPTIONS = [
 ABANDONED_CHECKOUT_CORRELATION_OPTIONS = [
 	{"label": "This abandoned checkout", "value": "{{ doc.name }}"},
 	{"label": "Shopper email", "value": "{{ doc.email }}"},
+]
+
+GIFT_CARD_CORRELATION_OPTIONS = [
+	{"label": "This gift card", "value": "{{ doc.name }}"},
+	{"label": "Customer", "value": "{{ doc.customer }}"},
 ]
 
 # Maps Commera Event bus names (commera/plugin_events.py) to automation_engine event names.
@@ -23,6 +28,9 @@ COMMERA_EVENT_BRIDGE: dict[str, str] = {
 	"order_cancelled": "commera.order_cancelled",
 	"order_refunded": "commera.order_refunded",
 	"order_returned": "commera.order_returned",
+	"gift_card_issued": "commera.gift_card_issued",
+	"gift_card_redeemed": "commera.gift_card_redeemed",
+	"gift_card_expired": "commera.gift_card_expired",
 }
 
 AUTOMATION_EVENTS = {
@@ -86,6 +94,24 @@ AUTOMATION_EVENTS = {
 		"subject": {"doctype": "Sales Order", "name_key": "sales_order"},
 		"correlation_options": SALES_ORDER_CORRELATION_OPTIONS,
 	},
+	"commera.gift_card_issued": {
+		"label": "Gift card issued",
+		"description": "When a gift card is issued or activated for use.",
+		"subject": {"doctype": "Commera Gift Card", "name_key": "gift_card"},
+		"correlation_options": GIFT_CARD_CORRELATION_OPTIONS,
+	},
+	"commera.gift_card_redeemed": {
+		"label": "Gift card redeemed",
+		"description": "When a gift card balance is redeemed toward an order.",
+		"subject": {"doctype": "Commera Gift Card", "name_key": "gift_card"},
+		"correlation_options": GIFT_CARD_CORRELATION_OPTIONS,
+	},
+	"commera.gift_card_expired": {
+		"label": "Gift card expired",
+		"description": "When a gift card expires after its expiry date.",
+		"subject": {"doctype": "Commera Gift Card", "name_key": "gift_card"},
+		"correlation_options": GIFT_CARD_CORRELATION_OPTIONS,
+	},
 }
 
 
@@ -98,6 +124,15 @@ SCALAR_EVENT_PAYLOAD_KEYS = (
 	"credit_note",
 	"status",
 )
+GIFT_CARD_SCALAR_EVENT_KEYS = (
+	"amount",
+	"balance_after",
+	"remaining_balance",
+	"sales_order",
+	"transaction",
+	"reason",
+	"note",
+)
 
 
 def emit_commerce_event(
@@ -109,13 +144,16 @@ def emit_commerce_event(
 ) -> None:
 	"""Bridge deduplicated Commera Event lifecycle signals into Frappe's automation_engine."""
 	automation_event = COMMERA_EVENT_BRIDGE.get(event)
-	if not automation_event or reference_doctype != "Sales Order":
+	if not automation_event:
+		return
+	expected_doctype = (AUTOMATION_EVENTS.get(automation_event) or {}).get("subject", {}).get("doctype")
+	if reference_doctype != expected_doctype or reference_doctype not in ("Sales Order", "Commera Gift Card"):
 		return
 	if frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
 		return
 
-	order_name = cstr(reference_name)
-	if not order_name:
+	doc_name = cstr(reference_name)
+	if not doc_name:
 		return
 
 	savepoint_name = None
@@ -137,27 +175,30 @@ def emit_commerce_event(
 		)
 		if not has_rules and not has_waiting_subs:
 			return
-		if not frappe.db.exists("Sales Order", order_name):
+		if not frappe.db.exists(reference_doctype, doc_name):
 			return
 
 		savepoint_name = f"commera_automation_emit_{frappe.generate_hash(length=8)}"
 		frappe.db.savepoint(savepoint_name)
 
-		doc = frappe.get_doc("Sales Order", order_name)
+		doc = frappe.get_doc(reference_doctype, doc_name)
 		raw = data or {}
-		customer = cstr(raw.get("customer") or doc.customer)
-		payload = build_commerce_event_payload(order_name, customer, doc, raw, event_key)
+		customer = cstr(raw.get("customer") or doc.get("customer"))
+		if reference_doctype == "Sales Order":
+			payload = build_commerce_event_payload(doc_name, customer, doc, raw, event_key)
+		else:
+			payload = build_gift_card_automation_payload(doc_name, customer, doc, raw, event_key)
 
-		has_order_sub = has_waiting_subs and bool(
+		has_doc_sub = has_waiting_subs and bool(
 			frappe.db.exists(
 				"Automation Event Subscription",
-				{"event_name": automation_event, "correlation_key": order_name, "status": "Waiting"},
+				{"event_name": automation_event, "correlation_key": doc_name, "status": "Waiting"},
 			)
 		)
 		has_customer_sub = (
 			has_waiting_subs
 			and bool(customer)
-			and customer != order_name
+			and customer != doc_name
 			and bool(
 				frappe.db.exists(
 					"Automation Event Subscription",
@@ -166,8 +207,8 @@ def emit_commerce_event(
 			)
 		)
 
-		if has_rules or has_order_sub:
-			emit(automation_event, doc=doc, payload=payload, correlation_key=order_name)
+		if has_rules or has_doc_sub:
+			emit(automation_event, doc=doc, payload=payload, correlation_key=doc_name)
 		if has_customer_sub:
 			emit(automation_event, doc=doc, payload=payload, correlation_key=customer)
 		frappe.db.release_savepoint(savepoint_name)
@@ -194,6 +235,37 @@ def build_commerce_event_payload(
 	if event_key:
 		payload["event_key"] = cstr(event_key)
 	for key in SCALAR_EVENT_PAYLOAD_KEYS:
+		value = raw.get(key)
+		if isinstance(value, str | int | float | bool) and value != "":
+			payload[key] = value
+	return payload
+
+
+def build_gift_card_automation_payload(
+	card_name: str, customer: str, doc, raw: dict, event_key: str | None
+) -> dict:
+	from commera.gift_cards.codes import mask_gift_card_code
+
+	last_characters = cstr(raw.get("last_characters") or doc.last_characters)
+	payload = {
+		"gift_card": card_name,
+		"masked_code": cstr(raw.get("masked_code") or mask_gift_card_code(last_characters)),
+		"last_characters": last_characters,
+		"status": cstr(raw.get("status") or doc.status),
+		"source": cstr(raw.get("source") or doc.source),
+		"initial_value": flt(raw.get("initial_value", doc.initial_value), 2),
+		"balance": flt(raw.get("balance", doc.balance), 2),
+		"currency": cstr(raw.get("currency") or doc.currency),
+		"customer": customer or None,
+		"sales_order": raw.get("sales_order") or doc.sales_order or None,
+		"expires_on": cstr(raw.get("expires_on") or doc.expires_on)
+		if (raw.get("expires_on") or doc.expires_on)
+		else None,
+		"recipient_email": raw.get("recipient_email") or doc.recipient_email or None,
+	}
+	if event_key:
+		payload["event_key"] = cstr(event_key)
+	for key in GIFT_CARD_SCALAR_EVENT_KEYS:
 		value = raw.get(key)
 		if isinstance(value, str | int | float | bool) and value != "":
 			payload[key] = value

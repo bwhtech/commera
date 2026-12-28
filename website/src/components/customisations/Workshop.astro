@@ -1,0 +1,101 @@
+---
+import { Code } from 'astro:components';
+import { CODE, CODE_EXAMPLES } from '../../data/customisations';
+import { LINKS } from '../../data/landing';
+import Icon from '../Icon.astro';
+---
+
+<section class="wrap section workshop" aria-labelledby="plugin-heading">
+	<div>
+		<a class="credit" href={LINKS.framework}>Powered by Frappe Framework <Icon id="arrow-up-right" size={16} /></a>
+		<h2 id="plugin-heading" data-copy-field="Code heading">{CODE.title}</h2>
+		<p data-copy-field="Integration">{CODE.copy}</p>
+		<p data-copy-field="Framework">{CODE.detail}</p>
+		<a class="guide" href={LINKS.pluginGuide}>Build a plugin <Icon id="arrow-up-right" size={17} /></a>
+	</div>
+	<figure>
+		<div class="sample" role="group" aria-label="Plugin code examples">
+			{CODE_EXAMPLES.map(({ file, label, lang, code }, i) => (
+				<div class="example">
+					<label>
+						<input type="radio" name="snippet" checked={i === 0} />
+						<span>{file}</span>
+					</label>
+					<div class="snippet">
+						<div class="caption"><Icon id="code-xml" size={17} />{label}</div>
+						<Code code={code} lang={lang} theme="github-dark" />
+					</div>
+				</div>
+			))}
+		</div>
+		<figcaption data-copy-field="Integration example">{CODE.example}</figcaption>
+	</figure>
+</section>
+
+<style>
+	.workshop {
+		display: grid;
+		grid-template-columns: 39% 55%;
+		gap: 6%;
+		align-items: center;
+		border-top: 1px solid var(--border);
+	}
+	h2 { margin: 18px 0; }
+	p + p { margin-top: 14px; }
+	a { display: inline-flex; gap: 5px; align-items: center; font-weight: 600; }
+	a:hover { text-decoration: underline; text-underline-offset: 4px; }
+	.credit { font-size: 15px; color: var(--quiet); }
+	.guide { margin-top: 22px; }
+	figure { margin: 0; min-width: 0; }
+	figcaption { margin-top: 20px; color: var(--quiet); font-size: 15px; line-height: 1.5; }
+	.sample {
+		background: #24292e;
+		color: #fff;
+		display: grid;
+		grid-template-columns: repeat(3, auto) 1fr;
+		border-radius: 17px;
+		box-shadow: var(--shadow-lift);
+		overflow: hidden;
+		font: 14px/1.65 ui-monospace, monospace;
+	}
+	.example { display: contents; }
+	label {
+		--tab-gap: 15px;
+		position: relative;
+		grid-row: 1;
+		padding: var(--tab-gap) 20px;
+		text-align: center;
+		cursor: pointer;
+		color: #c4cbd2;
+		background: #1c2024;
+	}
+	input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+	label:hover, label:has(:checked) { color: #fff; }
+	label span { position: relative; display: inline-block; border-radius: 2px; pointer-events: none; }
+	label:has(:checked) span::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 calc(-1 * var(--tab-gap));
+		height: 2px;
+		border-radius: 2px;
+		background: var(--accent);
+	}
+	label:has(:focus-visible) span { outline: 2px solid #7aa9f7; outline-offset: 4px; }
+	.sample::after { content: ''; grid-area: 1 / 4; background: #1c2024; }
+	.snippet { grid-area: 2 / 1 / auto / -1; min-width: 0; visibility: hidden; }
+	label:has(:checked) + .snippet { visibility: visible; }
+	.caption { display: flex; align-items: center; gap: 8px; padding: 24px 24px 14px; color: #ffb585; }
+	.snippet :global(pre) { margin: 0; padding: 0 24px 26px; font: inherit; overflow-x: auto; }
+	@media (max-width: 1100px) {
+		label { padding-inline: 12px; }
+		.sample { font-size: 13px; }
+	}
+	@media (max-width: 830px) {
+		.workshop { grid-template-columns: 100%; gap: 32px; max-width: 660px; }
+	}
+	@media (max-width: 540px) {
+		.sample { font-size: clamp(11px, 3.2vw, 13px); grid-template-columns: auto auto auto 0; }
+		label { padding-inline: 2vw; }
+		.caption, .snippet :global(pre) { padding-inline: 14px; }
+	}
+</style>

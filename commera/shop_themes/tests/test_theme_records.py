@@ -150,6 +150,18 @@ class TestThemeRecords(IntegrationTestCase):
 		self.save_home_layout("zz_missing")
 		self.assertEqual(check_theme(THEME)["sections_without_schema"], ["zz_missing"])
 
+	def test_a_collection_named_by_its_record_and_not_its_handle_is_reported(self):
+		collection = frappe.get_doc(doctype="Commera Collection", title="ZZ Off Menu").insert()
+		layout = make_layout("featured_products")
+		entry = frappe.get_doc("Shop Theme File", {"theme": THEME, "path": "layouts/index.json"})
+		for handle, missing in ((collection.name, [collection.name]), (collection.route_slug, [])):
+			layout["sections"][0]["settings"] = {"source": "collection", "collection": handle}
+			entry.update({"content": frappe.as_json(layout)}).save()
+			report = check_theme(THEME)
+			index = next(page for page in report["pages"] if page["page"] == "index")
+			self.assertEqual(report["missing_collections"], missing)
+			self.assertEqual(index["status"], "Failed" if missing else "OK", index)
+
 	def test_the_themes_own_home_wins_over_the_home_its_parent_published(self):
 		self.save_home_layout("newsletter")
 		self.publish_home(PARENT, "product_list")

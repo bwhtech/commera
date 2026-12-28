@@ -118,6 +118,7 @@ def build_editor_data():
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_editor_data():
 	"""Everything the Theme screen renders, in one read."""
 	return build_editor_data()

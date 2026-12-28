@@ -375,9 +375,16 @@ class TestMarketCountryIndex(IntegrationTestCase):
 	def test_reload_adds_the_unique_country_index(self):
 		table = "tabCommera Market Country"
 		if frappe.db.has_index(table, UNIQUE_COUNTRY):
-			frappe.db.sql_ddl("alter table `tabCommera Market Country` drop index unique_market_country")
+			if frappe.db.db_type == "postgres":
+				frappe.db.sql_ddl(f'alter table "{table}" drop constraint if exists "{UNIQUE_COUNTRY}"')
+				frappe.db.commit()  # nosemgrep: frappe-manual-commit
+			else:
+				frappe.db.sql_ddl(f"alter table `{table}` drop index {UNIQUE_COUNTRY}")
 
 		frappe.reload_doc("commera_ecommerce", "doctype", "commera_market_country", force=True)
+		if frappe.db.db_type == "postgres":
+			# Commit restored constraint so IntegrationTestCase rollback does not drop it for later tests.
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		self.assertTrue(frappe.db.has_index(table, UNIQUE_COUNTRY))
 

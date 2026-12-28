@@ -24,6 +24,7 @@ TELEMETRY_MENUS = {"Header": "navbar", "Footer": "footer"}
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_menus():
 	frappe.has_permission(MENU_DOCTYPE, "read", throw=True)
 	return commera_menu.get_menus()
@@ -83,6 +84,7 @@ def rename_menu(name: str, title: str):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_type_change_preview(name: str, menu_type: str):
 	frappe.has_permission(MENU_DOCTYPE, "read", throw=True)
 	menu = get_menu(name)
@@ -112,7 +114,12 @@ def delete_menu(name: str):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_editor_data(menu: str):
+	return read_editor_data(menu)
+
+
+def read_editor_data(menu: str) -> dict:
 	frappe.has_permission(MENU_DOCTYPE, "read", throw=True)
 	menu = get_menu(menu)
 	return {
@@ -168,6 +175,7 @@ def update_node(
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_delete_preview(name: str):
 	frappe.has_permission(MENU_DOCTYPE, "read", throw=True)
 	entry = get_entry(name)
@@ -228,6 +236,6 @@ def get_entry(name):
 
 
 def get_changed_menu(menu):
-	data = get_editor_data(menu)
+	data = read_editor_data(menu)
 	telemetry.capture("menu_edited", {"menu": TELEMETRY_MENUS[data["menu_type"]]}, interval="1d")
 	return data

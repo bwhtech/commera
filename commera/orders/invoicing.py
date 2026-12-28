@@ -10,8 +10,9 @@ from frappe import _
 from frappe.query_builder import Order
 from frappe.translate import print_language
 from frappe.utils import getdate
-from frappe.utils.data import cstr, flt
+from frappe.utils.data import cint, cstr, flt
 
+from commera.cart_charges import get_charge_amount
 from commera.compat import make_sales_invoice
 from commera.core import COD_PAYMENT_MODE, latest_committed_reads, system_user_session
 from commera.item_price_guard import skip_auto_item_price
@@ -27,16 +28,26 @@ def gateway_mode_of_payment(gateway: str) -> str:
 
 
 def create_sales_invoice(
-	sales_order, payment_mode: str, paid_amount: float, reference_no: str | None, *, gateway_request=None
+	sales_order,
+	payment_mode: str,
+	paid_amount: float,
+	reference_no: str | None,
+	*,
+	gateway_request=None,
+	tender_settlement=None,
 ):
 	sales_invoice = make_sales_invoice(sales_order.name, ignore_permissions=True)
 	keep_accepted_addresses(sales_invoice, sales_order)
 	sales_invoice.flags.ignore_permissions = True
 	sales_invoice.insert()
 	sales_invoice.submit()
-	capture = create_payment_entry(sales_invoice, payment_mode, paid_amount, reference_no)
-	if gateway_request and capture:
-		gateway_request.db_set("capture_payment_entry", capture.name, update_modified=False)
+	if tender_settlement and tender_settlement.has_tenders:
+		tender_settlement.settle(sales_order, sales_invoice)
+		sales_invoice.reload()
+	if flt(paid_amount) > 0:
+		capture = create_payment_entry(sales_invoice, payment_mode, paid_amount, reference_no)
+		if gateway_request and capture:
+			gateway_request.db_set("capture_payment_entry", capture.name, update_modified=False)
 	return sales_invoice
 
 
@@ -212,6 +223,10 @@ def book_order_payment(
 	)
 	if get_order_due(order) <= 0:
 		fire_event("order_paid", "Sales Order", order.name)
+		if order.get("commera_contains_gift_card"):
+			from commera.gift_cards.fulfillment import fulfill_paid_order_gift_cards
+
+			fulfill_paid_order_gift_cards(order.name)
 	return {"payment_entry": pe.name}
 
 
@@ -368,3 +383,109 @@ def read_order_invoices(order_name: str | int) -> list:
 		.orderby(sales_invoice.creation, order=Order.desc)
 	).run(as_dict=True)
 	return [cstr(row.name) for row in rows]
+
+
+def create_monetary_credit_note(order, amount: float) -> str | None:
+	"""Create a submitted return Sales Invoice matching `amount` without restocking goods."""
+	try:
+		from erpnext.accounts.doctype.sales_invoice.mapper import make_sales_return
+	except ImportError:
+		from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
+
+	submitted_invoices = read_order_invoices(order.name)
+	if not submitted_invoices:
+		return None
+
+	invoice = frappe.get_doc("Sales Invoice", submitted_invoices[0])
+	precision = invoice.precision("grand_total")
+	target = flt(amount, precision)
+	original_total = abs(flt(get_charge_amount(invoice), precision))
+	has_prior_returns = bool(
+		frappe.db.exists("Sales Invoice", {"return_against": invoice.name, "docstatus": 1, "is_return": 1})
+	)
+
+	with system_user_session():
+		if not has_prior_returns and flt(target, precision) >= flt(original_total, precision):
+			credit_note = make_sales_return(invoice.name)
+			credit_note.update_stock = 0
+			credit_note.flags.ignore_permissions = True
+			credit_note.insert()
+			credit_note.submit()
+			return credit_note.name
+
+		if not has_prior_returns and original_total > 0:
+			credit_note = _build_partial_return_invoice(
+				make_sales_return, invoice, target, original_total, precision
+			)
+			credit_note.flags.ignore_permissions = True
+			credit_note.insert()
+			credit_note.submit()
+			return credit_note.name
+
+		# Prefer a non-gift-card line so monetary credit notes never debit Gift Card Liability.
+		template_item = next(
+			(row for row in invoice.items if not cint(row.get("commera_is_gift_card"))),
+			invoice.items[0],
+		)
+		standalone = frappe.get_doc(
+			{
+				"doctype": "Sales Invoice",
+				"is_return": 1,
+				"update_stock": 0,
+				"customer": invoice.customer,
+				"company": invoice.company,
+				"currency": invoice.currency,
+				"conversion_rate": invoice.conversion_rate,
+				"selling_price_list": invoice.selling_price_list,
+				"price_list_currency": invoice.price_list_currency,
+				"plc_conversion_rate": invoice.plc_conversion_rate,
+				"debit_to": invoice.debit_to,
+				"disable_rounded_total": 1,
+				"ignore_pricing_rule": 1,
+				"items": [
+					{
+						"item_code": template_item.item_code,
+						"item_name": template_item.item_name,
+						"description": _("Refund credit for order {0}").format(order.name),
+						"uom": template_item.uom,
+						"qty": -1,
+						"rate": target,
+						"income_account": template_item.income_account,
+						"cost_center": template_item.cost_center,
+						"sales_order": order.name,
+					}
+				],
+			}
+		)
+		standalone.flags.ignore_permissions = True
+		standalone.insert()
+		standalone.submit()
+		return standalone.name
+
+
+def _build_partial_return_invoice(
+	make_sales_return, invoice, target: float, original_total: float, precision: int
+):
+	credit_note = make_sales_return(invoice.name)
+	credit_note.update_stock = 0
+	credit_note.ignore_pricing_rule = 1
+	credit_note.disable_rounded_total = 1
+	credit_note.discount_amount = 0
+	credit_note.additional_discount_percentage = 0
+	ratio = flt(target / original_total, 8)
+	for row in credit_note.items:
+		new_rate = flt(flt(row.rate) * ratio, 6)
+		row.price_list_rate = new_rate
+		row.rate = new_rate
+		row.discount_percentage = 0
+		row.discount_amount = 0
+	for tax in credit_note.taxes:
+		if tax.charge_type == "Actual":
+			tax.tax_amount = flt(flt(tax.tax_amount) * ratio, precision)
+	credit_note.calculate_taxes_and_totals()
+	delta = flt(abs(flt(credit_note.grand_total, precision)) - target, precision)
+	if delta:
+		credit_note.apply_discount_on = "Grand Total"
+		credit_note.discount_amount = -delta
+		credit_note.calculate_taxes_and_totals()
+	return credit_note

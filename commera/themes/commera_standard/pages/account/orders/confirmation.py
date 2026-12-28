@@ -57,6 +57,7 @@ def get_owned_order_summary(order_id):
 				"size": item["size"],
 				"qty": item["qty"],
 				"amount": item["amount"],
+				"attributes": item.get("attributes") or {},
 			}
 			for item in raw["items"]
 		],
@@ -71,6 +72,8 @@ def get_owned_order_summary(order_id):
 		"payment_state": raw.get("payment_state"),
 		"payment_receipt": raw.get("payment_receipt"),
 		"payment_receipt_label": raw.get("payment_receipt_label"),
+		"gift_card_amount": raw.get("gift_card_amount") or 0,
+		"applied_gift_cards": raw.get("applied_gift_cards") or [],
 		"rounded_total": raw["rounded_total"],
 		"grand_total": raw["grand_total"],
 		"currency": raw["currency"],

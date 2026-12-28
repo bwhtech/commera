@@ -1,0 +1,78 @@
+---
+import { EXAMPLE } from '../../data/india';
+---
+
+<section class="wrap section fs-split" aria-labelledby="split-title">
+	<div class="fs-split-copy">
+		<h2 id="split-title">{EXAMPLE.title}</h2>
+		<p class="fs-split-intro">{EXAMPLE.copy}</p>
+		<p class="fs-split-intro">Switch cities to see the breakdown on a ₹1,000 order at 18% GST.</p>
+	</div>
+	<div class="order">
+		<fieldset>
+			<legend>Ship from Mumbai to</legend>
+			<div class="cities">
+				{EXAMPLE.destinations.map(({ type, city, state }, index) => (
+					<label>
+						<input type="radio" name="destination" value={type} checked={index === 0} />
+						<span>{city}<small>{state}</small></span>
+					</label>
+				))}
+			</div>
+		</fieldset>
+		<dl aria-live="polite" aria-atomic="true">
+			<div><dt>Taxable value</dt><dd>₹1,000</dd></div>
+			{EXAMPLE.destinations.map(({ type, lines }) => (
+				<div class="tax" data-type={type}>
+					{lines.map(([label, amount]) => <><dt>{label}</dt><dd>{amount}</dd></>)}
+				</div>
+			))}
+			<div class="total"><dt>Order total</dt><dd>₹1,180</dd></div>
+		</dl>
+	</div>
+</section>
+
+<style>
+	.order {
+		padding: clamp(18px, 3.5vw, 44px);
+		background: var(--wash);
+		border: 1px solid var(--border);
+		border-radius: 18px;
+	}
+	fieldset, legend, dl, dd { margin: 0; padding: 0; border: 0; min-width: 0; }
+	legend { font-size: 18px; font-weight: 600; }
+	.cities { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-block: 18px 24px; }
+	label {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 14px;
+		font-weight: 600;
+		background: var(--paper);
+		border-radius: var(--radius);
+		box-shadow: inset 0 0 0 1px var(--control-edge);
+		cursor: pointer;
+	}
+	label:has(:checked) {
+		background: light-dark(#fff4eb, #382416);
+		box-shadow: inset 0 0 0 1.5px var(--accent);
+	}
+	input { margin: 0; width: 16px; height: 16px; accent-color: light-dark(#c34e00, #ff954b); }
+	small { display: block; color: var(--quiet); font-weight: 450; font-size: 14px; }
+	dl { font-variant-numeric: tabular-nums; }
+	dl div { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; }
+	dd { text-align: right; font-weight: 550; }
+	.tax { min-height: 56px; margin-block: 8px 18px; align-content: start; color: var(--quiet); }
+	.order:has([value="local"]:checked) [data-type="interstate"],
+	.order:has([value="interstate"]:checked) [data-type="local"] { display: none; }
+	.total { padding-top: 16px; border-top: 1px dashed var(--control-edge); font-size: 20px; font-weight: 650; }
+	.total dd { font-weight: inherit; }
+	@media (max-width: 540px) {
+		.cities { gap: 8px; }
+		label { font-size: 15px; padding: 10px 8px; gap: 6px; }
+		small { font-size: 12px; }
+	}
+	@media (max-width: 380px) {
+		label { flex-direction: column; text-align: center; }
+	}
+</style>

@@ -78,4 +78,19 @@ test('a Status column keeps the variant table narrow until lg, so the names keep
   const plain = variantTableLayout(false)
   assert.equal(plain.columns.md.length, 4)
   assert.deepEqual([plain.compactQuery, plain.wideOnly, plain.compactOnly], ['(max-width: 767.98px)', 'max-md:hidden', 'md:hidden'])
+
+  const untrackedWithStatus = variantTableLayout(true, false)
+  assert.equal(untrackedWithStatus.columns.lg.length, 4)
+  const untrackedPlain = variantTableLayout(false, false)
+  assert.equal(untrackedPlain.columns.md.length, 3)
+})
+
+test('a non-stock product never asks for stock or reads as having no stock', () => {
+  const giftCard = {
+    title: 'Store Gift Card',
+    tracks_stock: false,
+    variants: [{ name: 'gc', option: 'Standard', sizes: [{ item_code: 'GC-50', size: '50', stock: null }] }],
+  }
+  assert.deepEqual(lowStockRows(giftCard), [])
+  assert.equal(hasNoStock(giftCard), false)
 })

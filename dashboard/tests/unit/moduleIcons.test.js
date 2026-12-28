@@ -3,13 +3,18 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { ShippingIcon } from '../../src/ia/moduleIcons.js'
+import { FlowIcon, ShippingIcon } from '../../src/ia/moduleIcons.js'
 import { NAV_ITEMS, REPORTS } from '../../src/ia/navItems.js'
 
 const sprite = readFileSync(new URL('../../../commera/public/icons/module-icons.svg', import.meta.url), 'utf8')
 
 test('each core navigation icon resolves to a unique soft symbol and inherits its size', async () => {
-  const destinations = [...Object.values(NAV_ITEMS), ...REPORTS, { label: 'Shipping', icon: ShippingIcon }]
+  const destinations = [
+    ...Object.values(NAV_ITEMS),
+    ...REPORTS,
+    { label: 'Flow', icon: FlowIcon },
+    { label: 'Shipping', icon: ShippingIcon },
+  ]
   const used = new Set()
   for (const { label, icon } of destinations) {
     const svg = await renderToString(h(icon, { class: 'size-4' }))

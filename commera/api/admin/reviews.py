@@ -19,6 +19,7 @@ REVIEW_FILTER_FIELDS = ("rating", "verified_purchase", "creation")
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_reviews(
 	tab: str = "unpublished",
 	search: str | None = None,
@@ -172,6 +173,7 @@ def build_review_detail(name: str) -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_review(name: str):
 	"""One review's detail screen: the review, its product, its shopper, any existing
 	reply, and the order link — all read off the stored record, never recomputed."""

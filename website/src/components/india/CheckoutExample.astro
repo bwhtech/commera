@@ -1,0 +1,63 @@
+---
+import Icon from '../Icon.astro';
+---
+
+<div class="checkout">
+	<h3>Sample checkout</h3>
+	<div class="shipping">
+		<Icon id="truck" size={22} />
+		<div>Delivery to Pune <small>PIN code 411001</small></div>
+	</div>
+	<fieldset>
+		<legend>Payment method</legend>
+		<label><input type="radio" name="payment" value="upi" checked /> UPI <span>No fee</span></label>
+		<label><input type="radio" name="payment" value="cod" /> Cash on delivery <span>+ ₹40</span></label>
+	</fieldset>
+	<dl aria-live="polite" aria-atomic="true">
+		<div><dt>Order including GST</dt><dd>₹1,180</dd></div>
+		<div><dt>Delivery</dt><dd>₹60</dd></div>
+		<div><dt>Cash on delivery fee</dt><dd class="upi">₹0</dd><dd class="cod">₹40</dd></div>
+		<div class="total"><dt>Total</dt><dd class="upi">₹1,240</dd><dd class="cod">₹1,280</dd></div>
+	</dl>
+</div>
+
+<style>
+	.checkout {
+		background: var(--wash);
+		border: 1px solid var(--border);
+		border-radius: 18px;
+		padding: clamp(18px, 3vw, 40px);
+		font-variant-numeric: tabular-nums;
+	}
+	h3 { font-size: 24px; }
+	.shipping, label, dl div { display: flex; align-items: center; gap: 10px; }
+	.shipping { padding-block: 24px; font-weight: 580; }
+	.shipping :global(svg) { margin-right: 4px; }
+	small { display: block; font-size: 14px; color: var(--quiet); font-weight: 450; }
+	fieldset, legend, dl { border: 0; padding: 0; margin: 0; min-width: 0; }
+	legend { font-weight: 600; margin-bottom: 4px; }
+	label {
+		cursor: pointer;
+		background: var(--paper);
+		border-radius: var(--radius);
+		padding: 14px;
+		margin-top: 10px;
+		box-shadow: inset 0 0 0 1px var(--control-edge);
+		font-weight: 550;
+	}
+	label:has(:checked) {
+		background: light-dark(#fff4eb, #382416);
+		box-shadow: inset 0 0 0 1.5px var(--accent);
+	}
+	input { margin: 0; width: 16px; height: 16px; accent-color: light-dark(#c34e00, #ff954b); }
+	span, dd { margin-left: auto; white-space: nowrap; }
+	label span { color: var(--quiet); font-weight: 450; }
+	dl { margin-top: 24px; }
+	dl div { padding-block: 4px; }
+	.checkout:has([value="upi"]:checked) .cod,
+	.checkout:has([value="cod"]:checked) .upi { display: none; }
+	.total { padding-top: 16px; margin-top: 12px; border-top: 1px dashed var(--control-edge); font-size: 20px; font-weight: 650; }
+	@media (max-width: 380px) {
+		label { font-size: 14px; padding: 12px 8px; gap: 6px; }
+	}
+</style>

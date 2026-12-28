@@ -6,7 +6,7 @@ import { discountMoney, initialOf, moneyIn, quoteDisplayId, shortDate } from '..
 import { erpnextLink } from '../../data/erpnext'
 import { emailCustomer } from '../../data/recordEmail'
 import { __ } from '../../data/translation'
-import { customerRoute, quoteRoute } from '../../ia/routes'
+import { customerRoute, giftCardRoute, quoteRoute } from '../../ia/routes'
 import { orderCountLine } from '../customer/customerView'
 import { emailBreakParts, orderDueAmount, whenTime } from './fulfilmentView'
 
@@ -145,16 +145,31 @@ function copyFullAddress() {
             :key="payment.id"
             class="flex justify-between gap-2 border-t border-outline-gray-2 pt-1.5"
           >
-            <dt class="min-w-0 truncate text-ink-gray-6">{{ payment.reference || payment.method }}</dt>
+            <dt class="min-w-0 truncate text-ink-gray-6">
+              <template v-if="payment.masked_code">
+                {{ payment.method }} · <span dir="ltr" class="font-mono">{{ payment.masked_code }}</span>
+              </template>
+              <template v-else>{{ payment.reference || payment.method }}</template>
+            </dt>
             <dd class="tabular-nums text-ink-gray-8">{{ money(payment.amount) }}</dd>
           </div>
         </template>
       </dl>
 
-      <p v-if="paidInOne" class="mt-3 flex items-center gap-1.5 text-sm">
+      <p v-if="paidInOne" class="mt-3 flex flex-wrap items-center gap-1.5 text-sm">
         <span class="lucide-circle-check size-4 shrink-0 text-ink-green-6" aria-hidden="true" />
         <span class="font-medium text-ink-green-7">{{ __('Paid in full') }}</span>
-        <span class="min-w-0 truncate text-ink-gray-6">· {{ paymentLine(payments[0]) }}</span>
+        <template v-if="payments[0].gift_card && payments[0].masked_code">
+          <span class="text-ink-gray-6">· {{ payments[0].method }}</span>
+          <router-link
+            :to="giftCardRoute(payments[0].gift_card)"
+            dir="ltr"
+            class="font-mono font-medium text-ink-gray-8 hover:underline"
+          >
+            {{ payments[0].masked_code }}
+          </router-link>
+        </template>
+        <span v-else class="min-w-0 truncate text-ink-gray-6">· {{ paymentLine(payments[0]) }}</span>
       </p>
 
       <template v-else-if="!isCancelled || payments.length || refunds.length">
@@ -162,9 +177,19 @@ function copyFullAddress() {
           <li v-for="payment in payments" :key="payment.id" class="flex items-start gap-2">
             <span class="lucide-circle-check mt-0.5 size-4 shrink-0 text-ink-green-6" aria-hidden="true" />
             <div class="min-w-0 flex-1">
-              <p class="text-sm text-ink-gray-8">{{ payment.method }}</p>
+              <p class="text-sm text-ink-gray-8">
+                {{ payment.method }}
+                <router-link
+                  v-if="payment.gift_card && payment.masked_code"
+                  :to="giftCardRoute(payment.gift_card)"
+                  dir="ltr"
+                  class="ms-1 font-mono font-medium text-ink-gray-9 hover:underline"
+                >
+                  {{ payment.masked_code }}
+                </router-link>
+              </p>
               <p class="truncate text-sm text-ink-gray-5">
-                {{ whenTime(payment.at) }}<template v-if="payment.reference"> · {{ payment.reference }}</template>
+                {{ whenTime(payment.at) }}<template v-if="payment.reference && !payment.gift_card"> · {{ payment.reference }}</template>
               </p>
             </div>
             <span class="text-sm tabular-nums text-ink-gray-8">{{ money(payment.amount) }}</span>

@@ -51,6 +51,22 @@
 
 [[edge_functions]]
   function = "markdown-negotiation"
+  path = "/features/customisations"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/customisations/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/india"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/india/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
   path = "/vs-shopify"
 
 [[edge_functions]]
@@ -121,6 +137,30 @@
   for = "/features/inventory-management/"
   [headers.values]
     Link = "</features/inventory-management.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/customisations"
+  [headers.values]
+    Link = "</features/customisations.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/customisations/"
+  [headers.values]
+    Link = "</features/customisations.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/india"
+  [headers.values]
+    Link = "</india.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/india/"
+  [headers.values]
+    Link = "</india.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
     Vary = "Accept"
 
 [[headers]]

@@ -103,7 +103,9 @@ def get_items(item_codes: list[str]) -> dict[str, CatalogItem]:
 
 def read_items(item_codes: list[str]) -> dict[str, CatalogItem]:
 	rows = frappe.get_all(
-		"Item", filters={"name": ["in", item_codes]}, fields=["name", "item_name", "variant_of"]
+		"Item",
+		filters={"name": ["in", item_codes]},
+		fields=["name", "item_name", "variant_of", "commera_is_gift_card"],
 	)
 	found_codes = [row.name for row in rows]
 	if not found_codes:
@@ -128,6 +130,7 @@ def read_items(item_codes: list[str]) -> dict[str, CatalogItem]:
 			"currency": prices.currency,
 			"available_qty": flt(stocks.get(row.name, {}).get("stock_qty")),
 			"unlimited": bool(stocks.get(row.name, {}).get("unlimited")),
+			"is_gift_card": bool(cint(row.commera_is_gift_card)),
 		}
 		for row in rows
 	}
@@ -383,6 +386,7 @@ def get_product(handle: str, size: str | None = None, variant: str | None = None
 		"price": min(prices_paid, default=None),
 		"unit": get_shared_unit(variant["unit"] for variant in variants),
 		"available": any(variant["available"] for variant in variants),
+		"is_gift_card": bool(cint(item.get("commera_is_gift_card"))),
 		"options": get_options(product_variant, detail["available_sizes"]),
 		"variants": variants,
 		"selected_variant_id": (detail["selected_item"] or {}).get("item_code"),
@@ -486,8 +490,13 @@ def get_seo(meta_title: str | None, title: str, meta_description: str | None, no
 
 
 def get_product_cards(cards: list[dict]) -> list[ProductCard]:
+	from commera.gift_cards.checkout import get_gift_card_item_codes
+
 	item_codes = [size["item_code"] for card in cards for size in card["sizes"]]
 	stock = get_available_stocks(item_codes, get_ecommerce_warehouse())
+	gift_card_codes = get_gift_card_item_codes(
+		[*item_codes, *(card.get("item_style") for card in cards if card.get("item_style"))]
+	)
 	prices = MarketPrices.current()
 	# A size is for sale with both a market price and stock.
 	unpriced = prices.get_unavailable(item_codes)
@@ -495,16 +504,25 @@ def get_product_cards(cards: list[dict]) -> list[ProductCard]:
 	units = get_sales_units(item_codes)
 	# utils.shape_product_cards titles every grid's cards; only a hand-built card lacks one.
 	set_product_titles([card for card in cards if "title" not in card])
-	return [get_product_card(card, sellable, prices, units) for card in cards]
+	return [get_product_card(card, sellable, prices, units, gift_card_codes) for card in cards]
 
 
 def get_product_card(
-	card: dict, sellable: set[str], prices: MarketPrices, units: dict[str, str]
+	card: dict,
+	sellable: set[str],
+	prices: MarketPrices,
+	units: dict[str, str],
+	gift_card_codes: set[str] | None = None,
 ) -> ProductCard:
 	# shape_product_cards leaves no price on a product the market does not sell.
 	price = flt(card["effective_price"]) if card["effective_price"] is not None else None
 	# default_price is the compare-at rate of the size with the card price: crossed out only above it.
 	compare_at = card["default_price"] if cint(card["has_discount"]) else None
+	gift_card_codes = gift_card_codes or set()
+	is_gift_card = bool(
+		cstr(card.get("item_style")) in gift_card_codes
+		or any(cstr(size["item_code"]) in gift_card_codes for size in card["sizes"])
+	)
 	return {
 		"id": card["name"],
 		"handle": card["route"],
@@ -519,6 +537,7 @@ def get_product_card(
 		"compare_at_price": prices.compare_at(price, compare_at),
 		"unit": get_shared_unit(units.get(size["item_code"]) for size in card["sizes"]),
 		"available": price is not None and any(size["item_code"] in sellable for size in card["sizes"]),
+		"is_gift_card": is_gift_card,
 		"rating": {"average": flt(card["average_rating"]), "count": cint(card["review_count"])},
 		"updated_at": card["modified"],
 	}

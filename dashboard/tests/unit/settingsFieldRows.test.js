@@ -41,3 +41,14 @@ test('a secret shows a hint only once it is saved', async () => {
   assert.doesNotMatch(await render(false), /Stored/)
   assert.match(await render(true), /Stored\. Leave blank to keep it\./)
 })
+
+test('SettingsLinkControl defers link option fetches until opened so hidden tabs do not fire 403s', async () => {
+  const linkControl = await readFile(
+    new URL('../../src/components/settings/SettingsLinkControl.vue', import.meta.url),
+    'utf8',
+  )
+  const linkSearch = await readFile(new URL('../../src/data/linkSearch.js', import.meta.url), 'utf8')
+  assert.match(linkControl, /useLinkSearch\([\s\S]*immediate:\s*false/)
+  assert.match(linkSearch, /immediate\s*=\s*true/)
+  assert.match(linkSearch, /watch\(open,/)
+})
