@@ -240,6 +240,14 @@ class TestFooterEditor(IntegrationTestCase):
 			with self.assertRaises(frappe.ValidationError, msg=repr(value)):
 				add_footer_link("Help", "Evil", value)
 
+	def test_add_footer_link_accepts_a_fragment(self):
+		add_footer_section("Help")
+		for value in ("#", "#faq"):
+			add_footer_link("Help", f"Anchor {value}", value)
+
+		section = frappe.get_doc("Footer Section Config", "Help")
+		self.assertEqual([row.link_url for row in section.footer_links], ["#", "#faq"])
+
 	def test_update_footer_link_rejects_unsafe_url(self):
 		add_footer_section("Help")
 		add_footer_link("Help", "Privacy Policy", "/privacy-policy")
