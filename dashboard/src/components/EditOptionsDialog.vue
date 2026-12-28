@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { Alert, toast } from 'frappe-ui'
 import { useAdminAction, trySubmit } from '../data/api'
 import { getCategoryOptions } from '../data/categorySearch'
-import { emptyOptionRow, optionPayload, optionRowChanges, variantLimitError } from '../data/optionSizes'
+import { emptyOptionRow, optionPayload, optionRowChanges, pickedColors, variantLimitError } from '../data/optionSizes'
 import { PLACEHOLDER_ATTRIBUTE, TITLE_MAX_LENGTH } from '../data/product'
 import { __ } from '../data/translation'
 import { startVariantJob } from '../data/variantJob'
@@ -39,7 +39,10 @@ watch(
 
 const live = computed(() => props.product.variants.flatMap((variant) => variant.sizes.map((size) => size.values ?? [])))
 const changes = computed(() => optionRowChanges({ current: current.value, live: live.value, rows: rows.value }))
-const isUnchanged = computed(() => !changes.value.replaces && !changes.value.added && !changes.value.removed)
+const hasPickedColors = computed(() => rows.value.some((row) => Object.keys(pickedColors(row)).length))
+const isUnchanged = computed(
+  () => !changes.value.replaces && !changes.value.added && !changes.value.removed && !hasPickedColors.value,
+)
 
 // Whole sentences, like every other line in the dialog, so each half ends with its own period.
 const summary = computed(() => {
@@ -143,7 +146,7 @@ async function save() {
     restored && __('{0} back in the store', [restored]),
     disabled && __('{0} taken out of the store', [disabled]),
   ].filter(Boolean)
-  toast.success(__('Variants updated: {0}', [parts.join(', ')]))
+  toast.success(parts.length ? __('Variants updated: {0}', [parts.join(', ')]) : __('Product updated'))
   open.value = false
   emit('saved')
 }

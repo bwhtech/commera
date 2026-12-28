@@ -70,3 +70,11 @@ test('a new option is marked so the server makes it with the product', () => {
     { attribute: 'Storage', values: ['64 GB'], is_new: true },
   ])
 })
+
+test('only the colors of picked values are sent', () => {
+  const picked = { ...row('Color', ['Pink', 'murasaki']), colors: { murasaki: '#884898', sakura: '#fef4f4' } }
+  assert.deepEqual(optionPayload([picked]), [
+    { attribute: 'Color', values: ['Pink', 'murasaki'], colors: { murasaki: '#884898' } },
+  ])
+  assert.deepEqual(optionPayload([{ ...color, colors: {} }]), [{ attribute: 'Color', values: ['Red', 'Blue'] }])
+})

@@ -4,8 +4,9 @@
  * one it does not have yet and add it from the list's footer — catalog.create_product
  * appends anything new to the Item Attribute on the way in.
  */
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { Button, MultiSelect } from 'frappe-ui'
+import ColorPicker from './ColorPicker.vue'
 import SwatchDot from './SwatchDot.vue'
 import { useAdminRead } from '../data/api'
 import { bootValue } from '../data/boot.js'
@@ -22,6 +23,7 @@ const props = defineProps({
 })
 
 const selected = defineModel({ type: Array, required: true })
+const colors = defineModel('colors', { type: Object, default: () => ({}) })
 
 // Surfaced so the host dialog can stand down from outside-dismissal while this popover owns the click.
 const open = defineModel('open', { type: Boolean, default: false })
@@ -80,10 +82,12 @@ const options = computed(() => {
   const added = [...new Set([...addedValues.value, ...selected.value, ...props.suggestedValues])].filter(
     (value) => !knownValues.has(value.toLowerCase()),
   )
-  const sorted = sortBySize(
-    [...known, ...added.map((value) => ({ label: value, value, color: defaultColour(value) }))],
-    (option) => option.value,
+  const entries = [...known, ...added.map((value) => ({ label: value, value, color: defaultColour(value) }))].map((option) =>
+    isColour.value && !option.color && !option.image
+      ? { ...option, color: colors.value[option.value], canPickColour: true }
+      : option,
   )
+  const sorted = sortBySize(entries, (option) => option.value)
   if (props.attribute !== 'Size' || !props.suggestedValues.some((value) => ['S', 'M', 'L'].includes(value))) return sorted
   const apparel = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
   const rank = (option) => apparel.includes(option.value) ? apparel.indexOf(option.value) : apparel.length
@@ -102,11 +106,47 @@ function addTypedValue() {
   addedValues.value.push(typed)
   selected.value = [...selected.value, typed]
   query.value = ''
+  if (isColour.value && !defaultColour(typed)) editColour(typed, true)
 }
+
+const colourEditor = ref(null)
+const colourPicker = ref(null)
+const editing = ref(null)
+
+async function editColour(value, justAdded = false) {
+  editing.value = { value, justAdded, color: colors.value[value] ?? '' }
+  await nextTick()
+  colourPicker.value?.focus()
+}
+
+async function closeColourEditor() {
+  const search = colourEditor.value?.closest('[data-slot="content-body"]')?.querySelector('[data-slot="input"]')
+  editing.value = null
+  await nextTick()
+  search?.focus()
+}
+
+function keepColour() {
+  const { value, color } = editing.value
+  const { [value]: _previous, ...others } = colors.value
+  colors.value = color ? { ...others, [value]: color } : others
+  if (color && !selected.value.includes(value)) selected.value = [...selected.value, value]
+}
+
+function saveColour() {
+  keepColour()
+  closeColourEditor()
+}
+
+watch(open, (isOpen) => {
+  if (isOpen || !editing.value) return
+  keepColour()
+  editing.value = null
+})
 
 const footer = ref(null)
 function addOnEnter(event) {
-  if (event.key !== 'Enter' || event.isComposing) return
+  if (event.key !== 'Enter' || event.isComposing || editing.value || event.target.closest('button')) return
   const popover = footer.value?.closest('[data-slot="content-body"]')
   if (!popover?.contains(event.target) || popover.querySelector('[data-highlighted]') || !canAdd(query.value)) return
   event.preventDefault()
@@ -140,12 +180,55 @@ onScopeDispose(() => document.removeEventListener('keydown', addOnEnter, true))
       </span>
       <template v-else>{{ selectedOptions.length ? selectedOptions.map((option) => option.label).join(', ') : summary }}</template>
     </template>
+    <template #prefix="{ selectedOptions }">
+      <SwatchDot
+        v-if="!isColour && selectedOptions.length === 1 && (selectedOptions[0].color || selectedOptions[0].image)"
+        :color="selectedOptions[0].color"
+        :image="selectedOptions[0].image"
+        size="sm"
+      />
+    </template>
     <template #item-prefix="{ item }">
-      <SwatchDot v-if="isColour || item.color || item.image" :color="item.color" :image="item.image" size="sm" />
+      <button
+        v-if="item.canPickColour"
+        type="button"
+        class="inline-flex shrink-0 rounded-full hover:ring-2 hover:ring-outline-gray-3 focus-visible:focus-ring"
+        :aria-label="__('{0} colour', [item.label])"
+        @pointerdown.stop
+        @pointerup.stop
+        @keydown.enter.stop
+        @keydown.space.stop
+        @click.stop="editColour(item.value)"
+      >
+        <SwatchDot :color="item.color" size="sm" />
+      </button>
+      <SwatchDot v-else-if="isColour || item.color || item.image" :color="item.color" :image="item.image" size="sm" />
     </template>
     <!-- Replaces frappe-ui's Clear All / Select All row: a size list is picked, never bulk-selected. -->
     <template #footer="{ clear }">
-      <div v-if="canAdd(query) || selected.length" ref="footer" class="border-t border-outline-gray-1 p-1.5">
+      <div
+        v-if="editing"
+        ref="colourEditor"
+        data-colour-editor
+        class="space-y-3 p-3"
+        role="group"
+        :aria-label="__('{0} colour', [editing.value])"
+        @keydown="$event.key !== 'Escape' && $event.stopPropagation()"
+        @keydown.enter="$event.target.closest('button') || saveColour()"
+      >
+        <div class="flex items-center justify-between gap-3">
+          <Button class="-ms-2" variant="ghost" icon-left="lucide-chevron-left rtl:-scale-x-100" :label="__('Back')" @click="closeColourEditor" />
+          <span class="flex min-w-0 items-center gap-2 text-base-medium text-ink-gray-8">
+            <SwatchDot :color="editing.color" size="sm" /><span class="truncate">{{ editing.value }}</span>
+          </span>
+        </div>
+        <ColorPicker ref="colourPicker" v-model="editing.color" />
+        <div class="flex justify-end gap-2">
+          <Button v-if="editing.justAdded" variant="ghost" :label="__('Skip')" @click="closeColourEditor" />
+          <Button variant="solid" :label="__('Done')" @click="saveColour" />
+        </div>
+      </div>
+      <div v-else-if="canAdd(query) || selected.length" ref="footer" class="border-t border-outline-gray-1 p-1.5">
         <Button
           v-if="canAdd(query)"
           class="w-full justify-start"
@@ -160,3 +243,8 @@ onScopeDispose(() => document.removeEventListener('keydown', addOnEnter, true))
   </MultiSelect>
 </template>
 
+<style>
+[data-slot='content-body']:has([data-colour-editor]) > :not([data-slot='footer']) {
+  display: none;
+}
+</style>
