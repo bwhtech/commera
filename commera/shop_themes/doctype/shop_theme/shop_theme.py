@@ -173,7 +173,8 @@ class ShopTheme(Document):
 
 	def after_insert(self):
 		if self.is_in_desk():
-			self.add_first_files()
+			if not self.flags.has_own_files:
+				self.add_first_files()
 			return
 		# A read-only apps volume would otherwise break the insert itself.
 		if self.is_builder_theme or not self.can_scaffold():

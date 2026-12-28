@@ -1476,10 +1476,9 @@ Desktop and mobile,سطح المكتب والجوال
 More preview options,مزيد من خيارات المعاينة
 Device,الجهاز
 Preview language,لغة المعاينة
-Built with sections · {0},مبني بالأقسام · {0}
 Customize {0},تخصيص {0}
 Classic,كلاسيكي
-Switch Theme,تغيير القالب
+Switch theme,تغيير القالب
 Theme settings,إعدادات القالب
 Close theme settings,إغلاق إعدادات القالب
 Activate {0} to change its settings.,فعّل {0} لتغيير إعداداته.
@@ -1981,7 +1980,6 @@ Shoppers see {0} straight away.,يرى المتسوقون {0} فورًا.
 {0} is now the live theme,{0} هو القالب المنشور الآن
 Could not load themes,تعذّر تحميل القوالب
 No themes installed,لا توجد قوالب مثبّتة
-A theme ships with the app it belongs to. Install one to style the storefront.,يأتي القالب مع التطبيق الذي ينتمي إليه. ثبّت قالبًا لتنسيق واجهة المتجر.
 Live theme,القالب المنشور
 Theme library,مكتبة القوالب
 Shoppers only see the live theme.,لا يرى المتسوقون إلا القالب المنشور.
@@ -3672,8 +3670,7 @@ Pick the header and footer menus in,اختر قوائم الرأس والتذي�
 Collapse all,طي الكل
 Expand all,توسيع الكل
 Add custom domain,إضافة نطاق مخصص
-Current Theme,القالب الحالي
-Theme Library,مكتبة القوالب
+Current theme,القالب الحالي
 New option,خيار جديد
 Options are shared across products. Any product can turn one into a variant option.,الخيارات مشتركة بين المنتجات. ويمكن لأي منتج أن يحوّل أحدها إلى خيار للمتغيّرات.
 "Options are the choices a shopper picks, like size, colour, or format.",الخيارات هي الاختيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة.
@@ -5384,3 +5381,16 @@ The credit is refunded to your original payment method. Questions? Write to us a
 Something missing or wrong in this parcel? Write to us and quote the order number.,هل ينقص شيء من هذا الطرد أو فيه خطأ؟ راسلنا واذكر رقم الطلب.
 We've received your order and our team is getting it ready.,استلمنا طلبك ويعمل فريقنا على تجهيزه.
 Need to change something? Write to us and quote the order number.,تريد تغيير شيء؟ راسلنا واذكر رقم الطلب.
+Install,تثبيت
+Install {0},تثبيت {0}
+More themes,المزيد من القوالب
+{0} installed,تم تثبيت {0}
+Could not download the theme. Please try again.,تعذّر تنزيل القالب. حاول مرة أخرى.
+This site does not use the Commera marketplace,هذا الموقع لا يستخدم متجر Commera
+Theme not found,لم يتم العثور على القالب
+Back to themes,العودة إلى القوالب
+It may already be in your theme library.,قد يكون موجودًا بالفعل في مكتبة القوالب لديك.
+Could not reach the Commera marketplace.,تعذّر الوصول إلى متجر Commera.
+Could not load theme,تعذّر تحميل القالب
+Switch theme to {0},تغيير القالب إلى {0}
+A clean storefront for any catalog,واجهة متجر أنيقة تناسب أي كتالوج

@@ -17,6 +17,7 @@ from commera.builder_themes.pages import (
 	is_builder_installed,
 )
 from commera.builder_themes.theme import create_builder_theme as create_theme_in_builder
+from commera.cloud import theme_store
 from commera.commera_ecommerce.doctype.commera_menu.commera_menu import MENU_DOCTYPE, SLOT_FIELDS, get_menus
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	BASE_THEME,
@@ -41,8 +42,10 @@ def build_themes(active_theme):
 		fields=[
 			"name",
 			"theme_name",
+			"description",
 			"parent_theme",
 			"is_standard",
+			"from_commera_cloud",
 			"theme_settings",
 			"theme_type",
 			"thumbnail",
@@ -56,6 +59,7 @@ def build_themes(active_theme):
 		theme.live = theme.name == active_theme
 		theme.is_base = theme.name == BASE_THEME
 		theme.source = get_theme_source(theme)
+		theme.description = frappe._(theme.description or "")
 		if theme.theme_type == BUILDER_THEME_TYPE:
 			theme.builder_editor_url = get_builder_editor_url(theme.name)
 			if preview := get_home_page_preview(theme.name):
@@ -73,6 +77,8 @@ def get_builder_editor_url(theme_name):
 
 
 def get_theme_source(theme):
+	if theme.from_commera_cloud:
+		return "Commera"
 	if not theme.is_standard or not theme.app:
 		return frappe._("Made on this site")
 
@@ -140,6 +146,22 @@ def activate_theme(theme: str):
 			},
 		)
 
+	return build_editor_data()
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_store_themes():
+	"""Commera Cloud themes this user can install."""
+	if not frappe.has_permission("Shop Theme File", ptype="create"):
+		return []
+	return theme_store.get_store_themes()
+
+
+@frappe.whitelist(methods=["POST"])
+def install_store_theme(theme: str):
+	"""Add a Commera Cloud theme to the theme library. Returns the refreshed screen."""
+	frappe.has_permission("Shop Theme File", ptype="create", throw=True)
+	theme_store.install_store_theme(theme)
 	return build_editor_data()
 
 

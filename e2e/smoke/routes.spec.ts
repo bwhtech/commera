@@ -17,7 +17,7 @@ const ROUTES = [
 	['/analytics/storefront', 'Who reaches the store'],
 	['/analytics/inventory', 'This report needs Frappe Insights'],
 	['/analytics/customers', 'This report needs Frappe Insights'],
-	['/storefront/theme', 'Built with sections'],
+	['/storefront/theme', 'Current theme'],
 	['/storefront/menus', 'Create menu'],
 	['/storefront/translations', 'Add language'],
 	['/storefront/pages', 'Create page'],
