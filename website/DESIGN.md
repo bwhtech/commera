@@ -107,6 +107,10 @@ The [AI agents scene](artwork/ai-agents.blend) uses the Idle and Done expression
 
 Export the objects by their `pass` property. Keep the key seat with `Flow`. Render `Shadow` separately, soften it with an 8px Gaussian blur, and composite it under `Flow`. Hide both eye sets for the body pass. Render `Idle`, `Done`, `Key`, and `Stars` separately for the [hero](src/components/ai-agents/AiAgentsHeroArt.astro). Keep all five layers registered at 640 and 1280px wide in [motion](src/assets/ai-agents/motion/), with lowercase names and `glints` for `Stars`.
 
+### Rendering the customisations illustration
+
+Open [customisations.blend](artwork/customisations.blend) in Blender 4.5. Render the saved camera at 1280 × 1024 with Cycles and transparent film. Use Camera under Ray Visibility to isolate each `pass` value on the meshes and curves. Export `shop`, `pencil`, `ruler`, `spanner`, and `brush` as transparent WebP layers at 640 and 1280px wide under [motion](src/assets/customisations/motion/). Keep the full canvas so the tools pivot inside the tray. If the camera moves, update the awning clip and tool origins in [Toolbox](src/components/customisations/Toolbox.astro).
+
 ### Rendering the inventory illustration
 
 Open [inventory-management.blend](artwork/inventory-management.blend) in Blender 4.5. Render the saved 5:4 orthographic camera at 1280 × 1024 with Cycles and film transparency.

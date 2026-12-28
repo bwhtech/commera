@@ -43,6 +43,8 @@ export const LINKS = {
 	aiAgents: '/features/ai-agents/',
 	accounting: '/features/accounting/',
 	inventory: '/features/inventory-management/',
+	customisations: '/features/customisations/',
+	framework: 'https://frappe.io/framework',
 	privacy: '/privacy/',
 	terms: '/terms/',
 	report: '/report/',
