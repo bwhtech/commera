@@ -37,7 +37,7 @@ def get_install_key(slug: str) -> str:
 
 def lock_install(slug: str) -> None:
 	key = frappe.cache.make_key(get_install_key(slug))
-	if not frappe.cache.set(key, 1, nx=True, ex=INSTALL_LOCK_SECONDS):
+	if not frappe.cache.lock(key, timeout=INSTALL_LOCK_SECONDS).acquire(blocking=False):
 		frappe.throw(_("This theme is already being installed."))
 	frappe.db.after_commit.add(lambda: frappe.cache.expire(key, 2))
 	frappe.db.after_rollback.add(lambda: frappe.cache.delete(key))
