@@ -52,13 +52,13 @@ export const GST = {
 	copy: 'Add your GSTIN, business address, and default tax rate in Settings → Taxes. Commera calculates GST at checkout and itemises it on every invoice.',
 	tabs: [
 		{
-			...settings,
-			mobileCrop: [447, 183, 565, 559],
-		},
-		{
 			...invoice,
 			label: 'Tax invoice',
 			mobileCrop: [697, 880, 510, 211],
+		},
+		{
+			...settings,
+			mobileCrop: [447, 183, 565, 559],
 		},
 	] as const,
 	points: [
