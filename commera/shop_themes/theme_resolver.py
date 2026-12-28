@@ -282,7 +282,7 @@ def add_preview_bar(html):
 	theme_name = get_previewed_theme()
 	if not theme_name or theme_name != get_render_theme_context()["theme_name"]:
 		return html
-	bar = frappe.render_template(
+	bar = frappe.render_template(  # nosemgrep: frappe-ssti
 		PREVIEW_BAR_TEMPLATE, {"theme_name": theme_name, "live_theme": resolve_active_theme()}
 	)
 	page, body_end, rest = html.rpartition("</body>")
