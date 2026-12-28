@@ -10,9 +10,10 @@ export const INDIA = {
 	intro: 'Start an online store with GST and e-Invoicing built in. Let customers pay by UPI or cash on delivery, and ship orders across India.',
 	art: 'An orange delivery scooter with a marigold garland and three parcels strapped to the back.',
 	og: {
-		subtitle: ['Automatic GST, tax invoices, UPI,', 'and cash on delivery.'],
-		illustration: 'scooter.svg',
-		alt: 'An orange delivery scooter carrying parcels.',
+		subtitle: ['Built-in GST and e-Invoicing.', 'UPI and cash on delivery.'],
+		illustration: 'india.svg',
+		illustrationLeft: 655,
+		alt: 'A mobile storefront, a rupee coin, a GST receipt, and a parcel.',
 	},
 	secondaryCta: 'See GST in action',
 	closingCta: {
