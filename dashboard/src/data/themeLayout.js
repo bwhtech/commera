@@ -158,6 +158,7 @@ export function createLayoutEditor(theme) {
     imageUrls: {},
     settings: { doctype: null, groups: [] },
     live: false,
+    liveTheme: null,
     parts: [],
     language: sourceLanguage(),
     device: 'desktop',
@@ -277,6 +278,7 @@ export function createLayoutEditor(theme) {
         settingsAdopted = true
       }
       state.live = data.live
+      state.liveTheme = data.live_theme
       state.parts = []
       for (const partData of [data, ...groupData.filter(Boolean)]) adoptPart(partData)
       state.parts.sort(
@@ -316,6 +318,15 @@ export function createLayoutEditor(theme) {
   async function publish() {
     if (!(await saveIfChanged())) return false
     return runOnParts('publish', state.parts.filter(isUnpublished))
+  }
+  async function makeLive() {
+    if (!(await saveIfChanged())) return false
+    const { data } = await layoutCaller.attempt('make_live', { theme })
+    if (!data) return false
+    state.live = true
+    state.liveTheme = theme
+    await load(state.page)
+    return true
   }
   const discard = () => runOnParts('discard', [...state.parts], false)
 
@@ -492,6 +503,7 @@ export function createLayoutEditor(theme) {
     load,
     save,
     publish,
+    makeLive,
     discard,
     saveIfChanged,
     switchPage,

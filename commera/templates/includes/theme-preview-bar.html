@@ -1,0 +1,11 @@
+<style>
+	.commera-preview-bar { position: fixed; inset-inline: 0; bottom: 16px; z-index: 2147483000; display: flex; justify-content: center; padding-inline: 16px; pointer-events: none; }
+	.commera-preview-bar > div { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 8px 8px 8px 14px; border-radius: 12px; background: #171717; color: #fff; font: 500 14px/20px Inter, system-ui, sans-serif; letter-spacing: normal; box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); pointer-events: auto; }
+	.commera-preview-bar button { flex: none; padding: 6px 10px; border: 0; border-radius: 8px; background: #fff; color: #171717; font: inherit; cursor: pointer; }
+</style>
+<div class="commera-preview-bar" role="status" data-theme-preview-bar>
+	<div>
+		<span>{{ _("Previewing {0}. Shoppers still see {1}.").format(theme_name, live_theme) | e }}</span>
+		<button type="button" onclick="document.cookie = 'preview_theme=; path=/; max-age=0'; location.replace(location.pathname)">{{ _("Exit preview") }}</button>
+	</div>
+</div>

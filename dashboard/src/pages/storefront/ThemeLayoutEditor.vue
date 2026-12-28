@@ -17,6 +17,7 @@ import PreviewOptions from '../../components/storefront/PreviewOptions.vue'
 import { SECTION_GROUPS, createLayoutEditor, inPageOrder, pageLabel, saveThemeThumbnail } from '../../data/themeLayout'
 import { errorMessage } from '../../data/errors'
 import { isStorefrontPublished } from '../../data/storefront'
+import { previewTheme, viewLiveTheme } from '../../data/themePreview'
 import { __ } from '../../data/translation'
 import { rememberPreviewEntry } from '../../ia/previewEntry'
 import { confirmLeave } from '../../utils/confirmLeave'
@@ -239,6 +240,36 @@ async function publishConfirmed() {
   saveThemeThumbnail(state.theme).catch((error) => console.error('Theme thumbnail was not saved', error))
 }
 
+function makeLive() {
+  dialog.confirm({
+    title: __('Make {0} live?', [state.theme]),
+    message: !isStorefrontPublished.value
+      ? __('All your saved changes are published. Your store will stay private.')
+      : state.liveTheme
+        ? __('Shoppers see {0} straight away, with all your saved changes. {1} moves to the theme library.', [state.theme, state.liveTheme])
+        : __('Shoppers see {0} straight away, with all your saved changes.', [state.theme]),
+    confirmLabel: __('Make live'),
+    onConfirm: makeLiveConfirmed,
+  })
+}
+
+async function makeLiveConfirmed() {
+  if (!(await track('MakeLive', () => editor.makeLive()))) return
+  toast.success(__('{0} is now the live theme', [state.theme]), {
+    action: { label: __('View on store'), onClick: viewLiveTheme },
+  })
+  saveThemeThumbnail(state.theme).catch((error) => console.error('Theme thumbnail was not saved', error))
+}
+
+function viewOnStore() {
+  if (state.live) return viewLiveTheme()
+  return previewTheme(state.theme, saveIfChanged)
+}
+
+const publishOptions = [
+  { label: __('Publish without making live'), icon: 'lucide-cloud-upload', onClick: publish },
+]
+
 function discard() {
   dialog.confirm({
     title: __('Discard all unpublished changes?'),
@@ -255,13 +286,17 @@ const actions = computed(() => [
   ...(hasChanges.value && !isPhone.value
     ? [{ key: 'Discard', label: __('Discard'), variant: 'subtle', onClick: discard }]
     : []),
-  { key: 'Save', label: __('Save draft'), variant: hasUnsavedChanges.value ? 'solid' : 'subtle', onClick: save },
-  {
-    key: 'Publish',
-    label: __('Publish'),
-    variant: !hasUnsavedChanges.value && hasUnpublishedChanges.value ? 'solid' : 'subtle',
-    onClick: publish,
-  },
+  { key: 'Save', label: __('Save draft'), variant: state.live && hasUnsavedChanges.value ? 'solid' : 'subtle', onClick: save },
+  ...(state.live
+    ? [
+        {
+          key: 'Publish',
+          label: __('Publish'),
+          variant: !hasUnsavedChanges.value && hasUnpublishedChanges.value ? 'solid' : 'subtle',
+          onClick: publish,
+        },
+      ]
+    : []),
 ])
 
 // Layout drafts auto-save on leave; theme settings ask first, and a failed layout save asks too.
@@ -308,6 +343,15 @@ async function retryLoad() {
       <template v-if="state.loaded && !state.loadError">
         <Badge v-if="!isStorefrontPublished" :label="__('Store private')" theme="gray" variant="subtle" />
         <Badge v-if="!state.live" :label="__('Not live')" theme="gray" variant="subtle" />
+        <Badge v-else-if="isStorefrontPublished" :label="__('Live')" theme="green" variant="subtle" />
+        <Button
+          variant="ghost"
+          icon="lucide-external-link"
+          :label="state.live ? __('View on store') : __('Preview on store')"
+          :tooltip="state.live ? __('View on store') : __('Preview on store')"
+          :disabled="busy"
+          @click="viewOnStore"
+        />
       </template>
     </DefineStoreState>
 
@@ -363,6 +407,25 @@ async function retryLoad() {
           :loading="pendingAction === action.key"
           @click="action.onClick"
         />
+        <div v-if="state.loaded && !state.loadError && !state.live" class="flex shrink-0 gap-px">
+          <Button
+            class="!rounded-e-0"
+            variant="solid"
+            :label="__('Make live')"
+            :disabled="busy && pendingAction !== 'MakeLive'"
+            :loading="pendingAction === 'MakeLive'"
+            @click="makeLive"
+          />
+          <Dropdown :options="publishOptions" align="end">
+            <Button
+              class="!w-6 !rounded-s-0"
+              variant="solid"
+              icon="lucide-chevron-down"
+              :label="__('More publish options')"
+              :disabled="busy"
+            />
+          </Dropdown>
+        </div>
       </div>
     </header>
 

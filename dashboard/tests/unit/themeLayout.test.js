@@ -95,3 +95,23 @@ test('a page that fails to load can be retried or left for the page shown before
   assert.equal(editor.state.loadError, null)
   assert.equal(editor.state.page, 'index')
 })
+
+test('making a theme live saves first and stops when the save is refused', async () => {
+  const editor = createLayoutEditor('Test')
+  const page = (name) => ({ page: name, pages: ['index'], section_schemas: [{ type: 'text' }], settings: {}, live: false, live_theme: 'Other', draft_layout: { sections: [] } })
+  answer = (method, { page: name }) => ({ data: page(name), error: null })
+  await editor.load('index')
+  editor.addSection('index', 'text')
+
+  answer = () => ({ data: null, error: new Error('refused') })
+  calls.length = 0
+  assert.equal(await editor.makeLive(), false)
+  assert.deepEqual(calls.map(([method]) => method), ['save_draft'])
+  assert.equal(editor.state.live, false)
+
+  answer = (method, { page: name }) => ({ data: { ...page(name), live: true, live_theme: 'Test' }, error: null })
+  calls.length = 0
+  assert.equal(await editor.makeLive(), true)
+  assert.deepEqual(calls.map(([method]) => method), ['save_draft', 'make_live', 'get_editor'])
+  assert.equal(editor.state.live, true)
+})
