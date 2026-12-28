@@ -69,7 +69,7 @@ def fetch(url: str, timeout: int = DOWNLOAD_TIMEOUT_SECONDS) -> requests.Respons
 def download_assets(bundle: dict) -> dict[str, bytes]:
 	marketplace_url = get_marketplace_url()
 	urls = {file["url"] for file in bundle["files"] if file.get("url")}
-	urls.update(filter(None, (bundle.get("thumbnail"), bundle.get("thumbnail_dark"))))
+	urls.update(bundle[field] for field in ("thumbnail", "thumbnail_dark") if bundle.get(field))
 	for url in urls:
 		if not url.startswith(f"{marketplace_url}/"):
 			raise ValueError(f"{url} is not on {marketplace_url}")
