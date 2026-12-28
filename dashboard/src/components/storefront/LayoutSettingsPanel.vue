@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { Button } from 'frappe-ui'
 import SettingsFieldControl from '../settings/SettingsFieldControl.vue'
-import { sectionSettingToField } from '../../utils/sectionSettingToField'
+import { isSettingUsed, sectionSettingToField } from '../../utils/sectionSettingToField'
 import { isTranslatable, maxProducts } from '../../data/themeLayout'
 import { language, languageDirection } from '../../data/boot'
 import { __ } from '../../data/translation'
@@ -19,7 +19,10 @@ const { removeSection, removeBlock } = props.editor
 const fields = computed(() => {
   const current = selected.value
   if (!current?.schema) return []
-  return (current.schema.settings ?? []).map((setting) => {
+  const settings = current.schema.settings ?? []
+  const sourceSetting = settings.find((setting) => setting.id === 'source')
+  const source = sourceSetting && settingValue(current.owner, sourceSetting)
+  return settings.filter((setting) => isSettingUsed(setting, source)).map((setting) => {
     const field = sectionSettingToField(setting)
     if (setting.type === 'products') {
       field.max_products = maxProducts(current.sectionSchema)
