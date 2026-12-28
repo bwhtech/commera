@@ -82,7 +82,9 @@ class TestThemeStore(IntegrationTestCase):
 		def open_page_while_downloading(url, **kwargs):
 			if url == IMAGE_URL:
 				seen.append(get_store_themes()[0]["installing"])
-				self.assertRaisesRegex(frappe.ValidationError, "already being", install_store_theme, "zz-store")
+				self.assertRaisesRegex(
+					frappe.ValidationError, "already being", install_store_theme, "zz-store"
+				)
 			return download(url, **kwargs)
 
 		self.get.side_effect = open_page_while_downloading
