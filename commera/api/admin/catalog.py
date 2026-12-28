@@ -148,6 +148,7 @@ def get_default_category() -> str | None:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_category_choices(search_text: str | None = None, parent: str | None = None):
 	frappe.has_permission("Item Group", ptype="read", throw=True)
 	return get_choices(cstr(search_text).strip(), cstr(parent).strip())
@@ -166,6 +167,7 @@ def get_collections(search_text: str | None = None):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def list_collections(
 	search: str | None = None,
 	start: int = 0,
@@ -180,6 +182,7 @@ def list_collections(
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_collection_detail(
 	collection: str, search: str | None = None, start: int = 0, page_length: int = COLLECTION_PAGE_LENGTH
 ):
@@ -224,6 +227,7 @@ def get_attribute_values(attribute: str):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_attributes():
 	"""The Attributes screen: every Item Attribute with its values, swatches and a live usage count."""
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
@@ -285,6 +289,7 @@ def get_taxonomy_option_names():
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def search_product_categories(query: str, limit: int = 20, excluded_verticals: str | list | None = None):
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
 	return search_categories(
@@ -328,6 +333,7 @@ def save_product_options(
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_variant_job_status(job_id: str):
 	return read_variant_job_status(job_id)
 

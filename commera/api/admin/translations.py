@@ -13,6 +13,7 @@ from commera.localization.content import DOCTYPE
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_overview() -> dict:
 	"""Every target language with its missing, outdated and current counts per resource type."""
 	frappe.has_permission(DOCTYPE, ptype="read", throw=True)
@@ -20,6 +21,7 @@ def get_overview() -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_items(
 	language: str,
 	resource: str,
