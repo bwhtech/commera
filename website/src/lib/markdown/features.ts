@@ -1,3 +1,4 @@
+import { MARKDOWN_STORIES as CUSTOMISATION_STORIES } from '../../data/customisations';
 import { FEATURES } from '../../data/features';
 import { MARKDOWN_STORIES as AI_STORIES } from '../../data/ai-agents';
 import { MARKDOWN_STORIES as ACCOUNTING_STORIES } from '../../data/accounting';
@@ -17,6 +18,7 @@ const stories: Record<keyof typeof FEATURES, FeatureStoryMarkdown[]> = {
 	aiAgents: AI_STORIES,
 	accounting: ACCOUNTING_STORIES,
 	inventory: INVENTORY_STORIES,
+	customisations: CUSTOMISATION_STORIES,
 };
 
 export function renderFeature(name: keyof typeof FEATURES, site: URL): string {
