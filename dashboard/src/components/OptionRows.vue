@@ -209,6 +209,7 @@ const limitError = computed(() => variantLimitError(rows.value))
                 <AttributeMultiSelect
                   v-model="row.values"
                   v-model:open="row.open"
+                  v-model:colors="row.colors"
                   class="min-w-0 flex-1"
                   :attribute="row.attribute"
                   :is-new="row.isNew"

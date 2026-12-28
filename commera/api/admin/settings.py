@@ -7,11 +7,14 @@ import frappe
 from frappe import _
 from frappe.contacts.doctype.address.address import get_address_display, get_default_address
 from frappe.integrations.utils import make_get_request
-from frappe.utils.data import cint, cstr, flt, getdate
+from frappe.rate_limiter import rate_limit
+from frappe.utils.data import cint, cstr, flt, getdate, today
+from frappe.utils.password import check_password
 
 from commera.b2b.settings import B2B_SETTINGS_FIELDS
 from commera.data.product_taxonomy import CATEGORY_OPTIONS
 from commera.install_store_demo import can_install_demo
+from commera.onboarding import has_password, needs_password_setup
 from commera.roles import has_app_permission
 from commera.store_options import add_store_options
 from commera.utils import (
@@ -519,6 +522,7 @@ def get_profile():
 		"first_name": user.first_name,
 		"last_name": user.last_name,
 		"user_image": user.user_image,
+		"password_action": get_password_action(user.name),
 	}
 
 
@@ -536,6 +540,42 @@ def save_profile(first_name: str | None = None, last_name: str | None = None, us
 	user.save(ignore_permissions=True)
 
 	return get_profile()
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=600, user_based=True)
+def change_password(new_password: str, current_password: str | None = None):
+	check_profile_access()
+	user = frappe.get_doc("User", frappe.session.user)
+	action = get_password_action(user.name)
+	if not action:
+		frappe.throw(_("You do not log in to this store with a password."))
+	if not new_password:
+		frappe.throw(_("Choose a password."))
+	if action == "change":
+		check_current_password(user.name, current_password)
+		if new_password == current_password:
+			frappe.throw(_("Choose a password you are not using now."))
+
+	user.new_password = new_password
+	user.logout_all_sessions = 1
+	user.last_password_reset_date = today()
+	user.save(ignore_permissions=True)
+
+
+def check_current_password(user_name: str, current_password: str | None):
+	try:
+		check_password(user_name, current_password or "", delete_tracker_cache=False)
+	except frappe.AuthenticationError:
+		frappe.throw(_("Your current password is not right."))
+
+
+def get_password_action(user_name: str) -> str | None:
+	if frappe.get_system_settings("disable_user_pass_login"):
+		return None
+	if has_password(user_name):
+		return "change"
+	return "set" if needs_password_setup(user_name) else None
 
 
 def check_profile_access():

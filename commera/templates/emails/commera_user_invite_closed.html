@@ -1,0 +1,10 @@
+{%- import "commera/templates/emails/macros.html" as email -%}
+{%- set title = _("Your invite was cancelled") if is_cancelled else _("Your invite expired") -%}
+{%- call email.layout(title, language) -%}
+{{ email.header(brand) }}
+{%- call email.card(first=True) %}
+{{ email.heading(title, fit_mobile=True) }}
+{{ email.intro(_("The link to join {0} no longer works. Ask the store for a new invite if you still need access.").format(brand.name)) }}
+{%- endcall %}
+{{ email.footer(brand, _("You're receiving this because {0} invited this email address.").format(brand.name)) }}
+{%- endcall -%}
