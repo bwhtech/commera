@@ -28,6 +28,17 @@ export async function remove_discount(code) {
 	return save_cart('cart.remove_discount_code', { code });
 }
 
+export async function apply_code(code, { kind = 'auto' } = {}) {
+	return save_cart(
+		'cart.apply_code',
+		kind === 'auto' ? { code } : { code, kind },
+	);
+}
+
+export async function remove_gift_card(gift_card_id) {
+	return save_cart('cart.remove_gift_card', { gift_card_id });
+}
+
 export async function go_to_checkout() {
 	const { path } = await post('cart.get_checkout_url');
 	globalThis.location.assign(path);

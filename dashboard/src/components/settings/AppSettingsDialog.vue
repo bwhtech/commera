@@ -19,6 +19,7 @@ import CloudSettingsPanel from './CloudSettingsPanel.vue'
 import CashOnDeliverySettings from './CashOnDeliverySettings.vue'
 import CheckoutSettings from './CheckoutSettings.vue'
 import B2BSettings from './B2BSettings.vue'
+import GiftCardSettings from './GiftCardSettings.vue'
 import CustomerEmailsSettings from './CustomerEmailsSettings.vue'
 import PluginSettingsPanel from './PluginSettingsPanel.vue'
 import GeneralSettings from './GeneralSettings.vue'
@@ -175,6 +176,10 @@ watch(
 
         <SettingsPanel value="wholesale" class="min-w-0">
           <B2BSettings :active="settings.open && settings.tab === 'wholesale'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="gift-cards" class="min-w-0">
+          <GiftCardSettings :active="settings.open && settings.tab === 'gift-cards'" />
         </SettingsPanel>
 
         <SettingsPanel value="analytics" class="min-w-0">

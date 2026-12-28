@@ -5,15 +5,17 @@ import frappe
 from frappe.query_builder.functions import Coalesce, Count, Max, NullIf, Sum
 from frappe.utils.data import flt
 from pypika import Case, Table
-from pypika.terms import ExistsCriterion, Function, Term
 
 from commera.api.admin.orders import build_order_receipts_query
 from commera.orders.payments import (
+	OriginalPaymentEntry,
 	attach_refund_order,
 	build_receipt_group_total,
 	gateway_base_rate,
 	gateway_only_refund,
 	gateway_receipt_match,
+	is_settled_refund,
+	legacy_has_payout,
 	refund_allocation,
 	refund_receipt_match,
 )
@@ -209,96 +211,6 @@ def build_customer_refunds_query(customer, *, customers=None):
 		.where(refund.payment_type == "Pay")
 		.where(is_settled_refund(refund))
 	)
-
-
-class OriginalPaymentEntry(Term):
-	"""Resolve the root of an amendment chain, including cancelled intermediate entries."""
-
-	def __init__(self, payout):
-		super().__init__()
-		self.payout = payout
-
-	def get_sql(self, **kwargs):
-		payment = frappe.qb.DocType("Payment Entry").as_("refund_ancestor")
-		chain = Table("refund_amendments")
-		request = frappe.qb.DocType("Gateway Payment Request").as_("refund_candidate_request")
-		candidates = (
-			frappe.qb.from_(request)
-			.select(request.name)
-			.where(request.order_ref == payment.reference_no)
-			.where(request.ref_doctype == "Sales Order")
-		)
-		seed = (
-			frappe.qb.from_(payment)
-			.select(payment.name.as_("payout"), payment.amended_from.as_("name"))
-			.where(payment.docstatus == 1)
-			.where(payment.payment_type == "Pay")
-			.where(payment.amended_from > "")
-			.where(ExistsCriterion(candidates))
-		)
-		parents = (
-			frappe.qb.from_(chain)
-			.join(payment)
-			.on(chain.name == payment.name)
-			.select(chain.payout, payment.amended_from)
-			.where(payment.amended_from > "")
-		)
-		root = (
-			frappe.qb.with_(seed.union_all(parents), chain.get_table_name())
-			.from_(chain)
-			.select(chain.name)
-			.join(payment)
-			.on(chain.name == payment.name)
-			.where(NullIf(payment.amended_from, "").isnull())
-		)
-		# Visit parents by primary key, starting from the small set produced by each iteration.
-		query = root.get_sql().replace("WITH ", "WITH RECURSIVE ", 1)
-		query = query.replace("FROM `refund_amendments` JOIN ", "FROM `refund_amendments` STRAIGHT_JOIN ")
-		payout = self.payout.name.get_sql(**{**kwargs, "with_namespace": True})
-		amended_from = self.payout.amended_from.get_sql(**{**kwargs, "with_namespace": True})
-		return f"IF(NULLIF({amended_from},'') IS NULL,{payout},COALESCE(({query} AND `payout`={payout}),{payout}))"
-
-
-def legacy_has_payout(request, original):
-	return NullIf(request.refund_payment_entries, "").notnull() & (
-		Function(
-			"FIND_IN_SET",
-			Function("BINARY", original),
-			Function("BINARY", request.refund_payment_entries),
-		)
-		> 0
-	)
-
-
-def is_settled_refund(refund):
-	"""A processed or legacy link takes precedence over pending and failed links."""
-	gateway_refund = frappe.qb.DocType("Gateway Refund")
-	request = frappe.qb.DocType("Gateway Payment Request")
-	profile = frappe.qb.DocType("Payment Gateway Profile").as_("refund_gateway_profile")
-	original = OriginalPaymentEntry(refund)
-	blocked = (gateway_refund.status == "Pending") | (
-		(gateway_refund.status == "Failed")
-		& (
-			(request.gateway == refund.mode_of_payment)
-			| (profile.gateway_settings == "Mpesa Gateway Settings")
-		)
-	)
-	state = (
-		frappe.qb.from_(gateway_refund)
-		.left_join(request)
-		.on(request.name == gateway_refund.payment_request)
-		.left_join(profile)
-		.on(profile.name == request.gateway)
-		.select(Max(Case().when(gateway_refund.status == "Processed", 2).when(blocked, 1).else_(0)))
-		.where(gateway_refund.payment_entry == original)
-	)
-	legacy = (
-		frappe.qb.from_(request)
-		.select(request.name)
-		.where(request.order_ref == refund.reference_no)
-		.where(legacy_has_payout(request, original))
-	)
-	return (Coalesce(state, 0) != 1) | ExistsCriterion(legacy)
 
 
 def customer_refund_amount(*, customers=None):

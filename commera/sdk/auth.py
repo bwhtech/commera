@@ -44,10 +44,15 @@ def sign_up(email: str, first_name: str, code: str, last_name: str | None = None
 	verify_otp(email, code, SIGNUP)
 	account = get_account(email)
 	if not account:
+		savepoint = "create_shopper_user"
+		frappe.db.savepoint(savepoint)
 		try:
 			user_name = create_shopper_user(email, cstr(first_name).strip(), cstr(last_name).strip())
 		except frappe.DuplicateEntryError:
+			frappe.db.rollback(save_point=savepoint)
 			frappe.throw(_("This email is already registered. Please log in."))
+		else:
+			frappe.db.release_savepoint(savepoint)
 		account = frappe._dict(name=user_name, enabled=1)
 	return start_session(account)
 

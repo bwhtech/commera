@@ -26,6 +26,7 @@ AUTOMATION_DOCTYPES = (
 	"Product Review",
 	"OOS Notify Subscription",
 	"Commera Discount",
+	"Commera Gift Card",
 	"Commera Cart",
 	"Commera Collection",
 	"Style Attribute Variant",

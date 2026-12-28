@@ -24,9 +24,13 @@ def get() -> CheckoutState | None:
 	if not is_cache_enabled() or get_handlers("commera_hooks", "cart_fees"):
 		return checkout.get()
 
-	meta = get_open_cart_quotation_meta(["name", "modified"])
+	meta = get_open_cart_quotation_meta(["name", "modified", "commera_gift_card_allocations"])
 	if not meta:
 		return None
+
+	# Gift card balances can drift externally, so bypass cached checkout responses while cards are applied.
+	if meta.commera_gift_card_allocations:
+		return checkout.get()
 
 	return cached_checkout_response(
 		meta.name,
@@ -95,6 +99,7 @@ def list_shipping_options() -> ShippingOptions:
 
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def set_shipping_option(option_id: str | None = None) -> CheckoutState:
 	return checkout.set_shipping_option(cstr(option_id) or None)
 
@@ -117,6 +122,7 @@ def list_payment_methods() -> list[PaymentMethod]:
 
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def start_payment(
 	payment_method: str = "",
 	expected_total: float | None = None,

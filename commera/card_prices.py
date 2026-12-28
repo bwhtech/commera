@@ -3,7 +3,7 @@ A size sells at its sale rate, else its compare-at rate; the card shows its lowe
 
 import frappe
 from frappe.query_builder import Case, DocType
-from frappe.query_builder.functions import Coalesce, Max, Min
+from frappe.query_builder.functions import Cast, Coalesce, Max, Min
 from frappe.utils import nowdate
 from pypika.analytics import Min as WindowMin
 from pypika.queries import QueryBuilder
@@ -76,6 +76,11 @@ def card_prices_query(
 	)
 
 
+def null_price():
+	"""Typed NULL so Postgres does not resolve a subquery NULL column to text."""
+	return Cast(ValueWrapper(None), "NUMERIC") if frappe.db.db_type == "postgres" else ValueWrapper(None)
+
+
 def size_prices_query(
 	sale_price_list: str | None, compare_at_price_list: str | None, products: list | QueryBuilder
 ):
@@ -89,12 +94,12 @@ def size_prices_query(
 		sale_rate = (
 			Min(Case().when(price.price_list == sale_price_list, price.price_list_rate))
 			if sale_price_list
-			else ValueWrapper(None)
+			else null_price()
 		)
 		compare_at_rate = (
 			Min(Case().when(price.price_list == compare_at_price_list, price.price_list_rate))
 			if compare_at_price_list
-			else ValueWrapper(None)
+			else null_price()
 		)
 		size_price = Coalesce(sale_rate, compare_at_rate)
 		return (
@@ -128,13 +133,11 @@ def size_prices_query(
 	rate_pl = Field("price_list", table=rates)
 	rate_val = Field("rate", table=rates)
 
-	sale_rate = (
-		Min(Case().when(rate_pl == sale_price_list, rate_val)) if sale_price_list else ValueWrapper(None)
-	)
+	sale_rate = Min(Case().when(rate_pl == sale_price_list, rate_val)) if sale_price_list else null_price()
 	compare_at_rate = (
 		Min(Case().when(rate_pl == compare_at_price_list, rate_val))
 		if compare_at_price_list
-		else ValueWrapper(None)
+		else null_price()
 	)
 	size_price = Coalesce(sale_rate, compare_at_rate)
 	return (

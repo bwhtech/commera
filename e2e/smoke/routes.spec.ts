@@ -10,6 +10,7 @@ const ROUTES = [
 	['/inventory/adjustments', 'Reason'],
 	['/pricing', 'Edit prices'],
 	['/discounts', 'Create discount'],
+	['/gift-cards', 'Issue gift card'],
 	['/customers', 'Newest customers'],
 	['/reviews', 'Unpublished'],
 	// The e2e bench has no Insights app: Commera draws two reports itself, and the others ask for it.

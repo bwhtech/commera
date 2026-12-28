@@ -50,7 +50,11 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 		self.assertTrue(callable(payment_request.on_payment_request_update))
 		self.assertFalse((REPO_ROOT / "commera/api/payment_hooks.py").exists())
 		imports = _imported_commera_modules("commera/doc_events/payment_request.py")
-		self.assertIn("commera.cart_charges.get_charge_amount", imports)
+		self.assertIn("commera.gift_cards.redemption.get_amount_due", imports)
+		self.assertIn(
+			"commera.cart_charges.get_charge_amount",
+			_imported_commera_modules("commera/gift_cards/redemption.py"),
+		)
 		self.assertNotIn("commera.api.payments.get_charge_amount", imports)
 
 	def test_hooks_selling_currencies_cache_points_to_store_config(self):

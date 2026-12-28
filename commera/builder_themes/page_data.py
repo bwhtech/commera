@@ -180,6 +180,7 @@ def get_product_shape(product: dict) -> dict:
 		"price": money(product["price"], currency),
 		"is_available": product["available"],
 		"is_sold_out": not product["available"],
+		"is_gift_card": bool(product.get("is_gift_card")),
 		"image": images[0]["url"] if images else "",
 		"images": images,
 		"color": product["color"] or "",

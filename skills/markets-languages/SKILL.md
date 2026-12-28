@@ -1,11 +1,11 @@
 ---
 name: markets-languages
-description: Sets up selling in other countries, currencies and languages in a Commera store - markets with their own prices and tax, storefront languages, and translating products, pages, menus and collections. Use when the user asks to sell abroad, show another currency, add a language such as Arabic or Hindi, or translate the store.
+description: Sets up selling in other countries, currencies, and languages in a Commera store - markets with their own prices and tax, storefront languages, and translating products, pages, menus and collections. Use when the user asks to sell abroad, show another currency, add a language such as Arabic or Hindi, or translate the store.
 ---
 
 # Markets and languages
 
-A market is a group of countries with its own price list, currency and languages. The primary market is the store itself and covers every other country.
+A market is a group of countries with its own price list, currency, and languages. The primary market is the store itself and covers every other country.
 
 APIs are `commera.api.admin.` + the name, called with `call_api`. Reads run at once. Each write asks the user to approve it.
 
@@ -25,10 +25,10 @@ The default language holds the source text. Changing it does not translate anyth
 | Records with their text | `translations.get_items(language, resource, to_do=1, cursor)` |
 | Save | `translations.save_translations(language, translations)` |
 
-- `resource` is a `type` from the overview: product, collection, page, menu, footer_link and so on. Start with menu, collection and product. Shoppers see those first.
+- `resource` is a `type` from the overview: product, collection, page, menu, footer_link, and so on. Start with menu, collection, and product. Shoppers see those first.
 - `translations` is `[{"resource": "product", "name": "<record>", "field": "<field>", "value": "<text>"}]`, at most 500. An empty value removes a translation.
 - Each batch: read a page, translate it, show a few samples, save, then go on with `next_cursor`. The user approves each batch.
-- Translate for shoppers, not word for word. Keep HTML tags, `{placeholders}`, brand names, sizes and numbers as they are. Do not change links.
+- Translate for shoppers, not word for word. Keep HTML tags, `{placeholders}`, brand names, sizes, and numbers as they are. Do not change links.
 - Say that these are machine translations, and that a native speaker should read the main pages before they go live.
 
 ## Markets

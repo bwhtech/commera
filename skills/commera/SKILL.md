@@ -14,13 +14,14 @@ Call `load_skill` with the name:
 | The user wants to | Skill |
 |---|---|
 | Add, change, price, publish, stock, import or group products | `commera/products` |
-| Ship, track, take payment for, return, refund or cancel an order | `commera/orders` |
+| Ship, track, take payment for, return, refund, or cancel an order | `commera/orders` |
 | Make or change a discount, code or free shipping offer | `commera/discounts` |
+| Issue, freeze, or check gift cards | `commera/gift-cards` |
 | Set up delivery, taxes, payments, pickup, logo, contact details, or go live | `commera/store-setup` |
 | Change info pages or the header and footer menus | `commera/storefront-content` |
 | Win back carts, send automatic emails, handle reviews | `commera/marketing` |
 | Approve wholesale buyers or price quotes | `commera/wholesale` |
-| Sell in another country, currency or language | `commera/markets-languages` |
+| Sell in another country, currency, or language | `commera/markets-languages` |
 | Change how the store looks | `commera/commera-themes` |
 | Add a tool or page to the dashboard | `commera/custom-plugins` |
 
@@ -39,14 +40,15 @@ Item (product template, has_variants=1)       name = item_template
 - **Category**: the product's `Item.item_group`. It drives tax and accounting, not the collections.
 - **Order**: a `Sales Order`. A package is a `Delivery Note`.
 - **Discount**: a `Commera Discount`, never a Pricing Rule or Coupon Code.
+- **Gift card**: a `Commera Gift Card`. It is money the store owes, not a discount.
 - **Review**: a `Product Review` on an option.
 
 ## Rules
 
-- **Never `create`, `update` or `delete` an Item, Item Price, Bin, Style Attribute Variant, Style Attribute Configurator, Commera Collection, Stock Entry, Sales Order, Delivery Note, Sales Invoice, Payment Entry, Quotation, Commera Discount or Automation Flow with the generic record tools.** Each is one of several linked records. A direct write breaks the product or order. Use the Commera APIs.
+- **Never `create`, `update`, or `delete` an Item, Item Price, Bin, Style Attribute Variant, Style Attribute Configurator, Commera Collection, Stock Entry, Sales Order, Delivery Note, Sales Invoice, Payment Entry, Quotation, Commera Discount, Commera Gift Card, or Automation Flow with the generic record tools.** Each is one of several linked records. A direct write breaks the product or order. Use the Commera APIs.
 - An API below or in another Commera skill is `commera.api.admin.` + its name, unless it is written in full. Call it with `call_api`.
-- Reads run at once. Each write asks the user to approve it. Say what will change, with names, prices and quantities, before you call it.
-- Never guess a price, quantity, address or tax rate. Ask.
+- Reads run at once. Each write asks the user to approve it. Say what will change, with names, prices, and quantities, before you call it.
+- Never guess a price, quantity, address, or tax rate. Ask.
 - Read at most 50 rows in one call. Page with `start` and `page_length`.
 
 ## Read
@@ -58,7 +60,7 @@ Item (product template, has_variants=1)       name = item_template
 | Inventory value | `analytics.get_inventory_report(months)` |
 | Storefront traffic | `analytics.get_storefront_report(months)` |
 | Best sellers | `catalog.get_top_products(limit)` |
-| Customers | `customers.get_customers(search, tab, sort_by, sort_order, start, page_length)`. `tab` is all, repeat or no_orders. `sort_by` is name, orders, spent, since or last_order. |
+| Customers | `customers.get_customers(search, tab, sort_by, sort_order, start, page_length)`. `tab` is all, repeat, or no_orders. `sort_by` is name, orders, spent, since, or last_order. |
 | One customer with orders and spending | `customers.get_customer(customer)` |
 
 `get_overview` lists only the newest few orders, and its orders to ship include unconfirmed ones. For a count, read `total` from `orders.get_orders(status="to_ship", stage="confirm", page_length=1)`.

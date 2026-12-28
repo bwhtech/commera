@@ -1,13 +1,13 @@
 ---
 name: products
-description: Adds and changes products in a Commera store - titles, options and sizes, photos, prices and sale prices, stock counts, low-stock levels, collections, tax codes, publishing, and importing products from an Excel or CSV file. Use when the user asks to add, edit, price, set a sale price on, restock, publish, hide, group, import or delete products.
+description: Adds and changes products in a Commera store - titles, options and sizes, photos, prices and sale prices, stock counts, low-stock levels, collections, tax codes, publishing, and importing products from an Excel or CSV file. Use when the user asks to add, edit, price, set a sale price on, restock, publish, hide, group, import, or delete products.
 ---
 
 # Products
 
-A product has options (what the shopper picks first, e.g. a color) and each option has sizes. Prices, photos and publishing are per option. Stock is per size. A product with no options has one option with one size.
+A product has options (what the shopper picks first, e.g. a color) and each option has sizes. Prices, photos, and publishing are per option. Stock is per size. A product with no options has one option with one size.
 
-APIs are `commera.api.admin.` + the name, called with `call_api`. Reads run at once. Each write asks the user to approve it. Never write an Item, Item Price, Bin, Stock Entry or Commera Collection with the generic record tools: a product is many linked records.
+APIs are `commera.api.admin.` + the name, called with `call_api`. Reads run at once. Each write asks the user to approve it. Never write an Item, Item Price, Bin, Stock Entry, or Commera Collection with the generic record tools: a product is many linked records.
 
 ## Read
 
@@ -16,7 +16,7 @@ APIs are `commera.api.admin.` + the name, called with `call_api`. Reads run at o
 | Find products | `catalog.get_products(search, collection, published, start, page_length)`. `name` is the `item_template`. |
 | One product | `catalog.get_product(item_template)` |
 | Prices of many products | `catalog.get_pricing_rows(search, collection, start, page_length)` |
-| Stock | `inventory.get_inventory(availability, search, start, page_length)`. `availability` is low, out or in_stock. |
+| Stock | `inventory.get_inventory(availability, search, start, page_length)`. `availability` is low, out, or in_stock. |
 | Stock received lately | `inventory.get_stock_movements(start, page_length)` |
 | Collections | `catalog.list_collections(search)`, `catalog.get_collection_detail(collection)` |
 | Categories | `catalog.search_product_categories(query)`, then use `name` |

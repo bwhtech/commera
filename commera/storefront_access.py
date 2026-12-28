@@ -21,6 +21,7 @@ STOREFRONT_SEGMENTS = frozenset(
 		"account",
 		"b2b",
 		"page",
+		"gift-cards",
 		"track-order",
 		"storefront-cart",
 		"storefront-login",

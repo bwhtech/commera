@@ -1,15 +1,15 @@
 ---
 name: store-setup
-description: Sets up a Commera store and gets it live - launch checklist, store name, logo and contact details, delivery options and charges, courier accounts, taxes and GST, payment gateways such as Razorpay and Stripe, cash on delivery, guest checkout, return period and store pickup. Use when the user asks what is left to do, how to go live, or to change delivery charges, tax, payment or checkout settings.
+description: Sets up a Commera store and gets it live - launch checklist, store name, logo, and contact details, delivery options and charges, courier accounts, taxes and GST, payment gateways such as Razorpay and Stripe, cash on delivery, guest checkout, return period, and store pickup. Use when the user asks what is left to do, how to go live, or to change delivery charges, tax, payment or checkout settings.
 ---
 
 # Store setup
 
-APIs are `commera.api.admin.` + the name, called with `call_api`. Reads run at once. Each write asks the user to approve it. Delivery, payment and publishing need the System Manager role. Without it, say who must do it.
+APIs are `commera.api.admin.` + the name, called with `call_api`. Reads run at once. Each write asks the user to approve it. Delivery, payment, and publishing need the System Manager role. Without it, say who must do it.
 
 ## Is the store ready?
 
-`home.get_home()` answers with `published` and `tasks`: products, payments, shipping, brand. Also check `has_stock`, `gst_address_missing` and `cod_enabled`. Report what is done and what is missing, then offer to do the next one.
+`home.get_home()` answers with `published` and `tasks`: products, payments, shipping, brand. Also check `has_stock`, `gst_address_missing`, and `cod_enabled`. Report what is done and what is missing, then offer to do the next one.
 
 `home.set_storefront_published(published=1)` opens the store to everyone, 0 closes it. Do it only when the user asks to go live. Name anything still missing first. A store with no online payment can go live when cash on delivery is on.
 
@@ -57,7 +57,7 @@ Never choose a tax rate or say whether the user must charge tax. That is for the
 
 ### Keys
 
-Never ask for a key, secret, password or token in the chat, and never put one in `values`. If the user pastes one, do not use it: tell them to replace it in the provider's dashboard.
+Never ask for a key, secret, password, or token in the chat, and never put one in `values`. If the user pastes one, do not use it: tell them to replace it in the provider's dashboard.
 
 1. Read the integration. A field with `is_secret` true is a password. Its record is `settings_doctype`, and the record's name is the same.
 2. Call `request_secret(doctype, name, fieldname, reason)` for each missing secret. The user types it into a private box.

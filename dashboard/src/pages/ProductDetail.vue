@@ -75,6 +75,8 @@ const product = computed(() => {
     category: data.category,
     product_type: data.product_type,
     status: data.disabled ? 'archived' : isLive ? 'live' : 'draft',
+    tracks_stock: data.tracks_stock !== false,
+    is_gift_card: Boolean(data.is_gift_card),
     restock_level: data.restock_level,
     variants: data.variants,
     size_order: data.size_order,
@@ -92,6 +94,8 @@ const activeVariantJob = useProductVariantJob(() => route.params.id, {
 })
 
 const isLive = computed(() => product.value?.status === 'live')
+const tracksStock = computed(() => product.value?.tracks_stock !== false)
+const isGiftCard = computed(() => Boolean(product.value?.is_gift_card))
 const stats = useProductStats(product)
 
 // No color and no size: the product sells as one item, so its price and stock are edited on the
@@ -396,10 +400,10 @@ const sections = computed(() =>
   [
     { id: 'product-details', label: __('Details') },
     product.value.variants.length && { id: 'product-photos', label: __('Photos') },
-    singleItem.value && { id: 'product-pricing', label: __('Price and stock') },
+    singleItem.value && { id: 'product-pricing', label: tracksStock.value ? __('Price and stock') : __('Price') },
     (product.value.options?.length || product.value.can_edit_options) && { id: 'product-options', label: __('Options') },
     product.value.options?.length && { id: 'product-variants', label: __('Variants') },
-    hasSizes.value && { id: 'product-shipping', label: __('Shipping') },
+    hasSizes.value && !isGiftCard.value && { id: 'product-shipping', label: __('Shipping') },
     !hasRail.value && { id: 'product-collections', label: __('Collections') },
     !hasRail.value && { id: 'product-tax', label: __('Tax') },
     { id: 'product-activity', label: __('Activity') },
@@ -411,6 +415,7 @@ const openStore = () => window.open(storeUrl.value, '_blank', 'noopener')
 
 const publicationLabel = computed(() => {
   if (!isStorefrontPublished.value) return __('Published · Store private')
+  if (!tracksStock.value) return __('Published')
   return stats.value.onHand > 0 ? __('Published') : __('Published · Sold out')
 })
 const statusLabels = { draft: __('Not published'), archived: __('Archived') }
@@ -425,14 +430,16 @@ const breadcrumbs = computed(() => [{ label: __('Products'), route: listRoute('/
 // except on a product sold as one item, whose Price and stock card already shows them.
 const showsGlance = computed(() => !hasRail.value && !singleItem.value)
 // Zero reads "0 in stock", as on the variant rows and in stockLabel().
-const glance = computed(() =>
-  [
-    __('{0} · {1} in stock', [priceRange(stats.value.priceLow, stats.value.priceHigh), stats.value.onHand]),
+const glance = computed(() => {
+  const prices = priceRange(stats.value.priceLow, stats.value.priceHigh)
+  if (!tracksStock.value) return prices
+  return [
+    __('{0} · {1} in stock', [prices, stats.value.onHand]),
     stats.value.committed && unitsToShip(stats.value.committed),
   ]
     .filter(Boolean)
-    .join(' · '),
-)
+    .join(' · ')
+})
 
 // Another product opening in this component needs no reload of its own: `refetch` re-runs the read
 // when its params change, and a second request here would abort that one.
@@ -571,7 +578,7 @@ const loadFailure = computed(() =>
               @received="reloadProduct"
             />
             <VariantEditor ref="variantEditor" :product="product" @saved="reloadProduct" />
-            <ProductShipping v-if="hasSizes" :draft="draft" :varies="shared.varies" :has-variants="!singleItem" />
+            <ProductShipping v-if="hasSizes && !isGiftCard" :draft="draft" :varies="shared.varies" :has-variants="!singleItem" />
             <!-- From xl up it sits at the top of the rail, beside the form. -->
             <ProductOrganization class="xl:hidden" :draft="draft" />
             <ProductTax v-if="!hasRail" :draft="draft" :product="product" />

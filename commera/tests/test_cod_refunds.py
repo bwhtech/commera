@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.api.orders import create_refund_payment_entry, get_sales_order_refund_status
+from commera.api.orders import create_order_refund, get_sales_order_refund_status
 from commera.core import COD_PAYMENT_MODE
 from commera.orders.payments import describe_payment
 from commera.tests.test_admin_orders import make_test_sales_order
@@ -27,7 +27,7 @@ class TestCodRefunds(IntegrationTestCase):
 		self.assertFalse(status["can_refund"])
 		self.assertIn("delivered", status["reason"])
 		with self.assertRaises(frappe.ValidationError):
-			create_refund_payment_entry(sales_order.name)
+			create_order_refund(sales_order.name)
 
 	def test_a_delivered_cod_order_refunds_its_total_with_the_cod_fee_in_cash(self):
 		sales_order = deliver(make_cod_order_with_fee())
@@ -38,7 +38,7 @@ class TestCodRefunds(IntegrationTestCase):
 		self.assertTrue(status["manual"])
 		self.assertEqual(flt(status["refundable_amount"]), order_total)
 
-		refund = frappe.get_doc("Payment Entry", create_refund_payment_entry(sales_order.name))
+		refund = frappe.get_doc("Payment Entry", create_order_refund(sales_order.name)["payment_entry"])
 
 		receipt = frappe.get_doc(
 			"Payment Entry", {"reference_no": sales_order.name, "payment_type": "Receive", "docstatus": 1}
@@ -55,10 +55,10 @@ class TestCodRefunds(IntegrationTestCase):
 		sales_order = deliver(make_cod_order())
 		order_total = flt(sales_order.rounded_total or sales_order.grand_total)
 
-		create_refund_payment_entry(sales_order.name, 100)
+		create_order_refund(sales_order.name, 100)
 
 		status = get_sales_order_refund_status(sales_order.name)
 		self.assertEqual(flt(status["refundable_amount"]), order_total - 100)
 		self.assertEqual(describe_payment(sales_order)["key"], "partially_refunded")
 		with self.assertRaises(frappe.ValidationError):
-			create_refund_payment_entry(sales_order.name, order_total)
+			create_order_refund(sales_order.name, order_total)

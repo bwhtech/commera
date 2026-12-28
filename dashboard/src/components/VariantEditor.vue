@@ -50,6 +50,7 @@ import {
 
 const props = defineProps({ product: { type: Object, required: true } })
 const emit = defineEmits(['saved'])
+const tracksStock = computed(() => props.product.tracks_stock !== false)
 
 const selection = ref([])
 
@@ -161,7 +162,7 @@ function sizeCount(variant) {
 // The line under a color's name; the narrow table has no stock column, so stock joins it. DotList
 // wraps between facts, never inside "0 in stock" or onto a dangling dot.
 function colorFacts(variant) {
-  return [sizeCount(variant), isCompact.value && stockLabel(totalStock(variant))].filter(Boolean)
+  return [sizeCount(variant), tracksStock.value && isCompact.value && stockLabel(totalStock(variant))].filter(Boolean)
 }
 
 const isExpanded = (variant) => props.product.variants.length === 1 || expanded.value.has(variant.name)
@@ -289,7 +290,7 @@ const allPriceOpen = ref(false)
 
 const stockOpen = ref(false)
 const stockTarget = ref([])
-const allStockRows = computed(() => stockRows(props.product.variants))
+const allStockRows = computed(() => (tracksStock.value ? stockRows(props.product.variants) : []))
 
 function addStock(rows) {
   stockTarget.value = rows
@@ -360,7 +361,7 @@ function sizeStockActions(variant, size) {
 function sizeActions(variant, size) {
   return [
     { label: __('Edit price and photos'), icon: 'lucide-pencil', onClick: () => openVariant(variant) },
-    ...sizeStockActions(variant, size),
+    ...(tracksStock.value ? sizeStockActions(variant, size) : []),
   ]
 }
 
@@ -376,8 +377,10 @@ function rowActions(variant) {
   const label = colorLabel(variant)
   return [
     { label: __('Edit {0}', [label]), icon: 'lucide-pencil', onClick: () => openVariant(variant) },
-    { label: __('Add stock'), icon: 'lucide-package-plus', onClick: () => addStock(stockRows([variant])) },
-    ...(variant.sizes.some((size) => size.item_code) ? [colorLowStockAction(variant)] : []),
+    ...(tracksStock.value
+      ? [{ label: __('Add stock'), icon: 'lucide-package-plus', onClick: () => addStock(stockRows([variant])) }]
+      : []),
+    ...(tracksStock.value && variant.sizes.some((size) => size.item_code) ? [colorLowStockAction(variant)] : []),
     variant.is_published
       ? { label: __('Unpublish'), icon: 'lucide-eye-off', onClick: () => togglePublish(variant) }
       : {
@@ -398,7 +401,7 @@ function statusKey(variant) {
 const showsStatus = computed(() => new Set(props.product.variants.map(statusKey)).size > 1)
 
 // The card's own narrow layout, not the phone breakpoint: beside the sidebar a tablet is narrow too.
-const layout = computed(() => variantTableLayout(showsStatus.value))
+const layout = computed(() => variantTableLayout(showsStatus.value, tracksStock.value))
 const isCompact = usePageQuery(() => layout.value.compactQuery)
 
 // The color's name sits after the chevron (on a product with sizes and more than one color), the
@@ -421,10 +424,10 @@ const FULL_BLEED_RULES = [
   'sm:[&_[data-slot=list-header-border]]:-inset-x-2',
 ]
 // Sizes alone have no status of their own: the product's status in the page header is theirs.
-const sizeColumns = {
+const sizeColumns = computed(() => ({
   base: ['minmax(0,1fr)', '2rem'],
-  md: ['minmax(0,1fr)', '7.5rem', '5.5rem', '2rem'],
-}
+  md: tracksStock.value ? ['minmax(0,1fr)', '7.5rem', '5.5rem', '2rem'] : ['minmax(0,1fr)', '7.5rem', '2rem'],
+}))
 </script>
 
 <template>
@@ -498,6 +501,7 @@ const sizeColumns = {
               @click="allPriceOpen = true"
             />
             <Button
+              v-if="tracksStock"
               :label="__('Add stock to all…')"
               icon-left="lucide-package-plus"
               :disabled="!allStockRows.length"
@@ -515,7 +519,7 @@ const sizeColumns = {
           <ListHeader class="text-ink-gray-6">
             <ListHeaderCell>{{ rowOptionsLabel(product) || __('Variant') }}</ListHeaderCell>
             <ListHeaderCell class="justify-end pe-1.5 max-md:hidden">{{ __('Price') }}</ListHeaderCell>
-            <ListHeaderCell class="justify-end pe-1.5 max-md:hidden">{{ __('In stock') }}</ListHeaderCell>
+            <ListHeaderCell v-if="tracksStock" class="justify-end pe-1.5 max-md:hidden">{{ __('In stock') }}</ListHeaderCell>
             <ListHeaderCell />
           </ListHeader>
 
@@ -531,7 +535,9 @@ const sizeColumns = {
                   <span class="block text-sm text-ink-gray-6 tabular-nums md:hidden">
                     <span class="text-ink-gray-8">{{ priceText(size) }}</span>
                     <span v-if="priceInputs(size).originalPrice" class="ms-1 line-through">{{ exactMoney(priceInputs(size).originalPrice) }}</span>
-                    · <span :class="stockTone(size.stock, size.restock_level)">{{ stockText(size.stock, size.restock_level) }}</span>
+                    <template v-if="tracksStock">
+                      · <span :class="stockTone(size.stock, size.restock_level)">{{ stockText(size.stock, size.restock_level) }}</span>
+                    </template>
                   </span>
                 </button>
               </ListCell>
@@ -551,7 +557,7 @@ const sizeColumns = {
                   {{ exactMoney(priceInputs(size).originalPrice) }}
                 </span>
               </ListCell>
-              <ListCell class="justify-end max-md:hidden">
+              <ListCell v-if="tracksStock" class="justify-end max-md:hidden">
                 <EditableStock :size="size" :title="size.size" @saved="emit('saved')" />
               </ListCell>
               <ListCell class="justify-end">
@@ -572,7 +578,7 @@ const sizeColumns = {
           <ListHeader class="text-ink-gray-6">
             <ListHeaderCell :class="nameInset">{{ optionName || __('Option') }}</ListHeaderCell>
             <ListHeaderCell class="justify-end pe-1.5" :class="layout.wideOnly">{{ __('Price') }}</ListHeaderCell>
-            <ListHeaderCell class="justify-end pe-1.5" :class="layout.wideOnly">{{ __('In stock') }}</ListHeaderCell>
+            <ListHeaderCell v-if="tracksStock" class="justify-end pe-1.5" :class="layout.wideOnly">{{ __('In stock') }}</ListHeaderCell>
             <ListHeaderCell v-if="showsStatus">{{ __('Status') }}</ListHeaderCell>
             <ListHeaderCell />
           </ListHeader>
@@ -632,7 +638,7 @@ const sizeColumns = {
                   {{ exactMoney(priceInputs(item.sizes[0]).originalPrice) }}
                 </span>
               </ListCell>
-              <ListCell class="justify-end" :class="layout.wideOnly">
+              <ListCell v-if="tracksStock" class="justify-end" :class="layout.wideOnly">
                 <EditableStock
                   v-if="isOneStockItem(item)"
                   :size="item.sizes[0]"
@@ -677,17 +683,17 @@ const sizeColumns = {
                 <ListCell class="min-w-0" :class="nameInset">
                   <span class="min-w-0">
                     <span class="block truncate text-base text-ink-gray-8">{{ size.size }}</span>
-                    <span class="block text-sm tabular-nums" :class="[layout.compactOnly, stockTone(size.stock, size.restock_level) || 'text-ink-gray-6']">
+                    <span v-if="tracksStock" class="block text-sm tabular-nums" :class="[layout.compactOnly, stockTone(size.stock, size.restock_level) || 'text-ink-gray-6']">
                       {{ stockText(size.stock, size.restock_level) }}
                     </span>
                   </span>
                 </ListCell>
                 <ListCell :class="layout.wideOnly" />
-                <ListCell class="justify-end" :class="layout.wideOnly">
+                <ListCell v-if="tracksStock" class="justify-end" :class="layout.wideOnly">
                   <EditableStock :size="size" :title="sizeTitle(item, size)" @saved="emit('saved')" />
                 </ListCell>
                 <ListCell class="justify-end" :class="{ 'col-span-2': showsStatus }">
-                  <Dropdown :options="sizeStockActions(item, size)" @click.stop>
+                  <Dropdown v-if="tracksStock" :options="sizeStockActions(item, size)" @click.stop>
                     <Button
                       :ref="(button) => setMenuButton(size.item_code, button)"
                       icon="lucide-ellipsis"
@@ -714,7 +720,7 @@ const sizeColumns = {
     @saved="emit('saved')"
     @add-stock="addStockFromVariant"
   />
-  <ReceiveStockDialog v-model:open="stockOpen" :rows="stockTarget" @received="emit('saved')" />
+  <ReceiveStockDialog v-if="tracksStock" v-model:open="stockOpen" :rows="stockTarget" @received="emit('saved')" />
   <AllVariantsPriceDialog v-model:open="allPriceOpen" :product="product" @saved="emit('saved')" />
   <FormDialog
     v-model:open="bulkPriceOpen"

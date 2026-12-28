@@ -63,7 +63,6 @@ declare module 'vue' {
     ErpnextPickStep: typeof import('./src/components/import/steps/ErpnextPickStep.vue')['default']
     ErpnextRunStep: typeof import('./src/components/import/steps/ErpnextRunStep.vue')['default']
     FilterChips: typeof import('./src/components/list/FilterChips.vue')['default']
-    FlowIcon: typeof import('./src/components/FlowIcon.vue')['default']
     FormDialog: typeof import('./src/components/FormDialog.vue')['default']
     FormSection: typeof import('./src/components/FormSection.vue')['default']
     FulfilmentItemRow: typeof import('./src/components/order/FulfilmentItemRow.vue')['default']
