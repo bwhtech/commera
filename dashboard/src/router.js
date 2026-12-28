@@ -35,8 +35,8 @@ const routes = [
   { path: '/inventory/adjustments', name: 'Adjustments', component: () => import('./pages/Adjustments.vue') },
   { path: '/pricing', name: 'Pricing', component: () => import('./pages/Pricing.vue') },
   { path: '/discounts', name: 'Discounts', component: () => import('./pages/Discounts.vue') },
-  { path: '/discounts/new/:type', name: 'DiscountNew', component: () => import('./pages/DiscountDetail.vue') },
-  { path: '/discounts/:id', name: 'DiscountDetail', component: () => import('./pages/DiscountDetail.vue') },
+  { path: '/discounts/new/:type', name: 'DiscountNew', component: () => import('./pages/DiscountDetail.vue'), meta: { split: true } },
+  { path: '/discounts/:id', name: 'DiscountDetail', component: () => import('./pages/DiscountDetail.vue'), meta: { split: true } },
   { path: '/gift-cards', name: 'GiftCards', component: () => import('./pages/GiftCards.vue') },
   { path: '/gift-cards/:id', name: 'GiftCardDetail', component: () => import('./pages/GiftCardDetail.vue'), meta: { split: true } },
   { path: '/automations', name: 'Automations', component: () => import('./pages/Automations.vue') },
@@ -67,12 +67,6 @@ const routes = [
     path: '/storefront/theme/store/:name',
     name: 'StorefrontStoreTheme',
     component: () => import('./pages/storefront/StoreThemeDetail.vue'),
-    props: true,
-  },
-  {
-    path: '/storefront/theme/:name',
-    name: 'StorefrontThemeDetail',
-    component: () => import('./pages/storefront/ThemeDetail.vue'),
     props: true,
   },
   {

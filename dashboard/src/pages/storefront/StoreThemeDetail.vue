@@ -1,11 +1,11 @@
 <script setup>
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, Skeleton } from 'frappe-ui'
 import AppPageHeader from '../../components/AppPageHeader.vue'
 import PageBody from '../../components/PageBody.vue'
 import EmptyState from '../../components/EmptyState.vue'
-import ThemeGallery from '../../components/storefront/ThemeGallery.vue'
+import Thumb from '../../components/Thumb.vue'
 import { useTheme } from '../../data/theme'
 import { __ } from '../../data/translation'
 
@@ -16,6 +16,10 @@ const { storeCatalog, storeError, storeLoading, installingName, loadStore, insta
 
 const theme = computed(() => storeCatalog.value.find((storeTheme) => storeTheme.name === props.name) ?? null)
 const loading = computed(() => storeLoading.value && !theme.value)
+const selectedIndex = ref(0)
+
+const screenshots = computed(() => theme.value?.screenshots ?? [])
+const selectedScreenshot = computed(() => screenshots.value[selectedIndex.value])
 const installing = computed(() => installingName.value === props.name)
 const title = computed(() => theme.value?.theme_name ?? __('Theme'))
 const breadcrumbs = computed(() => [
@@ -29,7 +33,7 @@ onMounted(() => {
 
 watch(
   () => theme.value?.installed_theme,
-  (name) => name && router.replace({ name: 'StorefrontThemeDetail', params: { name } }),
+  (name) => name && router.replace({ name: 'StorefrontTheme' }),
   { immediate: true },
 )
 </script>
@@ -87,7 +91,40 @@ watch(
         {{ theme.description }}
       </p>
 
-      <ThemeGallery :name="theme.theme_name" :image="theme.thumbnail" :screenshots="theme.screenshots" />
+      <Thumb
+        :image="selectedScreenshot?.image ?? theme.thumbnail"
+        :alt="selectedScreenshot ? `${theme.theme_name}: ${selectedScreenshot.label}` : theme.theme_name"
+        size="aspect-video w-full"
+        class="border border-outline-gray-2 object-top"
+      />
+
+      <ul v-if="screenshots.length > 1" class="mt-4 grid grid-cols-3 gap-3 sm:flex sm:flex-wrap">
+        <li v-for="(screenshot, index) in screenshots" :key="screenshot.image" class="sm:w-40">
+          <button
+            type="button"
+            class="group w-full touch-manipulation rounded-4 text-start transition-transform duration-150 ease-out-strong active:scale-[0.97] focus-visible:outline-none motion-reduce:transition-none motion-reduce:active:scale-100"
+            :aria-pressed="index === selectedIndex"
+            @click="selectedIndex = index"
+          >
+            <Thumb
+              :image="screenshot.image"
+              size="aspect-video w-full"
+              class="border object-top group-focus-visible:ring-2 group-focus-visible:ring-outline-gray-5 group-focus-visible:ring-offset-2"
+              :class="
+                index === selectedIndex
+                  ? 'border-outline-gray-5 ring-1 ring-outline-gray-5'
+                  : 'border-outline-gray-2 can-hover:group-hover:border-outline-gray-4'
+              "
+            />
+            <span
+              class="mt-1.5 block truncate text-xs sm:text-sm"
+              :class="index === selectedIndex ? 'text-ink-gray-9' : 'text-ink-gray-5'"
+            >
+              {{ screenshot.label }}
+            </span>
+          </button>
+        </li>
+      </ul>
 
       <Button
         class="mt-6 w-full sm:hidden"

@@ -12,7 +12,7 @@ const props = defineProps({
 
 const emit = defineEmits(['activate', 'delete'])
 
-const { isBuilder, isClassic, summary, editorRoute, detailRoute, thumbnail } = useThemeSummary(() => props.theme)
+const { isClassic, summary, editorRoute, builderUrl, thumbnail } = useThemeSummary(() => props.theme)
 
 const actions = [
   { label: __('Delete'), icon: 'lucide-trash-2', theme: 'red', onClick: () => emit('delete', props.theme) },
@@ -25,7 +25,8 @@ const actions = [
     :image="thumbnail"
     :description="summary"
     :muted="isClassic"
-    :to="detailRoute"
+    :to="editorRoute"
+    :href="builderUrl"
   >
     <template v-if="isClassic" #badge>
       <Badge :label="__('Classic')" theme="gray" variant="subtle" />
@@ -52,13 +53,13 @@ const actions = [
         :route="editorRoute"
       />
       <Button
-        v-else-if="isBuilder && theme.builder_editor_url"
+        v-else-if="builderUrl"
         size="md"
         variant="ghost"
         icon="lucide-external-link"
         :label="__('Edit in Builder')"
         :tooltip="__('Edit in Builder')"
-        :href="theme.builder_editor_url"
+        :href="builderUrl"
       />
       <Button
         class="relative after:absolute after:-inset-1.5"
