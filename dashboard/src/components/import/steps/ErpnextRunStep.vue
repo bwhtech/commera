@@ -81,7 +81,13 @@ const failedTitle = computed(() => {
         <div class="flex items-center gap-3">
           <Spinner class="size-4" />
           <span class="text-base tabular-nums text-ink-gray-8">
-            {{ status?.total ? __('{0} of {1} items done', [status.done, status.total]) : __('Starting the import…') }}
+            {{
+              status?.total
+                ? status.total === 1
+                  ? __('{0} of 1 item done', [status.done])
+                  : __('{0} of {1} items done', [status.done, status.total])
+                : __('Starting the import…')
+            }}
           </span>
         </div>
         <Progress :value="runPercent(status)" size="sm" class="mt-3" />

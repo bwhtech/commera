@@ -463,7 +463,7 @@ def delete_shopper_address(address_id: str):
 		address_doc.flags.ignore_permissions = True
 		address_doc.delete()
 	except Exception:
-		frappe.throw(_("Cannot delete address, it is in use"))
+		frappe.throw(_("This address is linked to an existing order and can't be deleted."))
 
 
 def validate_store_pickup(warehouse: str | None):

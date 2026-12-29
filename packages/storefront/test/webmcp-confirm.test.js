@@ -30,8 +30,15 @@ test('the dialog lists the order and approves only a trusted Place order click',
 	assert.equal(dialog.find('p')[1].textContent, review.total);
 	const [cancel, place] = dialog.find('button');
 	assert.deepEqual(
-		[cancel.value, cancel.autofocus, place.value, place.type],
-		['cancel', true, 'confirm', 'button'],
+		[
+			cancel.value,
+			cancel.textContent,
+			cancel.autofocus,
+			place.value,
+			place.textContent,
+			place.type,
+		],
+		['cancel', 'Decline', true, 'confirm', 'Place order', 'button'],
 	);
 	approve(dialog);
 	assert.equal(await answer, true);
@@ -195,8 +202,58 @@ for (const [missing, setup] of [
 		assert.equal(opened.length, 0);
 		assert.equal(
 			questions[0],
-			['Place this order?', '', ...review.lines, review.total].join('\n'),
+			[
+				'Place this order?',
+				'An AI assistant wants to place this order for you.',
+				'',
+				...review.lines,
+				review.total,
+			].join('\n'),
 		);
+	});
+}
+
+for (const [action, expected] of [
+	[
+		'place',
+		{
+			title: 'Place this order?',
+			intro: 'An AI assistant wants to place this order for you.',
+			confirm: 'Place order',
+			cancel: 'Decline',
+		},
+	],
+	[
+		'phone_prompt',
+		{
+			title: 'Send M-Pesa payment prompt?',
+			intro:
+				'An AI assistant wants to send an M-Pesa payment prompt for this order.',
+			confirm: 'Send prompt',
+			cancel: 'Decline',
+		},
+	],
+	[
+		'redirect',
+		{
+			title: 'Continue to payment?',
+			intro:
+				"An AI assistant wants to open the payment page for this order. You won't be charged until you pay there.",
+			confirm: 'Go to payment',
+			cancel: 'Decline',
+		},
+	],
+]) {
+	test(`the dialog copy adapts to the ${action} payment action`, async () => {
+		const answer = ask_buyer({ ...review, action });
+		const [dialog] = opened;
+		assert.equal(dialog.find('h2')[0].textContent, expected.title);
+		assert.equal(dialog.find('p')[0].textContent, expected.intro);
+		const [cancel, confirm] = dialog.find('button');
+		assert.equal(cancel.textContent, expected.cancel);
+		assert.equal(confirm.textContent, expected.confirm);
+		cancel.click({ isTrusted: true });
+		assert.equal(await answer, false);
 	});
 }
 

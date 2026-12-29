@@ -345,7 +345,7 @@ watchDebounced(pricedInputs, price, { debounce: 400, deep: true, immediate: true
             </form>
           </Reveal>
           <Reveal :open="showsDelivery" focus>
-            <TextInput v-model="delivery" type="number" min="0" step="any" inputmode="decimal" :label="__('Delivery charge')">
+            <TextInput v-model="delivery" type="number" min="0" step="any" inputmode="decimal" :label="__('Delivery after discounts')">
               <template #prefix><span class="text-sm text-ink-gray-6">{{ symbol }}</span></template>
             </TextInput>
           </Reveal>

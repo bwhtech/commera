@@ -26,7 +26,7 @@ const shownRows = computed(() => (showsAll.value ? rows.value : rows.value.slice
   <section v-if="rows.length">
     <h3 class="text-sm text-ink-gray-6">{{ __('Needs stock') }}</h3>
     <div v-if="isEmpty" class="mt-2 flex items-center justify-between gap-3">
-      <p class="text-p-sm text-ink-gray-6">{{ __('No stock yet') }}</p>
+      <p class="text-p-sm text-ink-gray-6">{{ __('0 in stock') }}</p>
       <Button :label="__('Add stock')" variant="ghost" @click="emit('open', null)" />
     </div>
     <template v-else>

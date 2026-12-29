@@ -106,3 +106,8 @@ test('the editor names the last callback and links the error logs', async () => 
   const shipping = await render(IntegrationConfig, { card: mpesa({ kind: 'shipping', logs_url: undefined }) })
   assert.doesNotMatch(shipping, /View error logs/)
 })
+
+test('the editor primary action reflects whether it is turning on or saving settings', async () => {
+  assert.match(await render(IntegrationConfig, { card: mpesa(), turningOn: true }), /Save and turn on/)
+  assert.match(await render(IntegrationConfig, { card: mpesa(), turningOn: false }), /Save settings/)
+})

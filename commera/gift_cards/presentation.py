@@ -98,7 +98,7 @@ def get_transaction_type_label(transaction_type: str | None) -> str:
 		"Debit": _("Balance deducted"),
 		"Expire": _("Expired"),
 		"Disable": _("Disabled"),
-		"Breakage": _("Breakage"),
+		"Unredeemed balance": _("Unredeemed balance"),
 	}
 	key = cstr(transaction_type).strip()
 	return labels.get(key, _(key) if key else "")

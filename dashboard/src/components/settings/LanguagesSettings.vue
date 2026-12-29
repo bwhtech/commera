@@ -22,6 +22,12 @@ const { overview, loadOverview } = useTranslationOverview()
 const translationWork = computed(() =>
   Object.values(overview.value?.counts ?? {}).reduce((total, counts) => total + toDoCount(languageTotals(counts)), 0),
 )
+const translationsDescription = computed(() => {
+  if (!overview.value) return __('Manage translations for your storefront languages.')
+  if (translationWork.value === 0) return __('All fields are up to date')
+  if (translationWork.value === 1) return __('1 field to translate or update')
+  return __('{0} fields to translate or update', [translationWork.value])
+})
 watch(() => props.active, (isActive) => {
   if (!isActive) return
   store.load()
@@ -198,7 +204,7 @@ function translate(language) {
       </ul>
 
       <div v-if="hasTranslations" class="mt-6 divide-y divide-outline-gray-1 pb-6">
-        <SettingsRow :title="__('Translations')" :description="__('{0} fields to translate or update', [translationWork])">
+        <SettingsRow :title="__('Translations')" :description="translationsDescription">
           <Button icon-right="lucide-arrow-right rtl:-scale-x-100" :label="__('Open translations')" @click="openTranslations" />
         </SettingsRow>
       </div>

@@ -15,6 +15,7 @@ from commera.localization.urls import url
 from commera.sdk import catalog
 from commera.sdk.format import image_url
 from commera.shop_themes.doctype.shop_theme.shop_theme import BUILDER_THEME_TYPE, resolve_active_theme
+from commera.storefront_access import is_storefront_published
 
 PREVIEW_PRODUCT_COUNT = 12
 PREVIEW_IMAGE_WIDTH = 160
@@ -25,9 +26,12 @@ def get_theme_bar(page_id: str) -> dict | None:
 	role = get_page_role(page_id)
 	if not role:
 		return None
+	live_theme = resolve_active_theme()
 	return {
 		"theme": role.theme,
-		"is_live": role.theme == resolve_active_theme(),
+		"is_live": role.theme == live_theme,
+		"live_theme": live_theme,
+		"storefront_published": is_storefront_published(),
 		"page_type": role.page_type,
 		"pages": get_page_tabs(role.theme),
 		"preview": get_preview(role.page_type),
@@ -44,7 +48,11 @@ def get_themes() -> dict:
 		order_by="modified desc",
 		limit_page_length=0,
 	)
-	return {"live_theme": resolve_active_theme(), "themes": [get_theme(name) for name in names]}
+	return {
+		"live_theme": resolve_active_theme(),
+		"storefront_published": is_storefront_published(),
+		"themes": [get_theme(name) for name in names],
+	}
 
 
 def get_theme(theme: str) -> dict:
@@ -56,6 +64,7 @@ def get_theme(theme: str) -> dict:
 		"theme": theme,
 		"is_live": theme == live_theme,
 		"live_theme": live_theme,
+		"storefront_published": is_storefront_published(),
 		"preview": next((page["preview"] for page in pages if page["page_type"] == HOME), None),
 		"pages": pages,
 		"store_url": url("/"),

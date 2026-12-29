@@ -211,6 +211,12 @@ def rename_attribute_value_record(attribute: str, value: str, new_value: str) ->
 
 	used_by = get_value_usage_counts([attribute]).get((attribute, value), 0)
 	if used_by:
+		if used_by == 1:
+			frappe.throw(
+				_("{0} is used by 1 product. Renaming it would leave its SKUs and links saying {0}.").format(
+					frappe.bold(value)
+				)
+			)
 		frappe.throw(
 			_("{0} is used by {1} products. Renaming it would leave their SKUs and links saying {0}.").format(
 				frappe.bold(value), used_by

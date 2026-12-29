@@ -112,6 +112,21 @@ def throw_invalid_gift_card() -> NoReturn:
 	)
 
 
+def throw_invalid_code() -> NoReturn:
+	frappe.throw(
+		_(
+			"We couldn't apply that code. Check that it's a valid discount code or active gift card and try again."
+		),
+		GiftCardRedemptionError,
+	)
+
+
+def _format_max_cards_error(max_cards: int) -> str:
+	if max_cards == 1:
+		return _("You can apply at most 1 gift card to an order.")
+	return _("You can apply at most {0} gift cards to an order.").format(max_cards)
+
+
 def apply_code(cart, code: str, *, kind: str = "auto") -> dict:
 	"""Apply a discount or gift card code to `cart` without touching session locks."""
 	raw_code = cstr(code).strip()
@@ -122,7 +137,7 @@ def apply_code(cart, code: str, *, kind: str = "auto") -> dict:
 		frappe.throw(_("Unsupported code kind: {0}.").format(kind), GiftCardRedemptionError)
 
 	if resolved_kind == "gift_card":
-		card_name = _add_gift_card_to_cart(cart, raw_code)
+		card_name = _add_gift_card_to_cart(cart, raw_code, kind="gift_card")
 		return {"kind": "gift_card", "gift_card": card_name}
 
 	normalized_discount = normalize_code(raw_code)
@@ -130,7 +145,7 @@ def apply_code(cart, code: str, *, kind: str = "auto") -> dict:
 		cart.add_discount_code(raw_code)
 		return {"kind": "discount", "code": normalized_discount}
 
-	card_name = _add_gift_card_to_cart(cart, raw_code)
+	card_name = _add_gift_card_to_cart(cart, raw_code, kind="auto")
 	return {"kind": "gift_card", "gift_card": card_name}
 
 
@@ -212,11 +227,7 @@ def allocate_gift_cards_on_quotation(
 	for card_id in card_ids:
 		state = states.get(card_id)
 		if len(allocations) >= max_cards:
-			dropped.append(
-				_build_dropped_entry(
-					card_id, state, _("You can apply at most {0} gift cards to an order.").format(max_cards)
-				)
-			)
+			dropped.append(_build_dropped_entry(card_id, state, _format_max_cards_error(max_cards)))
 			continue
 		usable = state.usable_balance(own_reserved.get(card_id, 0.0), precision=precision) if state else 0.0
 		if reason := _get_ineligible_state_reason(state, usable, quotation.currency):
@@ -474,30 +485,40 @@ def deduplicate_ids(values) -> list[str]:
 	return list(dict.fromkeys(cstr(value).strip() for value in (values or ()) if cstr(value).strip()))
 
 
-def _add_gift_card_to_cart(cart, code: str) -> str:
+def _add_gift_card_to_cart(cart, code: str, *, kind: str = "gift_card") -> str:
 	preview = cart.get_quotation_preview()
 	existing_ids = get_cart_gift_card_ids(cart)
 	settings = frappe.get_cached_doc(SETTINGS_DOCTYPE)
 	if not cint(settings.enabled):
 		frappe.throw(_("Gift cards are not enabled for this store."), GiftCardRedemptionError)
+
+	card_name = None
+	state = None
+	precision = get_currency_precision(preview.currency)
+	if kind == "auto":
+		card_name = find_gift_card_by_code(code)
+		if not card_name:
+			throw_invalid_code()
+		state = ledger.inspect(card_name, precision=precision).get(card_name)
+		if not state or not state.is_spendable:
+			throw_invalid_code()
+
 	if has_gift_card_items(preview) and not cint(settings.allow_gift_card_purchase_with_gift_card):
 		frappe.throw(_("Gift cards cannot be used to purchase gift cards."), GiftCardRedemptionError)
 
 	max_cards = get_max_cards_per_order(settings)
 	if len(existing_ids) >= max_cards:
-		frappe.throw(
-			_("You can apply at most {0} gift cards to an order.").format(max_cards),
-			GiftCardRedemptionError,
-		)
+		frappe.throw(_format_max_cards_error(max_cards), GiftCardRedemptionError)
 
-	card_name = find_gift_card_by_code(code)
+	if card_name is None:
+		card_name = find_gift_card_by_code(code)
 	if not card_name:
 		throw_invalid_gift_card()
 	if card_name in existing_ids:
 		frappe.throw(_("This gift card is already applied to your cart."), GiftCardRedemptionError)
 
-	precision = get_currency_precision(preview.currency)
-	state = ledger.inspect(card_name, precision=precision).get(card_name)
+	if state is None:
+		state = ledger.inspect(card_name, precision=precision).get(card_name)
 	if not state or not state.is_spendable:
 		throw_invalid_gift_card()
 	if preview.currency and state.currency != cstr(preview.currency).strip().upper():

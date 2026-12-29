@@ -13,10 +13,12 @@ from commera.branding import get_configured_brand_assets
 from commera.cart_charges import get_charge_amount
 from commera.core import COD_PAYMENT_MODE, get_user_email
 from commera.discounts.allocations import get_price_discount_rows
+from commera.gift_cards.checkout import is_digital_only_doc
 from commera.localization import Language, StorefrontLanguages
 from commera.localization.formatter import Formatter
 from commera.localization.market_prices import MarketPrices
 from commera.order_access import get_order_email_origin, get_order_link, set_order_access_key
+from commera.orders.payments import describe_payment_method
 from commera.storefront_access import get_store_name
 from commera.utils import get_item_images
 
@@ -474,11 +476,16 @@ def get_payment_failed_context(quotation, payment_request) -> dict:
 	total = get_charge_amount(quotation)
 	languages = StorefrontLanguages.load()
 	language = languages.find(quotation.language) or languages.default
+	is_b2b_quote = bool(cint(quotation.get("commera_is_b2b_quote")))
+	return_url = (
+		get_url(get_quote_path(quotation)) if is_b2b_quote else get_url(f"/{language.code.lower()}/cart")
+	)
 	return {
 		"brand": get_brand_context(quotation.company),
 		"store_name": get_store_name(),
 		"first_name": (quotation.customer_name or "").split(" ")[0],
-		"cart_url": get_url(f"/{language.code.lower()}/cart"),
+		"is_b2b_quote": is_b2b_quote,
+		"cart_url": return_url,
 		"payment": {"amount": flt(payment_request.amount), "method": payment_request.gateway},
 		"order": {
 			"name": quotation.name,
@@ -603,7 +610,9 @@ def get_order_context(sales_order) -> dict:
 			"line_items": items,
 			"totals": get_order_totals(sales_order, items, total),
 			"paid_amount": flt(sales_order.advance_paid),
-			"payment_mode": sales_order.custom_ecommerce_payment_mode,
+			"payment_mode": describe_payment_method(sales_order.custom_ecommerce_payment_mode),
+			"is_digital_only": is_digital_only_doc(sales_order),
+			"is_store_pickup": bool(cint(sales_order.get("custom_is_store_pickup"))),
 			"contact_mobile": sales_order.contact_mobile,
 			"tax_id": sales_order.tax_id,
 			**get_order_addresses(sales_order),
@@ -719,12 +728,12 @@ def get_order_facts(sales_order, total: float) -> list[dict]:
 
 	payment_mode = sales_order.custom_ecommerce_payment_mode
 	breakdown = get_order_payment_breakdown(sales_order)
-	payment_title = _(payment_mode) if payment_mode else None
+	payment_title = describe_payment_method(payment_mode) if payment_mode else None
 	if breakdown["has_gift_cards"]:
 		if not payment_mode or payment_mode == GIFT_CARD_PAYMENT_MODE:
 			payment_title = _("Gift Card")
 		else:
-			payment_title = _("{0} + Gift Card").format(_(payment_mode))
+			payment_title = _("{0} + Gift Card").format(describe_payment_method(payment_mode))
 		payment_detail = _("Paid") if breakdown["remaining_due"] <= 0 else None
 	elif payment_mode == COD_PAYMENT_MODE:
 		payment_detail = _("Pay on delivery")

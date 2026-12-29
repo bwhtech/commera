@@ -714,9 +714,7 @@ class OnboardingAccessTestCase(IntegrationTestCase):
 		location = self.open_desk(self.store_admin, "/desk")
 
 		self.assertTrue(location.startswith("/message?"))
-		self.assertIn(
-			"Ask the store owner to finish setup.", parse_qs(urlsplit(location).query)["message"][0]
-		)
+		self.assertIn("Ask a site admin to finish setup.", parse_qs(urlsplit(location).query)["message"][0])
 
 	def test_desk_opens_once_onboarding_is_done(self):
 		frappe.db.set_single_value(SETTINGS, "onboarding_completed", 1)

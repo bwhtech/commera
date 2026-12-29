@@ -4,7 +4,7 @@ import { __ } from './translation.js'
 export const TARGET_FIELDS = [
   { label: __("Don't import"), value: '' },
   { label: __('Product title'), value: 'title' },
-  { label: __('Collection'), value: 'collection' },
+  { label: __('Category'), value: 'collection' },
   { label: __('Color'), value: 'color' },
   { label: __('Size'), value: 'size' },
   { label: __('Price'), value: 'sale_price' },
@@ -16,7 +16,7 @@ export const REQUIRED_FIELDS = ['title', 'sale_price']
 
 export const fieldLabel = (field) => TARGET_FIELDS.find((target) => target.value === field)?.label ?? ''
 
-// Collection is needed only when no collection is picked for every row instead.
+// Category is needed only when no category is picked for every row instead.
 export function missingFields(mapping, defaultCollection) {
   const required = defaultCollection ? REQUIRED_FIELDS : [...REQUIRED_FIELDS, 'collection']
   const mapped = new Set(Object.values(mapping))

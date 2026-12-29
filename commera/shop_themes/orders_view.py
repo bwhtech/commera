@@ -8,6 +8,8 @@ from frappe.utils.data import cint, cstr, flt, get_datetime, getdate, now_dateti
 
 from commera.commera_payment_gateways.shopper_payment import get_order_gateway_details
 from commera.discounts.allocations import get_order_discount_rows
+from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
+from commera.gift_cards.checkout import is_digital_only_doc
 from commera.gift_cards.presentation import format_recipient_summary, get_order_payment_breakdown
 from commera.localization import url as localized_url
 from commera.localization.formatter import Formatter
@@ -1079,20 +1081,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 
 	hold_is_address = bool(held_packages and "address" in cstr(held_packages[0].get("reason", "")).lower())
 
-	# Specific cancel confirmation message using real payment state & amount
-	if payment_summary["paid_amount"] > 0:
-		paid_str = format_money_plain(payment_summary["paid_amount"], order["currency"])
-		if payment_summary["method"]:
-			cancel_notice = _(
-				"This cannot be undone. {0} will be refunded to your {1} once the cancellation is processed."
-			).format(paid_str, payment_summary["method"])
-		else:
-			cancel_notice = _(
-				"This cannot be undone. {0} will be refunded to your original payment method once processed."
-			).format(paid_str)
-	else:
-		cancel_notice = _("This cannot be undone. No payment has been collected for this order.")
-
+	is_digital_only = is_digital_only_doc(so_doc)
 	is_store_pickup = bool(cint(so_doc.get("custom_is_store_pickup")))
 	pickup_store = (
 		None
@@ -1120,6 +1109,38 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		if is_limited
 		else get_order_payment_breakdown(so_doc)
 	)
+	has_gift_card_tender = bool(
+		payment_breakdown.get("has_gift_cards") and flt(payment_breakdown.get("gift_card_total")) > 0
+	)
+	gateway_payments = payment_breakdown.get("gateway_payments") or []
+	gateway_label = gateway_payments[0]["label"] if gateway_payments else None
+	if (
+		not gateway_label
+		and payment_summary["method"]
+		and order.get("payment_mode") != GIFT_CARD_PAYMENT_MODE
+	):
+		gateway_label = payment_summary["method"]
+
+	# Specific cancel confirmation message using real payment state and amount.
+	if payment_summary["paid_amount"] > 0:
+		paid_str = format_money_plain(payment_summary["paid_amount"], order["currency"])
+		if has_gift_card_tender and gateway_label and flt(payment_breakdown.get("gateway_total")) > 0:
+			cancel_notice = _(
+				"This cannot be undone. {0} will be refunded across your original payment methods (gift card and {1})."
+			).format(paid_str, gateway_label)
+		elif payment_summary["method"]:
+			cancel_notice = _("This cannot be undone. {0} will be refunded via {1}.").format(
+				paid_str, payment_summary["method"]
+			)
+		else:
+			cancel_notice = _(
+				"This cannot be undone. {0} will be refunded to your original payment method once processed."
+			).format(paid_str)
+	else:
+		cancel_notice = _("This cannot be undone. No payment has been collected for this order.")
+	if digital_items:
+		cancel_notice = f"{cancel_notice} {_('Any gift cards bought in this order will be disabled.')}"
+
 	digital_qty_total = int(sum(flt(i["qty"]) for i in digital_items))
 
 	return {
@@ -1127,6 +1148,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		"short_id": short_order_id(order_name),
 		"is_owner": is_owner,
 		"is_limited": is_limited,
+		"is_digital_only": is_digital_only,
 		"is_store_pickup": is_store_pickup,
 		"pickup_store": pickup_store,
 		"is_terminal": badge["key"] in ("cancelled", "returned"),
@@ -1176,10 +1198,13 @@ def _build_hero_copy(
 	currency = order["currency"]
 
 	if key == "on_hold":
-		return (
-			_("Fulfilment paused"),
-			_("We'll resume packing as soon as your delivery address is confirmed"),
+		hold_reason = cstr((sig.get("held") or {}).get("reason") or "").lower()
+		subline = (
+			_("We'll resume packing as soon as your delivery address is confirmed")
+			if "address" in hold_reason
+			else _("We'll resume packing once this hold is resolved")
 		)
+		return (_("Fulfilment paused"), subline)
 	if key == "cancelled":
 		date_clause = (
 			_("Cancelled {0}").format(cancelled_on_label) if cancelled_on_label else _("Order cancelled")
@@ -1287,14 +1312,14 @@ def _build_hero_copy(
 		placed_day = format_day_label(order.get("placed_on"))
 		confirmed_prefix = _("Confirmed {0}").format(placed_day) if placed_day else _("Confirmed")
 		sub = (
-			_("{0} · You can still cancel before it ships").format(confirmed_prefix)
+			_("{0} · You can cancel before preparation starts").format(confirmed_prefix)
 			if can_cancel
 			else confirmed_prefix
 		)
 		return _("Preparing to ship"), sub
 	if key == "confirmation_pending":
 		sub = (
-			_("We'll confirm your order shortly · You can cancel anytime before it ships")
+			_("We'll confirm your order shortly · You can cancel before preparation starts")
 			if can_cancel
 			else _("We've received your order and will confirm it shortly")
 		)

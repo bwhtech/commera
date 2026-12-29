@@ -77,6 +77,7 @@ function addCollection() {
     message: __('A collection groups products the storefront can filter and browse by.'),
     fields: [{ name: 'title', label: __('Title'), required: true }],
     confirmLabel: __('Add collection'),
+    cancelLabel: __('Cancel'),
     onConfirm: async ({ values }) => {
       if (!(await trySubmit(createAction, { title: values.title }))) return
       toast.success(__('"{0}" created', [values.title.trim()]))
@@ -92,10 +93,15 @@ async function deleteCollection(item) {
   const confirmed = await askConfirm({
     title: __('Delete "{0}"?', [item.title]),
     message: item.count === 1
-      ? __('Its 1 product stays in your store and keeps its other collections.')
-      : item.count
-        ? __('Its {0} products stay in your store and keep their other collections.', [item.count])
-        : __('Shoppers following a link to this collection will see no products.'),
+      ? __(
+          'Its 1 product stays in your store and keeps its other collections. Links to this collection will show all products instead.',
+        )
+      : item.count > 1
+        ? __(
+            'Its {0} products stay in your store and keep their other collections. Links to this collection will show all products instead.',
+            [item.count],
+          )
+        : __('Links to this collection will show all products instead.'),
     confirmLabel: __('Delete collection'),
     cancelLabel: __('Cancel'),
   })

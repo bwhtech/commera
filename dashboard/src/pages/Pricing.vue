@@ -10,7 +10,7 @@ import Thumb from '../components/Thumb.vue'
 import { useAdminAction } from '../data/api'
 import { useCollections } from '../data/collections'
 import { errorMessage } from '../data/errors'
-import { hasPrice, isPriceValid, priceFields, priceRates } from '../data/product'
+import { hasPrice, isOriginalPriceValid, priceInputRates, priceInputs } from '../data/product'
 import { __ } from '../data/translation'
 import { useResourceList } from '../data/useResourceList'
 import { ia } from '../ia/store'
@@ -21,9 +21,9 @@ import { collectionKeys, labelsToKeys } from '../utils/conditionKeys'
 const SORT_CHOICES = [
   { key: 'updated', direction: 'desc', label: __('Last edited') },
   { key: 'title', direction: 'asc', label: __('Title, A to Z') },
-  { key: 'price', direction: 'asc', label: __('Price, low to high') },
-  { key: 'price', direction: 'desc', label: __('Price, high to low') },
-  { key: 'discounted_price', direction: 'asc', label: __('Discounted price, low to high') },
+  { key: 'discounted_price', direction: 'asc', label: __('Price, low to high') },
+  { key: 'discounted_price', direction: 'desc', label: __('Price, high to low') },
+  { key: 'price', direction: 'asc', label: __('Original price, low to high') },
 ]
 
 const { collectionOptions, load: loadCollections } = useCollections()
@@ -61,23 +61,23 @@ const list = useResourceList({
 const columns = [
   { key: 'item', label: __('Item'), width: { base: 'minmax(0,1fr)', sm: 'minmax(14rem,1fr)' }, sortKey: 'title' },
   { key: 'sku', label: __('SKU'), width: '10rem', hideBelow: 'lg' },
-  { key: 'price', label: __('Price'), width: { base: 'auto', sm: '8rem' }, align: 'end', sortKey: 'price' },
+  { key: 'price', label: __('Price'), width: { base: 'auto', sm: '8rem' }, align: 'end', sortKey: 'discounted_price' },
   {
-    key: 'discounted',
-    label: __('Discounted price'),
+    key: 'original',
+    label: __('Original price'),
     width: { base: 'auto', sm: '10rem' },
     align: 'end',
-    sortKey: 'discounted_price',
+    sortKey: 'price',
   },
 ]
 
 const selectedLabel = (count) => (count === 1 ? __('1 item selected') : __('{0} items selected', [count]))
 const linked = (item) => !list.selecting.value && Boolean(item.product_name)
 
-// Reads the selection's rows with their price fields, as the bulk writes take them.
+// Reads the selection's rows with their price inputs, as the bulk writes take them.
 function selectedRows() {
   const ids = new Set(list.selection.value)
-  return list.rows.value.filter((row) => ids.has(row.name)).map((row) => ({ ...row, ...priceFields(row) }))
+  return list.rows.value.filter((row) => ids.has(row.name)).map((row) => ({ ...row, ...priceInputs(row) }))
 }
 
 // Its own request so an inline edit's refusal shows in its popover, and a bulk run cannot abort it.
@@ -85,18 +85,18 @@ const priceAction = useAdminAction('catalog.set_variant_price', { quiet: true })
 const bulkPriceAction = useAdminAction('catalog.set_variant_price', { quiet: true })
 const { running: bulkRunning, run: runBulk } = useBulkAction()
 
-function pricingError(fields) {
-  if (!hasPrice(fields.discountedPrice)) return __('Enter a discounted price above zero.')
-  return isPriceValid(fields) ? '' : __('Price must be higher than the discounted price.')
+function pricingError(inputs) {
+  if (!hasPrice(inputs.price)) return __('Enter a price above zero.')
+  return isOriginalPriceValid(inputs) ? '' : __('Original price must be higher than Price.')
 }
 
-function repriceAll(label, selected, fieldsFor, sentences) {
+function repriceAll(label, selected, inputsFor, sentences) {
   const view = list.listView.value
   const write = (row) => {
-    const fields = fieldsFor(row)
-    const error = pricingError(fields)
+    const inputs = inputsFor(row)
+    const error = pricingError(inputs)
     if (error) return Promise.reject(new Error(error))
-    return bulkPriceAction.submit({ style_attribute_variant: row.name, ...priceRates(fields) })
+    return bulkPriceAction.submit({ style_attribute_variant: row.name, ...priceInputRates(inputs) })
   }
   return runBulk(label, selected, write, {
     sentences,
@@ -111,30 +111,31 @@ function repriceAll(label, selected, fieldsFor, sentences) {
 }
 
 // The variant-wide write the product page's matrix uses: one rate for every size under the variant.
-async function savePrices(row, fields) {
-  const error = pricingError(fields)
+async function savePrices(row, inputs) {
+  const error = pricingError(inputs)
   if (error) return error
   try {
-    await priceAction.submit({ style_attribute_variant: row.name, ...priceRates(fields) })
+    await priceAction.submit({ style_attribute_variant: row.name, ...priceInputRates(inputs) })
   } catch (refusal) {
     return errorMessage(refusal)
   }
   toast.success(
-    row.size_count === 1
-      ? __('Price updated for {0} (1 size)', [row.title])
-      : __('Price updated for {0} ({1} sizes)', [row.title, row.size_count]),
+    row.size_count > 1
+      ? __('Price updated for {0} ({1} variants)', [row.title, row.size_count])
+      : __('Price updated for {0}', [row.title]),
   )
   list.reload()
   return ''
 }
 
-// A blank Price clears the crossed-out price, as 0 does.
 function savePrice(row, rate) {
-  return savePrices(row, { price: rate ?? 0, discountedPrice: priceFields(row).discountedPrice })
+  return savePrices(row, { price: rate, originalPrice: priceInputs(row).originalPrice })
 }
 
-function saveDiscountedPrice(row, rate) {
-  return savePrices(row, { price: priceFields(row).price, discountedPrice: rate })
+// A blank or 0 Original price clears the crossed-out price.
+function saveOriginalPrice(row, rate) {
+  if (rate != null && rate < 0) return __('Enter 0 or more.')
+  return savePrices(row, { price: priceInputs(row).price, originalPrice: rate ?? 0 })
 }
 
 const REPRICED = {
@@ -142,44 +143,51 @@ const REPRICED = {
   some: (done, total, failed) => __('{0} of {1} items repriced. {2} failed', [done, total, failed]),
 }
 
-function raise(rate, pct) {
+function adjust(rate, pct) {
   return Math.round(rate * (1 + pct / 100) * 100) / 100
 }
 
-function bulkRaisePrice() {
+function bulkAdjustPrice() {
   const selected = selectedRows()
   if (!selected.length) return
 
   dialog.prompt({
-    title: selected.length === 1 ? __('Raise price on 1 item') : __('Raise price on {0} items', [selected.length]),
-    message: __('Raises Price and Discounted price by this percentage, rounded to two decimal places.'),
-    fields: [{ name: 'value', label: __('Raise by %'), type: 'number', required: true }],
+    title: selected.length === 1 ? __('Adjust price on 1 item') : __('Adjust prices on {0} items', [selected.length]),
+    message: __(
+      'Changes Price and Original price by this percentage (use a negative number to lower), rounded to two decimal places.',
+    ),
+    fields: [{ name: 'value', label: __('Adjust by %'), type: 'number', required: true }],
+    confirmLabel: __('Update prices'),
+    cancelLabel: __('Cancel'),
     onConfirm: async ({ values }) => {
-      const pct = Number(values.value) || 0
-      const fieldsFor = (row) => ({
-        price: row.price && raise(row.price, pct),
-        discountedPrice: raise(row.discountedPrice, pct),
+      const pct = Number(values.value)
+      if (!Number.isFinite(pct) || pct === 0) throw new Error(__('Enter a percentage other than zero.'))
+      const inputsFor = (row) => ({
+        price: adjust(row.price ?? 0, pct),
+        originalPrice: row.originalPrice ? adjust(row.originalPrice, pct) : null,
       })
-      await repriceAll('Raise by %', selected, fieldsFor, REPRICED)
+      await repriceAll('Adjust by %', selected, inputsFor, REPRICED)
     },
   })
 }
 
-function bulkSetDiscountedPrice() {
+function bulkSetPrice() {
   const selected = selectedRows()
   if (!selected.length) return
 
   dialog.prompt({
-    title:
-      selected.length === 1
-        ? __('Set discounted price on 1 item')
-        : __('Set discounted price on {0} items', [selected.length]),
-    message: __('Shoppers pay this and see Price crossed out when it is higher.'),
-    fields: [{ name: 'value', label: __('Discounted price'), type: 'number', required: true }],
+    title: selected.length === 1 ? __('Set price on 1 item') : __('Set price on {0} items', [selected.length]),
+    message: __(
+      'Sets what shoppers pay. Items keep their original price if it is higher; items with a lower original price are skipped.',
+    ),
+    fields: [{ name: 'value', label: __('Price'), type: 'number', required: true }],
+    confirmLabel: __('Set price'),
+    cancelLabel: __('Cancel'),
     onConfirm: async ({ values }) => {
-      const rate = Math.max(0, Number(values.value) || 0)
-      const fieldsFor = (row) => ({ price: row.price, discountedPrice: rate })
-      await repriceAll('Set discounted price', selected, fieldsFor, REPRICED)
+      const rate = Number(values.value)
+      if (!hasPrice(rate)) throw new Error(__('Enter a price above zero.'))
+      const inputsFor = (row) => ({ price: rate, originalPrice: row.originalPrice })
+      await repriceAll('Set price', selected, inputsFor, REPRICED)
     },
   })
 }
@@ -211,12 +219,8 @@ function bulkSetDiscountedPrice() {
       :empty-title="__('No sellable items yet')"
     >
       <template #bulk-actions>
-        <Button :label="__('Raise by %')" :loading="bulkRunning === 'Raise by %'" @click="bulkRaisePrice" />
-        <Button
-          :label="__('Set discounted price')"
-          :loading="bulkRunning === 'Set discounted price'"
-          @click="bulkSetDiscountedPrice"
-        />
+        <Button :label="__('Adjust by %')" :loading="bulkRunning === 'Adjust by %'" @click="bulkAdjustPrice" />
+        <Button :label="__('Set price')" :loading="bulkRunning === 'Set price'" @click="bulkSetPrice" />
       </template>
 
       <template #row="{ item, keyboardRow }">
@@ -257,12 +261,10 @@ function bulkSetDiscountedPrice() {
             <EditableValue
               align="end"
               format="money"
-              :model-value="priceFields(item).price ?? 0"
+              :model-value="priceInputs(item).price ?? 0"
               :readonly="list.selecting.value"
               :label="__('Price')"
-              :description="__('Enter 0 to remove the crossed-out price.')"
               :trigger-label="__('Edit price of {0}', [item.title])"
-              empty-label="—"
               :submit="(rate) => savePrice(item, rate)"
             />
           </ListCell>
@@ -270,11 +272,13 @@ function bulkSetDiscountedPrice() {
             <EditableValue
               align="end"
               format="money"
-              :model-value="priceFields(item).discountedPrice ?? 0"
+              :model-value="priceInputs(item).originalPrice ?? 0"
               :readonly="list.selecting.value"
-              :label="__('Discounted price')"
-              :trigger-label="__('Edit discounted price of {0}', [item.title])"
-              :submit="(rate) => saveDiscountedPrice(item, rate)"
+              :label="__('Original price')"
+              :description="__('Shown struck through when higher than Price. Enter 0 to remove it.')"
+              :trigger-label="__('Edit original price of {0}', [item.title])"
+              empty-label="—"
+              :submit="(rate) => saveOriginalPrice(item, rate)"
             />
           </ListCell>
         </ListRow>

@@ -99,7 +99,7 @@ const statusLabel = (row) => (!row.issue ? (row.stock ? __('Ready') : __('Ready 
         <List class="list-row-px-2" :columns="['minmax(0,1fr)', '9rem', '8rem', '4rem', 'minmax(0,16rem)']">
           <ListHeader class="text-ink-gray-6">
             <ListHeaderCell>{{ __('Product') }}</ListHeaderCell>
-            <ListHeaderCell>{{ __('Collection') }}</ListHeaderCell>
+            <ListHeaderCell>{{ __('Category') }}</ListHeaderCell>
             <!-- Price and Stock end-align, header included, like every number column in the product
                  flows (the product page, the variant dialog, the Products list). -->
             <ListHeaderCell class="justify-end">{{ __('Price') }}</ListHeaderCell>

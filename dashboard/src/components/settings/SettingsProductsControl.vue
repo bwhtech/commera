@@ -64,7 +64,7 @@ function update(codes) {
     >
       <template #footer="{ clear }">
         <div v-if="modelValue.length" class="border-t border-outline-gray-1 px-2 py-1.5">
-          <Button variant="ghost" size="sm" @click="clear">{{ __('Clear All') }}</Button>
+          <Button variant="ghost" size="sm" @click="clear">{{ __('Clear all') }}</Button>
         </div>
       </template>
     </MultiSelect>

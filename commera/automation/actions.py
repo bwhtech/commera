@@ -504,7 +504,10 @@ class GenerateDiscountCode(AutomationAction):
 class IssueGiftCard(AutomationAction):
 	action_type = "IssueGiftCard"
 	label = "Issue gift card"
-	description = "Issue a gift card automatically and optionally email it to the customer or recipient."
+	description = (
+		"Issue a gift card automatically and optionally email it to the customer or recipient. "
+		"Records an accounting entry when manual-issue accounting is enabled in Gift Card Settings."
+	)
 	applicable_doctypes: ClassVar[list | None] = None
 	# Can send external email and post GL liability: mark effects delivered to prevent double-issue.
 	transactional = False
@@ -562,7 +565,7 @@ class IssueGiftCard(AutomationAction):
 			"fieldname": "expiry_days",
 			"label": "Expiry days (optional)",
 			"fieldtype": "Int",
-			"description": "Leave empty to use the store's default gift card expiry policy.",
+			"description": "Leave empty or 0 to use the store's default expiration policy.",
 			"templatable": True,
 		},
 		{
@@ -570,6 +573,11 @@ class IssueGiftCard(AutomationAction):
 			"label": "Send gift card email",
 			"fieldtype": "Check",
 			"default": 0,
+			"description": (
+				"Turn on to email the code automatically to the recipient "
+				"(or customer if no recipient email is set). "
+				"For security, the full code is never passed to later steps."
+			),
 		},
 		{
 			"fieldname": "note",

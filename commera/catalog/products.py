@@ -22,7 +22,7 @@ from commera.catalog.options import (
 	set_product_variants,
 )
 from commera.catalog.pricing import apply_variant_prices, require_variant_pricing_permissions
-from commera.catalog.publish import get_publish_blockers
+from commera.catalog.publish import get_publish_blockers, save_publish_state
 from commera.catalog.variant_jobs import ASYNC_VARIANT_THRESHOLD, enqueue_product_variants
 from commera.catalog.variants import get_category
 from commera.core import get_unreserved_name
@@ -232,8 +232,25 @@ def update_product_doc(
 	if item.item_group != previous_category:
 		save_variant_collections([item.name])
 		add_to_category_collection(item.name, item.item_group)
+	if disabled is not None and cint(disabled) == 1:
+		unpublish_product_variants(item.name)
 
 	return {"name": item.name}
+
+
+def unpublish_product_variants(item_template: str) -> None:
+	configurators = frappe.get_all(
+		"Style Attribute Configurator", filters={"item_template": item_template}, pluck="name"
+	)
+	if not configurators:
+		return
+	published = frappe.get_all(
+		"Style Attribute Variant",
+		filters={"configurator": ["in", configurators], "is_published": 1},
+		pluck="name",
+	)
+	if published:
+		save_publish_state(0, published)
 
 
 def check_product_has_no_history(title: str, item_codes: list) -> None:

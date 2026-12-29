@@ -28,7 +28,7 @@ FAILURE_LIMIT = 10
 FAILURE_WINDOW_HOURS = 24
 ALLOW_LOCAL_URLS_CONFIG = "commera_webhooks_allow_local_urls"
 REPLAYED_FIELDS = ("webhook", "event", "event_id", "reference_doctype", "reference_name", "is_test")
-EVENT_GROUP_ORDER = ("Orders", "Catalogue", "Storefront content", "Gift cards")
+EVENT_GROUP_ORDER = ("Orders", "Catalog", "Storefront content", "Gift cards")
 EVENT_METADATA: dict[str, tuple[str, str, str]] = {
 	"order_placed": ("Orders", "Order placed", "A shopper completes checkout"),
 	"order_paid": ("Orders", "Order paid", "Payment is captured, including cash on delivery"),
@@ -42,19 +42,19 @@ EVENT_METADATA: dict[str, tuple[str, str, str]] = {
 	"order_cancelled": ("Orders", "Order cancelled", "The order is cancelled"),
 	"order_refunded": ("Orders", "Order refunded", "All or part of the order is refunded"),
 	"order_returned": ("Orders", "Order returned", "All or part of the order comes back"),
-	"order_updated": ("Orders", "Order updated", "The order, its address or its status changes"),
+	"order_updated": ("Orders", "Order updated", "The order, its address, or its status changes"),
 	"product_updated": (
-		"Catalogue",
+		"Catalog",
 		"Product updated",
-		"A product is added, edited, priced, published or removed",
+		"A product is added, edited, priced, published, or removed",
 	),
-	"inventory_changed": ("Catalogue", "Stock changed", "Available stock of a product goes up or down"),
-	"collection_updated": ("Catalogue", "Collection updated", "A collection is added, edited or removed"),
-	"page_updated": ("Storefront content", "Page updated", "A web page is added, edited or removed"),
+	"inventory_changed": ("Catalog", "Stock changed", "Available stock of a product goes up or down"),
+	"collection_updated": ("Catalog", "Collection updated", "A collection is added, edited, or removed"),
+	"page_updated": ("Storefront content", "Page updated", "A web page is added, edited, or removed"),
 	"menu_updated": (
 		"Storefront content",
 		"Menu updated",
-		"The menu, footer or store settings change",
+		"The menu, footer, or store settings change",
 	),
 	"gift_card_issued": (
 		"Gift cards",

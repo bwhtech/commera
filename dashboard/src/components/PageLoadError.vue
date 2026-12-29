@@ -14,6 +14,6 @@ function reload() {
     :title="__('This page did not load')"
     :description="__('Check your connection, then reload.')"
   >
-    <Button variant="solid" :label="__('Reload')" @click="reload" />
+    <Button variant="solid" :label="__('Reload page')" @click="reload" />
   </EmptyState>
 </template>

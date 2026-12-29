@@ -3,8 +3,15 @@
 {{ email.header(brand, _("Order {0}").format(order.name)) }}
 {%- call email.card(first=True) %}
 {{ email.heading(_("Thanks, {0}. Your order is in.").format(first_name) if first_name else _("Thanks. Your order is in.")) }}
+{%- if order.is_digital_only %}
+{{ email.intro(_("We've received your order. Your digital gift card details are delivered by email.")) }}
+{%- elif order.is_store_pickup %}
+{{ email.intro(_("We've received your order and our team is getting it ready for pickup.")) }}
+{{ email.progress_steps(_("Confirmed"), 1, 4) }}
+{%- else %}
 {{ email.intro(_("We've received your order and our team is getting it ready. We'll email you again with tracking details as soon as it ships.")) }}
 {{ email.progress_steps(_("Confirmed"), 1, 4) }}
+{%- endif %}
 {%- if order.link %}
 {{ email.button(order.link, _("View your order")) }}
 {%- endif %}
@@ -15,7 +22,9 @@
 {%- endcall %}
 {%- call email.card() %}
 {{ email.address_block(_("Shipping to"), order.shipping, [order.contact_mobile]) }}
-{{ email.billing_block(_("Billing to"), order.billing, [order.tax_id], _("Same as shipping address")) }}
+{%- if order.billing or order.shipping %}
+{{ email.billing_block(_("Billing to"), order.billing, [order.tax_id], _("Same as shipping address") if order.shipping else "") }}
+{%- endif %}
 {{ email.fact_columns(order.facts) }}
 {%- endcall %}
 {{ email.footer(brand, _("You're receiving this because you placed an order at {0}.").format(brand.name), _("Questions about your order? Reply to this email and we'll help."), order.links) }}

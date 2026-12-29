@@ -26,6 +26,7 @@ test('the last three days turn amber', () => {
 test('a held trial asks to manage billing', () => {
   const notice = getTrialNotice(activeTrial({ held: true, days_left: 10 }))
   assert.equal(notice.theme, 'amber')
+  assert.equal(notice.description, 'Raise your spending limit or choose a smaller plan to activate it.')
   assert.equal(notice.actionLabel, 'Manage billing')
   assert.equal(notice.dismissible, true)
 })

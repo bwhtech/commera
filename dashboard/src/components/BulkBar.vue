@@ -6,7 +6,7 @@ defineProps({
   // Whole sentences from the caller, so each translates with its own noun and plural.
   selectedLabel: { type: String, required: true },
   emptyLabel: { type: String, required: true },
-  // A bulk action is running: every action, and Done, waits for it rather than racing it.
+  // A bulk action is running: every action, and exiting selection, waits for it rather than racing it.
   busy: { type: Boolean, default: false },
 })
 
@@ -39,7 +39,7 @@ const emit = defineEmits(['done'])
           <div class="min-w-0">
             <p class="truncate text-base text-ink-gray-8">{{ count ? selectedLabel : emptyLabel }}</p>
             <p v-if="!count" class="text-sm text-ink-gray-5 max-sm:hidden">
-              {{ __('Rows pick instead of opening while this is on.') }}
+              {{ __('Clicking a row selects it instead of opening it.') }}
             </p>
           </div>
         </div>
@@ -49,7 +49,7 @@ const emit = defineEmits(['done'])
           <fieldset v-if="$slots.default" :disabled="!count || busy" class="flex flex-wrap gap-2 disabled:opacity-50">
             <slot :count="count" />
           </fieldset>
-          <Button :label="__('Done')" icon-left="lucide-check" variant="solid" theme="gray" :disabled="busy" @click="emit('done')" />
+          <Button :label="__('Exit selection')" variant="solid" theme="gray" :disabled="busy" @click="emit('done')" />
         </div>
       </div>
     </div>

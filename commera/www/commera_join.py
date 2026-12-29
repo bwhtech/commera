@@ -31,6 +31,7 @@ def get_context(context):
 		"inviter": get_fullname(invitation.invited_by),
 	}
 	context.needs_login = bool(existing_user) and existing_user != frappe.session.user
+	context.needs_name = not existing_user
 	context.needs_password = not existing_user and needs_password()
 	context.signed_in_as = None if is_guest() else frappe.session.user
 	context.login_url = f"/login?redirect-to={quote(f'{JOIN_PAGE}?key={key}', safe='')}"

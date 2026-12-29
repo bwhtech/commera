@@ -75,7 +75,7 @@ def get_setup_pending_message_url() -> str:
 	query = urlencode(
 		{
 			"title": _("Store setup in progress"),
-			"message": _("This store is still being set up. Ask the store owner to finish setup."),
+			"message": _("This store is still being set up. Ask a site admin to finish setup."),
 		}
 	)
 	return f"/message?{query}"

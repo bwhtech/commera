@@ -50,11 +50,18 @@ def parse_cart_codes(codes: str | None) -> tuple[dict[str, int], list[str]]:
 		requested_quantities[item_code] = requested_quantities.get(item_code, 0) + cint(qty)
 
 	if skipped_count:
-		notices.append(
-			_("{0} more products were skipped: a cart link holds at most {1} products.").format(
-				skipped_count, MAX_CART_LINES
+		if skipped_count == 1:
+			notices.append(
+				_("1 more product was skipped: a cart link holds at most {0} products.").format(
+					MAX_CART_LINES
+				)
 			)
-		)
+		else:
+			notices.append(
+				_("{0} more products were skipped: a cart link holds at most {1} products.").format(
+					skipped_count, MAX_CART_LINES
+				)
+			)
 	return requested_quantities, notices
 
 
@@ -88,11 +95,16 @@ def get_cart_lines(
 			notices.append(_("{0} is out of stock.").format(size_row.item_name))
 			continue
 		if requested_qty > in_stock_qty:
-			notices.append(
-				_("Only {0} of {1} are in stock, so the quantity was lowered.").format(
-					in_stock_qty, size_row.item_name
+			if in_stock_qty == 1:
+				notices.append(
+					_("Only 1 of {0} is in stock, so the quantity was lowered.").format(size_row.item_name)
 				)
-			)
+			else:
+				notices.append(
+					_("Only {0} of {1} are in stock, so the quantity was lowered.").format(
+						in_stock_qty, size_row.item_name
+					)
+				)
 
 		default_price, price = price_by_item_code[item_code]
 		if price is None and not keep_unavailable:

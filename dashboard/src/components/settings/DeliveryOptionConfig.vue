@@ -93,7 +93,7 @@ async function save() {
         variant="solid"
         theme="gray"
         :loading="saving"
-        :label="isEdit ? __('Save') : __('Add')"
+        :label="isEdit ? __('Save service') : __('Add service')"
       />
     </template>
   </SettingsConfigHeader>

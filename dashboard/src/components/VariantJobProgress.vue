@@ -33,6 +33,7 @@ onMounted(() => root.value?.scrollIntoView({ block: 'nearest' }))
       </span>
       <Button
         v-if="isFailed && progress.can_retry"
+        class="shrink-0"
         size="sm"
         variant="subtle"
         :label="__('Retry')"

@@ -105,6 +105,12 @@ test('the rail lists only the facts the customer has', () => {
       ['Came from', 'instagram'],
     ],
   )
+
+  const daily = factsOf({ days_between_orders: 1 }, date)
+  assert.deepEqual(
+    daily.map((fact) => [fact.label, fact.value]),
+    [['Orders about every', '1 day']],
+  )
 })
 
 test('one partial receipt cannot mean all paid', () => {

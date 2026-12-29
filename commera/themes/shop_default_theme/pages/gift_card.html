@@ -53,7 +53,7 @@
 		</div>
 		{% endif %}
 		<div class="mt-6 flex items-center justify-between border-t border-gray-100 pt-4 text-sm text-gray-500">
-			<span>{% if card.formatted_expires_on %}{{ _("Expires {0}").format("<bdi>" ~ (card.formatted_expires_on | e) ~ "</bdi>") }}{% else %}{{ _("Never expires") }}{% endif %}</span>
+			<span>{% if card.formatted_expires_on %}{{ (_("Expired {0}") if (card.expired or card.status == "Expired") else _("Expires {0}")).format("<bdi>" ~ (card.formatted_expires_on | e) ~ "</bdi>") }}{% else %}{{ _("Never expires") }}{% endif %}</span>
 			<a href="{{ url('/products') | e }}" class="font-medium text-gray-900 underline print:hidden">{{ _("Shop now") }}</a>
 		</div>
 	</div>

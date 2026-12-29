@@ -257,7 +257,7 @@ def validate_mpesa_checkout(
 	if to_minor_units(charge_amount, quotation.currency) % 100 != 0:
 		refuse_payment(
 			_(
-				"M-Pesa only supports whole-shilling totals. Enable rounded totals for this store or choose another payment method."
+				"M-Pesa only accepts whole-shilling totals. Choose another payment method or contact the store."
 			),
 			quotation.name,
 			gateway=gateway,
@@ -280,10 +280,14 @@ def enforce_mpesa_phone_rate_limit(phone: str | None):
 		frappe.cache.expire(key, MPESA_STK_RATE_WINDOW_SECONDS)
 	if count > MPESA_STK_RATE_LIMIT:
 		minutes = ceil(max(frappe.cache.ttl(key), 1) / 60)
+		phone_display = isolate_left_to_right(format_mpesa_phone_for_display(msisdn))
+		message = (
+			_("You can send a new prompt to {0} in 1 minute.").format(phone_display)
+			if minutes == 1
+			else _("You can send a new prompt to {0} in {1} minutes.").format(phone_display, minutes)
+		)
 		frappe.throw(
-			_("You can send a new prompt to {0} in {1} minutes.").format(
-				isolate_left_to_right(format_mpesa_phone_for_display(msisdn)), minutes
-			),
+			message,
 			title=_("Too Many Requests"),
 			exc=MpesaPromptLimitError,
 		)
@@ -299,7 +303,7 @@ def validate_invoice_currency(quotation):
 	if reason:
 		refuse_payment(
 			_(
-				"Card payments in {0} are not available for this store yet. Choose another payment method or contact the store."
+				"Payments in {0} are not available for this store right now. Choose another payment method or contact the store."
 			).format(quotation.currency),
 			quotation.name,
 			currency=quotation.currency,
@@ -639,7 +643,7 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 		if is_cod(payment_mode):
 			# payment_mode is attacker-controlled: without this, &payment_mode=COD double-books a paid cart.
 			refuse_payment(
-				_("A card payment is already in progress for this order."),
+				_("A payment is already in progress for this order."),
 				payment_request.ref_docname,
 				payment_request=payment_request.name,
 			)

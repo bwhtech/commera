@@ -26,7 +26,7 @@ const missingColumns = computed(() =>
 
 const collectionsRequest = useAdminRead('catalog.get_categories')
 const collectionOptions = computed(() => [
-  { label: __('Pick a collection'), value: '' },
+  { label: __('Pick a category'), value: '' },
   ...(collectionsRequest.data ?? []).map((name) => ({ label: name, value: name })),
 ])
 
@@ -119,15 +119,15 @@ const hasOwnChanges = computed(() => !isSameMapping(imp.mapping, imp.suggestedMa
           class="flex flex-col gap-2 px-4 py-3 sm:grid sm:grid-cols-2 sm:items-center sm:gap-4 sm:px-5"
         >
           <div class="min-w-0">
-            <div class="text-base text-ink-gray-8">{{ __('No collection column') }}</div>
-            <div class="text-p-sm text-ink-gray-6">{{ __('Every product goes into the one you pick. You can move them later.') }}</div>
+            <div class="text-base text-ink-gray-8">{{ __('No category column') }}</div>
+            <div class="text-p-sm text-ink-gray-6">{{ __('Every product goes into the category you pick. You can change it later.') }}</div>
           </div>
           <div class="flex min-w-0 items-center gap-2">
             <Select
               class="min-w-0 flex-1"
               :model-value="imp.defaultCollection"
               :options="collectionOptions"
-              :aria-label="__('Collection for every product')"
+              :aria-label="__('Category for every product')"
               @update:model-value="setDefaultCollection"
             />
             <Button :label="__('New')" icon-left="lucide-plus" @click="addCollection" />
