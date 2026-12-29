@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Button, Skeleton } from 'frappe-ui'
 import AppPageHeader from '../../components/AppPageHeader.vue'
 import PageBody from '../../components/PageBody.vue'
@@ -11,15 +11,11 @@ import { __ } from '../../data/translation'
 
 const props = defineProps({ name: { type: String, required: true } })
 
-const route = useRoute()
 const router = useRouter()
-const { storeThemes, storeError, installingName, loadStore, installStoreTheme } = useTheme()
+const { storeCatalog, storeError, storeLoading, installingName, loadStore, installStoreTheme } = useTheme()
 
-const findTheme = () => storeThemes.value.find((storeTheme) => storeTheme.name === props.name) ?? null
-
-// A copy, because installing takes the theme out of the store list while this page still shows it.
-const theme = ref(findTheme())
-const loading = ref(!theme.value)
+const theme = computed(() => storeCatalog.value.find((storeTheme) => storeTheme.name === props.name) ?? null)
+const loading = computed(() => storeLoading.value && !theme.value)
 const selectedIndex = ref(0)
 
 const screenshots = computed(() => theme.value?.screenshots ?? [])
@@ -31,21 +27,15 @@ const breadcrumbs = computed(() => [
   ...(theme.value ? [{ label: title.value }] : []),
 ])
 
-async function load() {
-  loading.value = true
-  await loadStore()
-  theme.value = findTheme()
-  loading.value = false
-}
-
 onMounted(() => {
-  if (!theme.value) load()
+  if (!theme.value) loadStore()
 })
 
-async function install() {
-  const installed = await installStoreTheme(theme.value)
-  if (installed && route.name === 'StorefrontStoreTheme') router.replace({ name: 'StorefrontTheme' })
-}
+watch(
+  () => theme.value?.installed_theme,
+  (name) => name && router.replace({ name: 'StorefrontTheme' }),
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -62,7 +52,7 @@ async function install() {
         theme="gray"
         :loading="installing"
         :disabled="loading || Boolean(installingName)"
-        @click="install"
+        @click="installStoreTheme(theme)"
       />
     </template>
   </AppPageHeader>
@@ -82,7 +72,7 @@ async function install() {
       :title="__('Could not load theme')"
     >
       <template #actions>
-        <Button :label="__('Try again')" @click="load" />
+        <Button :label="__('Try again')" @click="loadStore" />
       </template>
     </EmptyState>
 
@@ -90,7 +80,6 @@ async function install() {
       v-else-if="!theme"
       icon="lucide-search-x"
       :title="__('Theme not found')"
-      :description="__('It may already be in your theme library.')"
     >
       <template #actions>
         <Button :label="__('Back to themes')" :route="{ name: 'StorefrontTheme' }" />
@@ -145,7 +134,7 @@ async function install() {
         theme="gray"
         :loading="installing"
         :disabled="Boolean(installingName)"
-        @click="install"
+        @click="installStoreTheme(theme)"
       />
     </article>
   </PageBody>

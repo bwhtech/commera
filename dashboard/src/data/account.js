@@ -3,13 +3,8 @@ import { useMethodAction } from './api'
 import { openAppearancePicker } from '../ia/appearancePicker'
 import { openLanguagePicker } from '../ia/languagePicker'
 import { canBuildCustomPlugins, isAdmin } from './boot'
+import { openStorefront } from './storefront'
 import { __ } from './translation'
-
-// The storefront is served by this same site, so it is the origin's root — a
-// bare '/' redirects to the shopper's language.
-function openStorefront() {
-  window.open('/', '_blank', 'noopener')
-}
 
 // What the desktop store menu and the phone's Menu page both offer: the things that
 // are about the account, not about the page you are on.

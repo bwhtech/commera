@@ -6144,7 +6144,8 @@ More themes,المزيد من القوالب
 Could not download the theme. Please try again.,تعذّر تنزيل القالب. حاول مرة أخرى.
 This site does not use Commera Cloud,هذا الموقع لا يستخدم Commera Cloud
 Theme not found,لم يتم العثور على القالب
-It may already be in your theme library.,قد يكون موجودًا بالفعل في مكتبة القوالب لديك.
+This theme is already being installed.,يجري تثبيت هذا القالب بالفعل.
+Could not install {0}. Please try again.,تعذّر تثبيت {0}. حاول مرة أخرى.
 Could not reach Commera Cloud.,تعذّر الوصول إلى Commera Cloud.
 Could not load theme,تعذّر تحميل القالب
 Switch theme to {0},تغيير القالب إلى {0}

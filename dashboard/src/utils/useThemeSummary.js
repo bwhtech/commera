@@ -15,10 +15,11 @@ export function useThemeSummary(getTheme) {
   const editorRoute = computed(() =>
     getTheme().theme_type === 'Sections' ? { name: 'StorefrontThemeEditor', params: { theme: getTheme().name } } : null,
   )
+  const builderUrl = computed(() => (isBuilder.value && getTheme().builder_editor_url) || null)
   const thumbnail = computed(() => {
     const { thumbnail, thumbnail_dark: thumbnailDark } = getTheme()
     return resolvedColorScheme.value === 'dark' && thumbnailDark ? thumbnailDark : thumbnail
   })
 
-  return { isBuilder, isClassic, summary, editorRoute, thumbnail }
+  return { isBuilder, isClassic, summary, editorRoute, builderUrl, thumbnail }
 }

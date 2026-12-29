@@ -1,9 +1,10 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { dialog, toast } from 'frappe-ui'
 import { createAdminCaller } from './adminCaller'
 import { __ } from './translation'
 
 const INSTALLED_TOAST = 'store-theme-installed'
+const INSTALL_CHECK_MS = 2000
 
 const themes = ref([])
 
@@ -13,24 +14,33 @@ const loadError = ref(null)
 
 const builderInstalled = ref(false)
 
-const storeThemes = ref([])
+const storeCatalog = ref([])
+const storeThemes = computed(() => storeCatalog.value.filter((theme) => !theme.installed_theme))
 const storeError = ref(null)
 const storeLoading = ref(false)
 
 // Shared, so an install started in the grid still shows on the theme's own page.
-const installingName = ref(null)
+const startedInstall = ref(null)
+const installingName = computed(
+  () => startedInstall.value ?? storeCatalog.value.find((theme) => theme.installing)?.name ?? null,
+)
 const activatingName = ref(null)
 const installedName = ref(null)
 
 const { attempt, call, loading } = createAdminCaller('theme.')
 
-async function load() {
+function shareRequest(read) {
+  let request = null
+  return () => (request ??= read().finally(() => (request = null)))
+}
+
+const load = shareRequest(async () => {
   const { data, error } = await attempt('get_editor_data')
   loadError.value = error
   if (!data) return
   themes.value = data.themes ?? []
   builderInstalled.value = Boolean(data.builder_installed)
-}
+})
 
 async function activate(theme) {
   const data = await call('activate_theme', { theme })
@@ -75,31 +85,56 @@ function confirmDelete(theme) {
   })
 }
 
-async function loadStore() {
+const loadStore = shareRequest(async () => {
   storeLoading.value = true
   const { data, error } = await attempt('get_store_themes', {}, { quiet: true })
-  storeThemes.value = data ?? []
+  storeCatalog.value = data ?? []
   storeError.value = error
   storeLoading.value = false
+  followInstall()
+})
+
+let followingInstall = false
+
+async function followInstall() {
+  const name = installingName.value
+  if (!name || startedInstall.value || followingInstall) return
+  followingInstall = true
+  while (installingName.value === name) {
+    await new Promise((resolve) => setTimeout(resolve, INSTALL_CHECK_MS))
+    await loadStore()
+  }
+  followingInstall = false
+
+  const theme = storeCatalog.value.find((storeTheme) => storeTheme.name === name)
+  if (theme?.installed_theme) {
+    await load()
+    announceInstall(theme.installed_theme)
+  } else if (theme) {
+    toast.error(__('Could not install {0}. Please try again.', [theme.theme_name]))
+  }
+}
+
+function announceInstall(name) {
+  const theme = themes.value.find((installedTheme) => installedTheme.name === name)
+  if (!theme) return
+  installedName.value = name
+  toast.success(__('{0} installed', [theme.theme_name]), {
+    id: INSTALLED_TOAST,
+    action: { label: __('Switch theme'), onClick: () => confirmSwitch(theme) },
+  })
 }
 
 async function installStoreTheme(theme) {
-  installingName.value = theme.name
-  try {
-    const data = await call('install_store_theme', { theme: theme.name })
-    if (!data) return false
-    themes.value = data.themes ?? []
-    storeThemes.value = storeThemes.value.filter((storeTheme) => storeTheme.name !== theme.name)
-    const installedTheme = themes.value.find((each) => each.theme_name === theme.theme_name)
-    installedName.value = installedTheme.name
-    toast.success(__('{0} installed', [theme.theme_name]), {
-      id: INSTALLED_TOAST,
-      action: { label: __('Switch theme'), onClick: () => confirmSwitch(installedTheme) },
-    })
-    return true
-  } finally {
-    installingName.value = null
-  }
+  startedInstall.value = theme.name
+  const data = await call('install_store_theme', { theme: theme.name })
+  startedInstall.value = null
+  if (!data) return loadStore()
+  themes.value = data.themes ?? []
+  storeCatalog.value = storeCatalog.value.map((storeTheme) =>
+    storeTheme.name === theme.name ? { ...storeTheme, installed_theme: theme.theme_name } : storeTheme,
+  )
+  announceInstall(theme.theme_name)
 }
 
 // Both halves, so the dialog can show the refusal under its field.
@@ -110,6 +145,7 @@ function createBuilderTheme(themeName) {
 export function useTheme() {
   return {
     themes,
+    storeCatalog,
     storeThemes,
     storeError,
     storeLoading,

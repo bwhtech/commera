@@ -1,11 +1,13 @@
 <script setup>
 import Thumb from '../Thumb.vue'
+import ThemeLink from './ThemeLink.vue'
 
 defineProps({
   name: { type: String, required: true },
   image: { type: String, default: null },
   description: { type: String, default: '' },
   to: { type: Object, default: null },
+  href: { type: String, default: null },
   muted: { type: Boolean, default: false },
 })
 </script>
@@ -16,19 +18,12 @@ defineProps({
       :image="image"
       size="aspect-video w-full"
       class="border border-outline-gray-2 object-top transition-colors duration-150"
-      :class="{ 'opacity-50': muted, 'can-hover:group-hover:border-outline-gray-4': to }"
+      :class="{ 'opacity-50': muted, 'can-hover:group-hover:border-outline-gray-4': to || href }"
     />
     <div class="mt-2 flex min-h-8 items-center gap-3">
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <h3 class="min-w-0 truncate text-base-medium" :class="muted ? 'text-ink-gray-5' : 'text-ink-gray-9'">
-          <RouterLink
-            v-if="to"
-            :to="to"
-            class="after:absolute after:inset-0 after:rounded-4 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-outline-gray-5 focus-visible:after:ring-offset-2"
-          >
-            {{ name }}
-          </RouterLink>
-          <template v-else>{{ name }}</template>
+          <ThemeLink :to="to" :href="href" class="after:rounded-4 focus-visible:after:ring-offset-2">{{ name }}</ThemeLink>
         </h3>
         <slot name="badge" />
       </div>
