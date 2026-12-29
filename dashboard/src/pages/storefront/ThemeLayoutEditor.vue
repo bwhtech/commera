@@ -220,11 +220,9 @@ function publish() {
   if (!hasChanges.value) return toast.info(__('Already published'))
   dialog.confirm({
     title: __('Publish theme changes?'),
-    message: !state.live
-      ? __('This theme will stay inactive until you switch to it.')
-      : isStorefrontPublished.value
-        ? __('Shoppers will see the new layout immediately.')
-        : __('The layout will update. Your store will stay private.'),
+    message: isStorefrontPublished.value
+      ? __('Shoppers will see the new layout immediately.')
+      : __('The layout will update. Your store will stay private.'),
     confirmLabel: __('Publish theme'),
     onConfirm: publishConfirmed,
   })
@@ -232,11 +230,7 @@ function publish() {
 
 async function publishConfirmed() {
   if (!(await track('Publish', () => editor.publish()))) return
-  toast.success(
-    state.live
-      ? (isStorefrontPublished.value ? __('Published to your store') : __('Theme updated. Store still private.'))
-      : __('Published. Activate {0} to show it in your store.', [state.theme]),
-  )
+  toast.success(isStorefrontPublished.value ? __('Published to your store') : __('Theme updated. Store still private.'))
   saveThemeThumbnail(state.theme).catch((error) => console.error('Theme thumbnail was not saved', error))
 }
 
@@ -266,10 +260,6 @@ function viewOnStore() {
   return previewTheme(state.theme, saveIfChanged)
 }
 
-const publishOptions = [
-  { label: __('Publish without making live'), icon: 'lucide-cloud-upload', onClick: publish },
-]
-
 function discard() {
   dialog.confirm({
     title: __('Discard all unpublished changes?'),
@@ -287,16 +277,14 @@ const actions = computed(() => [
     ? [{ key: 'Discard', label: __('Discard'), variant: 'subtle', onClick: discard }]
     : []),
   { key: 'Save', label: __('Save draft'), variant: state.live && hasUnsavedChanges.value ? 'solid' : 'subtle', onClick: save },
-  ...(state.live
-    ? [
-        {
-          key: 'Publish',
-          label: __('Publish'),
-          variant: !hasUnsavedChanges.value && hasUnpublishedChanges.value ? 'solid' : 'subtle',
-          onClick: publish,
-        },
-      ]
-    : []),
+  state.live
+    ? {
+        key: 'Publish',
+        label: __('Publish'),
+        variant: !hasUnsavedChanges.value && hasUnpublishedChanges.value ? 'solid' : 'subtle',
+        onClick: publish,
+      }
+    : { key: 'MakeLive', label: __('Make live'), variant: 'solid', disabled: !state.loaded, onClick: makeLive },
 ])
 
 // Layout drafts auto-save on leave; theme settings ask first, and a failed layout save asks too.
@@ -403,29 +391,10 @@ async function retryLoad() {
           :key="action.key"
           :variant="action.variant"
           :label="action.label"
-          :disabled="busy && pendingAction !== action.key"
+          :disabled="action.disabled || (busy && pendingAction !== action.key)"
           :loading="pendingAction === action.key"
           @click="action.onClick"
         />
-        <div v-if="state.loaded && !state.loadError && !state.live" class="flex shrink-0 gap-px">
-          <Button
-            class="!rounded-e-0"
-            variant="solid"
-            :label="__('Make live')"
-            :disabled="busy && pendingAction !== 'MakeLive'"
-            :loading="pendingAction === 'MakeLive'"
-            @click="makeLive"
-          />
-          <Dropdown :options="publishOptions" align="end">
-            <Button
-              class="!w-6 !rounded-s-0"
-              variant="solid"
-              icon="lucide-chevron-down"
-              :label="__('More publish options')"
-              :disabled="busy"
-            />
-          </Dropdown>
-        </div>
       </div>
     </header>
 

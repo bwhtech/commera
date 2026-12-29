@@ -197,6 +197,26 @@ class TestAdminThemeLayout(IntegrationTestCase):
 
 		self.assertIsNone(get_editor(STARTER_THEME, "index")["published_layout"])
 
+	def test_a_theme_without_layouts_can_be_made_live(self):
+		activate_theme(STARTER_THEME)
+		make_live(CLASSIC_THEME)
+
+		self.assertEqual(resolve_active_theme(), CLASSIC_THEME)
+
+	def test_a_commera_admin_makes_a_theme_with_drafts_live(self):
+		activate_theme(CLASSIC_THEME)
+		save_draft(STARTER_THEME, "index", self.edited_layout("Admin draft"))
+		user = frappe.get_doc(
+			doctype="User", email="theme-admin@example.com", first_name="Theme Admin", send_welcome_email=0
+		).insert()
+		user.add_roles("Commera Admin")
+		frappe.set_user(user.name)
+
+		make_live(STARTER_THEME)
+
+		self.assertEqual(resolve_active_theme(), STARTER_THEME)
+		self.assertFalse(get_editor(STARTER_THEME)["has_unpublished_changes"])
+
 	def test_make_live_is_refused_to_shoppers(self):
 		activate_theme(CLASSIC_THEME)
 		frappe.set_user("Guest")

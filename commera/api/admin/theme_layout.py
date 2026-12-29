@@ -244,8 +244,7 @@ def publish_saved_draft(theme_context, page):
 		frappe.get_doc("Theme Layout", name, for_update=True).publish()
 
 
-@frappe.whitelist(methods=["POST"])
-def make_live(theme: str):
+def publish_saved_drafts(theme):
 	theme_context = get_editable_theme_context(theme)
 	pages = frappe.get_all(
 		"Theme Layout",
@@ -260,6 +259,11 @@ def make_live(theme: str):
 	for page in pages:
 		publish_saved_draft(theme_context, page)
 
+
+@frappe.whitelist(methods=["POST"])
+def make_live(theme: str):
+	if frappe.db.get_value("Shop Theme", theme, "theme_type") == "Sections":
+		publish_saved_drafts(theme)
 	return activate_theme(theme)
 
 

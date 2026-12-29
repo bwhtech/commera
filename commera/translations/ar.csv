@@ -1894,7 +1894,6 @@ Nothing to save,لا شيء للحفظ
 Draft saved,تم حفظ المسودة
 Already published,منشور بالفعل
 Published to your store,تم النشر في متجرك
-Published. Activate {0} to show it in your store.,تم النشر. فعّل {0} لعرضه في متجرك.
 Discard all unpublished changes?,تجاهل كل التغييرات غير المنشورة؟
 The layout goes back to what your store shows now.,يعود التخطيط إلى ما يعرضه متجرك الآن.
 Changes discarded,تم تجاهل التغييرات
@@ -4310,7 +4309,6 @@ Landing sessions,جلسات الوصول
 Landing sessions per page. The storefront doesn't record a separate page-view count.,جلسات الدخول لكل صفحة. لا تسجّل واجهة المتجر عدد مشاهدات منفصلًا للصفحات.
 Sessions appear once shoppers browse the storefront.,تظهر الجلسات عندما يتصفح المتسوقون واجهة المتجر.
 Publish theme changes?,هل تريد نشر تغييرات القالب؟
-This theme will stay inactive until you switch to it.,سيظل هذا القالب غير نشط إلى أن تختاره.
 Shoppers will see the new layout immediately.,سيرى المتسوقون التصميم الجديد فورًا.
 The layout will update. Your store will stay private.,سيتم تحديث التصميم. سيظل متجرك خاصًا.
 Publish theme,نشر القالب
@@ -6387,7 +6385,5 @@ Make live,جعله منشورًا
 All your saved changes are published. Your store will stay private.,ستُنشر كل تغييراتك المحفوظة. وسيبقى متجرك خاصًا.
 "Shoppers see {0} straight away, with all your saved changes. {1} moves to the theme library.",يرى المتسوقون {0} فورًا مع كل تغييراتك المحفوظة. وينتقل {1} إلى مكتبة القوالب.
 "Shoppers see {0} straight away, with all your saved changes.",يرى المتسوقون {0} فورًا مع كل تغييراتك المحفوظة.
-Publish without making live,النشر دون جعله القالب المنشور
-More publish options,المزيد من خيارات النشر
 Previewing {0}. Shoppers still see {1}.,تتم معاينة {0}. ما زال المتسوقون يرون {1}.
 Exit preview,إنهاء المعاينة
