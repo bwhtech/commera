@@ -183,6 +183,92 @@ class TestGiftCardProductsAndCatalog(IntegrationTestCase):
 			with self.assertRaisesRegex(frappe.ValidationError, "Stock is not tracked"):
 				call()
 
+	def make_amounts(self, amounts=(500, 2500)) -> dict:
+		from commera.api.admin.gift_cards import create_gift_card_product
+
+		frappe.set_user(self.admin_user)
+		title = f"ZZ Amounts GC {frappe.generate_hash(length=6)}"
+		return create_gift_card_product(title=title, denominations=list(amounts), expiry_days=90, publish=1)
+
+	def get_amount_prices(self, product: dict) -> dict[str, float]:
+		variants = catalog.get_product(product["handle"])["variants"]
+		return {variant["size"]: variant["price"] for variant in variants}
+
+	def save_amounts(self, product: dict, *labels: str):
+		from commera.api.admin.catalog import save_product_options
+
+		options = [{"attribute": "Denomination", "values": list(labels)}]
+		save_product_options(product["item_template"], options=options)
+
+	def test_a_gift_card_price_cannot_be_edited(self):
+		from commera.api.admin.catalog import (
+			save_all_variant_values,
+			save_product_prices,
+			set_variant_price,
+		)
+		from commera.api.variant_pricing import set_variant_prices
+
+		product = self.make_amounts()
+		size_prices = [{"item_code": product["variants"][0]["item_code"], "default_rate": 600}]
+		for call in (
+			lambda: set_variant_price(product["variant"], default_rate=600, sale_rate=600),
+			lambda: save_all_variant_values(product["item_template"], default_rate=600),
+			lambda: save_product_prices(product["variant"], size_prices),
+			lambda: set_variant_prices(product["item_template"], default_rate=600, overwrite_existing=1),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, "sells for its amount"):
+				call()
+		self.assertEqual(self.get_amount_prices(product), {"500": 500, "2500": 2500})
+
+	def test_an_added_amount_is_priced_and_set_up_like_the_first_ones(self):
+		product = self.make_amounts()
+		self.save_amounts(product, "500", "600", "2500")
+
+		self.assertEqual(self.get_amount_prices(product), {"500": 500, "600": 600, "2500": 2500})
+		codes = {
+			variant["size"]: variant["id"] for variant in catalog.get_product(product["handle"])["variants"]
+		}
+		first, added = (frappe.get_doc("Item", codes[label]) for label in ("500", "600"))
+		for field in ("commera_is_gift_card", "commera_gift_card_expiry_days", "is_stock_item"):
+			self.assertEqual(added.get(field), first.get(field), field)
+		self.assertEqual(
+			[(row.company, row.income_account) for row in added.item_defaults],
+			[(row.company, row.income_account) for row in first.item_defaults],
+		)
+		self.assertEqual(
+			[row.item_tax_template for row in added.taxes], [row.item_tax_template for row in first.taxes]
+		)
+
+	def test_adding_an_amount_back_restores_its_price(self):
+		"""Repairs an amount repriced before its price was locked to it."""
+		product = self.make_amounts()
+		settings = frappe.get_cached_doc("Commera Settings")
+		wrong = product["variants"][1]["item_code"]
+		for price_list in (settings.default_price_list, settings.sale_price_list):
+			upsert_item_prices({(wrong, price_list): 600})
+		self.assertEqual(self.get_amount_prices(product)["2500"], 600)
+
+		self.save_amounts(product, "500")
+		self.save_amounts(product, "500", "2500")
+		self.assertEqual(self.get_amount_prices(product), {"500": 500, "2500": 2500})
+
+	def test_an_amount_must_be_a_number(self):
+		product = self.make_amounts()
+		for label in ("Gold", "0", "-5", "inf"):
+			with (
+				self.subTest(label=label),
+				self.assertRaisesRegex(frappe.ValidationError, "is not an amount"),
+			):
+				self.save_amounts(product, "500", label)
+
+	def test_the_edit_prices_screen_leaves_gift_cards_out(self):
+		from commera.api.admin.catalog import get_pricing_rows
+
+		product = self.make_amounts()
+		for sort_by in ("updated", "price"):
+			listed = get_pricing_rows(search=product["item_template"], sort_by=sort_by)
+			self.assertEqual((listed["rows"], listed["total"]), ([], 0))
+
 	def test_compare_at_sale_pricing_is_blocked_on_gift_card_items(self):
 		from commera.api.admin.gift_cards import create_gift_card_product
 
