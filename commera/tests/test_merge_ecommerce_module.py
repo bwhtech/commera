@@ -54,3 +54,18 @@ class TestMergeEcommerceModule(IntegrationTestCase):
 		patch_module.execute()
 
 		self.assertTrue(frappe.db.exists("Block Module", {"parent": "Hid Commera", "module": "Commera"}))
+
+	def test_a_stopped_scheduled_job_stays_stopped(self):
+		self.add_old_module()
+		method = "doctype.commera_cart.commera_cart.delete_abandoned_guest_carts"
+		job = frappe.db.get_value("Scheduled Job Type", {"method": f"commera.commera.{method}"})
+		frappe.db.set_value(
+			"Scheduled Job Type", job, {"method": f"commera.commera_ecommerce.{method}", "stopped": 1}
+		)
+
+		patch_module.execute()
+
+		self.assertEqual(
+			frappe.db.get_value("Scheduled Job Type", job, ["method", "stopped"]),
+			(f"commera.commera.{method}", 1),
+		)
