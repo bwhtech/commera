@@ -12,7 +12,7 @@ from frappe.utils.data import flt
 from commera.api.admin import taxes as taxes_api
 from commera.api.admin.home import get_home
 from commera.api.admin.orders import confirm_order
-from commera.compat import make_sales_invoice
+from commera.compat import _make_sales_order, make_sales_invoice
 from commera.core import get_cart_quotation
 from commera.print_views import get_invoice_document
 from commera.sdk import cart, checkout
@@ -572,6 +572,129 @@ class TestGstCart(GstTestCase):
 		self.fill_cart()
 
 		self.assertIsNone(cart.get_priced_cart()["estimated_tax"])
+
+	def use_gift_card_template(self, treatment: str) -> str:
+		settings = "Commera Gift Card Settings"
+		template = india.get_untaxed_template(self.company, treatment)
+		frappe.db.set_single_value(settings, "tax_exempt_item_tax_template", template)
+		frappe.clear_document_cache(settings, settings)
+		self.addCleanup(frappe.clear_document_cache, settings, settings)
+		return template
+
+	def test_a_gift_card_is_sold_without_gst_whatever_its_product_said_before(self):
+		from commera.catalog.products import update_product_doc
+		from commera.gift_cards.products import create_gift_card_product
+		from commera.patches import remove_tax_from_gift_card_products
+
+		self.use_gift_card_template("Non-GST")
+		settings = frappe.get_doc("Commera Gift Card Settings")
+		settings.enabled = 1
+		settings.save()
+		product = create_gift_card_product(
+			title=f"ZZ GST Card {frappe.generate_hash(length=6)}", denominations=[1000], publish=1
+		)
+		template, variant = product["item_template"], product["variants"][0]["item_code"]
+		exempt = frappe.db.get_value("Item Tax", {"parent": template}, "item_tax_template")
+		taxed = frappe.db.get_value("Item Tax Template", {"company": self.company, "gst_rate": 5}, "name")
+
+		for rate in (taxed, ""):
+			with self.subTest(rate=rate), self.assertRaisesRegex(frappe.ValidationError, "without tax"):
+				update_product_doc(template, tax_template=rate)
+		update_product_doc(template, tax_template=exempt)
+
+		frappe.db.set_value("Item Tax", {"parent": template}, "item_tax_template", taxed)
+		frappe.db.delete("Item Tax", {"parent": variant})
+		frappe.clear_document_cache("Item", template)
+		frappe.clear_document_cache("Item", variant)
+		remove_tax_from_gift_card_products.execute()
+		self.assertEqual(
+			frappe.get_all("Item Tax", {"parent": ["in", [template, variant]]}, pluck="item_tax_template"),
+			[exempt, exempt],
+		)
+
+		frappe.set_user(self.shopper)
+		cart.add_lines([{"item_code": variant, "qty": 1}])
+		self.assertIsNone(cart.get_priced_cart()["estimated_tax"])
+		summary = checkout.set_addresses(INDIAN_ADDRESS)["summary"]
+		self.assertIsNone(summary["tax_summary"]["added"])
+		self.assertEqual(summary["total"], 1000)
+
+	def test_a_gift_card_beside_a_product_is_invoiced_and_reported_as_non_gst(self):
+		from india_compliance.gst_india.utils.gstr_1.gstr_1_data import GSTR1Invoices
+
+		from commera.gift_cards.products import create_gift_card_product
+
+		self.use_gift_card_template("Non-GST")
+		product = create_gift_card_product(
+			title=f"ZZ GST Card {frappe.generate_hash(length=6)}", denominations=[1000], publish=1
+		)
+		gift_card = product["variants"][0]["item_code"]
+		self.fill_cart()
+		cart.add_lines([{"item_code": gift_card, "qty": 1}])
+		checkout.set_addresses(INDIAN_ADDRESS)
+
+		quotation = get_cart_quotation()
+		frappe.set_user("Administrator")
+		quotation.flags.ignore_permissions = True
+		quotation.submit()
+		order = _make_sales_order(quotation.name, ignore_permissions=True)
+		order.delivery_date = order.transaction_date
+		order.insert(ignore_permissions=True).submit()
+		invoice = make_sales_invoice(order.name, ignore_permissions=True)
+		invoice.insert(ignore_permissions=True).submit()
+
+		rows = {row.item_code: row for row in invoice.items}
+		self.assertEqual(rows[gift_card].gst_treatment, "Non-GST")
+		self.assertEqual(rows[gift_card].cgst_amount + rows[gift_card].sgst_amount, 0)
+		self.assertEqual(rows[self.item].gst_treatment, "Taxable")
+		self.assertGreater(rows[self.item].cgst_amount, 0)
+
+		date = invoice.posting_date
+		report = GSTR1Invoices({"company": self.company, "from_date": date, "to_date": date})
+		lines = [row for row in report.get_invoices_for_item_wise_summary() if row.invoice_no == invoice.name]
+		report.process_invoices(lines)
+		reported = {row.item_code: row.invoice_category for row in lines}
+		self.assertEqual(reported[gift_card], "Nil-Rated, Exempted, Non-GST")
+		self.assertNotEqual(reported[self.item], reported[gift_card])
+
+	def test_the_patch_moves_gift_cards_from_nil_rated_to_non_gst(self):
+		from commera.gift_cards.products import create_gift_card_product
+		from commera.patches import remove_tax_from_gift_card_products
+
+		nil_rated = self.use_gift_card_template("Nil-Rated")
+		product = create_gift_card_product(
+			title=f"ZZ GST Card {frappe.generate_hash(length=6)}", denominations=[1000]
+		)
+		names = [product["item_template"], product["variants"][0]["item_code"]]
+
+		self.assertEqual(
+			frappe.get_all("Item Tax", {"parent": ["in", names]}, pluck="item_tax_template"), [nil_rated] * 2
+		)
+
+		# A template the merchant chose for another reason stays.
+		for treatment, expected in (("Nil-Rated", "Non-GST"), ("Exempted", "Exempted")):
+			with self.subTest(treatment=treatment):
+				self.use_gift_card_template(treatment)
+				remove_tax_from_gift_card_products.execute()
+				templates = frappe.get_all("Item Tax", {"parent": ["in", names]}, pluck="item_tax_template")
+				self.assertEqual(templates, [india.get_untaxed_template(self.company, expected)] * 2)
+
+	def test_gst_accounts_added_later_do_not_tax_gift_cards(self):
+		from commera.gift_cards import accounting
+
+		with patch.object(accounting.india, "get_untaxed_template", return_value=None):
+			name = accounting.ensure_tax_exempt_item_template(self.company)
+			template = frappe.get_doc("Item Tax Template", name)
+			template.set("taxes", template.taxes[:1])
+			template.save()
+			self.assertEqual(accounting.ensure_tax_exempt_item_template(self.company), name)
+		covered = {row.tax_type: row.tax_rate for row in frappe.get_doc("Item Tax Template", name).taxes}
+		self.assertEqual(set(covered), set(accounting.get_company_tax_accounts(self.company)))
+		self.assertEqual(set(covered.values()), {0})
+		self.assertEqual(
+			frappe.db.get_value("Item Tax Template", name, "gst_treatment"),
+			accounting.GIFT_CARD_GST_TREATMENT,
+		)
 
 	def test_an_inter_state_buyer_pays_igst(self):
 		self.fill_cart()

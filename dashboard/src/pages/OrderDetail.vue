@@ -57,6 +57,10 @@ const refundStatusRequest = useMethodRead('commera.api.orders.get_sales_order_re
   refetch: true,
 })
 const refundStatus = computed(() => refundStatusRequest.data ?? {})
+// The Refund action is hidden once a gift card sold on this order is used, so say why.
+const usedGiftCardReason = computed(() =>
+  !refundStatus.value.can_refund && refundStatus.value.purchased_gift_cards?.length ? refundStatus.value.reason : '',
+)
 const refundOpen = ref(false)
 const returnOpen = ref(false)
 watch(() => route.params.id, () => {
@@ -633,6 +637,7 @@ const loadFailure = computed(() =>
             <p v-if="refundStatus?.pending" role="status" class="text-sm text-ink-gray-7">
               {{ __('A refund is pending confirmation from the payment provider.') }}
             </p>
+            <p v-if="usedGiftCardReason" class="text-sm text-ink-gray-7">{{ usedGiftCardReason }}</p>
             <div class="flex flex-col gap-2">
               <!-- Badges drop below the header under lg so order id and actions never collide. -->
               <div class="flex flex-wrap items-center gap-1.5 lg:hidden" data-order-badges-inline>

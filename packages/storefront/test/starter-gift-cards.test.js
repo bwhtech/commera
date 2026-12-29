@@ -279,6 +279,65 @@ function make_checkout_instance(page, overrides = {}) {
 	});
 }
 
+test('gift cards cover the estimated tax before an address and give way to the saved amounts after', () => {
+	const page = make_page();
+	const form = make_checkout_instance(page);
+	// Alpine reads the nested summary first and the checkout form after it, with one shared `this`.
+	const summary = Object.create(
+		form,
+		Object.getOwnPropertyDescriptors(page.order_summary()),
+	);
+	const card = (gift_card, amount, balance) => ({
+		gift_card,
+		amount,
+		balance,
+		remaining_balance: balance - amount,
+	});
+	const cart = {
+		total: 200,
+		estimated_tax: { label: 'GST', total: 10 },
+		applied_gift_cards: [card('GC-1', 200, 1660)],
+		gift_card_total: 200,
+	};
+	form.$store = { cart: { cart } };
+
+	assert.equal(form.total, 210);
+	assert.equal(form.applied_gift_cards[0].amount, 210);
+	assert.equal(form.applied_gift_cards[0].remaining_balance, 1450);
+	assert.equal(form.gift_card_total, 210);
+	assert.equal(form.amount_due, 0);
+	assert.equal(summary.applied_gift_cards[0].amount, 210);
+	assert.equal(summary.gift_card_total, 210);
+	assert.equal(summary.amount_due, 0);
+
+	cart.applied_gift_cards = [card('GC-1', 150, 150), card('GC-2', 50, 55)];
+	assert.deepEqual(
+		form.applied_gift_cards.map((row) => row.amount),
+		[150, 55],
+	);
+	assert.equal(form.amount_due, 5);
+
+	form.state = {
+		shipping_address: { name: 'ADDR-1' },
+		summary: {
+			total: 260,
+			shipping: 50,
+			amount_due: 0,
+			applied_gift_cards: [card('GC-1', 260, 1660)],
+			gift_card_total: 260,
+		},
+	};
+	form.editing_address = true;
+	assert.equal(form.total, 210);
+	assert.equal(summary.gift_card_total, 210);
+	assert.equal(form.gift_card_total, 210);
+	form.editing_address = false;
+	assert.equal(form.gift_card_total, 260);
+	assert.equal(summary.gift_card_total, 260);
+	assert.equal(form.applied_gift_cards[0].remaining_balance, 1400);
+	assert.equal(form.amount_due, 0);
+});
+
 test('digital-only checkout skips shipping options, submits billing address only, and proceeds to payment', async () => {
 	const saved_addresses_payloads = [];
 	const page = make_page({

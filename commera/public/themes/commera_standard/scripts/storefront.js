@@ -609,9 +609,12 @@ function order_summary() {
 		},
 
 		get applied_gift_cards() {
-			return (
-				this.summary?.applied_gift_cards ?? this.cart?.applied_gift_cards ?? []
-			);
+			const cards =
+				this.summary?.applied_gift_cards ?? this.cart?.applied_gift_cards ?? [];
+			// Inside checkout, `total` and `is_total_estimated` come from the checkout form.
+			return this.is_total_estimated
+				? cover_total_with_gift_cards(cards, this.total)
+				: cards;
 		},
 
 		get dropped_gift_cards() {
@@ -621,6 +624,9 @@ function order_summary() {
 		},
 
 		get gift_card_total() {
+			if (this.is_total_estimated) {
+				return sum_gift_cards(this.applied_gift_cards);
+			}
 			return Number(
 				this.summary?.gift_card_total ?? this.cart?.gift_card_total ?? 0,
 			);
@@ -833,6 +839,30 @@ function country_code(config, country) {
 
 function selected_title(event) {
 	return event?.target?.selectedOptions?.[0]?.text?.trim();
+}
+
+function round_money(amount) {
+	return Math.round(amount * 100) / 100;
+}
+
+function cover_total_with_gift_cards(cards, total) {
+	let due = total;
+	return cards.map((card) => {
+		const balance = Number(card.balance ?? card.amount ?? 0);
+		const amount = round_money(Math.min(balance, Math.max(due, 0)));
+		due -= amount;
+		return {
+			...card,
+			amount,
+			remaining_balance: round_money(balance - amount),
+		};
+	});
+}
+
+function sum_gift_cards(cards) {
+	return round_money(
+		cards.reduce((total, card) => total + Number(card.amount ?? 0), 0),
+	);
 }
 
 function only_choice(choices) {
@@ -1474,12 +1504,19 @@ function checkout(config, wholesale = {}) {
 		},
 
 		get applied_gift_cards() {
-			return (
+			const cards =
 				this.summary?.applied_gift_cards ??
 				this.state?.applied_gift_cards ??
 				this.$store?.cart?.cart?.applied_gift_cards ??
-				[]
-			);
+				[];
+			return this.is_total_estimated
+				? cover_total_with_gift_cards(cards, this.total)
+				: cards;
+		},
+
+		// The server's gift card amounts leave out the estimated tax and count shipping not chosen yet.
+		get is_total_estimated() {
+			return Boolean(this.estimated_tax || this.shipping_pending);
 		},
 
 		get applied_gift_card_last4() {
@@ -1489,6 +1526,9 @@ function checkout(config, wholesale = {}) {
 		},
 
 		get gift_card_total() {
+			if (this.is_total_estimated) {
+				return sum_gift_cards(this.applied_gift_cards);
+			}
 			return Number(
 				this.summary?.gift_card_total ??
 					this.state?.gift_card_total ??
@@ -1511,10 +1551,7 @@ function checkout(config, wholesale = {}) {
 			if (!this.shipping_pending && this.summary?.amount_due != null) {
 				return this.summary.amount_due;
 			}
-			return Math.max(
-				Math.round((this.total - this.gift_card_total) * 100) / 100,
-				0,
-			);
+			return Math.max(round_money(this.total - this.gift_card_total), 0);
 		},
 
 		get needs_payment_method() {

@@ -397,11 +397,12 @@ def find_address_copy(doc, party: str, gstin: str | None, title: str) -> str | N
 # Seller registration
 
 
-def get_nil_rated_template(company: str) -> str | None:
+def get_untaxed_template(company: str, treatment: str) -> str | None:
+	"""India Compliance's own 0% template for a treatment, such as Nil-Rated or Non-GST."""
 	if not is_installed() or not is_indian_company(company):
 		return None
 	return frappe.db.get_value(
-		"Item Tax Template", {"company": company, "gst_treatment": "Nil-Rated", "disabled": 0}, "name"
+		"Item Tax Template", {"company": company, "gst_treatment": treatment, "disabled": 0}, "name"
 	)
 
 
