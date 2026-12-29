@@ -180,7 +180,6 @@ def get_editor(theme: str, page: str = "index"):
 		"theme": theme,
 		"theme_type": theme_context["theme_type"],
 		"live": theme == resolve_active_theme(),
-		"live_theme": resolve_active_theme(),
 		"pages": get_pages(theme_context["dirs"]),
 		"section_schemas": schemas,
 		"image_urls": get_theme_image_urls(theme_context, schemas, layouts),

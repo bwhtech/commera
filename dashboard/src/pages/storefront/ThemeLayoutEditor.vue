@@ -220,8 +220,7 @@ async function save() {
 const publishEffect = computed(() => {
   if (!isStorefrontPublished.value) return __('The layout will update. Your store will stay private.')
   if (state.live) return __('Shoppers will see the new layout immediately.')
-  if (!state.liveTheme) return __('Shoppers see {0} straight away.', [state.theme])
-  return __('Shoppers see {0} straight away. {1} moves to the theme library and keeps all its changes.', [state.theme, state.liveTheme])
+  return __('Shoppers see {0} straight away.', [state.theme])
 })
 
 function publish() {

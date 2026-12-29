@@ -98,7 +98,7 @@ test('a page that fails to load can be retried or left for the page shown before
 
 test('making a theme live saves first and stops when the save is refused', async () => {
   const editor = createLayoutEditor('Test')
-  const page = (name) => ({ page: name, pages: ['index'], section_schemas: [{ type: 'text' }], settings: {}, live: false, live_theme: 'Other', draft_layout: { sections: [] } })
+  const page = (name) => ({ page: name, pages: ['index'], section_schemas: [{ type: 'text' }], settings: {}, live: false, draft_layout: { sections: [] } })
   answer = (method, { page: name }) => ({ data: page(name), error: null })
   await editor.load('index')
   editor.addSection('index', 'text')
@@ -109,7 +109,7 @@ test('making a theme live saves first and stops when the save is refused', async
   assert.deepEqual(calls.map(([method]) => method), ['save_draft'])
   assert.equal(editor.state.live, false)
 
-  answer = (method, { page: name }) => ({ data: { ...page(name), live: true, live_theme: 'Test' }, error: null })
+  answer = (method, { page: name }) => ({ data: { ...page(name), live: true }, error: null })
   calls.length = 0
   assert.equal(await editor.makeLive(), true)
   assert.deepEqual(calls.map(([method]) => method), ['save_draft', 'make_live', 'get_editor'])
@@ -119,7 +119,7 @@ test('making a theme live saves first and stops when the save is refused', async
 test('publishing without the unsaved changes sends the saved draft and keeps the edits', async () => {
   const editor = createLayoutEditor('Test')
   const draft = { sections: [{ id: 'a', type: 'text', settings: {}, blocks: [] }] }
-  const page = (published) => ({ page: 'index', pages: ['index'], section_schemas: [{ type: 'text' }], settings: {}, live: true, live_theme: 'Test', draft_layout: draft, published_layout: published })
+  const page = (published) => ({ page: 'index', pages: ['index'], section_schemas: [{ type: 'text' }], settings: {}, live: true, draft_layout: draft, published_layout: published })
   answer = () => ({ data: page({ sections: [] }), error: null })
   await editor.load('index')
   assert.equal(editor.hasDraftToPublish.value, true)
@@ -137,7 +137,7 @@ test('publishing without the unsaved changes sends the saved draft and keeps the
 
 test('making a theme live without the unsaved changes keeps the edits', async () => {
   const editor = createLayoutEditor('Test')
-  const page = (live) => ({ page: 'index', pages: ['index'], section_schemas: [{ type: 'text' }], settings: {}, live, live_theme: live ? 'Test' : 'Other', draft_layout: { sections: [] } })
+  const page = (live) => ({ page: 'index', pages: ['index'], section_schemas: [{ type: 'text' }], settings: {}, live, draft_layout: { sections: [] } })
   answer = () => ({ data: page(false), error: null })
   await editor.load('index')
   editor.addSection('index', 'text')

@@ -159,7 +159,6 @@ export function createLayoutEditor(theme) {
     imageUrls: {},
     settings: { doctype: null, groups: [] },
     live: false,
-    liveTheme: null,
     parts: [],
     language: sourceLanguage(),
     device: 'desktop',
@@ -280,7 +279,6 @@ export function createLayoutEditor(theme) {
         settingsAdopted = true
       }
       state.live = data.live
-      state.liveTheme = data.live_theme
       state.parts = []
       for (const partData of [data, ...groupData.filter(Boolean)]) adoptPart(partData)
       state.parts.sort(
@@ -330,7 +328,6 @@ export function createLayoutEditor(theme) {
     const { data } = await layoutCaller.attempt('make_live', { theme })
     if (!data) return false
     state.live = true
-    state.liveTheme = theme
     await load(state.page)
     for (const [group, layout] of unsavedLayouts) findPart(group).layout = layout
     commit()
