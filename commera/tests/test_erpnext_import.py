@@ -19,7 +19,7 @@ from commera.api.admin.erpnext_import import (
 	start_erpnext_import,
 )
 from commera.catalog.options import add_missing_attribute_values
-from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
+from commera.commera.doctype.commera_settings.commera_settings import create_configurator_log
 from commera.product_collections import COLLECTION_PRODUCT, add_category_collection
 from commera.product_options import (
 	DEFAULT_OPTION_VALUE,

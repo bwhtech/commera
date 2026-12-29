@@ -7,8 +7,8 @@ from frappe.website.doctype.web_page.web_page import WebPage
 from frappe.website.utils import delete_page_cache
 
 from commera import seo
-from commera.commera_ecommerce.doctype.commera_market.commera_market import CommeraMarket
-from commera.commera_ecommerce.doctype.commera_market_country.commera_market_country import (
+from commera.commera.doctype.commera_market.commera_market import CommeraMarket
+from commera.commera.doctype.commera_market_country.commera_market_country import (
 	UNIQUE_COUNTRY,
 )
 from commera.localization import alternates, get_localization, resolve, switch_url, url
@@ -381,7 +381,7 @@ class TestMarketCountryIndex(IntegrationTestCase):
 			else:
 				frappe.db.sql_ddl(f"alter table `{table}` drop index {UNIQUE_COUNTRY}")
 
-		frappe.reload_doc("commera_ecommerce", "doctype", "commera_market_country", force=True)
+		frappe.reload_doc("commera", "doctype", "commera_market_country", force=True)
 		if frappe.db.db_type == "postgres":
 			# Commit restored constraint so IntegrationTestCase rollback does not drop it for later tests.
 			frappe.db.commit()  # nosemgrep: frappe-manual-commit

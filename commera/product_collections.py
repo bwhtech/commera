@@ -6,7 +6,7 @@ from frappe.utils.nestedset import get_root_of
 from pypika.terms import ExistsCriterion
 
 from commera.catalog.variants import STORE_COLLECTIONS, get_category, get_variant_names
-from commera.commera_ecommerce.doctype.commera_menu.menu_links import ITEM_GROUP_LINK_DOCTYPE
+from commera.commera.doctype.commera_menu.menu_links import ITEM_GROUP_LINK_DOCTYPE
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 PRODUCT_COLLECTION = "Product Collection"

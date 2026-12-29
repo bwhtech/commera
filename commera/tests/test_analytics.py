@@ -12,7 +12,7 @@ from commera.analytics import events
 from commera.api.admin.analytics import get_base_discount_given
 from commera.api.analytics import capture
 from commera.api.analytics_dashboard import get_traffic_sources
-from commera.commera_ecommerce.doctype.storefront_analytics_event.storefront_analytics_event import (
+from commera.commera.doctype.storefront_analytics_event.storefront_analytics_event import (
 	StorefrontAnalyticsEvent,
 )
 from commera.tests import get_test_item

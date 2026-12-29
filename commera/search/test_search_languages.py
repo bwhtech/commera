@@ -27,7 +27,7 @@ from commera.utils import translated_title_matches
 TEST_INDEX_NAME = "test_commera_search_languages.db"
 PRODUCT = "Style Attribute Variant"
 CATEGORY = "Commera Collection"
-SETTINGS_MODULE = "commera.commera_ecommerce.doctype.commera_settings.commera_settings"
+SETTINGS_MODULE = "commera.commera.doctype.commera_settings.commera_settings"
 
 FRENCH_TITLE, FRENCH_TERM = "Zzbidule Rouge Premium", "zzbidule"
 ARABIC_TITLE, ARABIC_TERM = "ودجت أحمر فاخر", "ودجت"

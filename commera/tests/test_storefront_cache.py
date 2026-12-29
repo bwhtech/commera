@@ -652,7 +652,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 
 	def test_real_doc_saves_and_db_set_value_invalidate_domains(self):
 		from commera.api.admin.menus import set_visibility
-		from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry, get_menu_tree
+		from commera.commera.doctype.commera_menu.commera_menu import create_entry, get_menu_tree
 		from commera.discounts.selection import get_automatic_discount_names
 		from commera.tests import pick_test_menu
 

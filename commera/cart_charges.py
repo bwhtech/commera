@@ -746,7 +746,7 @@ def _get_checkout_summary(quotation, *, is_copy: bool = False) -> dict:
 	from commera.discounts.selection import get_discount_codes
 
 	if get_discount_codes(preview):
-		from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_code_states
+		from commera.commera.doctype.commera_cart.commera_cart import get_code_states
 
 		summary["cash_on_delivery"]["discount_codes"] = get_code_states(preview)
 	return summary

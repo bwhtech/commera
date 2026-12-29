@@ -5,7 +5,7 @@ from frappe.custom.doctype.property_setter.property_setter import (
 	make_property_setter,
 )
 
-from commera.commera_ecommerce import customizations as ecommerce
+from commera.commera import customizations as ecommerce
 from commera.gift_cards import customizations as gift_cards
 from commera.shipping import customizations as shipping
 

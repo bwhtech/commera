@@ -8,7 +8,7 @@ from werkzeug.wrappers import Request
 
 from commera import seo, utils
 from commera.api.admin.catalog import create_product
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
+from commera.commera.doctype.commera_menu.commera_menu import create_entry
 from commera.product_collections import (
 	CATEGORY,
 	STORE_COLLECTIONS,

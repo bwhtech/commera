@@ -20,7 +20,7 @@ from commera.api.storefront.cart import claim_checkout_cart, get_checkout_url
 from commera.cart_charges import apply_delivery_option, get_checkout_summary, save_delivery_option
 from commera.cart_stock import MAX_CART_LINES
 from commera.checkout_state import cart_needs_refresh, save_cart_quotation
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
+from commera.commera.doctype.commera_cart.commera_cart import (
 	ABANDONED_GUEST_CART_DAYS,
 	MAX_LINE_QUANTITY,
 	clear_ordered_cart,

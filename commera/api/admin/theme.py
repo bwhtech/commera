@@ -18,7 +18,7 @@ from commera.builder_themes.pages import (
 )
 from commera.builder_themes.theme import create_builder_theme as create_theme_in_builder
 from commera.cloud import theme_store
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import MENU_DOCTYPE, SLOT_FIELDS, get_menus
+from commera.commera.doctype.commera_menu.commera_menu import MENU_DOCTYPE, SLOT_FIELDS, get_menus
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	BASE_THEME,
 	BUILDER_THEME_TYPE,

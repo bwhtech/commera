@@ -3,7 +3,7 @@ import re
 import frappe
 from frappe.model.document import Document
 
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import SLOT_FIELDS, validate_menu_slot
+from commera.commera.doctype.commera_menu.commera_menu import SLOT_FIELDS, validate_menu_slot
 from commera.shop_themes.doctype.shop_theme.shop_theme import clear_render_theme_context
 
 # Bundled theme routes, matched on the path without its language prefix. Also seeded on install and

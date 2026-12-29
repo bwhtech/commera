@@ -12,7 +12,7 @@ from pypika.terms import Field
 
 from commera.catalog.collections import build_collection_condition
 from commera.catalog.listing import LOW_STOCK_THRESHOLD
-from commera.commera_ecommerce.doctype.style_attribute_variant.style_attribute_variant import (
+from commera.commera.doctype.style_attribute_variant.style_attribute_variant import (
 	ensure_stock_items,
 )
 from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload

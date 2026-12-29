@@ -7,7 +7,7 @@ import frappe
 from frappe.utils import cstr
 from frappe.utils.caching import request_cache
 
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
+from commera.commera.doctype.commera_menu.commera_menu import (
 	FOOTER,
 	get_menu_tree,
 	get_slot_menu,

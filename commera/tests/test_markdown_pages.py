@@ -13,7 +13,7 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from commera import storefront_cache
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
+from commera.commera.doctype.commera_menu.commera_menu import create_entry
 from commera.localization.routing import localize_request
 from commera.markdown_pages import pages
 from commera.markdown_pages.negotiation import MarkdownRoute, prefers_markdown

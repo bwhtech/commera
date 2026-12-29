@@ -1,7 +1,7 @@
 import frappe
 from frappe.query_builder import DocType
 
-from commera.commera_ecommerce.doctype.commera_menu.menu_links import (
+from commera.commera.doctype.commera_menu.menu_links import (
 	clear_menu_tree_cache,
 	get_item_groups_by_entry,
 )

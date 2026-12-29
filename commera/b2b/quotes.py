@@ -52,7 +52,7 @@ from commera.checkout_state import (
 	validate_cart_is_not_in_checkout,
 	validate_store_gst_address,
 )
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
+from commera.commera.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_max_line_quantity,
 	get_session_cart,

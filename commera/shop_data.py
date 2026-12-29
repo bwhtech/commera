@@ -4,7 +4,7 @@
 import frappe
 
 from commera.branding import get_brand_assets
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
+from commera.commera.doctype.commera_menu.commera_menu import (
 	HEADER,
 	get_menu_tree,
 	get_slot_menu,

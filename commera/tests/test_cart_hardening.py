@@ -7,8 +7,8 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.payments import generate_quotation_for_cart, update_quotation_address
 from commera.cart_stock import get_stock_shortfalls
-from commera.commera_ecommerce.doctype.commera_cart import commera_cart
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
+from commera.commera.doctype.commera_cart import commera_cart
+from commera.commera.doctype.commera_cart.commera_cart import (
 	get_max_line_quantity,
 	get_paid_items,
 	merge_carts,

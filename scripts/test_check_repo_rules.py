@@ -171,8 +171,8 @@ class TestCheckRepoRules(unittest.TestCase):
 	def test_registered_module_custom_exports_require_the_commera_prefix(self):
 		root = self.make_repo(
 			{
-				"commera/modules.txt": "Commera Ecommerce\n",
-				"commera/commera_ecommerce/custom/item.json": json.dumps(
+				"commera/modules.txt": "Commera\n",
+				"commera/commera/custom/item.json": json.dumps(
 					{
 						"doctype": "Item",
 						"sync_on_migrate": 1,
@@ -192,8 +192,8 @@ class TestCheckRepoRules(unittest.TestCase):
 		field = {"doctype": "Custom Field", "dt": "Item", "fieldname": "custom_notes"}
 		root = self.make_repo(
 			{
-				"commera/modules.txt": "Commera Ecommerce\n",
-				"commera/commera_ecommerce/fixtures/item.json": json.dumps([field]),
+				"commera/modules.txt": "Commera\n",
+				"commera/commera/fixtures/item.json": json.dumps([field]),
 				"commera/example/custom/item.json": json.dumps(
 					{"doctype": "Item", "sync_on_migrate": 1, "custom_fields": [field]}
 				),

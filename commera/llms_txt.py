@@ -5,7 +5,7 @@ from frappe import _
 from frappe.utils import cstr, flt, get_url, nowdate
 
 from commera.base_prices import memoize_public_rates
-from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import translate_pages
+from commera.commera.doctype.shop_web_page.shop_web_page import translate_pages
 from commera.localization.formatter import get_fraction_precision
 from commera.localization.languages import Language
 from commera.localization.markets import Market, StorefrontMarkets

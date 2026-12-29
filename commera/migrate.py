@@ -6,11 +6,11 @@ from frappe.utils.nestedset import get_root_of
 from frappe.website.utils import delete_page_cache
 
 from commera.automation.reference_flows import ensure_abandoned_checkout_flow
-from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import (
+from commera.commera.doctype.commera_menu.legacy_menus import (
 	add_default_menus,
 	seed_footer_when_empty,
 )
-from commera.commera_ecommerce.doctype.commera_settings.navbar.navbar_manager import (
+from commera.commera.doctype.commera_settings.navbar.navbar_manager import (
 	seed_menu_when_empty,
 )
 from commera.commera_payment_gateways.connectors import get_available_payment_modes, validate_connectors

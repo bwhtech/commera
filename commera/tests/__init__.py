@@ -87,13 +87,13 @@ def get_test_configurator() -> str:
 
 
 def pick_test_menu(test, menu_type="Header"):
-	from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
+	from commera.commera.doctype.commera_menu.commera_menu import (
 		SLOT_FIELDS,
 		THEME_SETTINGS,
 		create_menu,
 		delete_subtree,
 	)
-	from commera.commera_ecommerce.doctype.commera_menu.menu_links import clear_menu_tree_cache
+	from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
 
 	def set_slot(menu):
 		frappe.db.set_single_value(THEME_SETTINGS, SLOT_FIELDS[menu_type], menu)

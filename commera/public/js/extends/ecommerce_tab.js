@@ -59,7 +59,7 @@
 	const CSS_COLOR_PATTERN = /^(#[0-9a-f]{3,8}|[a-z]+)$/i;
 
 	const PUBLISH_METHOD =
-		'commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants.set_variants_published';
+		'commera.commera.doctype.bulk_publish_variants.bulk_publish_variants.set_variants_published';
 
 	frappe.ui.form.on('Item', {
 		refresh(frm) {

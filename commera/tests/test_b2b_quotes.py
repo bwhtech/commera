@@ -14,7 +14,7 @@ from commera.api.storefront import wholesale as b2b_api
 from commera.b2b.quotes import effective_quote_status
 from commera.cart_stock import MAX_CART_LINES
 from commera.checkout.payments import resolve_checkout_payment
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,

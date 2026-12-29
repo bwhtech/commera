@@ -8,7 +8,7 @@ from erpnext.setup.utils import get_exchange_rate
 from frappe.permissions import add_permission, update_permission_property
 from frappe.utils.data import cint, flt, get_currency_precision
 
-from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import add_default_menus
+from commera.commera.doctype.commera_menu.legacy_menus import add_default_menus
 from commera.install_analytics_demo_data import (
 	LEGACY_SESSION_PREFIX,
 	SESSION_PREFIX,

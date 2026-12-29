@@ -7,7 +7,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr, sha256_hash
 
 from commera.api.storefront import rate_limited_guest_api
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
+from commera.commera.doctype.commera_cart.commera_cart import (
 	adopt_guest_cart,
 	get_session_cart,
 	set_guest_cart_key,
@@ -33,7 +33,7 @@ CHECKOUT_SIGN_IN_SECONDS = 10 * 60
 # Each call acts on the cart of the X-Commera-Cart-Token header the storefront server sends.
 @rate_limited_guest_api("GET", limit=1200, seconds=60 * 60)
 def get_cart() -> PricedCart | None:
-	from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart_meta
+	from commera.commera.doctype.commera_cart.commera_cart import get_session_cart_meta
 	from commera.storefront_cache import cached_cart_response, is_cache_enabled
 
 	if not is_cache_enabled():

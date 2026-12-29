@@ -778,7 +778,7 @@ def _get_own_reserved_amounts(quotation, precision: int) -> dict[str, float]:
 def _prune_session_cart_gift_cards(dropped: Sequence[dict]) -> None:
 	if not dropped:
 		return
-	from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+	from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 
 	server_cart = get_session_cart()
 	if server_cart and prune_cart_gift_cards(server_cart, dropped):

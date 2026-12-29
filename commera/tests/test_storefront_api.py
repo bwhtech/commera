@@ -15,7 +15,7 @@ from commera.api.storefront.shop import (
 	list_countries,
 	list_pages,
 )
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
+from commera.commera.doctype.commera_menu.commera_menu import create_entry
 from commera.localization import register
 from commera.product_collections import add_category_collection, add_collection_products
 from commera.sdk import catalog, shop

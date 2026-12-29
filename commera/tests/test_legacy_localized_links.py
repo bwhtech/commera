@@ -15,7 +15,7 @@ from werkzeug.wrappers import Request
 from commera import utils
 from commera.api.admin.theme import activate_theme
 from commera.checkout_state import get_confirmation_url
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import FOOTER, create_entry
+from commera.commera.doctype.commera_menu.commera_menu import FOOTER, create_entry
 from commera.localization.routing import localize_request
 from commera.tests import pick_test_menu
 from commera.tests.test_content_translation import use_storefront_language

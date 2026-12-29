@@ -14,7 +14,7 @@ from commera import telemetry
 from commera.catalog.pricing import get_selling_rates
 from commera.catalog.publish import publish_drafts
 from commera.catalog.variants import get_ecommerce_stock
-from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
+from commera.commera.doctype.commera_settings.commera_settings import create_configurator_log
 from commera.product_collections import (
 	COLLECTIONS_FIELD,
 	PRODUCT_COLLECTION,

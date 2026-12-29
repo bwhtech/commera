@@ -11,7 +11,7 @@ from frappe.desk.page.setup_wizard.setup_wizard import setup_complete, update_gl
 from frappe.utils.background_jobs import is_job_enqueued
 from frappe.utils.data import add_days, add_years, cint, get_abbr, getdate
 
-from commera.commera_ecommerce.doctype.shop_web_page.default_pages import add_default_pages
+from commera.commera.doctype.shop_web_page.default_pages import add_default_pages
 from commera.core import latest_committed_reads
 from commera.migrate import create_payment_modes
 from commera.product_collections import add_first_collection, add_store_collections_parent

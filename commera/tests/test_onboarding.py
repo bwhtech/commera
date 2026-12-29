@@ -8,8 +8,8 @@ from werkzeug.wrappers import Request
 
 from commera import onboarding
 from commera.api.admin import onboarding as onboarding_api
-from commera.commera_ecommerce.doctype.shop_web_page.default_pages import DEFAULT_PAGES, add_default_pages
-from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import DOCTYPE
+from commera.commera.doctype.shop_web_page.default_pages import DEFAULT_PAGES, add_default_pages
+from commera.commera.doctype.shop_web_page.shop_web_page import DOCTYPE
 from commera.install import SALE_PRICE_LIST, TEST_ABBR, TEST_COMPANY
 from commera.migrate import set_default_app
 from commera.roles import COMMERA_ADMIN

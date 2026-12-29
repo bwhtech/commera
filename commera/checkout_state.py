@@ -19,7 +19,7 @@ from commera.cart_charges import (
 )
 from commera.cart_prices import apply_market, is_priced_in, price_regular_lines
 from commera.cart_stock import validate_items_listed, validate_stock_available
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
+from commera.commera.doctype.commera_cart.commera_cart import (
 	get_max_line_quantity,
 	get_quantities_by_item_code,
 	get_session_cart,

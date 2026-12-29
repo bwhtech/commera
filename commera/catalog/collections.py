@@ -11,7 +11,7 @@ from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion, PseudoColumn, Star
 
 from commera.catalog.variants import get_variant_names
-from commera.commera_ecommerce.doctype.commera_menu.menu_links import clear_menu_tree_cache
+from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
 from commera.list_query import get_condition_values
 from commera.product_collections import (
 	CATEGORY,

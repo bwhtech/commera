@@ -19,7 +19,7 @@ from commera.api.admin.theme_layout import get_editor
 from commera.api.admin.theme_layout import publish as publish_layout
 from commera.builder_themes.pages import is_builder_installed
 from commera.builder_themes.theme import create_builder_theme
-from commera.commera_ecommerce.doctype.commera_settings.commera_settings import create_configurator_log
+from commera.commera.doctype.commera_settings.commera_settings import create_configurator_log
 from commera.product_options import DEFAULT_SIZE_VALUE, SIZE_ATTRIBUTE, ensure_attribute_exists
 from commera.tests.test_admin_imports import RunImportTestCase
 from commera.tests.test_onboarding import STORE

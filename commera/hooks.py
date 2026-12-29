@@ -66,7 +66,7 @@ website_route_rules = [
 	{"from_route": "/og-image/<path:route>", "to_route": "/og_image_render"},
 ]
 
-on_session_creation = "commera.commera_ecommerce.doctype.commera_cart.commera_cart.keep_guest_cart"
+on_session_creation = "commera.commera.doctype.commera_cart.commera_cart.keep_guest_cart"
 on_login = "commera.roles.save_commera_default_app"
 
 user_invitation = {
@@ -233,16 +233,16 @@ doc_events = {
 		"after_rename": "commera.localization.content.rename_translations",
 	},
 	"Studio App": {
-		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+		"validate": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
 	},
 	"Studio App File": {
-		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+		"validate": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
 	},
 	"Studio Component": {
-		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+		"validate": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
 	},
 	"Studio Page": {
-		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+		"validate": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
 	},
 	"Website Settings": {
 		"validate": "commera.localization.redirect_rules.canonicalize_redirect_targets",
@@ -536,31 +536,31 @@ doc_events = {
 	"Commera Menu": {
 		"on_update": [
 			"commera.plugin_events.on_menu_change",
-			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
+			"commera.commera.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 		],
 		"on_trash": [
 			"commera.plugin_events.on_menu_change",
 			"commera.localization.content.delete_translations",
-			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
+			"commera.commera.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 		],
 	},
 	"Commera Collection": {
 		"on_update": [
 			"commera.search.sync.on_update",
 			"commera.plugin_events.on_menu_change",
-			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
+			"commera.commera.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 		"after_rename": [
 			"commera.search.sync.after_rename",
-			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
+			"commera.commera.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 		"on_trash": [
 			"commera.search.sync.on_trash",
 			"commera.plugin_events.on_menu_change",
 			"commera.localization.content.delete_translations",
-			"commera.commera_ecommerce.doctype.commera_menu.menu_links.clear_menu_tree_cache",
+			"commera.commera.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 			"commera.storefront_cache.bump_catalog_and_shop",
 		],
 	},
@@ -836,15 +836,15 @@ app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 # -----------
 
 permission_query_conditions = {
-	"Commera Custom Plugin": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.get_permission_query_conditions",
+	"Commera Custom Plugin": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.get_permission_query_conditions",
 }
 
 has_permission = {
-	"Commera Custom Plugin": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.has_permission",
-	"Studio App": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
-	"Studio App File": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
-	"Studio Component": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
-	"Studio Page": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
+	"Commera Custom Plugin": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.has_permission",
+	"Studio App": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
+	"Studio App File": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
+	"Studio Component": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
+	"Studio Page": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
 }
 
 # DocType Class
@@ -987,7 +987,7 @@ scheduler_events = {
 	"daily": [
 		"commera.jobs.delete_notified_oos",
 		"commera.jobs.delete_old_draft_quotations",
-		"commera.commera_ecommerce.doctype.commera_cart.commera_cart.delete_abandoned_guest_carts",
+		"commera.commera.doctype.commera_cart.commera_cart.delete_abandoned_guest_carts",
 		"commera.abandoned_checkout.tracker.cleanup_old_abandoned_checkouts",
 		"commera.search.build.rebuild_index_nightly",
 		"commera.og.generator.clear_old_cards",

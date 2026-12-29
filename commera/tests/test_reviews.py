@@ -202,7 +202,7 @@ class TestQueuedRecomputes(IntegrationTestCase):
 	"""Both run after commit, where an error would fail a saved change and skip the other callbacks."""
 
 	def test_a_full_queue_is_logged_not_raised(self):
-		from commera.commera_ecommerce.doctype.product_review.product_review import queue_variant_rating
+		from commera.commera.doctype.product_review.product_review import queue_variant_rating
 		from commera.orders.status import queue_ecommerce_status_update
 
 		with (
@@ -217,7 +217,7 @@ class TestQueuedRecomputes(IntegrationTestCase):
 
 class TestRecountVariantRating(ReviewsTestCase):
 	def test_the_queued_recount_rewrites_a_stale_summary(self):
-		from commera.commera_ecommerce.doctype.product_review.product_review import recount_variant_rating
+		from commera.commera.doctype.product_review.product_review import recount_variant_rating
 
 		frappe.db.set_value(
 			"Style Attribute Variant",
