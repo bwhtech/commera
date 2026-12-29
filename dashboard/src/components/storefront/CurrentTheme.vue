@@ -16,14 +16,15 @@ const details = computed(() =>
 </script>
 
 <template>
-  <article class="group relative overflow-hidden rounded-5 border border-outline-gray-2 sm:grid sm:grid-cols-2 sm:items-center sm:gap-x-4 lg:grid-cols-3">
+  <article class="group relative overflow-hidden rounded-5 border border-outline-gray-2 sm:grid sm:grid-cols-2 sm:gap-x-4 lg:grid-cols-3">
     <Thumb
       :image="thumbnail"
-      size="aspect-video w-full"
+      pulse
+      size="aspect-video w-full sm:min-h-full"
       class="rounded-none lg:col-span-2 border-b border-outline-gray-2 object-top transition-opacity duration-150 sm:border-b-0 sm:border-e"
       :class="{ 'can-hover:group-hover:opacity-90': editorRoute || builderUrl }"
     />
-    <div class="min-w-0 p-4 sm:ps-0">
+    <div class="min-w-0 p-4 sm:self-center sm:py-5 sm:ps-0">
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="min-w-0 truncate text-xl-semibold text-ink-gray-9">
           <ThemeLink :to="editorRoute" :href="builderUrl" class="after:rounded-5 focus-visible:after:ring-inset">
@@ -37,7 +38,7 @@ const details = computed(() =>
         />
         <Badge v-if="isClassic" :label="__('Classic')" theme="gray" variant="subtle" />
       </div>
-      <p v-if="details" class="mt-1 text-p-base text-ink-gray-5">{{ details }}</p>
+      <p v-if="details" class="mt-1 text-p-base text-balance text-ink-gray-5">{{ details }}</p>
       <div class="relative z-10 mt-4 flex w-fit items-center gap-2 max-sm:w-full">
         <Button
           v-if="editorRoute"
