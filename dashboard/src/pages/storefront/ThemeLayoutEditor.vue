@@ -236,13 +236,13 @@ async function publishConfirmed() {
 
 function makeLive() {
   dialog.confirm({
-    title: __('Make {0} live?', [state.theme]),
+    title: __('Publish {0}?', [state.theme]),
     message: !isStorefrontPublished.value
       ? __('All your saved changes are published. Your store will stay private.')
       : state.liveTheme
         ? __('Shoppers see {0} straight away, with all your saved changes. {1} moves to the theme library.', [state.theme, state.liveTheme])
         : __('Shoppers see {0} straight away, with all your saved changes.', [state.theme]),
-    confirmLabel: __('Make live'),
+    confirmLabel: __('Publish'),
     onConfirm: makeLiveConfirmed,
   })
 }
@@ -284,7 +284,7 @@ const actions = computed(() => [
         variant: !hasUnsavedChanges.value && hasUnpublishedChanges.value ? 'solid' : 'subtle',
         onClick: publish,
       }
-    : { key: 'MakeLive', label: __('Make live'), variant: 'solid', disabled: !state.loaded, onClick: makeLive },
+    : { key: 'MakeLive', label: __('Publish'), variant: 'solid', disabled: !state.loaded, onClick: makeLive },
 ])
 
 // Layout drafts auto-save on leave; theme settings ask first, and a failed layout save asks too.
