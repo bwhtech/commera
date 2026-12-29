@@ -19,6 +19,14 @@
 
 [[edge_functions]]
   function = "markdown-negotiation"
+  path = "/features"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
   path = "/features/order-fulfilment"
 
 [[edge_functions]]
@@ -89,6 +97,18 @@
   for = "/changelog/"
   [headers.values]
     Link = "</changelog.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features"
+  [headers.values]
+    Link = "</features.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/"
+  [headers.values]
+    Link = "</features.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
     Vary = "Accept"
 
 [[headers]]

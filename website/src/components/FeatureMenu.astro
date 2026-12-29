@@ -1,5 +1,6 @@
 ---
 import { FEATURES } from '../data/features';
+import { LINKS } from '../data/landing';
 import Icon from './Icon.astro';
 ---
 
@@ -11,7 +12,9 @@ import Icon from './Icon.astro';
 				<Icon id={icon} size={18} /> {label}
 			</a>
 		))}
-		<a href="/#features" class="more">More features <Icon id="arrow-right" size={16} /></a>
+		<a href={LINKS.features} class="more" aria-current={Astro.url.pathname === LINKS.features ? 'page' : undefined}>
+			All features <Icon id="arrow-right" size={16} />
+		</a>
 	</div>
 </details>
 
