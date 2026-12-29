@@ -46,11 +46,13 @@ import {
   sizeTitle,
   stockRows,
   totalStock,
+  variantsPriceHint,
 } from '../data/variants'
 
 const props = defineProps({ product: { type: Object, required: true } })
 const emit = defineEmits(['saved'])
 const tracksStock = computed(() => props.product.tracks_stock !== false)
+const isGiftCard = computed(() => props.product.is_gift_card)
 
 const selection = ref([])
 
@@ -138,10 +140,13 @@ const variantCount = computed(() => props.product.variants.reduce((sum, variant)
 const optionNoun = computed(() => (optionName.value || __('Option')).toLowerCase())
 const variantsHint = computed(() => {
   const count = variantCount.value === 1 ? __('1 variant.') : __('{0} variants.', [variantCount.value])
-  if (!hasColors.value) return `${count} ${__('Same price for every variant.')}`
-  // Colors with no sizes: each color is one variant, so its price is its own.
-  if (!options.value.sizes.length) return `${count} ${__('Each {0} has its own price.', [optionNoun.value])}`
-  return `${count} ${__('Each {0} has one price for all its variants.', [optionNoun.value])}`
+  const hint = variantsPriceHint({
+    isGiftCard: isGiftCard.value,
+    hasColors: hasColors.value,
+    hasSizes: options.value.sizes.length > 0,
+    optionNoun: optionNoun.value,
+  })
+  return `${count} ${hint}`
 })
 
 // The header counts variants (color × size) and the checkboxes pick colors, so the bulk count names
@@ -307,7 +312,7 @@ function addStockFromVariant(rows) {
 // In the narrow table the two header buttons wrap to two rows, so they share one menu there.
 const bulkEdits = computed(() =>
   [
-    props.product.variants.length > 1 && {
+    props.product.variants.length > 1 && !isGiftCard.value && {
       label: __('Set one price for all variants'),
       icon: 'lucide-tag',
       onClick: () => (allPriceOpen.value = true),
@@ -360,7 +365,7 @@ function sizeStockActions(variant, size) {
 
 function sizeActions(variant, size) {
   return [
-    { label: __('Edit price and photos'), icon: 'lucide-pencil', onClick: () => openVariant(variant) },
+    { label: isGiftCard.value ? __('Edit photos') : __('Edit price and photos'), icon: 'lucide-pencil', onClick: () => openVariant(variant) },
     ...(tracksStock.value ? sizeStockActions(variant, size) : []),
   ]
 }
@@ -495,7 +500,7 @@ const sizeColumns = computed(() => ({
           <template v-else-if="!isCompact">
             <!-- Each color's price is in its row; this sets them all in one go, and saves at once too. -->
             <Button
-              v-if="product.variants.length > 1"
+              v-if="product.variants.length > 1 && !isGiftCard"
               :label="__('Set one price for all variants')"
               icon-left="lucide-tag"
               @click="allPriceOpen = true"
@@ -545,6 +550,7 @@ const sizeColumns = computed(() => ({
                 <EditableValue
                   :ref="(editor) => setPriceEditor(size.item_code, editor)"
                   :model-value="priceInputs(size).price"
+                  :readonly="isGiftCard"
                   :empty-label="__('No price')"
                   :label="__('Price')"
                   :description="priceScopeHint(sizesOnlyVariant)"
@@ -574,7 +580,7 @@ const sizeColumns = computed(() => ({
           </ListRows>
         </List>
 
-        <List v-else v-model:selection="selection" class="list-row-px-2" :class="FULL_BLEED_RULES" selectable :columns="layout.columns">
+        <List v-else v-model:selection="selection" class="list-row-px-2" :class="FULL_BLEED_RULES" :selectable="!isGiftCard" :columns="layout.columns">
           <ListHeader class="text-ink-gray-6">
             <ListHeaderCell :class="nameInset">{{ optionName || __('Option') }}</ListHeaderCell>
             <ListHeaderCell class="justify-end pe-1.5" :class="layout.wideOnly">{{ __('Price') }}</ListHeaderCell>
@@ -626,6 +632,7 @@ const sizeColumns = computed(() => ({
                 <EditableValue
                   :ref="(editor) => setPriceEditor(item.name, editor)"
                   :model-value="priceInputs(item.sizes[0]).price"
+                  :readonly="isGiftCard"
                   :empty-label="__('No price')"
                   :label="__('Price')"
                   :description="priceScopeHint(item) || undefined"

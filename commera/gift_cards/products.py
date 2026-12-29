@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import math
+
 import frappe
 from erpnext.controllers.item_variant import create_variant
 from frappe import _
@@ -13,7 +15,11 @@ from frappe.utils.data import cint, cstr, flt
 
 from commera.catalog.collections import parse_collections, save_category
 from commera.catalog.options import add_missing_attribute_values, fit_variant_names
-from commera.catalog.pricing import get_selling_price_lists, upsert_item_prices
+from commera.catalog.pricing import (
+	get_selling_price_lists,
+	require_variant_pricing_permissions,
+	upsert_item_prices,
+)
 from commera.catalog.products import check_title_length, save_product_published
 from commera.catalog.variants import get_category, get_combination_key, sync_variant_options
 from commera.core import get_unreserved_name
@@ -38,6 +44,13 @@ from commera.store_config import get_store_company, get_store_currency
 
 DENOMINATION_ATTRIBUTE = "Denomination"
 DEFAULT_GIFT_CARD_CATEGORY = "Gift Cards"
+GIFT_CARD_ITEM_FIELDS = (
+	"is_stock_item",
+	"weight_per_unit",
+	"commera_is_gift_card",
+	"commera_gift_card_expiry_days",
+	"commera_gift_card_template_suffix",
+)
 
 
 def create_gift_card_product(
@@ -165,6 +178,58 @@ def create_gift_card_product(
 		"is_published": cint(product_variant.is_published) if product_variant else 0,
 		"variants": variant_rows,
 	}
+
+
+def check_price_is_editable(item_template: str) -> None:
+	if is_gift_card_item(item_template):
+		frappe.throw(_("A gift card sells for its amount. Add or remove amounts under Options instead."))
+
+
+def get_amounts(attributes: list, combinations) -> list[float]:
+	"""The amount each combination of option values sells for."""
+	if DENOMINATION_ATTRIBUTE not in attributes:
+		frappe.throw(
+			_("Keep the {0} option. It holds the gift card's amounts.").format(DENOMINATION_ATTRIBUTE)
+		)
+	position = attributes.index(DENOMINATION_ATTRIBUTE)
+	currency = get_store_currency()
+	return [parse_amount(values[position], currency) for values in combinations]
+
+
+def parse_amount(label: str, currency: str | None) -> float:
+	amount = flt(label, get_currency_precision(currency))
+	if not math.isfinite(amount) or amount <= 0:
+		frappe.throw(_("{0} is not an amount. Enter a number above zero.").format(label))
+	return amount
+
+
+def price_added_amounts(item_template: str, attributes: list, added_entries: list, **options) -> None:
+	"""Writes both price lists, so an amount added back drops any other price it was given before."""
+	if not added_entries:
+		return
+	require_variant_pricing_permissions(item_template)
+	amounts = get_amounts(attributes, [values for values, _item_code in added_entries])
+	rate_by_key = {
+		(item_code, price_list): amount
+		for (_values, item_code), amount in zip(added_entries, amounts, strict=True)
+		for price_list in get_selling_price_lists()
+		if price_list
+	}
+	upsert_item_prices(rate_by_key, item_template=item_template, **options)
+
+
+def set_up_added_amount(item_template: str, variant) -> None:
+	"""Item Variant Settings may leave out the fields that make a variant a gift card."""
+	template = frappe.get_cached_doc("Item", item_template)
+	for field in GIFT_CARD_ITEM_FIELDS:
+		variant.set(field, template.get(field))
+	accounting = resolve_product_accounting(get_store_company())
+	apply_gift_card_item_accounting(
+		variant,
+		accounting["company"],
+		accounting["liability_account"],
+		accounting["tax_exempt_item_tax_template"],
+	)
 
 
 def parse_denominations(denominations: list | str, currency: str | None = None) -> list[float]:
