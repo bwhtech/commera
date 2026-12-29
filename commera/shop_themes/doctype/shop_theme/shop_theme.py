@@ -4,13 +4,14 @@ import shutil
 from contextlib import contextmanager
 from pathlib import Path
 from string import Template
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import frappe
 from frappe.model.document import Document
 from frappe.modules.utils import export_module_json
 
 from commera.builder_themes.pages import is_builder_installed
+from commera.roles import COMMERA_ADMIN
 from commera.shop_themes.theme_records import clear_records_cache, get_record_dir, has_records
 
 # frappe.scrub() does not strip path separators, so it is not a sanitiser.
@@ -42,6 +43,7 @@ THEME_CONTEXT_CACHE_KEY = "shop_theme_context"
 STYLE_TAB = "style_tab"
 THEMES_ROUTE = "commera/storefront/theme"
 PREVIEW_THEME_PARAM = "preview_theme"
+EDITOR_ROLES = ("System Manager", "Website Manager", COMMERA_ADMIN)
 SHIPPED_PREVIEW_FILES = {"light": "preview.webp", "dark": "preview-dark.webp"}
 
 
@@ -647,15 +649,23 @@ def render_theme_context(theme_context):
 
 
 def requested_preview_theme():
-	if not frappe.conf.developer_mode:
-		return None
-
 	request = getattr(frappe.local, "request", None)
 	if not request:
 		return None
 
-	theme_name = request.args.get(PREVIEW_THEME_PARAM)
-	if not theme_name or not frappe.db.exists("Shop Theme", theme_name):
+	theme_name = request.args.get(PREVIEW_THEME_PARAM) if frappe.conf.developer_mode else None
+	if theme_name and frappe.db.exists("Shop Theme", theme_name):
+		return theme_name
+
+	return get_previewed_theme()
+
+
+def get_previewed_theme():
+	request = getattr(frappe.local, "request", None)
+	theme_name = unquote(request.cookies.get(PREVIEW_THEME_PARAM, "")) if request else None
+	if not theme_name or not set(EDITOR_ROLES).intersection(frappe.get_roles()):
+		return None
+	if theme_name == resolve_active_theme() or not frappe.db.exists("Shop Theme", theme_name):
 		return None
 
 	return theme_name

@@ -145,6 +145,7 @@ function createPart(group, data) {
 
 const isUnsaved = (part) => stableJson(part.layout) !== part.savedLayout
 const isUnpublished = (part) => stableJson(part.layout) !== part.liveLayout
+const hasUnpublishedDraft = (part) => part.savedLayout !== part.liveLayout
 
 export function createLayoutEditor(theme) {
   const state = reactive({
@@ -173,6 +174,7 @@ export function createLayoutEditor(theme) {
 
   const hasUnsavedChanges = computed(() => state.parts.some(isUnsaved))
   const hasUnpublishedChanges = computed(() => state.parts.some(isUnpublished))
+  const hasDraftToPublish = computed(() => state.parts.some(hasUnpublishedDraft))
 
   const busy = computed(() => layoutCaller.loading.value || themeCaller.loading.value)
 
@@ -291,10 +293,10 @@ export function createLayoutEditor(theme) {
     return Boolean(data)
   }
 
-  async function runOnParts(method, parts, withLayout = true) {
+  async function runOnParts(method, parts, getLayout = (part) => part.layout) {
     for (const part of parts) {
       const params = { theme, page: part.group }
-      if (withLayout) Object.assign(params, { layout: clone(part.layout), revision: part.revision })
+      if (getLayout) Object.assign(params, { layout: clone(getLayout(part)), revision: part.revision })
       const { data, error } = await layoutCaller.attempt(method, params)
       if (!data) {
         // The wrapper already toasted why. A stale page reloads, since saving it again would fail
@@ -313,11 +315,25 @@ export function createLayoutEditor(theme) {
   }
 
   const save = () => runOnParts('save_draft', state.parts.filter(isUnsaved))
-  async function publish() {
+  async function publish({ includeUnsaved = true } = {}) {
+    if (!includeUnsaved) {
+      return runOnParts('publish', state.parts.filter(hasUnpublishedDraft), (part) => JSON.parse(part.savedLayout))
+    }
     if (!(await saveIfChanged())) return false
     return runOnParts('publish', state.parts.filter(isUnpublished))
   }
-  const discard = () => runOnParts('discard', [...state.parts], false)
+  async function makeLive({ includeUnsaved = true } = {}) {
+    if (includeUnsaved && !(await saveIfChanged())) return false
+    const unsavedLayouts = state.parts.filter(isUnsaved).map((part) => [part.group, part.layout])
+    const { data } = await layoutCaller.attempt('make_live', { theme })
+    if (!data) return false
+    state.live = true
+    await load(state.page)
+    for (const [group, layout] of unsavedLayouts) findPart(group).layout = layout
+    commit()
+    return true
+  }
+  const discard = () => runOnParts('discard', [...state.parts], null)
 
   async function saveIfChanged() {
     return hasUnsavedChanges.value ? save() : true
@@ -487,11 +503,13 @@ export function createLayoutEditor(theme) {
     selected,
     hasUnsavedChanges,
     hasUnpublishedChanges,
+    hasDraftToPublish,
     isSwitchingPage,
     busy,
     load,
     save,
     publish,
+    makeLive,
     discard,
     saveIfChanged,
     switchPage,

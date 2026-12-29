@@ -28,6 +28,7 @@ const activatingName = ref(null)
 const installedName = ref(null)
 
 const { attempt, call, loading } = createAdminCaller('theme.')
+const layoutCaller = createAdminCaller('theme_layout.')
 
 function shareRequest(read) {
   let request = null
@@ -43,7 +44,7 @@ const load = shareRequest(async () => {
 })
 
 async function activate(theme) {
-  const data = await call('activate_theme', { theme })
+  const data = await layoutCaller.call('make_live', { theme })
   if (!data) return false
   themes.value = data.themes ?? []
   return true

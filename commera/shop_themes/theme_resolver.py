@@ -14,8 +14,10 @@ import commera.sdk
 from commera.localization import get_localization, get_request_path, get_route_path, url
 from commera.localization.routing import localize_path
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
+	get_previewed_theme,
 	get_render_theme_context,
 	is_within_directory,
+	resolve_active_theme,
 )
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import get_compiled_routes
 from commera.shop_themes.jinja_helpers import get_shop_theme_settings
@@ -55,6 +57,7 @@ THEME_OVERRIDABLE_PREFIX = "components/"
 DEFAULT_APP_NAME = "Commera"
 
 NOT_FOUND_TEMPLATE = "pages/404.html"
+PREVIEW_BAR_TEMPLATE = "commera/templates/includes/theme-preview-bar.html"
 LOGIN_TEMPLATE = "pages/account/login.html"
 TEMPLATE_SUFFIX_PATTERN = re.compile(r"^[a-z0-9_-]+$")
 
@@ -272,7 +275,18 @@ class ThemePageRenderer:
 	def render_with_theme_loader(self, context, template_path=None):
 		theme_env = get_theme_environment(get_jenv(), self.theme_dirs)
 		template = theme_env.get_template(f"theme://{template_path or self.template_path}")
-		return template.render(context)
+		return add_preview_bar(template.render(context))
+
+
+def add_preview_bar(html):
+	theme_name = get_previewed_theme()
+	if not theme_name or theme_name != get_render_theme_context()["theme_name"]:
+		return html
+	bar = frappe.render_template(  # nosemgrep: frappe-ssti
+		PREVIEW_BAR_TEMPLATE, {"theme_name": theme_name, "live_theme": resolve_active_theme()}
+	)
+	page, body_end, rest = html.rpartition("</body>")
+	return f"{page}{bar}{body_end}{rest}" if body_end else html
 
 
 def resolve_template_suffix_path(theme_dirs, template_path: str, suffix: str | None) -> str:

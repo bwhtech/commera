@@ -39,11 +39,13 @@ watch(isDirty, (dirty) => emit('dirty', dirty), { immediate: true })
 async function save() {
   saving.value = true
   try {
-    await saveThemeSettings(changes.value)
+    return await saveThemeSettings(changes.value)
   } finally {
     saving.value = false
   }
 }
+
+defineExpose({ save })
 
 function plainText(html) {
   if (!html) return ''

@@ -9,7 +9,11 @@ from markupsafe import Markup, escape
 
 import commera.sdk
 from commera.localization.resolver import get_localization
-from commera.shop_themes.doctype.shop_theme.shop_theme import get_render_theme_context, is_within_directory
+from commera.shop_themes.doctype.shop_theme.shop_theme import (
+	get_previewed_theme,
+	get_render_theme_context,
+	is_within_directory,
+)
 from commera.shop_themes.jinja_helpers import find_theme_asset_url
 from commera.shop_themes.layout_cache import get_published_layouts
 from commera.shop_themes.theme_records import get_record, get_themes_with_record, is_record_path, list_records
@@ -203,10 +207,18 @@ def get_editor_attributes(attribute, entry_id, editor_mode):
 
 
 def get_shown_layout(theme_context, page):
-	"""The layout render_layout draws: the theme editor's unsaved one in a preview, else the live one."""
+	"""The layout render_layout draws: the theme editor's unsaved one in its pane, the saved draft in a
+	storefront preview, else the live one."""
 	editor_preview = get_editor_preview()
 	layout = editor_preview.layouts.get(page) if editor_preview else None
+	if not editor_preview and theme_context["theme_name"] == get_previewed_theme():
+		layout = get_draft_layout(theme_context["theme_name"], page)
 	return get_page_layout(theme_context, page) if layout is None else layout
+
+
+def get_draft_layout(theme_name, page):
+	draft = frappe.db.get_value("Theme Layout", {"theme": theme_name, "page": page}, "draft_layout")
+	return frappe.parse_json(draft) if draft else None
 
 
 def shows_section(page, section_type) -> bool:
