@@ -46,6 +46,8 @@ const groups = [
 		],
 	},
 ];
+
+const linkRows = Math.max(...groups.map(({ links }) => links.length));
 ---
 
 <footer>
@@ -59,7 +61,7 @@ const groups = [
 				<Icon id="code-xml" size={17} /> View on GitHub <Icon id="arrow-up-right" size={14} />
 			</a>
 		</div>
-		<nav aria-label="Footer">
+		<nav aria-label="Footer" style={{ '--link-rows': linkRows }}>
 			{groups.map(({ title, links }) => (
 				<div>
 					<h2>{title}</h2>
@@ -165,8 +167,8 @@ const groups = [
 		.legal div { column-gap: 16px; }
 		nav { grid-template-columns: repeat(2, 1fr); gap: 26px 14px; }
 		nav > div, ul { display: grid; grid-template-rows: subgrid; row-gap: 0; }
-		nav > div { grid-row: span 6; }
-		ul { grid-row: span 5; margin-top: 4px; }
+		nav > div { grid-row: span calc(1 + var(--link-rows)); }
+		ul { grid-row: span var(--link-rows); margin-top: 4px; }
 		li a { min-height: 44px; }
 	}
 </style>
