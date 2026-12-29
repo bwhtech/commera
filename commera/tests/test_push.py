@@ -103,6 +103,26 @@ class TestPush(IntegrationTestCase):
 		self.assertEqual(message["data"], {"event": "order_placed", "sales_order": "ZZ-SO-1"})
 		self.assertCountEqual(self.get_statuses(), [("Sent", 1), ("Sent", 1)])
 
+	def test_an_order_names_its_products(self):
+		self.register("one")
+		for event, item_names, label in (
+			("order_placed", ["Blue T-shirt"], "Blue T-shirt ·"),
+			("order_cancelled", ["Blue T-shirt", "Cap", "Mug"], "Blue T-shirt + 2 more ·"),
+			("order_returned", ["Blue T-shirt", "Cap"], "ZZ-SO-1 ·"),
+		):
+			with self.subTest(event=event):
+				frappe.db.delete("Sales Order Item", {"parent": "ZZ-SO-1"})
+				for idx, item_name in enumerate(item_names, 1):
+					row = {
+						"doctype": "Sales Order Item",
+						"parent": "ZZ-SO-1",
+						"item_name": item_name,
+						"idx": idx,
+					}
+					frappe.get_doc(row).db_insert()
+				self.send(event)
+				self.assertTrue(self.cloud.call_args.args[1]["body"].startswith(label))
+
 	def test_a_cancelled_or_returned_order_is_notified(self):
 		self.register("one")
 		for event, title in (("order_cancelled", "Order cancelled"), ("order_returned", "Return received")):

@@ -103,7 +103,21 @@ def get_body(event: CommeraEvent) -> str:
 	if event.name == "stock_low":
 		item_name = frappe.db.get_value("Item", event.reference_name, "item_name")
 		return _("{0} left · {1}").format(max(cint(event.data["available_qty"]), 0), item_name)
-	return f"{event.reference_name} · {fmt_money(event.data['grand_total'], currency=event.data['currency'])}"
+	return (
+		f"{get_order_label(event)} · {fmt_money(event.data['grand_total'], currency=event.data['currency'])}"
+	)
+
+
+def get_order_label(event: CommeraEvent) -> str:
+	"""The products of the order, or its number for a return, which can hold only some of them."""
+	item_names = frappe.get_all(
+		"Sales Order Item", filters={"parent": event.reference_name}, pluck="item_name", order_by="idx"
+	)
+	if not item_names or event.name == "order_returned":
+		return event.reference_name
+	if len(item_names) == 1:
+		return item_names[0]
+	return _("{0} + {1} more").format(item_names[0], len(item_names) - 1)
 
 
 def get_pending_devices(event: CommeraEvent) -> list:
