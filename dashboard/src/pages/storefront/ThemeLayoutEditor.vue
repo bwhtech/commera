@@ -17,6 +17,7 @@ import PreviewOptions from '../../components/storefront/PreviewOptions.vue'
 import { SECTION_GROUPS, createLayoutEditor, inPageOrder, pageLabel, saveThemeThumbnail } from '../../data/themeLayout'
 import { errorMessage } from '../../data/errors'
 import { isStorefrontPublished } from '../../data/storefront'
+import { previewTheme, viewLiveTheme } from '../../data/themePreview'
 import { __ } from '../../data/translation'
 import { rememberPreviewEntry } from '../../ia/previewEntry'
 import { confirmLeave } from '../../utils/confirmLeave'
@@ -31,7 +32,7 @@ const PANELS = [
 const route = useRoute()
 
 const editor = createLayoutEditor(String(route.params.theme))
-const { state, hasUnsavedChanges, hasUnpublishedChanges, isSwitchingPage, busy, saveIfChanged, switchPage } = editor
+const { state, hasUnsavedChanges, hasUnpublishedChanges, hasDraftToPublish, isSwitchingPage, busy, saveIfChanged, switchPage } = editor
 
 const pickingGroup = ref(null)
 
@@ -59,6 +60,7 @@ const pendingAction = ref(null)
 
 const themeSettingsOpen = ref(false)
 const themeSettingsDirty = ref(false)
+const themeSettingsPanel = ref(null)
 let selectionBeforeThemeSettings = null
 
 const hasSettings = computed(() => Boolean(state.selection) || themeSettingsOpen.value)
@@ -215,28 +217,67 @@ async function save() {
   if (await track('Save', () => editor.save())) toast.success(__('Draft saved'))
 }
 
+const publishEffect = computed(() => {
+  if (!isStorefrontPublished.value) return __('The layout will update. Your store will stay private.')
+  if (state.live) return __('Shoppers will see the new layout immediately.')
+  return __('Shoppers see {0} straight away.', [state.theme])
+})
+
 function publish() {
-  if (!hasChanges.value) return toast.info(__('Already published'))
+  if (hasUnsavedChanges.value || themeSettingsDirty.value) return askAboutUnsavedChanges()
+  if (state.live && !hasChanges.value) return toast.info(__('Already published'))
   dialog.confirm({
-    title: __('Publish theme changes?'),
-    message: !state.live
-      ? __('This theme will stay inactive until you switch to it.')
-      : isStorefrontPublished.value
-        ? __('Shoppers will see the new layout immediately.')
-        : __('The layout will update. Your store will stay private.'),
-    confirmLabel: __('Publish theme'),
-    onConfirm: publishConfirmed,
+    title: state.live ? __('Publish theme changes?') : __('Publish {0}?', [state.theme]),
+    message: publishEffect.value,
+    confirmLabel: __('Publish'),
+    onConfirm: () => publishConfirmed(),
   })
 }
 
-async function publishConfirmed() {
-  if (!(await track('Publish', () => editor.publish()))) return
-  toast.success(
-    state.live
-      ? (isStorefrontPublished.value ? __('Published to your store') : __('Theme updated. Store still private.'))
-      : __('Published. Activate {0} to show it in your store.', [state.theme]),
-  )
+function askAboutUnsavedChanges() {
+  const canLeaveOut = !state.live || hasDraftToPublish.value
+  const question = canLeaveOut
+    ? __('Do you want to publish them too?')
+    : __('Do you want to save and publish them?')
+  dialog.confirm({
+    title: __('You have unsaved changes'),
+    message: `${question} ${publishEffect.value}`,
+    actions: [
+      ...(isPhone.value && canLeaveOut ? [] : [{ label: __('Cancel'), variant: 'outline' }]),
+      ...(canLeaveOut
+        ? [
+            {
+              label: __('Publish without them'),
+              variant: 'outline',
+              onClick: () => publishConfirmed({ includeUnsaved: false }),
+            },
+          ]
+        : []),
+      { label: __('Save and publish'), variant: 'solid', onClick: () => publishConfirmed() },
+    ],
+  })
+}
+
+async function publishConfirmed({ includeUnsaved = true } = {}) {
+  const wasLive = state.live
+  const published = await track('Publish', async () => {
+    if (includeUnsaved && themeSettingsDirty.value && !(await themeSettingsPanel.value.save())) return false
+    return wasLive ? editor.publish({ includeUnsaved }) : editor.makeLive({ includeUnsaved })
+  })
+  if (!published) return
+  if (wasLive) {
+    toast.success(isStorefrontPublished.value ? __('Published to your store') : __('Theme updated. Store still private.'))
+  } else {
+    toast.success(__('{0} is now the live theme', [state.theme]), {
+      action: { label: __('View on store'), onClick: viewLiveTheme },
+    })
+  }
   saveThemeThumbnail(state.theme).catch((error) => console.error('Theme thumbnail was not saved', error))
+}
+
+function viewOnStore() {
+  if (state.live) return viewLiveTheme()
+  return previewTheme(state.theme, saveIfChanged)
 }
 
 function discard() {
@@ -255,11 +296,12 @@ const actions = computed(() => [
   ...(hasChanges.value && !isPhone.value
     ? [{ key: 'Discard', label: __('Discard'), variant: 'subtle', onClick: discard }]
     : []),
-  { key: 'Save', label: __('Save draft'), variant: hasUnsavedChanges.value ? 'solid' : 'subtle', onClick: save },
+  { key: 'Save', label: __('Save draft'), variant: state.live && hasUnsavedChanges.value ? 'solid' : 'subtle', onClick: save },
   {
     key: 'Publish',
     label: __('Publish'),
-    variant: !hasUnsavedChanges.value && hasUnpublishedChanges.value ? 'solid' : 'subtle',
+    variant: !state.live || (!hasUnsavedChanges.value && hasUnpublishedChanges.value) ? 'solid' : 'subtle',
+    disabled: !state.loaded,
     onClick: publish,
   },
 ])
@@ -308,6 +350,15 @@ async function retryLoad() {
       <template v-if="state.loaded && !state.loadError">
         <Badge v-if="!isStorefrontPublished" :label="__('Store private')" theme="gray" variant="subtle" />
         <Badge v-if="!state.live" :label="__('Not live')" theme="gray" variant="subtle" />
+        <Badge v-else-if="isStorefrontPublished" :label="__('Live')" theme="green" variant="subtle" />
+        <Button
+          variant="ghost"
+          icon="lucide-external-link"
+          :label="state.live ? __('View on store') : __('Preview on store')"
+          :tooltip="state.live ? __('View on store') : __('Preview on store')"
+          :disabled="busy"
+          @click="viewOnStore"
+        />
       </template>
     </DefineStoreState>
 
@@ -359,7 +410,7 @@ async function retryLoad() {
           :key="action.key"
           :variant="action.variant"
           :label="action.label"
-          :disabled="busy && pendingAction !== action.key"
+          :disabled="action.disabled || (busy && pendingAction !== action.key)"
           :loading="pendingAction === action.key"
           @click="action.onClick"
         />
@@ -457,6 +508,7 @@ async function retryLoad() {
         >
           <ThemeSettingsPanel
             v-if="themeSettingsOpen"
+            ref="themeSettingsPanel"
             :editor="editor"
             @close="leaveThemeSettings()"
             @dirty="themeSettingsDirty = $event"
@@ -493,6 +545,7 @@ async function retryLoad() {
           <template v-if="state.loaded">
             <ThemeSettingsPanel
               v-if="themeSettingsOpen"
+              ref="themeSettingsPanel"
               :editor="editor"
               @close="leaveThemeSettings()"
               @dirty="themeSettingsDirty = $event"

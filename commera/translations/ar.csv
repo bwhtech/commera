@@ -1894,7 +1894,6 @@ Nothing to save,لا شيء للحفظ
 Draft saved,تم حفظ المسودة
 Already published,منشور بالفعل
 Published to your store,تم النشر في متجرك
-Published. Activate {0} to show it in your store.,تم النشر. فعّل {0} لعرضه في متجرك.
 Discard all unpublished changes?,تجاهل كل التغييرات غير المنشورة؟
 The layout goes back to what your store shows now.,يعود التخطيط إلى ما يعرضه متجرك الآن.
 Changes discarded,تم تجاهل التغييرات
@@ -4310,10 +4309,8 @@ Landing sessions,جلسات الوصول
 Landing sessions per page. The storefront doesn't record a separate page-view count.,جلسات الدخول لكل صفحة. لا تسجّل واجهة المتجر عدد مشاهدات منفصلًا للصفحات.
 Sessions appear once shoppers browse the storefront.,تظهر الجلسات عندما يتصفح المتسوقون واجهة المتجر.
 Publish theme changes?,هل تريد نشر تغييرات القالب؟
-This theme will stay inactive until you switch to it.,سيظل هذا القالب غير نشط إلى أن تختاره.
 Shoppers will see the new layout immediately.,سيرى المتسوقون التصميم الجديد فورًا.
 The layout will update. Your store will stay private.,سيتم تحديث التصميم. سيظل متجرك خاصًا.
-Publish theme,نشر القالب
 Theme updated. Store still private.,تم تحديث القالب. لا يزال المتجر خاصًا.
 Save draft,حفظ المسودة
 Editing,قيد التحرير
@@ -6391,3 +6388,9 @@ Live menus cannot be deleted.,لا يمكن حذف القوائم المعروض
 Pick in Theme,اختر في السمة
 "Hidden because ""{0}"" is hidden.","مخفي لأن ""{0}"" مخفي."
 "Show ""{0}""","إظهار ""{0}"""
+Previewing {0}. Shoppers still see {1}.,تتم معاينة {0}. ما زال المتسوقون يرون {1}.
+Exit preview,إنهاء المعاينة
+You have unsaved changes,لديك تغييرات غير محفوظة
+Do you want to publish them too?,هل تريد نشرها أيضًا؟
+Do you want to save and publish them?,هل تريد حفظها ونشرها؟
+Publish without them,النشر بدونها
