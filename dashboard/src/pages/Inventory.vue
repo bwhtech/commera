@@ -123,8 +123,9 @@ function addStock() {
     message: __('Adds this quantity to each selected line. There is no way to set stock to an exact number here.'),
     fields: [{ name: 'value', label: __('Quantity to add'), type: 'number', required: true }],
     onConfirm: async ({ values }) => {
-      const qty = Math.max(0, Number(values.value) || 0)
-      if (!qty) return
+      // An error keeps the dialog open, so a zero or negative quantity is answered, not dropped.
+      const qty = Number(values.value) || 0
+      if (qty <= 0) throw new Error(__('Enter a quantity above zero.'))
 
       // A failure stays in the dialog, so a retry resends the same key and cannot book twice.
       try {
@@ -137,7 +138,11 @@ function addStock() {
       }
 
       if (view === list.listView.value) list.endSelecting()
-      toast.success(__('Adjustment recorded for {0} lines', [itemCodes.length]))
+      toast.success(
+        itemCodes.length === 1
+          ? __('Adjustment recorded for 1 line')
+          : __('Adjustment recorded for {0} lines', [itemCodes.length]),
+      )
       list.reload()
     },
   })

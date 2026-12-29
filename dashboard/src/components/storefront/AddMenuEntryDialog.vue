@@ -54,7 +54,7 @@ const missingTarget = computed(() => {
 
 const targetError = computed(() => {
   if (!touchedTarget.value || !missingTarget.value) return ''
-  return form.value.link_type === 'URL' ? __('URL is required.') : __('Pick a destination for this link.')
+  return form.value.link_type === 'URL' ? __('Enter a URL for this link.') : __('Pick a destination for this link.')
 })
 
 const primaryDisabled = computed(() => !form.value.label.trim() || missingTarget.value)
@@ -68,6 +68,11 @@ const reason = computed(() => {
   }
   return ''
 })
+
+// A browser drops Enter while Add is disabled, so ask here and show the reason.
+function submitWhileDisabled(event) {
+  if (primaryDisabled.value && event.target.matches('input:not([role="combobox"])')) submit()
+}
 
 function submit() {
   interacted.value = true
@@ -94,6 +99,8 @@ function submit() {
     :loading="saving"
     @submit="submit"
   >
-    <MenuEntryFields v-model="form" :target-error="targetError" />
+    <div @keydown.enter="submitWhileDisabled">
+      <MenuEntryFields v-model="form" :target-error="targetError" />
+    </div>
   </FormDialog>
 </template>

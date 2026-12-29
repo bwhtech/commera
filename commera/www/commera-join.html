@@ -1,0 +1,121 @@
+{%- set localization = localization if localization is defined else get_localization() -%}
+<!DOCTYPE html>
+<html lang="{{ localization.language.code }}" dir="{{ localization.language.direction }}">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="robots" content="noindex">
+	<meta name="referrer" content="no-referrer">
+	<title>{{ title | e }}</title>
+	<link rel="icon" href="{{ get_brand_assets().favicon | e }}">
+	<link rel="stylesheet" href="/assets/frappe/css/fonts/inter/inter.css">
+	<link rel="stylesheet" href="/assets/commera/css/tailwind.css">
+	<style>[x-cloak] { display: none !important; }</style>
+	{% include "templates/includes/frappe-call-script.html" %}
+	<script defer src="/assets/commera/js/vendor/alpinejs/core.js"></script>
+</head>
+
+{%- set button_class = "flex h-11 w-full items-center justify-center rounded-lg bg-neutral-900 px-4 text-sm font-medium text-white transition-[transform,background-color] duration-150 ease-out hover:bg-neutral-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100" -%}
+
+<body class="min-h-svh bg-neutral-50 font-[Inter,system-ui,sans-serif] text-neutral-900 antialiased">
+	<main class="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center px-4 py-10">
+		<div class="mb-5 flex items-center gap-2.5 px-1">
+			<img src="{{ brand.logo | e }}" alt="" class="h-7 w-auto max-w-40 object-contain">
+			<span class="min-w-0 truncate font-semibold">{{ brand.name | e }}</span>
+		</div>
+
+		<div class="rounded-xl border border-neutral-200 bg-white p-6 sm:p-7">
+			{% if not invite %}
+			<h1 class="text-2xl font-semibold tracking-tight">{{ _("This link no longer works") }}</h1>
+			<p class="mt-2 text-sm leading-6 text-neutral-600">
+				{{ _("It was already used, or it has expired. If you joined before, log in. If not, ask the store for a new invite.") }}
+			</p>
+			<a href="{{ login_url | e }}" class="{{ button_class }} mt-6">{{ _("Log in") }}</a>
+			{% else %}
+			<h1 class="text-2xl font-semibold tracking-tight break-words text-balance">{{ _("Join {0}").format(brand.name) | e }}</h1>
+			<p class="mt-2 text-sm leading-6 text-neutral-600">
+				{{ _("{0} invited you to the store dashboard.").format(invite.inviter) | e }}
+			</p>
+
+			{% if needs_login %}
+			<p class="mt-5 text-sm leading-6 break-words text-neutral-600">
+				{% if signed_in_as %}
+				{{ _("This invite is for {0}. You are logged in as {1}.").format(invite.email, signed_in_as) | e }}
+				{% else %}
+				{{ _("You already have an account as {0}.").format(invite.email) | e }}
+				{% endif %}
+			</p>
+			{% if signed_in_as %}
+			<button type="button" onclick='logout({{ login_url | tojson }})' class="{{ button_class }} mt-4">{{ _("Log out and switch account") }}</button>
+			{% else %}
+			<a href="{{ login_url | e }}" class="{{ button_class }} mt-4">{{ _("Log in to join") }}</a>
+			{% endif %}
+
+			{% else %}
+			<form class="mt-5" x-data="joinForm" @submit.prevent="join" @join-error.window="error = $event.detail">
+				<label for="email" class="text-sm font-medium">{{ _("Email") }}</label>
+				<input id="email" type="email" readonly autocomplete="username" value="{{ invite.email | e }}"
+					class="mt-1.5 h-11 w-full truncate rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-base text-neutral-600 outline-none sm:text-sm">
+
+				<label for="full-name" class="mt-4 block text-sm font-medium">{{ _("Your name") }}</label>
+				<input id="full-name" x-model="fullName" type="text" required autofocus autocomplete="name" maxlength="140" @input="error = ''"
+					class="mt-1.5 h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-base outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 sm:text-sm">
+
+				{% if needs_password %}
+				<label for="password" class="mt-4 block text-sm font-medium">{{ _("Choose a password") }}</label>
+				<div class="relative mt-1.5">
+					<input id="password" x-model="password" :type="visible ? 'text' : 'password'" type="password" required
+						autocomplete="new-password" aria-describedby="join-error" @input="error = ''" :aria-invalid="Boolean(error)"
+						class="h-11 w-full rounded-lg border border-neutral-300 bg-white ps-3 pe-12 text-base outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 sm:text-sm">
+					<button type="button" @click="visible = !visible" :aria-pressed="visible" aria-label="{{ _('Show password') }}"
+						class="absolute inset-y-0 end-0 flex w-11 items-center justify-center rounded-lg text-neutral-500 hover:text-neutral-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="size-4.5" aria-hidden="true">
+							<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path x-show="visible" x-cloak d="m4 4 16 16"/>
+						</svg>
+					</button>
+				</div>
+				{% endif %}
+
+				<p id="join-error" role="alert" x-show="error" x-cloak x-text="error" class="mt-2 text-sm leading-5 text-red-700"></p>
+				<button type="submit" :disabled="joining" class="{{ button_class }} mt-5">
+					<span x-text="joining ? {{ _('Joining') | tojson | forceescape }} : {{ _('Join store') | tojson | forceescape }}">{{ _("Join store") }}</span>
+				</button>
+			</form>
+			{% endif %}
+			{% endif %}
+		</div>
+	</main>
+
+	{% if invite %}
+	<script>
+		window.toast = (message) =>
+			window.dispatchEvent(new CustomEvent('join-error', { detail: message.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }));
+
+		document.addEventListener('alpine:init', () => {
+			Alpine.data('joinForm', () => ({
+				fullName: '',
+				password: '',
+				visible: false,
+				joining: false,
+				error: '',
+				async join() {
+					this.joining = true;
+					this.error = '';
+					try {
+						const response = await frappe_call('/api/v2/method/commera.api.store_invite.join_store', {
+							key: {{ invite.key | tojson }},
+							password: this.password,
+							full_name: this.fullName,
+						});
+						window.location.assign(response.data.redirect_to);
+					} catch {
+						this.joining = false;
+						document.getElementById('password')?.focus();
+					}
+				},
+			}));
+		});
+	</script>
+	{% endif %}
+</body>
+</html>

@@ -1,0 +1,110 @@
+{
+	"reference_today": "2026-06-15",
+	"validation_cases": [
+		{
+			"name": "disabled toggle ignores empty fields",
+			"draft": {
+				"send_to_recipient": false,
+				"recipient_email": "",
+				"recipient_name": "",
+				"recipient_message": "",
+				"send_on": ""
+			},
+			"ok": true
+		},
+		{
+			"name": "enabled toggle requires recipient email",
+			"draft": {
+				"send_to_recipient": "1",
+				"recipient_email": "   ",
+				"recipient_name": "Aanya"
+			},
+			"ok": false,
+			"field": "recipient_email",
+			"message": "Enter a recipient email address to send this gift card as a gift."
+		},
+		{
+			"name": "rejects malformed email",
+			"draft": {
+				"send_to_recipient": true,
+				"recipient_email": "not-an-email"
+			},
+			"ok": false,
+			"field": "recipient_email",
+			"message": "Enter a valid recipient email address."
+		},
+		{
+			"name": "rejects impossible calendar date 2026-02-31",
+			"draft": {
+				"send_to_recipient": "1",
+				"recipient_email": "aanya@example.com",
+				"send_on": "2026-02-31"
+			},
+			"ok": false,
+			"field": "send_on",
+			"message": "Enter a valid send date in YYYY-MM-DD format."
+		},
+		{
+			"name": "rejects past send date",
+			"draft": {
+				"send_to_recipient": "1",
+				"recipient_email": "aanya@example.com",
+				"send_on": "2026-06-14"
+			},
+			"ok": false,
+			"field": "send_on",
+			"message": "Send date cannot be in the past."
+		},
+		{
+			"name": "rejects send date past 365-day window",
+			"draft": {
+				"send_to_recipient": "1",
+				"recipient_email": "aanya@example.com",
+				"send_on": "2027-06-16"
+			},
+			"ok": false,
+			"field": "send_on",
+			"message": "Send date cannot be more than 365 days in the future."
+		},
+		{
+			"name": "accepts boundary send date on day 365",
+			"draft": {
+				"send_to_recipient": "1",
+				"recipient_email": "aanya@example.com",
+				"recipient_name": "Aanya Patel",
+				"recipient_message": "Happy birthday!",
+				"send_on": "2027-06-15"
+			},
+			"ok": true
+		}
+	],
+	"summary_cases": [
+		{
+			"name": "not gifted returns empty",
+			"attributes": {
+				"send_to_recipient": "0",
+				"recipient_name": "Aanya",
+				"recipient_email": "aanya@example.com"
+			},
+			"expected": ""
+		},
+		{
+			"name": "name, email, and formatted medium date",
+			"attributes": {
+				"send_to_recipient": "1",
+				"recipient_name": "Aanya Patel",
+				"recipient_email": "aanya@example.com",
+				"send_on": "2026-12-30"
+			},
+			"expected": "Recipient: Aanya Patel (aanya@example.com) · Sends on Dec 30, 2026"
+		},
+		{
+			"name": "email only without send date",
+			"attributes": {
+				"send_to_recipient": true,
+				"recipient_email": "aanya@example.com"
+			},
+			"expected": "Recipient: aanya@example.com"
+		}
+	]
+}

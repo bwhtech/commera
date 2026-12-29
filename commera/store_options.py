@@ -18,37 +18,53 @@ def get_store_options(category: str | None) -> dict[str, list[str]]:
 	return options
 
 
+def add_install_store_options():
+	# Seed only Color here: ERPNext's Size fixture uses ignore_if_duplicate=True, which would append
+	# duplicate-abbreviation child rows onto a pre-existing Size attribute.
+	seed_store_options({"Color": list(EVERY_STORE_OPTIONS["Color"])})
+
+
 def add_store_options(category: str | None = None):
 	if category is None:
 		category = frappe.db.get_single_value(SETTINGS_DOCTYPE, "store_category")
-	options = get_store_options(category)
+	seed_store_options(get_store_options(category))
 
+
+def seed_store_options(options: dict[str, list[str]]):
 	attributes = frappe.get_all(
 		"Item Attribute", filters={"name": ["in", list(options)]}, fields=["name", "numeric_values"]
 	)
 	attribute_by_key = {attribute.name.casefold(): attribute for attribute in attributes}
-	value_rows = frappe.get_all(
-		"Item Attribute Value",
-		filters={
-			"parent": ["in", [attribute.name for attribute in attributes]],
-			"parenttype": "Item Attribute",
-		},
-		fields=["parent", "attribute_value"],
-	)
 	values_by_attribute = {}
-	for row in value_rows:
-		values_by_attribute.setdefault(row.parent, set()).add(cstr(row.attribute_value).casefold())
-	used_by_value = get_value_usage_counts([attribute.name for attribute in attributes])
+	if attributes:
+		value_rows = frappe.get_all(
+			"Item Attribute Value",
+			filters={
+				"parent": ["in", [attribute.name for attribute in attributes]],
+				"parenttype": "Item Attribute",
+			},
+			fields=["parent", "attribute_value"],
+		)
+		for row in value_rows:
+			values_by_attribute.setdefault(row.parent, set()).add(cstr(row.attribute_value).casefold())
 
+	pending = []
 	for attribute_name, values in options.items():
 		attribute = attribute_by_key.get(attribute_name.casefold())
 		if attribute and attribute.numeric_values:
 			continue
 		existing_values = values_by_attribute.get(attribute.name, set()) if attribute else set()
 		missing_values = [value for value in values if value.casefold() not in existing_values]
-		if not missing_values:
-			continue
+		if missing_values:
+			pending.append((attribute_name, attribute, missing_values))
 
+	if not pending:
+		return
+
+	existing_names = [attribute.name for _name, attribute, _values in pending if attribute]
+	used_by_value = get_value_usage_counts(existing_names) if existing_names else {}
+
+	for attribute_name, attribute, missing_values in pending:
 		if attribute:
 			attribute_doc = frappe.get_doc("Item Attribute", attribute.name)
 		else:

@@ -1,0 +1,118 @@
+@theme inline {
+	--color-brand: var(--brand);
+	--color-brand-hover: color-mix(in oklab, var(--brand) 86%, var(--on-brand));
+	--color-on-brand: var(--on-brand);
+	--color-accent: var(--accent);
+	--color-on-accent: var(--on-accent);
+	--color-plate: var(--plate);
+	--color-on-plate: var(--on-plate);
+}
+
+@utility display {
+	font-family: var(--font-heading);
+	font-size: clamp(2.5rem, calc(1.4rem + 4.6vw * var(--display-scale)), calc(5.5rem * var(--display-scale)));
+	font-weight: var(--heading-weight);
+	line-height: 1;
+	letter-spacing: var(--heading-tracking);
+	overflow-wrap: anywhere;
+}
+
+:root {
+	--hue: 75;
+	--tint: 0.01;
+	--paper: 0.985;
+	--heading-weight: 500;
+	--heading-tracking: -0.02em;
+	--display-scale: 1;
+	--brand: var(--surface-gray-10);
+	--on-brand: var(--ink-base);
+	--accent: var(--surface-gray-3);
+	--on-accent: var(--ink-gray-9);
+	--plate: oklch(0.25 calc(var(--tint) * 2) var(--hue));
+	--on-plate: oklch(0.975 calc(var(--tint) * 0.6) var(--hue));
+
+	--surface-base: oklch(var(--paper) calc(var(--tint) * 0.7) var(--hue));
+	--surface-gray-1: oklch(calc(var(--paper) - 0.018) var(--tint) var(--hue));
+	--surface-gray-2: oklch(calc(var(--paper) - 0.038) var(--tint) var(--hue));
+	--surface-gray-3: oklch(calc(var(--paper) - 0.058) var(--tint) var(--hue));
+	--surface-gray-4: oklch(calc(var(--paper) - 0.088) var(--tint) var(--hue));
+	--surface-gray-5: oklch(calc(var(--paper) - 0.168) var(--tint) var(--hue));
+	--surface-gray-6: oklch(0.66 calc(var(--tint) * 1.4) var(--hue));
+	--surface-gray-7: oklch(0.56 calc(var(--tint) * 1.4) var(--hue));
+	--surface-gray-8: oklch(0.42 calc(var(--tint) * 1.4) var(--hue));
+	--surface-gray-9: oklch(0.33 calc(var(--tint) * 1.4) var(--hue));
+	--surface-gray-10: oklch(0.225 calc(var(--tint) * 1.4) var(--hue));
+	--surface-sidebar: var(--surface-gray-1);
+	--surface-elevation-1: oklch(calc(var(--paper) + 0.01) calc(var(--tint) * 0.4) var(--hue));
+	--surface-elevation-2: oklch(calc(var(--paper) + 0.014) calc(var(--tint) * 0.4) var(--hue));
+	--surface-elevation-3: oklch(calc(var(--paper) + 0.014) calc(var(--tint) * 0.4) var(--hue));
+
+	--ink-base: oklch(0.985 calc(var(--tint) * 0.6) var(--hue));
+	--ink-gray-4: oklch(0.62 calc(var(--tint) * 1.5) var(--hue));
+	--ink-gray-5: oklch(0.53 calc(var(--tint) * 1.5) var(--hue));
+	--ink-gray-6: oklch(0.45 calc(var(--tint) * 1.5) var(--hue));
+	--ink-gray-7: oklch(0.38 calc(var(--tint) * 1.5) var(--hue));
+	--ink-gray-8: oklch(0.27 calc(var(--tint) * 1.5) var(--hue));
+	--ink-gray-9: oklch(0.215 calc(var(--tint) * 1.5) var(--hue));
+
+	--outline-gray-1: oklch(0.92 calc(var(--tint) * 1.1) var(--hue));
+	--outline-gray-2: oklch(0.88 calc(var(--tint) * 1.1) var(--hue));
+	--outline-gray-3: oklch(0.79 calc(var(--tint) * 1.1) var(--hue));
+	--outline-gray-4: oklch(0.66 calc(var(--tint) * 1.1) var(--hue));
+	--outline-gray-5: oklch(0.53 calc(var(--tint) * 1.1) var(--hue));
+	--outline-gray-6: oklch(0.42 calc(var(--tint) * 1.1) var(--hue));
+	--outline-gray-9: oklch(0.215 calc(var(--tint) * 1.1) var(--hue));
+}
+
+:root[dir="rtl"] {
+	--heading-tracking: 0em;
+}
+
+[data-theme="dark"] {
+	color-scheme: dark;
+
+	--plate: oklch(0.27 calc(var(--tint) * 2) var(--hue));
+
+	--surface-base: oklch(0.19 var(--tint) var(--hue));
+	--surface-gray-1: oklch(0.22 calc(var(--tint) * 1.2) var(--hue));
+	--surface-gray-2: oklch(0.25 calc(var(--tint) * 1.2) var(--hue));
+	--surface-gray-3: oklch(0.29 calc(var(--tint) * 1.2) var(--hue));
+	--surface-gray-4: oklch(0.335 calc(var(--tint) * 1.2) var(--hue));
+	--surface-gray-5: oklch(0.42 calc(var(--tint) * 1.2) var(--hue));
+	--surface-gray-6: oklch(0.55 calc(var(--tint) * 1.2) var(--hue));
+	--surface-gray-7: oklch(0.66 calc(var(--tint) * 1.2) var(--hue));
+	--surface-gray-8: oklch(0.75 calc(var(--tint) * 1.2) var(--hue));
+	--surface-gray-9: oklch(0.85 calc(var(--tint) * 1.2) var(--hue));
+	--surface-gray-10: oklch(0.93 calc(var(--tint) * 1.2) var(--hue));
+	--surface-elevation-1: oklch(0.215 calc(var(--tint) * 1.2) var(--hue));
+	--surface-elevation-2: oklch(0.24 calc(var(--tint) * 1.2) var(--hue));
+	--surface-elevation-3: oklch(0.29 calc(var(--tint) * 1.2) var(--hue));
+
+	--ink-base: oklch(0.19 var(--tint) var(--hue));
+	--ink-gray-4: oklch(0.58 var(--tint) var(--hue));
+	--ink-gray-5: oklch(0.65 var(--tint) var(--hue));
+	--ink-gray-6: oklch(0.735 var(--tint) var(--hue));
+	--ink-gray-7: oklch(0.81 var(--tint) var(--hue));
+	--ink-gray-8: oklch(0.89 var(--tint) var(--hue));
+	--ink-gray-9: oklch(0.95 var(--tint) var(--hue));
+
+	--outline-gray-1: oklch(0.25 var(--tint) var(--hue));
+	--outline-gray-2: oklch(0.31 var(--tint) var(--hue));
+	--outline-gray-3: oklch(0.41 var(--tint) var(--hue));
+	--outline-gray-4: oklch(0.5 var(--tint) var(--hue));
+	--outline-gray-5: oklch(0.62 var(--tint) var(--hue));
+	--outline-gray-6: oklch(0.72 var(--tint) var(--hue));
+	--outline-gray-9: oklch(0.93 var(--tint) var(--hue));
+}
+
+@layer base {
+	:is(h1, h2) {
+		font-weight: var(--heading-weight);
+		letter-spacing: var(--heading-tracking);
+	}
+}
+
+:is(.section-title, .page-title) {
+	line-height: 1.08;
+	letter-spacing: var(--heading-tracking);
+}

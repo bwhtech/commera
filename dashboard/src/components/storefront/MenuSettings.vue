@@ -1,8 +1,10 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Badge, Button, FormControl, Tooltip, dialog, toast } from 'frappe-ui'
+import { Badge, Button, FormControl, dialog, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
+import MenuPaneHeader from './MenuPaneHeader.vue'
 import { useAdminAction, trySubmit } from '../../data/api'
+import { MENU_TYPES, useMenuList } from '../../data/menuList'
 import { useNavMenu } from '../../data/navMenu'
 import { useSettingsAutosave } from '../../data/useSettingsAutosave'
 import { askConfirm } from '../../utils/confirmDialog'
@@ -11,15 +13,11 @@ import { __ } from '../../data/translation'
 const emit = defineEmits(['close'])
 
 const { menuName, menuTitle, menuType, menuLive, settingsOpen, settingsSaveState, load, call } = useNavMenu()
+const { loadMenus } = useMenuList()
 const renameAction = useAdminAction('menus.rename_menu')
 const typeAction = useAdminAction('menus.set_menu_type')
 const deleteAction = useAdminAction('menus.delete_menu')
 const router = useRouter()
-
-const MENU_TYPES = [
-  { label: __('Header'), value: 'Header' },
-  { label: __('Footer', null, 'Storefront navigation'), value: 'Footer' },
-]
 
 const titleError = ref('')
 const type = ref('')
@@ -31,7 +29,7 @@ const autosave = useSettingsAutosave(
       settingsSaveState.value = 'saving'
       try {
         const res = await renameAction.submit({ name: menuName.value, title })
-        await load()
+        await Promise.all([load(), loadMenus()])
         markSaved()
         return { title: res?.title ?? title }
       } catch (err) {
@@ -126,7 +124,7 @@ async function onTypeChange(nextType) {
     type.value = menuType.value
     return
   }
-  await load()
+  await Promise.all([load(), loadMenus()])
   markSaved()
   toast.success(__('Menu type updated'))
 }
@@ -140,6 +138,8 @@ function deleteMenu() {
       if (!(await trySubmit(deleteAction, { name: menuName.value }))) return
       settingsOpen.value = false
       toast.success(__('Menu deleted'))
+      // Read before leaving, so the deleted menu is not the one opened next.
+      await loadMenus()
       router.replace({ name: 'StorefrontNavigation' })
     },
   })
@@ -147,25 +147,25 @@ function deleteMenu() {
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col lg:min-h-0">
-    <div class="hidden h-14 shrink-0 items-center justify-between gap-2 border-b border-outline-gray-1 px-5 lg:flex">
+  <div class="menu-fade-in flex flex-1 flex-col lg:min-h-0">
+    <MenuPaneHeader class="max-lg:hidden">
       <div class="flex min-w-0 flex-1 items-center gap-2">
-        <h2 class="truncate text-base-semibold text-ink-gray-9">{{ __('Menu settings') }}</h2>
+        <h2 class="truncate text-base-semibold text-ink-gray-8">{{ __('Menu settings') }}</h2>
         <span v-if="isSaving" class="text-xs text-ink-gray-6">{{ __('Saving…') }}</span>
         <span v-else-if="settingsSaveState === 'saved'" class="text-xs text-ink-gray-6">{{ __('Saved') }}</span>
       </div>
       <Button
         variant="ghost"
         icon="lucide-x"
-        class="shrink-0"
-        :aria-label="__('Close')"
+        class="touch-target -me-1.5 shrink-0"
+        :label="__('Close')"
         @click="emit('close')"
       />
-    </div>
+    </MenuPaneHeader>
 
     <div
       v-scroll-fade
-      class="flex-1 space-y-5 overflow-y-auto px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-5 sm:px-5 lg:min-h-0"
+      class="flex-1 space-y-5 overflow-y-auto px-4 sm:max-lg:max-w-xl pb-[max(2rem,env(safe-area-inset-bottom))] pt-5 sm:px-5 lg:min-h-0"
     >
       <div class="space-y-4">
         <FormControl
@@ -184,13 +184,14 @@ function deleteMenu() {
           type="select"
           :label="__('Type')"
           :options="MENU_TYPES"
+          :description="menuLive ? __('Locked while this menu is live.') : ''"
           :disabled="menuLive || typeAction.loading"
           @update:model-value="onTypeChange"
         />
       </div>
 
       <div class="space-y-2.5 border-t border-outline-gray-1 pt-5">
-        <p class="text-xs font-medium text-ink-gray-6">{{ __('On your store') }}</p>
+        <h3 class="text-base-medium text-ink-gray-8">{{ __('On your store') }}</h3>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <Badge
             v-if="menuLive"
@@ -201,38 +202,35 @@ function deleteMenu() {
           <Badge v-else variant="subtle" theme="gray" :label="__('Not shown yet')" />
           <router-link
             :to="{ name: 'StorefrontTheme' }"
-            class="inline-flex items-center gap-0.5 text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9"
+            class="touch-target inline-flex min-h-7 items-center gap-0.5 text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9"
           >
-            {{ __('Change in Theme') }}
+            {{ menuLive ? __('Change in Theme') : __('Pick in Theme') }}
             <span class="lucide-chevron-right size-3.5 text-ink-gray-5 rtl:rotate-180" aria-hidden="true" />
           </router-link>
         </div>
-        <p v-if="menuLive" class="text-p-sm text-ink-gray-6">
-          {{ __('Live menus cannot change type or be deleted. Pick another menu in Theme first.') }}
-        </p>
       </div>
 
       <div class="space-y-3 border-t border-outline-gray-1 pt-5">
         <div class="space-y-1">
-          <p class="text-xs font-medium text-ink-gray-6">{{ __('Delete menu') }}</p>
+          <h3 class="text-base-medium text-ink-gray-8">{{ __('Delete menu') }}</h3>
           <p class="text-p-sm text-ink-gray-6">
-            {{ __('Removes this menu and every entry in it. Products and pages are not deleted.') }}
+            {{
+              menuLive
+                ? __('Live menus cannot be deleted.')
+                : __('Removes the menu and its entries. Products and pages stay.')
+            }}
           </p>
         </div>
-        <Tooltip :text="menuLive ? __('Pick another menu in Theme first.') : ''">
-          <span class="inline-flex">
-            <Button
-              variant="ghost"
-              theme="red"
-              icon-left="lucide-trash-2"
-              class="-ms-2 max-sm:h-10"
-              :label="__('Delete')"
-              :disabled="menuLive"
-              :loading="deleteAction.loading"
-              @click="deleteMenu"
-            />
-          </span>
-        </Tooltip>
+        <Button
+          v-if="!menuLive"
+          variant="ghost"
+          theme="red"
+          icon-left="lucide-trash-2"
+          class="-ms-2 max-lg:h-11 [@media(pointer:coarse)]:h-11"
+          :label="__('Delete')"
+          :loading="deleteAction.loading"
+          @click="deleteMenu"
+        />
       </div>
     </div>
   </div>

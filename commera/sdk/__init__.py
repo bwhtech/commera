@@ -14,6 +14,7 @@ MODULES = (
 	"catalog",
 	"discounts",
 	"format",
+	"gift_cards",
 	"orders",
 	"shop",
 	"checkout",

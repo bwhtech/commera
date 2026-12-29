@@ -1,3 +1,4 @@
+from html import unescape
 from urllib.parse import urlencode
 
 import frappe
@@ -15,6 +16,9 @@ from commera.product_options import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VALUE
 from commera.sdk.catalog import get_listing_collection, get_product_content
 from commera.sdk.lines import LineProducts
 from commera.utils import get_available_stock, get_product_list
+
+# Stock, prices, and the shopper's own review differ per visitor and per minute.
+no_cache = 1
 
 
 def get_context(context):
@@ -111,7 +115,9 @@ def add_product_content(context, product_variant, item):
 	context.product_title = content["display_name"] or item.item_name
 	context.product_description = content["description"]
 	# Item saves default a blank description to the Item's code or name.
-	context.show_product_description = bool(content["description"]) and content["description"] not in (
+	context.show_product_description = bool(content["description"]) and unescape(
+		content["description"]
+	) not in (
 		item.name,
 		item.item_name,
 	)

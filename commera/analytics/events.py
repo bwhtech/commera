@@ -137,6 +137,8 @@ def log_purchase(sales_order, visitor_user: str | None = None):
 				"device": get_session_device(session_id) or get_device(get_user_agent()),
 				"order_id": sales_order.name,
 				"value": flt(sales_order.grand_total),
+				# The company-currency total: purchases in several currencies add up only in this one.
+				"base_value": flt(sales_order.get("base_grand_total") or sales_order.grand_total),
 				"currency": clip(sales_order.currency, 8),
 				"items_json": json.dumps(items),
 				"utm_source": clip(sales_order.get("custom_utm_source") or utm_values.get("source"), 140),

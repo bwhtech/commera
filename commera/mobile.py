@@ -15,7 +15,8 @@ OAUTH_CLIENT_FIELDS = {
 
 
 def get_oauth_client_name() -> str | None:
-	return frappe.db.get_value("OAuth Client", {"app_name": OAUTH_APP_NAME})
+	# Anyone can register a client with this name, so the first one is ours.
+	return frappe.db.get_value("OAuth Client", {"app_name": OAUTH_APP_NAME}, order_by="creation asc")
 
 
 def ensure_oauth_client():

@@ -1,10 +1,20 @@
 <script setup>
-import { computed } from 'vue'
-import { FormControl, MultiSelect } from 'frappe-ui'
-import DiscountSection from './DiscountSection.vue'
+import { computed, ref } from 'vue'
+import { MultiSelect } from 'frappe-ui'
+import FormSection from '../FormSection.vue'
+import NumberField from './NumberField.vue'
+import OptionalFieldButton from './OptionalFieldButton.vue'
+import Reveal from './Reveal.vue'
+import { symbolFor } from '../../data/format'
 
 const discount = defineModel('discount', { type: Object, required: true })
-defineProps({ deliveryOptions: { type: Array, default: () => [] } })
+defineProps({
+  deliveryOptions: { type: Array, default: () => [] },
+  errors: { type: Object, default: () => ({}) },
+})
+
+const symbol = computed(() => symbolFor(discount.value.currency || undefined))
+const showsRate = ref(Boolean(Number(discount.value.maximum_shipping_rate)))
 
 // Stored one title per line, the way Desk shows it; the picker edits it as a list.
 const chosenOptions = computed({
@@ -14,21 +24,35 @@ const chosenOptions = computed({
 </script>
 
 <template>
-  <DiscountSection :title="__('Delivery')">
-    <MultiSelect v-model="chosenOptions" :options="deliveryOptions" :label="__('Delivery options')" :placeholder="__('Every delivery option')" />
-    <div class="grid gap-4 sm:grid-cols-2">
-      <FormControl
-        v-model="discount.shipping_percentage"
-        type="number"
-        :label="__('Off the delivery charge (%)')"
-        :description="__('100 makes delivery free.')"
+  <FormSection :title="__('Delivery')">
+    <template #actions>
+      <OptionalFieldButton
+        v-model:open="showsRate"
+        :add-label="__('Limit delivery price')"
+        :remove-label="__('Remove limit')"
+        @remove="discount.maximum_shipping_rate = 0"
       />
-      <FormControl
-        v-model="discount.maximum_shipping_rate"
-        type="number"
-        :label="__('Skip rates above')"
-        :description="__('Keeps expensive options at full price. 0 means no limit.')"
-      />
+    </template>
+    <div class="space-y-4">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <NumberField
+          v-model="discount.shipping_percentage"
+          :label="__('Off the delivery charge')"
+          suffix="%"
+          :description="errors.shipping_percentage ? undefined : __('100% makes delivery free.')"
+          :error="errors.shipping_percentage"
+        />
+        <MultiSelect v-model="chosenOptions" :options="deliveryOptions" :label="__('Delivery options')" :placeholder="__('Every delivery option')" />
+      </div>
+      <Reveal :open="showsRate" focus>
+        <NumberField
+          v-model="discount.maximum_shipping_rate"
+          class="sm:w-[calc(50%-0.5rem)]"
+          :label="__('Only when delivery costs up to')"
+          :prefix="symbol"
+          :placeholder="__('Any price')"
+        />
+      </Reveal>
     </div>
-  </DiscountSection>
+  </FormSection>
 </template>

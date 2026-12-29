@@ -1,3 +1,47 @@
+## v16.0.0-rc.6
+
+### What's Changed
+* fix(mobile): use the first Commera Mobile client, not the newest by @vishwajeet-13 in https://github.com/bwhtech/commera/pull/941
+* feat(storefront): show one product filter per attribute by @Rl0007 in https://github.com/bwhtech/commera/pull/909
+* feat(themes): keep theme files in desk and teach flow to build themes by @Rl0007 in https://github.com/bwhtech/commera/pull/902
+* docs(readme): match commera.app and use Commera Standard screenshots by @Rl0007 in https://github.com/bwhtech/commera/pull/925
+* docs(readme): remove table borders and add the animated plugin card by @Rl0007 in https://github.com/bwhtech/commera/pull/961
+* chore(demo): remove Summer banner and sample text by @Rl0007 in https://github.com/bwhtech/commera/pull/926
+* docs(readme): center demo and signup buttons below the badges by @NagariaHussain in https://github.com/bwhtech/commera/pull/962
+* fix: pre-launch hardening for checkout, orders, storefront, dashboard, and security by @NagariaHussain in https://github.com/bwhtech/commera/pull/960
+* feat(website): add a report page and terms for the mobile app by @vishwajeet-13 in https://github.com/bwhtech/commera/pull/969
+* fix(website): send the report form to a Frappe server script by @vishwajeet-13 in https://github.com/bwhtech/commera/pull/970
+* docs(website): cover the mobile app in the data deletion steps by @vishwajeet-13 in https://github.com/bwhtech/commera/pull/971
+* feat(plugins): build custom plugins from Studio apps by @NagariaHussain in https://github.com/bwhtech/commera/pull/924
+* perf(onboarding): defer post-setup tasks, pre-seed defaults, and remove duplicate writes by @NagariaHussain in https://github.com/bwhtech/commera/pull/975
+* fix(dashboard): use the Frappe Flow and ERPNext Stock rail icons by @NagariaHussain in https://github.com/bwhtech/commera/pull/976
+* fix: support PostgreSQL across queries, transactions, and tests by @NagariaHussain in https://github.com/bwhtech/commera/pull/974
+* feat(gift-cards): native gift card system by @NagariaHussain in https://github.com/bwhtech/commera/pull/953
+* fix(menus): accept fragment links such as "#" in menu and footer URLs by @NagariaHussain in https://github.com/bwhtech/commera/pull/978
+* feat(flow): add merchant skills for products, orders, discounts and store setup by @Rl0007 in https://github.com/bwhtech/commera/pull/973
+* feat(flow): cover more store features in the merchant skills by @Rl0007 in https://github.com/bwhtech/commera/pull/982
+* feat(website): add the Customisations Pro Max tour and Markdown page by @NagariaHussain in https://github.com/bwhtech/commera/pull/984
+* fix(theme-editor): show only the product fields in use and keep row menus in place by @Rl0007 in https://github.com/bwhtech/commera/pull/986
+* feat(website): add an ecommerce page for India by @NagariaHussain in https://github.com/bwhtech/commera/pull/979
+* fix(website): show the delivery scooter and GST invoice on the India social card by @NagariaHussain in https://github.com/bwhtech/commera/pull/987
+* fix(theme-editor): align the section tree and make the editor work on phones by @NagariaHussain in https://github.com/bwhtech/commera/pull/988
+* ci: skip the server tests when only the dashboard changes by @NagariaHussain in https://github.com/bwhtech/commera/pull/989
+* feat(flow): design new themes by chat by @Rl0007 in https://github.com/bwhtech/commera/pull/985
+* feat(dashboard): regroup the sidebar and move phone search to the bottom bar by @mainshivam in https://github.com/bwhtech/commera/pull/983
+* feat(products): pick a color for new color values while adding a product by @Rl0007 in https://github.com/bwhtech/commera/pull/993
+* feat(users): add users, store-branded invites, and profile settings by @Rl0007 in https://github.com/bwhtech/commera/pull/994
+* feat(themes): install and delete themes from the themes page by @Rl0007 in https://github.com/bwhtech/commera/pull/991
+* feat(discounts): redesign the list, create, and details screens by @NagariaHussain in https://github.com/bwhtech/commera/pull/995
+* feat(menus): show the list, entries, and details in one split layout by @NagariaHussain in https://github.com/bwhtech/commera/pull/997
+* fix(themes): keep installs running after a refresh and open installed themes by @Rl0007 in https://github.com/bwhtech/commera/pull/996
+* style(themes): polish the themes list and theme details pages by @Rl0007 in https://github.com/bwhtech/commera/pull/1000
+* feat(themes): publish and preview a theme from the editor by @Rl0007 in https://github.com/bwhtech/commera/pull/998
+* fix(tests): set a login manager in routing tests by @Rl0007 in https://github.com/bwhtech/commera/pull/1002
+* feat(settings): add about page with versions and latest release by @Rl0007 in https://github.com/bwhtech/commera/pull/963
+
+
+**Full Changelog**: https://github.com/bwhtech/commera/compare/v16.0.0-rc.5...v16.0.0-rc.6
+
 ## v16.0.0-rc.5
 
 ### What's Changed

@@ -8,14 +8,15 @@ from frappe.tests import IntegrationTestCase
 from werkzeug.wrappers import Request
 
 from commera.api.signup import (
+	send_checkout_otp,
 	send_login_otp,
 	send_signup_otp,
 	verify_login_otp,
 	verify_signup_otp,
 )
-from commera.core import get_otp_attempts_key
+from commera.core import get_otp_attempts_key, get_otp_key
 from commera.notifications import get_brand_context
-from commera.shopper_auth import MAX_OTP_ATTEMPTS, verify_otp
+from commera.shopper_auth import CHECKOUT, LOGIN, MAX_OTP_ATTEMPTS, SIGNUP, verify_otp
 
 OTP = "123456"
 
@@ -23,15 +24,19 @@ OTP = "123456"
 class TestSignup(IntegrationTestCase):
 	def setUp(self):
 		self.email = f"zz-signup-{frappe.generate_hash(length=8)}@example.com"
-		self.addCleanup(frappe.cache.delete_value, f"otp:{self.email}")
-		self.addCleanup(frappe.cache.delete_value, get_otp_attempts_key(self.email))
+		for purpose in (None, LOGIN, SIGNUP, CHECKOUT):
+			self.addCleanup(frappe.cache.delete_value, get_otp_key(self.email, purpose))
+			self.addCleanup(frappe.cache.delete_value, get_otp_attempts_key(self.email, purpose))
 		self.addCleanup(frappe.db.rollback)
 		self.first_name_length = (
 			frappe.get_meta("User").get_field("first_name").length or frappe.db.VARCHAR_LEN
 		)
 
-	def get_cached_otp(self):
-		return frappe.cache.get_value(f"otp:{self.email}")
+	def get_cached_otp(self, purpose=LOGIN):
+		return frappe.cache.get_value(get_otp_key(self.email, purpose))
+
+	def cache_otp(self, purpose=LOGIN):
+		frappe.cache.set_value(get_otp_key(self.email, purpose), OTP, expires_in_sec=60)
 
 	def run_delivery_job(self, request, *args):
 		with patch("frappe.enqueue") as enqueue:
@@ -47,7 +52,8 @@ class TestSignup(IntegrationTestCase):
 		with patch("frappe.sendmail"):
 			self.run_delivery_job(send_signup_otp, self.email, "Zz", "Shopper")
 
-		self.assertTrue(self.get_cached_otp())
+		self.assertTrue(self.get_cached_otp(SIGNUP))
+		self.assertIsNone(self.get_cached_otp(None))
 
 	def test_send_signup_otp_rejects_a_first_name_the_user_cannot_hold(self):
 		too_long = "A" * (self.first_name_length + 1)
@@ -57,7 +63,7 @@ class TestSignup(IntegrationTestCase):
 		):
 			send_signup_otp(self.email, too_long, "Shopper")
 
-		self.assertIsNone(self.get_cached_otp())
+		self.assertIsNone(self.get_cached_otp(SIGNUP))
 
 	def test_send_signup_otp_rejects_names_whose_full_name_is_too_long(self):
 		half = "A" * self.first_name_length
@@ -65,13 +71,13 @@ class TestSignup(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Full Name cannot be longer than"):
 			send_signup_otp(self.email, half, half)
 
-		self.assertIsNone(self.get_cached_otp())
+		self.assertIsNone(self.get_cached_otp(SIGNUP))
 
 	def test_send_signup_otp_rejects_a_blank_first_name(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "first name"):
 			send_signup_otp(self.email, "   ", "Shopper")
 
-		self.assertIsNone(self.get_cached_otp())
+		self.assertIsNone(self.get_cached_otp(SIGNUP))
 
 	def test_send_signup_otp_rejects_an_invalid_email(self):
 		for email in ("not-an-email", "a@example.com, b@example.com", "Name <a@example.com>"):
@@ -79,12 +85,13 @@ class TestSignup(IntegrationTestCase):
 				with self.assertRaises(frappe.InvalidEmailAddressError):
 					send_signup_otp(email, "Zz", "Shopper")
 
-				self.assertIsNone(frappe.cache.get_value(f"otp:{email}"))
+				self.assertIsNone(frappe.cache.get_value(get_otp_key(email.lower(), SIGNUP)))
 
 	def test_send_login_otp_answers_alike_when_outgoing_email_is_unavailable(self):
 		self.create_user()
 		unknown_email = f"unknown-{self.email}"
-		self.addCleanup(frappe.cache.delete_value, f"otp:{unknown_email}")
+		for purpose in (LOGIN, SIGNUP):
+			self.addCleanup(frappe.cache.delete_value, get_otp_key(unknown_email, purpose))
 
 		for request, args in ((send_login_otp, ()), (send_signup_otp, ("Zz", "Shopper"))):
 			with (
@@ -132,7 +139,7 @@ class TestSignup(IntegrationTestCase):
 		):
 			self.run_delivery_job(send_signup_otp, self.email, "Zz", "Shopper")
 
-		self.assertIsNone(self.get_cached_otp())
+		self.assertIsNone(self.get_cached_otp(SIGNUP))
 		sendmail.assert_called_once()
 		self.assertEqual(sendmail.call_args.kwargs["recipients"], [self.email])
 		self.assertEqual(sendmail.call_args.kwargs["template"], "commera_account_exists")
@@ -152,16 +159,16 @@ class TestSignup(IntegrationTestCase):
 				with self.assertRaises(frappe.InvalidEmailAddressError):
 					send_login_otp(email)
 
-				self.assertIsNone(frappe.cache.get_value(f"otp:{email}"))
+				self.assertIsNone(frappe.cache.get_value(get_otp_key(email.lower(), LOGIN)))
 
 	def test_verify_signup_otp_keeps_the_code_when_the_name_is_too_long(self):
-		frappe.cache.set_value(f"otp:{self.email}", OTP, expires_in_sec=60)
+		self.cache_otp(SIGNUP)
 		too_long = "A" * (self.first_name_length + 1)
 
 		with self.assertRaisesRegex(frappe.ValidationError, "First Name cannot be longer than"):
 			verify_signup_otp(self.email, too_long, "Shopper", OTP)
 
-		self.assertEqual(str(self.get_cached_otp()), OTP)
+		self.assertEqual(str(self.get_cached_otp(SIGNUP)), OTP)
 		self.assertFalse(frappe.db.exists("User", self.email))
 
 	def create_user(self, *roles):
@@ -176,7 +183,7 @@ class TestSignup(IntegrationTestCase):
 		self.run_delivery_job(send_login_otp, self.email)
 		self.assertIsNone(self.get_cached_otp())
 
-		frappe.cache.set_value(f"otp:{self.email}", OTP, expires_in_sec=60)
+		self.cache_otp()
 		with (
 			patch.object(frappe.local, "login_manager", login_manager, create=True),
 			self.assertRaisesRegex(frappe.AuthenticationError, "log in with your password"),
@@ -199,10 +206,10 @@ class TestSignup(IntegrationTestCase):
 
 	def test_wrong_login_codes_use_up_the_code(self):
 		self.create_user()
-		frappe.cache.set_value(f"otp:{self.email}", OTP, expires_in_sec=60)
+		self.cache_otp()
 
 		for _attempt in range(MAX_OTP_ATTEMPTS - 1):
-			with self.assertRaisesRegex(frappe.ValidationError, "Invalid OTP"):
+			with self.assertRaisesRegex(frappe.ValidationError, "Invalid code"):
 				verify_login_otp(self.email, "000000")
 		with self.assertRaisesRegex(frappe.ValidationError, "Too many wrong codes"):
 			verify_login_otp(self.email, "000000")
@@ -228,3 +235,43 @@ class TestSignup(IntegrationTestCase):
 				verify_otp(self.email, OTP)
 
 			commit.assert_called_once()
+
+	def test_a_code_for_one_flow_cannot_sign_in_through_another(self):
+		user = self.create_user()
+		login_manager = MagicMock()
+		with patch.dict(frappe.conf, {"developer_mode": 1}):
+			send_checkout_otp(self.email)
+		checkout_code = str(self.get_cached_otp(CHECKOUT))
+
+		with patch.object(frappe.local, "login_manager", login_manager, create=True):
+			for purpose, sign_in in (
+				(CHECKOUT, lambda code: verify_login_otp(self.email, code)),
+				(SIGNUP, lambda code: verify_login_otp(self.email, code)),
+				(LOGIN, lambda code: verify_signup_otp(self.email, "Zz", "Shopper", code)),
+			):
+				with self.subTest(purpose=purpose):
+					code = checkout_code if purpose == CHECKOUT else OTP
+					if purpose != CHECKOUT:
+						self.cache_otp(purpose)
+					with self.assertRaisesRegex(frappe.ValidationError, "Invalid code"):
+						sign_in(code)
+					self.assertEqual(str(self.get_cached_otp(purpose)), code)
+					frappe.cache.delete_value(get_otp_key(self.email, purpose))
+			login_manager.login_as.assert_not_called()
+
+			self.cache_otp(LOGIN)
+			verify_login_otp(self.email, OTP)
+		login_manager.login_as.assert_called_once_with(user)
+
+	def test_login_and_signup_use_the_lowercased_email(self):
+		user = self.create_user()
+		mixed_case = f"  {self.email.upper()} "
+		with patch("frappe.sendmail") as sendmail:
+			self.run_delivery_job(send_login_otp, mixed_case)
+		code = str(sendmail.call_args.kwargs["args"]["code"])
+		login_manager = MagicMock()
+
+		with patch.object(frappe.local, "login_manager", login_manager, create=True):
+			verify_login_otp(mixed_case, code)
+
+		login_manager.login_as.assert_called_once_with(user)

@@ -153,40 +153,22 @@ async function dragBy(
 
 async function openThemeSettings(page: Page) {
 	await page.click('[data-theme-settings-toggle]');
-	await page.waitForFunction(
-		() => {
-			const panel = document.querySelector(
-				'[data-theme-layout-editor] > aside',
-			);
-			const column = document.querySelector('[data-editor-panel="settings"]');
-			return (
-				panel &&
-				column &&
-				Math.round(panel.getBoundingClientRect().width) ===
-					Math.round(column.getBoundingClientRect().width)
-			);
-		},
-		undefined,
-		{ timeout: 5000 },
-	);
+	await expect(
+		page.locator('#theme-editor-settings [data-theme-settings-panel]'),
+	).toBeVisible({ timeout: 5000 });
 }
 
-async function pickPreviewOption(page: Page, label: string) {
+async function pickDevice(page: Page, label: string) {
+	await page.click(`[data-zoom-controls] [aria-label="${label}"]`);
+}
+
+async function pickPreviewLanguage(page: Page, language: string) {
 	await page.click(
 		'[data-zoom-controls] button[aria-label="More preview options"]',
 	);
-	await expect(page.locator('[data-preview-options]')).toBeVisible();
-	const languages: Record<string, string> = {
-		'Left to right': 'en',
-		'Right to left': 'ar',
-	};
-	if (languages[label]) {
-		await page.click(
-			`[data-preview-options] [aria-label="Preview language"] [data-value="${languages[label]}"]`,
-		);
-	} else {
-		await page.click(`[data-preview-options] [aria-label="${label}"]`);
-	}
+	await page.click(
+		`[data-preview-options] [aria-label="Preview language"] [data-value="${language}"]`,
+	);
 	await page.keyboard.press('Escape');
 	await expect(page.locator('[data-preview-options]')).toBeHidden();
 }
@@ -371,7 +353,7 @@ test.describe('theme editor', () => {
 
 		expect(calls).toEqual(['save_draft']);
 		await expect(header, 'the edit is kept and still unsaved').toContainText(
-			'Editing',
+			'Unsaved changes',
 		);
 		await expect(
 			saveButton,
@@ -783,6 +765,187 @@ test.describe('theme editor', () => {
 		}
 	});
 
+	test('Section labels line up with their group, and the block guide sits under its chevron', async ({
+		page,
+	}) => {
+		await openEditor(page, theme);
+		const parent = page
+			.locator('[data-section-tree] li[data-has-children="true"]')
+			.filter({ has: page.locator('[data-tree-node^="section:index:"]') })
+			.last();
+		if ((await parent.getAttribute('data-state')) === 'collapsed')
+			await parent.locator('[data-slot="toggle"]').first().click();
+
+		const edges = await parent.evaluate((section) => {
+			const left = (element: Element | null) =>
+				element?.getBoundingClientRect().left ?? Number.NaN;
+			const group = section.parentElement?.closest('li') as HTMLElement;
+			const chevron = section
+				.querySelector('[data-slot="toggle"]')
+				?.getBoundingClientRect() as DOMRect;
+			return {
+				group: left(group.querySelector('[data-slot="row"] > .truncate')),
+				section: left(section.querySelector('[data-tree-node^="section:"]')),
+				block: left(section.querySelector('[data-tree-node^="block:"]')),
+				chevron: chevron.left + chevron.width / 2,
+				guide: left(section.querySelector('[role="group"]')),
+			};
+		});
+		expect(edges.section).toBe(edges.group);
+		expect(edges.block).toBeGreaterThan(edges.section);
+		expect(Math.abs(edges.guide - edges.chevron)).toBeLessThanOrEqual(1);
+	});
+
+	test('Enter on a focused row opens its settings', async ({ page }) => {
+		await openEditor(page, theme);
+		const row = page
+			.locator('[data-section-tree] li[role="treeitem"]')
+			.filter({ has: page.locator('[data-tree-node^="section:index:"]') })
+			.last();
+		await row.focus();
+		await page.keyboard.press('Enter');
+		await expect(settingsPanel(page)).toBeVisible();
+		await expect(row.locator('[data-tree-node]').first()).toHaveAttribute(
+			'aria-current',
+			'true',
+		);
+	});
+
+	test('A page offers no section it would refuse, and keeps the one it needs', async ({
+		page,
+	}) => {
+		await openEditor(page, theme);
+		await page.locator('button[aria-label="Add section to Home page"]').click();
+		await expect(page.locator('[data-section-type="hero"]')).toBeVisible();
+		await expect(
+			page.locator('[data-section-type="main_product"]'),
+		).toHaveCount(0);
+
+		await page.goto(`${editorUrl(theme)}?page=products`);
+		await page.locator('[data-tree-node^="section:products:"]').first().click();
+		await expect(settingsPanel(page)).toBeVisible();
+		await expect(
+			page.locator('[data-settings-panel] button[aria-label="Remove section"]'),
+		).toHaveCount(0);
+	});
+
+	test('Switching page closes the section list opened for the old one', async ({
+		page,
+	}) => {
+		await openEditor(page, theme);
+		await page.locator('button[aria-label="Add section to Home page"]').click();
+		await expect(page.locator('[data-section-picker]')).toBeVisible();
+		await page.route('**/*theme_layout.get_editor*', async (route) => {
+			await delay(SLOW_RENDER_MS / 3);
+			await route.continue();
+		});
+		await page.locator('header button:has-text("Home page")').click();
+		await page.locator('[role="menuitem"]:has-text("Product page")').click();
+		await expect(
+			page.locator('[data-section-tree][inert]'),
+			"the old page's sections are locked until the new page is here",
+		).toBeVisible();
+		await expect(
+			page.locator('[data-tree-node^="section:product:"]').first(),
+		).toBeVisible({ timeout: 30000 });
+		await expect(page.locator('[data-section-picker]')).toHaveCount(0);
+	});
+
+	test('Closing the settings of a section returns the keyboard to its row', async ({
+		page,
+	}) => {
+		await openEditor(page, theme);
+		const row = page
+			.locator('[data-section-tree] [role="treeitem"]')
+			.filter({ has: page.locator('[data-tree-node^="section:"]') })
+			.last();
+		await row.locator('[data-tree-node]').first().click();
+		// Moves the tree's tab stop to another row than the open one.
+		await page.locator('[data-section-tree] li').first().focus();
+		await settingsPanel(page).locator('button[aria-label="Close"]').focus();
+		await page.keyboard.press('Enter');
+		await expect(settingsPanel(page)).toHaveCount(0);
+		await expect(row).toBeFocused();
+	});
+
+	for (const width of [1440, 1024]) {
+		test(`Closing theme settings returns the keyboard to its button at ${width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 900 });
+			await gotoEditor(page, theme);
+			const toggle = page
+				.locator('[data-theme-settings-toggle]')
+				.locator('visible=true');
+			await toggle.focus();
+			await page.keyboard.press('Enter');
+			await page
+				.locator('button[aria-label="Close theme settings"]')
+				.locator('visible=true')
+				.focus();
+			await page.keyboard.press('Enter');
+			await expect(toggle).toBeFocused();
+		});
+	}
+
+	test('The gap before a label selects its row', async ({ page }) => {
+		await openEditor(page, theme);
+		const row = page
+			.locator('[data-section-tree] [data-slot="row"]')
+			.filter({ has: page.locator('[data-tree-node^="section:"]') })
+			.filter({ hasNot: page.locator('[data-slot="toggle"]') })
+			.first();
+		await row.click({ position: { x: 12, y: 16 } });
+		await expect(row.locator('[aria-current="true"]')).toBeVisible();
+	});
+
+	test.describe('on a phone', () => {
+		test.use({
+			viewport: { width: 390, height: 844 },
+			hasTouch: true,
+			isMobile: true,
+		});
+
+		test('The row menu moves a section, and an edit keeps the header at two rows', async ({
+			page,
+		}) => {
+			await gotoEditor(page, theme);
+			const sections = page.locator('[data-tree-node^="section:index:"]');
+			const keys = () =>
+				sections.evaluateAll((nodes) =>
+					nodes.map((node) => node.getAttribute('data-tree-node')),
+				);
+			const [first, second, ...rest] = await keys();
+			const header = page.locator('[data-theme-layout-editor] > header');
+			const height = (await header.boundingBox())?.height;
+
+			await page
+				.locator('[data-slot="row"]')
+				.filter({ has: page.locator(`[data-tree-node="${first}"]`) })
+				.locator('button[aria-label$=" actions"]')
+				.click();
+			await page.locator('[role="menuitem"]:has-text("Move down")').click();
+
+			await expect.poll(keys).toEqual([second, first, ...rest]);
+			await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+			expect((await header.boundingBox())?.height).toBe(height);
+			await expect(header.locator('h1')).toBeVisible();
+		});
+
+		test('An edit on a product page keeps Discard on the screen', async ({
+			page,
+		}) => {
+			await page.goto(`${editorUrl(theme)}?page=product`);
+			await page
+				.locator('button[aria-label$=" actions"]')
+				.first()
+				.click({ timeout: 30000 });
+			await page.locator('[role="menuitem"]:has-text("Duplicate")').click();
+			const discard = page.locator('header button[aria-label="Discard"]');
+			await expect(discard).toBeInViewport({ ratio: 1 });
+		});
+	});
+
 	test('A theme that is not active is never called live', async ({ page }) => {
 		const data = await api.get<EditorData>(
 			'commera.api.admin.theme.get_editor_data',
@@ -921,7 +1084,7 @@ test.describe('theme editor', () => {
 	}) => {
 		await openEditor(page, theme, { clearWorkspace: true });
 
-		await pickPreviewOption(page, 'Desktop and mobile');
+		await pickDevice(page, 'Desktop and mobile');
 		await expect(page.locator(frameSelector('mobile'))).toBeVisible({
 			timeout: 30000,
 		});
@@ -1014,7 +1177,7 @@ test.describe('theme editor', () => {
 		if (!target) return;
 		const [, group, section] = target.split(':');
 
-		await pickPreviewOption(page, 'Desktop and mobile');
+		await pickDevice(page, 'Desktop and mobile');
 		await expect(page.locator(frameSelector('mobile'))).toBeVisible({
 			timeout: 30000,
 		});
@@ -1120,14 +1283,14 @@ test.describe('theme editor', () => {
 		await expect(input).toBeVisible();
 
 		try {
-			await pickPreviewOption(page, 'Right to left');
+			await pickPreviewLanguage(page, 'ar');
 			await input.click();
 			await page.keyboard.type('عرض خاص');
 			await page.keyboard.press('Tab');
-			await pickPreviewOption(page, 'Left to right');
+			await pickPreviewLanguage(page, 'en');
 			await expect(input).toHaveValue(setting.default as string);
 		} finally {
-			await pickPreviewOption(page, 'Left to right');
+			await pickPreviewLanguage(page, 'en');
 			await page
 				.locator('[data-settings-panel] button[aria-label="Remove section"]')
 				.click();

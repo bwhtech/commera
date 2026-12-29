@@ -67,6 +67,7 @@ def get_editable_docfield_map() -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_delivery_options() -> dict:
 	frappe.only_for("System Manager")
 
@@ -153,6 +154,7 @@ def delete_shipping_rule_row(name: str) -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def preview_delivery(country: str, subtotal: float, weight: float = 0) -> list[dict]:
 	"""Price local services with checkout's saved bands, without sending a test address to a carrier."""
 	from math import isfinite

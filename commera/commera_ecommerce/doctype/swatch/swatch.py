@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from commera.storefront_cache import bump_catalog
 from commera.swatches import CACHE_KEY
 
 
@@ -48,7 +49,15 @@ class Swatch(Document):
 			frappe.throw(_("Set a colour or an image — a swatch with neither has nothing to show."))
 
 	def on_update(self):
-		frappe.cache.hdel(CACHE_KEY, self.attribute)
+		previous = self.get_doc_before_save()
+		if previous and previous.attribute and previous.attribute != self.attribute:
+			frappe.cache.hdel(CACHE_KEY, previous.attribute)
+		self.clear_swatch_cache()
 
 	def on_trash(self):
+		self.clear_swatch_cache()
+
+	def clear_swatch_cache(self):
 		frappe.cache.hdel(CACHE_KEY, self.attribute)
+		# Product cards and filters render swatches, so their cached pages go stale too.
+		bump_catalog()

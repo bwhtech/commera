@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt
 
+from commera.option_filters import get_option_params, get_selected_options
 from commera.sdk import catalog
 from commera.sdk.format import money_html, url
 
@@ -53,6 +54,7 @@ def populate_listing_context(
 		"brands": context.selected.brands,
 		"colors": context.selected.colors,
 		"sizes": context.selected.sizes,
+		"options": context.selected.options,
 		"min_price": context.selected.min,
 		"max_price": context.selected.max,
 		"on_sale": context.selected.has_discount,
@@ -75,7 +77,10 @@ def populate_listing_context(
 	context.page_url = lambda page: get_listing_url(context, page=page)
 	context.chips = get_chips(context)
 	context.reset_url = get_listing_url(
-		context, **dict.fromkeys((*LIST_FILTERS, "min", "max", "has_discount"))
+		context,
+		**dict.fromkeys(
+			(*LIST_FILTERS, *get_option_params(context.selected.options), "min", "max", "has_discount")
+		),
 	)
 	return context
 
@@ -116,6 +121,7 @@ def _load_listing_page(collection_handle: str | None, subcategories: list[str], 
 		tuple(arguments["brands"]),
 		tuple(arguments["colors"]),
 		tuple(arguments["sizes"]),
+		tuple(sorted(get_option_params(arguments["options"]).items())),
 		bool(arguments["on_sale"]),
 		arguments["sort"],
 		page,
@@ -134,6 +140,7 @@ def _load_listing_page(collection_handle: str | None, subcategories: list[str], 
 def get_selected_filters(form):
 	return frappe._dict(
 		{key: [value for value in cstr(form.get(key)).split(",") if value] for key in LIST_FILTERS},
+		options=get_selected_options(form),
 		min=flt(form.get("min")) if form.get("min") else None,
 		max=flt(form.get("max")) if form.get("max") else None,
 		has_discount=form.get("has_discount") == "1",
@@ -157,6 +164,7 @@ def get_listing_url(context, **overrides):
 		"category": context.collection["handle"] if context.collection else None,
 		"subcategory": context.subcategory,
 		**{key: ",".join(context.selected[key]) for key in LIST_FILTERS},
+		**get_option_params(context.selected.options),
 		"min": context.selected.min,
 		"max": context.selected.max,
 		"has_discount": "1" if context.selected.has_discount else None,
@@ -182,6 +190,16 @@ def get_chips(context):
 		}
 		for key in LIST_FILTERS
 		for value in context.selected[key]
+	]
+	chips += [
+		{
+			"label": value,
+			"url": get_listing_url(
+				context, **get_option_params({attribute: [other for other in values if other != value]})
+			),
+		}
+		for attribute, values in context.selected.options.items()
+		for value in values
 	]
 	if context.selected.min is not None or context.selected.max is not None:
 		price_label = get_price_label(context.selected, context.listing["facets"]["price"]["currency"])

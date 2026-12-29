@@ -11,6 +11,7 @@ from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	get_render_theme_context,
 	is_within_directory,
 )
+from commera.shop_themes.theme_records import get_asset_url, has_records
 
 UNSAFE_CSS_VALUE = re.compile(r"[;{}<>\\]|/\*")
 
@@ -31,7 +32,7 @@ def shop_theme_asset_url(path):
 		return ""
 
 	relative_path = path.lstrip("/")
-	dev_reload = _is_dev_reload()
+	dev_reload = _is_dev_reload() or any(has_records(name) for name in theme_context["names"])
 	cache_key = (tuple(theme_context["names"]), relative_path)
 	if not dev_reload and cache_key in _asset_url_cache:
 		return _asset_url_cache[cache_key]
@@ -54,12 +55,16 @@ def shop_theme_asset_url(path):
 
 def get_asset_version(asset_url):
 	"""The file's modified time, so browsers fetch a theme asset again after it changes."""
+	if asset_url.startswith("/files/"):
+		return int(os.path.getmtime(frappe.get_site_path("public", asset_url.lstrip("/"))))
 	app, _, path = asset_url.removeprefix("/assets/").partition("/")
 	return int(os.path.getmtime(os.path.join(frappe.get_app_path(app), "public", path)))
 
 
 def find_theme_asset_url(theme_context, relative_path):
 	for name in theme_context["names"]:
+		if asset_url := get_asset_url(name, relative_path):
+			return asset_url
 		app = theme_context["apps"][name]
 		slug = frappe.scrub(name)
 		theme_public_dir = os.path.join(frappe.get_app_path(app), "public", "themes", slug)

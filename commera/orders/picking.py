@@ -521,11 +521,12 @@ def delete_draft_package_dn(dn) -> None:
 def build_delivery_note_for_picks(
 	order, selected: dict[str, float], ratio: float = 1.0, *, allocate_charges: bool = True
 ):
+	gift_card_details = {cstr(row.name) for row in order.items if cint(row.get("commera_is_gift_card"))}
 	dn = make_delivery_note(order.name)
 	kept = []
 	for row in dn.items:
 		detail = cstr(row.so_detail)
-		if detail in selected:
+		if detail in selected and detail not in gift_card_details:
 			row.qty = selected[detail]
 			kept.append(row)
 	if not kept:

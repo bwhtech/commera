@@ -4,7 +4,12 @@ import { useAdminRead } from './api'
 const SEARCH_DEBOUNCE_MS = 300
 
 // Server-side search behind a Combobox: the endpoint decides what matches, not the client.
-export function useLinkSearch(path, extraParams = () => ({}), committedValue = () => null) {
+export function useLinkSearch(
+  path,
+  extraParams = () => ({}),
+  committedValue = () => null,
+  { immediate = true } = {},
+) {
   const open = ref(false)
   const query = ref('')
   const searchText = ref('')
@@ -24,7 +29,14 @@ export function useLinkSearch(path, extraParams = () => ({}), committedValue = (
   const results = useAdminRead(path, {
     params: () => ({ ...extraParams(), search_text: searchText.value }),
     refetch: true,
+    immediate,
   })
+
+  if (!immediate) {
+    watch(open, (isOpen) => {
+      if (isOpen && !results.isFinished && !results.loading) results.reload()
+    })
+  }
 
   let queuedText = null
   function setSearchText(value) {

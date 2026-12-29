@@ -42,10 +42,18 @@ test('only the exceptions get a badge, and not on the tab that already names the
   assert.equal(productException({ ...live, published_count: 0 }, 'unpublished'), null)
   assert.deepEqual(productException({ ...live, disabled: true }), { label: 'Archived', theme: 'gray' })
   assert.equal(productException({ ...live, disabled: true }, 'archived'), null)
+  assert.equal(productException({ ...live, tracks_stock: false, stock: null, stock_status: null }), null)
+  assert.equal(productException({ ...live, tracks_stock: false, stock: 0, stock_status: 'out' }), null)
 })
 
 test('stock reads red only at zero; a variant cause colours only its note', () => {
   assert.deepEqual(stockSummary(live), { text: '40 in stock', tone: 'text-ink-gray-7', note: '', noteTone: '' })
+  assert.deepEqual(stockSummary({ ...live, tracks_stock: false, stock: null, stock_status: null }), {
+    text: 'Not tracked',
+    tone: 'text-ink-gray-5',
+    note: '',
+    noteTone: '',
+  })
   assert.deepEqual(stockSummary({ ...live, stock: 0, stock_status: 'out' }).tone, 'text-ink-red-7')
   assert.deepEqual(stockSummary({ ...live, stock: 0, stock_status: 'out', published_count: 0 }).tone, 'text-ink-gray-6')
 

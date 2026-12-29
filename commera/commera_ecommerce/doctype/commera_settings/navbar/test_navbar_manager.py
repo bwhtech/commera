@@ -87,6 +87,13 @@ class TestNavbarManager(IntegrationTestCase):
 				with self.assertRaises(frappe.ValidationError):
 					self.add_node(f"{PREFIX} Bad", link_type, link_target)
 
+	def test_a_fragment_url_is_kept(self):
+		# Legacy footers use "#" as a placeholder link; copying them into menus must not fail.
+		for target in ("#", "#faq"):
+			with self.subTest(target=target):
+				node = self.add_node(f"{PREFIX} Anchor {target}", "URL", target)
+				self.assertEqual(node["href"], target)
+
 	def test_relinking_an_entry_drops_the_old_target(self):
 		entry = self.add_node(f"{PREFIX} Bags", "Item Group", [f"{PREFIX} Bags"])
 

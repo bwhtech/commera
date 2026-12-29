@@ -7,15 +7,21 @@ import io
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import set_request
 from frappe.utils.jinja import get_jenv
 from PIL import Image
 
 import commera.sdk
 from commera.api.admin import theme_layout as theme_layout_api
 from commera.api.admin.theme import activate_theme
-from commera.api.admin.theme_layout import discard, get_editor, save_thumbnail
-from commera.shop_themes.doctype.shop_theme.shop_theme import get_render_theme_context
-from commera.shop_themes.theme_resolver import get_theme_environment
+from commera.api.admin.theme_layout import discard, get_editor, make_live, save_thumbnail
+from commera.shop_themes.doctype.shop_theme.shop_theme import (
+	clear_render_theme_context,
+	get_previewed_theme,
+	get_render_theme_context,
+	resolve_active_theme,
+)
+from commera.shop_themes.theme_resolver import add_preview_bar, get_theme_environment
 
 STARTER_THEME = "Commera Standard"
 CLASSIC_THEME = "Shop Default Theme"
@@ -82,6 +88,16 @@ class TestAdminThemeLayout(IntegrationTestCase):
 		self.assertIn("slide", schemas["hero"]["blocks"])
 		for section in editor["default_layout"]["sections"]:
 			self.assertIn(section["type"], schemas)
+
+	def test_get_editor_says_where_the_images_of_the_theme_are_served(self):
+		image = "images/banner-banner-media2.webp"
+		layout = copy.deepcopy(self.file_layout)
+		hero = next(section for section in layout["sections"] if section["type"] == "hero")
+		hero["blocks"] = [{"id": "theme_image", "type": "slide", "settings": {"image": image}}]
+		save_draft(STARTER_THEME, "index", layout)
+
+		image_urls = get_editor(STARTER_THEME, "index")["image_urls"]
+		self.assertEqual(image_urls[image], f"/assets/commera/themes/commera_standard/{image}")
 
 	def test_save_draft_round_trips_without_touching_the_live_layout(self):
 		layout = self.edited_layout("ZZ Draft Heading")
@@ -155,6 +171,85 @@ class TestAdminThemeLayout(IntegrationTestCase):
 		self.assertEqual(get_editor(STARTER_THEME)["draft_layout"], self.edited_layout("ZZ Saved Elsewhere"))
 		fresh = get_editor(STARTER_THEME)["revision"]
 		theme_layout_api.save_draft(STARTER_THEME, "index", self.edited_layout("ZZ Fresh Heading"), fresh)
+
+	def preview_on_storefront(self, theme):
+		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+		set_request(method="GET", path="/", headers={"Cookie": f"preview_theme={theme.replace(' ', '%20')}"})
+		self.addCleanup(clear_render_theme_context)
+		clear_render_theme_context()
+
+	def test_make_live_publishes_the_drafts_of_every_page_and_switches_the_theme(self):
+		activate_theme(CLASSIC_THEME)
+		save_draft(STARTER_THEME, "index", self.edited_layout("Home draft"))
+		footer = copy.deepcopy(get_editor(STARTER_THEME, "footer_group")["draft_layout"])
+		footer["sections"][0]["hidden"] = not footer["sections"][0].get("hidden")
+		save_draft(STARTER_THEME, "footer_group", footer)
+
+		make_live(STARTER_THEME)
+
+		self.assertEqual(resolve_active_theme(), STARTER_THEME)
+		for page in ("index", "footer_group"):
+			self.assertFalse(get_editor(STARTER_THEME, page)["has_unpublished_changes"])
+		self.assertIn("Home draft", frappe.as_json(get_editor(STARTER_THEME, "index")["published_layout"]))
+
+	def test_make_live_leaves_a_page_without_changes_inherited(self):
+		make_live(STARTER_THEME)
+
+		self.assertIsNone(get_editor(STARTER_THEME, "index")["published_layout"])
+
+	def test_a_theme_without_layouts_can_be_made_live(self):
+		activate_theme(STARTER_THEME)
+		make_live(CLASSIC_THEME)
+
+		self.assertEqual(resolve_active_theme(), CLASSIC_THEME)
+
+	def test_a_commera_admin_makes_a_theme_with_drafts_live(self):
+		activate_theme(CLASSIC_THEME)
+		save_draft(STARTER_THEME, "index", self.edited_layout("Admin draft"))
+		user = frappe.get_doc(
+			doctype="User", email="theme-admin@example.com", first_name="Theme Admin", send_welcome_email=0
+		).insert()
+		user.add_roles("Commera Admin")
+		frappe.set_user(user.name)
+
+		make_live(STARTER_THEME)
+
+		self.assertEqual(resolve_active_theme(), STARTER_THEME)
+		self.assertFalse(get_editor(STARTER_THEME)["has_unpublished_changes"])
+
+	def test_make_live_is_refused_to_shoppers(self):
+		activate_theme(CLASSIC_THEME)
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			make_live(STARTER_THEME)
+
+		self.assertEqual(resolve_active_theme(), CLASSIC_THEME)
+
+	def test_a_manager_previews_the_saved_draft_of_a_theme_that_is_not_live(self):
+		activate_theme(CLASSIC_THEME)
+		save_draft(STARTER_THEME, "index", self.edited_layout("Draft heading"))
+		self.preview_on_storefront(STARTER_THEME)
+
+		theme_environment = get_theme_environment(get_jenv(), get_render_theme_context()["dirs"])
+		html = theme_environment.from_string("{{ render_layout('index') }}").render(commera=commera.sdk)
+
+		self.assertIn("Draft heading", html)
+		self.assertIn("data-theme-preview-bar", add_preview_bar("<html><body></body></html>"))
+
+	def test_a_shopper_with_the_preview_cookie_gets_the_live_theme(self):
+		activate_theme(CLASSIC_THEME)
+		self.preview_on_storefront(STARTER_THEME)
+		frappe.set_user("Guest")
+
+		self.assertIsNone(get_previewed_theme())
+		self.assertEqual(get_render_theme_context()["theme_name"], CLASSIC_THEME)
+		self.assertNotIn("data-theme-preview-bar", add_preview_bar("<html><body></body></html>"))
+
+	def test_a_preview_ends_when_its_theme_goes_live(self):
+		activate_theme(STARTER_THEME)
+		self.preview_on_storefront(STARTER_THEME)
+
+		self.assertIsNone(get_previewed_theme())
 
 
 class TestThemeThumbnail(IntegrationTestCase):

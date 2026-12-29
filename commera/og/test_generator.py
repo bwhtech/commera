@@ -220,8 +220,10 @@ class TestPriceParity(IntegrationTestCase):
 
 		context = generator.build_variant_card_context(variant_doc)
 
-		amount = (detail or {}).get("sale_price") or (detail or {}).get("default_price")
-		expected = f"{seo.get_site_currency()} {flt(amount):.2f}" if amount else ""
+		sale_price = (detail or {}).get("sale_price")
+		amount = sale_price if sale_price is not None else (detail or {}).get("default_price") or None
+		currency = (detail or {}).get("currency") or seo.get_site_currency()
+		expected = f"{currency} {flt(amount):.2f}" if amount is not None else ""
 		self.assertEqual(context["price"], expected)
 
 	def test_context_shape(self):

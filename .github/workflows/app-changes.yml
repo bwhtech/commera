@@ -8,6 +8,9 @@ on:
       app:
         description: "'false' when a pull request changes only website/ and root docs, else 'true'"
         value: ${{ jobs.decide.outputs.app }}
+      server:
+        description: "'false' when no changed file can affect the server tests, else 'true'"
+        value: ${{ jobs.decide.outputs.server }}
 
 permissions:
   contents: read
@@ -19,6 +22,7 @@ jobs:
     timeout-minutes: 2
     outputs:
       app: ${{ steps.decide.outputs.app }}
+      server: ${{ steps.decide.outputs.server }}
     steps:
       - name: Decide whether the app changed
         id: decide
@@ -28,6 +32,7 @@ jobs:
             const pr = context.payload.pull_request;
             if (context.eventName !== 'pull_request' || !pr) {
               core.setOutput('app', 'true');
+              core.setOutput('server', 'true');
               return;
             }
             const files = await github.paginate(github.rest.pulls.listFiles,
@@ -36,9 +41,16 @@ jobs:
             const complete = files.length === pr.changed_files;
             // Only edits count: pyproject.toml needs README.md, so removing it can break the install.
             const rootDocs = ['AGENTS.md', 'CLAUDE.md', 'README.md'];
-            const isWebsite = (file) => file.filename.startsWith('website/') &&
-              (!file.previous_filename || file.previous_filename.startsWith('website/'));
+            const isInside = (file, matches) => matches(file.filename) &&
+              (!file.previous_filename || matches(file.previous_filename));
+            const isWebsite = (file) => isInside(file, (path) => path.startsWith('website/'));
             const isDocEdit = (file) => file.status === 'modified' && rootDocs.includes(file.filename);
+            // Python reads packages/ and dashboard/package.json, so those still need the server tests.
+            const isBrowserOnly = (file) => isInside(file, (path) => path.startsWith('e2e/') ||
+              (path.startsWith('dashboard/') && path !== 'dashboard/package.json'));
             const skipApp = complete && files.every((file) => isWebsite(file) || isDocEdit(file));
-            core.info(`${files.length} changed file(s), app jobs skipped: ${skipApp}`);
+            const skipServer = complete && files.every((file) =>
+              isWebsite(file) || isDocEdit(file) || isBrowserOnly(file));
+            core.info(`${files.length} changed file(s), app jobs skipped: ${skipApp}, server tests skipped: ${skipServer}`);
             core.setOutput('app', String(!skipApp));
+            core.setOutput('server', String(!skipServer));

@@ -19,3 +19,9 @@ test('a server crash reads as the fallback, never as an exception name', () => {
   assert.equal(errorMessage(new Error('ConnectionError (Traceback)'), 'Try again.'), 'Try again.')
   assert.equal(errorMessage(new Error('ValidationError: Enter a price above zero.'), 'Try again.'), 'Enter a price above zero.')
 })
+
+test('a request that got no answer reads as a lost connection, in any browser', () => {
+  for (const message of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.']) {
+    assert.match(errorMessage(new TypeError(message)), /^Could not reach the store\./)
+  }
+})

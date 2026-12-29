@@ -557,7 +557,7 @@ Create,إنشاء
 Plugins,الإضافات
 Jump to,انتقال سريع
 Search Commera,ابحث في Commera
-"Search products, orders and customers, or type a command…",ابحث في المنتجات والطلبات والعملاء، أو اكتب أمرًا…
+"Search products, orders, and customers, or type a command…",ابحث في المنتجات والطلبات والعملاء، أو اكتب أمرًا…
 Navigate,تنقّل
 Open,فتح
 Expand {0},توسيع {0}
@@ -616,35 +616,19 @@ Specific products,منتجات محددة
 Specific collections,مجموعات محددة
 Specific brands,علامات تجارية محددة
 Skip items already on sale,تخطّي المنتجات المخفّضة بالفعل
-Items priced below their regular price get no extra discount.,المنتجات المسعّرة بأقل من سعرها الأصلي لا تحصل على خصم إضافي.
 Excluded products,المنتجات المستثناة
-Exclude products,استثناء منتجات
 Customer buys,يشتري العميل
-Minimum quantity,الحد الأدنى للكمية
-Minimum amount,الحد الأدنى للمبلغ
 Quantity,الكمية
 Amount,المبلغ
-Buys any of,يشتري أيًّا من
 Customer gets,يحصل العميل على
-These items must be in the cart; the discount does not add them.,يجب أن تكون هذه المنتجات في السلة؛ فالخصم لا يضيفها.
-Gets any of,يحصل على أيٍّ من
-At a discounted value,بقيمة مخفّضة
 Percentage off,خصم بنسبة مئوية
 Amount off each,خصم مبلغ على كل قطعة
-Discount (%),الخصم (%)
-Discount amount,مبلغ الخصم
-Maximum uses per order,الحد الأقصى للاستخدام في الطلب الواحد
 0 means as many times as the cart allows.,0 يعني عدد المرات التي تسمح بها السلة.
 Automatic,تلقائي
 {0} codes created,تم إنشاء {0} رموز
-How it applies,طريقة التطبيق
 Generate,توليد
-Shoppers type this at checkout. Matching ignores case.,يكتبه المتسوقون عند إتمام الطلب. المطابقة لا تميّز بين الأحرف الكبيرة والصغيرة.
 Unique codes,رموز فريدة
 {0} of {1} used,استُخدم {0} من {1}
-Download as CSV,تنزيل بصيغة CSV
-"Single-use codes for influencers, emails or receipts, sharing these rules.",رموز للاستخدام مرة واحدة للمؤثرين أو الرسائل أو الإيصالات، تتبع هذه القواعد نفسها.
-"Save the discount first, then generate single-use codes that share these rules.",احفظ الخصم أولًا، ثم ولّد رموزًا للاستخدام مرة واحدة تتبع هذه القواعد.
 Generate codes,توليد رموز
 Diwali sale,تخفيضات ديوالي
 Shoppers see this in the cart and at checkout.,يرى المتسوقون هذا في السلة وعند إتمام الطلب.
@@ -652,36 +636,25 @@ Generate unique codes,توليد رموز فريدة
 How many,العدد
 "Up to 5,000 at a time.","حتى 5,000 في المرة الواحدة."
 Prefix,البادئة
-Each code is the prefix and 8 random letters.,كل رمز هو البادئة متبوعة بـ 8 أحرف عشوائية.
 No minimum,بلا حد أدنى
 Everyone,الجميع
 Any payment method,أي طريقة دفع
-"Choose at least one group. Without one, nobody can use this discount.",اختر مجموعة واحدة على الأقل. بدونها لن يتمكن أحد من استخدام هذا الخصم.
-"Choose at least one customer. Without one, nobody can use this discount.",اختر عميلًا واحدًا على الأقل. بدونه لن يتمكن أحد من استخدام هذا الخصم.
 Minimum purchase,الحد الأدنى للشراء
-Minimum subtotal,الحد الأدنى للمجموع الفرعي
-Minimum number of items,الحد الأدنى لعدد المنتجات
 Who can use it,من يمكنه استخدامه
-"Everyone, guests included",الجميع، بمن فيهم الزوار
 First order only,الطلب الأول فقط
-"Checked by customer and email, so guests count too.",يُتحقق منه بالعميل والبريد الإلكتروني، لذا يُحتسب الزوار أيضًا.
 Customer groups,مجموعات العملاء
 Specific customers,عملاء محددون
-"Signed-in customers only, up to 100.",العملاء المسجّلون فقط، حتى 100.
 Choose customer groups,اختر مجموعات العملاء
 Chosen customers,العملاء المختارون
 Search customers,ابحث في العملاء
-Prepaid only (not cash on delivery),الدفع المسبق فقط (لا الدفع عند الاستلام)
 Cash on delivery only,الدفع عند الاستلام فقط
 Combinations,الجمع بين الخصومات
-Two discounts stack only when each allows the other.,لا يُجمع خصمان إلا إذا سمح كل منهما بالآخر.
 Product discounts,خصومات المنتجات
 Order discounts,خصومات الطلب
 Shipping discounts,خصومات الشحن
 Discount given,الخصم الممنوح
 Budget left,الميزانية المتبقية
 Test a cart,تجربة سلة
-"Priced the way checkout prices it, with this draft.",مسعّرة كما يسعّرها إتمام الطلب، مع هذه المسودة.
 Search items,ابحث في الأصناف
 Item on line {0},الصنف في السطر {0}
 Quantity on line {0},الكمية في السطر {0}
@@ -691,15 +664,11 @@ Any customer,أي عميل
 Clear customer,مسح العميل
 Prepaid,دفع مسبق
 Shopper,المتسوق
-Returning shopper,متسوق عائد
-New shopper,متسوق جديد
 Total,الإجمالي
-Create a discount,إنشاء خصم
 No limits,بلا حدود
 Active dates,فترة التفعيل
 Starts on,يبدأ في
 Ends on,ينتهي في
-Set an end date,تحديد تاريخ انتهاء
 Limits,الحدود
 Total uses,إجمالي مرات الاستخدام
 0 means no limit.,0 يعني بلا حد.
@@ -707,34 +676,17 @@ Budget,الميزانية
 Stops once this much discount is given.,يتوقف بعد منح هذا القدر من الخصم.
 Once per customer,مرة واحدة لكل عميل
 "Matched by customer, email or phone.",يُطابَق بالعميل أو البريد الإلكتروني أو الهاتف.
-Reporting and accounting,التقارير والمحاسبة
-Optional. Kept on every order the discount touches.,اختياري. يُحفظ في كل طلب يشمله الخصم.
 Campaign,الحملة
-The marketing campaign orders using this discount are tagged with.,الحملة التسويقية التي تُوسم بها الطلبات التي تستخدم هذا الخصم.
 Discount account,حساب الخصم
-Used when Discount Accounting is on.,يُستخدم عند تفعيل محاسبة الخصومات.
 Delivery options,طرق التوصيل
 Every delivery option,كل طرق التوصيل
-Off the delivery charge (%),خصم على رسوم التوصيل (%)
-100 makes delivery free.,100 تجعل التوصيل مجانيًا.
-Skip rates above,تخطّي الأسعار التي تزيد على
-Keeps expensive options at full price. 0 means no limit.,يُبقي الخيارات المكلفة بسعرها الكامل. 0 يعني بلا حد.
 Percentage,نسبة مئوية
 Fixed amount,مبلغ ثابت
 Value,القيمة
 Value type,نوع القيمة
 Currency,العملة
-Carts in another currency get it converted.,تُحوَّل القيمة للسلال التي بعملة أخرى.
 Maximum discount,الحد الأقصى للخصم
-"“10% off, up to 200”. 0 means no cap.",“خصم 10%، حتى 200”. 0 يعني بلا سقف.
-The amount comes off,يُخصم المبلغ من
-Each eligible item,كل منتج مؤهّل
-"Once per order, spread over eligible items",مرة واحدة لكل طلب، موزّعًا على المنتجات المؤهّلة
-Their amount does not count towards the discount.,لا تُحتسب قيمتها ضمن الخصم.
 "Spend more, save more",اشترِ أكثر، وفّر أكثر
-The best tier the subtotal reaches applies.,يُطبَّق أفضل مستوى يبلغه المجموع الفرعي.
-Subtotal from,المجموع الفرعي من
-Tier {0} subtotal from,المجموع الفرعي للمستوى {0} من
 Tier {0} {1},المستوى {0} {1}
 Remove tier {0},إزالة المستوى {0}
 Add tier,إضافة مستوى
@@ -978,7 +930,7 @@ Qty,الكمية
 Managed in Desk,تُدار في Desk
 "These are lists rather than single values, so they are still edited on the Commera Settings form.",هذه قوائم وليست قيمًا مفردة، لذا ما زالت تُعدَّل في نموذج إعدادات Commera.
 Demo data,البيانات التجريبية
-"Fills an empty store with a demo catalogue, menu, footer and banners so you can see how the storefront looks before you add your own products.",يملأ متجرًا فارغًا بكتالوج تجريبي وقائمة وتذييل ولافتات لترى شكل واجهة المتجر قبل أن تضيف منتجاتك.
+"Fills an empty store with a demo catalogue, menu, footer, and banners so you can see how the storefront looks before you add your own products.",يملأ متجرًا فارغًا بكتالوج تجريبي وقائمة وتذييل ولافتات لترى شكل واجهة المتجر قبل أن تضيف منتجاتك.
 Commera settings,إعدادات Commera
 General,عام
 Emails,رسائل البريد الإلكتروني
@@ -1148,7 +1100,6 @@ Failed,فشل
 "Plugins installed alongside Commera, and what they add to it.",الإضافات المثبّتة مع Commera، وما تضيفه إليه.
 Installed plugins are only listed for a System Manager.,لا تُعرض الإضافات المثبّتة إلا لمدير النظام.
 Plugins could not be loaded,تعذّر تحميل الإضافات
-No plugins installed,لا توجد إضافات مثبّتة
 Plugins built for Commera show up here once they are installed on this site.,تظهر هنا الإضافات المصممة لـ Commera بمجرد تثبيتها على هذا الموقع.
 {0} not loaded,لم تُحمَّل {0}
 {0} failed,فشلت {0}
@@ -1397,9 +1348,9 @@ Remove block,إزالة الكتلة
 Remove section,إزالة القسم
 In {0},في {0}
 Hidden. It stays in the layout but the store does not show it.,مخفي. يبقى في التخطيط لكن المتجر لا يعرضه.
-This section has no settings of its own. Add a {0} with the + on its row in the list.,لا توجد إعدادات خاصة بهذا القسم. أضف {0} بالزر + في صفه في القائمة.
-This block has no settings. Drag it in the list to move it.,لا توجد إعدادات لهذه الكتلة. اسحبها في القائمة لنقلها.
-This section has no settings. Drag it in the list to move it.,لا توجد إعدادات لهذا القسم. اسحبه في القائمة لنقله.
+This section has no settings of its own. Add a {0} to it in the list.,لا توجد إعدادات خاصة بهذا القسم. أضف {0} إليه في القائمة.
+This block has no settings.,لا توجد إعدادات لهذه الكتلة.
+This section has no settings.,لا توجد إعدادات لهذا القسم.
 Select a section,اختر قسمًا
 Click it in the preview or in the list to change its settings.,انقر عليه في المعاينة أو في القائمة لتغيير إعداداته.
 "Heading only, no link",عنوان فقط، بلا رابط
@@ -1477,10 +1428,8 @@ Desktop and mobile,سطح المكتب والجوال
 More preview options,مزيد من خيارات المعاينة
 Device,الجهاز
 Preview language,لغة المعاينة
-Built with sections · {0},مبني بالأقسام · {0}
-Customize {0},تخصيص {0}
 Classic,كلاسيكي
-Switch Theme,تغيير القالب
+Switch theme,تغيير القالب
 Theme settings,إعدادات القالب
 Close theme settings,إغلاق إعدادات القالب
 Activate {0} to change its settings.,فعّل {0} لتغيير إعداداته.
@@ -1496,29 +1445,15 @@ Replace this store with demo data?,استبدال هذا المتجر ببيان
 Demo data queued,البيانات التجريبية في قائمة الانتظار
 It runs in the background and takes a few minutes.,يعمل في الخلفية ويستغرق بضع دقائق.
 Amount off products,خصم على المنتجات
-"A percentage or amount off chosen products, collections or brands.",نسبة مئوية أو مبلغ يُخصم من منتجات أو مجموعات أو علامات تجارية مختارة.
 Amount off order,خصم على الطلب
-"Off the order subtotal, with optional spend tiers and a cap.",يُخصم من المجموع الفرعي للطلب، مع مستويات إنفاق وسقف اختياريين.
 Buy X get Y,اشترِ X واحصل على Y
-"Buy a quantity or amount of some products, get others free or cheaper.",اشترِ كمية أو مبلغًا من منتجات معيّنة، واحصل على أخرى مجانًا أو بسعر أقل.
 Free shipping,شحن مجاني
-"Free or cheaper delivery above a spend, on chosen delivery options.",توصيل مجاني أو أرخص فوق مبلغ إنفاق معيّن، على طرق توصيل مختارة.
 Untitled discount,خصم بلا عنوان
 {0} unique codes,عدد الرموز الفريدة: {0}
 No code yet,لا يوجد رمز بعد
 Brands,العلامات التجارية
-Free delivery,توصيل مجاني
-{0}% off delivery,خصم {0}% على التوصيل
-{0}+ gets {1},{0}+ يحصل على {1}
-"{0} off the order, up to {1}",{0} خصم على الطلب، حتى {1}
-"{0} off products, up to {1}",{0} خصم على المنتجات، حتى {1}
 {0} off the order,{0} خصم على الطلب
-{0} off products,{0} خصم على المنتجات
 "Buy {0}, get {1} free",اشترِ {0}، واحصل على {1} مجانًا
-"Buy {0}, get {1} {2}% off",اشترِ {0}، واحصل على {1} بخصم {2}%
-"Buy {0}, get {1} {2} off each",اشترِ {0}، واحصل على {1} بخصم {2} لكل قطعة
-Minimum subtotal {0},الحد الأدنى للمجموع الفرعي {0}
-Minimum {0} items,{0} منتجات على الأقل
 Chosen customer groups,مجموعات العملاء المختارة
 Prepaid orders only,الطلبات المدفوعة مسبقًا فقط
 product,المنتجات
@@ -1724,16 +1659,12 @@ No customers match that search,لا يوجد عملاء يطابقون هذا ا
 Try a different search term.,جرّب كلمة بحث مختلفة.
 Setup,الإعداد
 Conditions,الشروط
-Limits and dates,الحدود والتواريخ
 New discount,خصم جديد
 Discard unsaved changes?,تجاهل التغييرات غير المحفوظة؟
 The changes to this discount have not been saved.,لم تُحفظ التغييرات على هذا الخصم.
 Discard,تجاهل
 Discount created,تم إنشاء الخصم
 Saved,تم الحفظ
-Discount switched on,تم تفعيل الخصم
-Discount switched off,تم إيقاف الخصم
-Shoppers can no longer use it. Discounts already used on orders can't be deleted; switch it off instead.,لن يتمكن المتسوقون من استخدامه بعد الآن. لا يمكن حذف الخصومات المستخدمة في طلبات؛ أوقفها بدلًا من ذلك.
 Delete discount,حذف الخصم
 Discount deleted,تم حذف الخصم
 Could not load this discount,تعذّر تحميل هذا الخصم
@@ -1743,7 +1674,6 @@ Type,النوع
 Method,الطريقة
 Used,الاستخدام
 No discounts yet,لا توجد خصومات بعد
-"Create a code shoppers type at checkout, or a discount that applies on its own.",أنشئ رمزًا يكتبه المتسوقون عند إتمام الطلب، أو خصمًا يُطبَّق تلقائيًا.
 No discounts match,لا توجد خصومات مطابقة
 Try another tab or search.,جرّب تبويبًا أو بحثًا آخر.
 your store,متجرك
@@ -1785,7 +1715,6 @@ No pages are available to you yet,لا توجد صفحات متاحة لك بع�
 Ask your store admin to give you access to an app.,اطلب من مسؤول المتجر منحك صلاحية الوصول إلى تطبيق.
 There is nothing at this address,لا يوجد شيء على هذا العنوان
 {0} is not a screen in Commera.,{0} ليست شاشة في Commera.
-Go to Overview,الانتقال إلى النظرة العامة
 Print invoice,طباعة الفاتورة
 Refund,استرداد المبلغ
 Fulfilment created,تم إنشاء التجهيز
@@ -1815,7 +1744,7 @@ Try a different filter or search term.,جرّب فلترًا أو كلمة بح�
 All types,كل الأنواع
 Raise price on 1 item,رفع سعر صنف واحد
 Raise price on {0} items,رفع سعر {0} أصناف
-"Raises Price and Discounted price by this percentage, rounded to the nearest paisa.",يرفع السعر والسعر بعد الخصم بهذه النسبة، مقرّبًا إلى أقرب بيسة.
+"Raises Price and Discounted price by this percentage, rounded to two decimal places.",يرفع السعر والسعر بعد الخصم بهذه النسبة، مقرّبًا إلى منزلتين عشريتين.
 Raise by %,الرفع بنسبة %
 1 item repriced,أُعيد تسعير صنف واحد
 {0} items repriced,أُعيد تسعير {0} أصناف
@@ -1965,7 +1894,6 @@ Nothing to save,لا شيء للحفظ
 Draft saved,تم حفظ المسودة
 Already published,منشور بالفعل
 Published to your store,تم النشر في متجرك
-Published. Activate {0} to show it in your store.,تم النشر. فعّل {0} لعرضه في متجرك.
 Discard all unpublished changes?,تجاهل كل التغييرات غير المنشورة؟
 The layout goes back to what your store shows now.,يعود التخطيط إلى ما يعرضه متجرك الآن.
 Changes discarded,تم تجاهل التغييرات
@@ -1983,7 +1911,6 @@ Shoppers see {0} straight away.,يرى المتسوقون {0} فورًا.
 {0} is now the live theme,{0} هو القالب المنشور الآن
 Could not load themes,تعذّر تحميل القوالب
 No themes installed,لا توجد قوالب مثبّتة
-A theme ships with the app it belongs to. Install one to style the storefront.,يأتي القالب مع التطبيق الذي ينتمي إليه. ثبّت قالبًا لتنسيق واجهة المتجر.
 Live theme,القالب المنشور
 Theme library,مكتبة القوالب
 Shoppers only see the live theme.,لا يرى المتسوقون إلا القالب المنشور.
@@ -2299,8 +2226,7 @@ Pick countries and languages to see the URLs.,اختر البلدان واللغ
 New theme,قالب جديد
 Theme name,اسم القالب
 Autumn drop,تشكيلة الخريف
-"It opens in Frappe Builder, where you can describe the design to the AI assistant.",يفتح في Frappe Builder، حيث يمكنك وصف التصميم لمساعد الذكاء الاصطناعي.
-Create theme,إنشاء قالب
+Create in Builder,إنشاء في Builder
 Built with Frappe Builder · {0},أُنشئ باستخدام Frappe Builder · {0}
 Edit in Builder,تحرير في Builder
 {0} is open to shoppers,{0} متاحة للمتسوقين
@@ -2444,7 +2370,7 @@ The preview could not be drawn,تعذر عرض المعاينة
 "Check the template it uses, then try again.",تحقق من القالب الذي يستخدمه، ثم حاول مرة أخرى.
 Subject,الموضوع
 Preview of {0},معاينة {0}
-"What your store emails shoppers. Open one to preview it, send yourself a test or pick its template.",ما يرسله متجرك إلى المتسوقين. افتح رسالة لمعاينتها أو إرسال اختبار لنفسك أو اختيار قالبها.
+"What your store emails shoppers. Open one to preview it, send yourself a test, or pick its template.",ما يرسله متجرك إلى المتسوقين. افتح رسالة لمعاينتها أو إرسال اختبار لنفسك أو اختيار قالبها.
 Your emails still go out. This panel just cannot say which ones.,ما زالت رسائلك تُرسل. هذه اللوحة فقط لا تستطيع تحديدها.
 Always on,مفعّل دائمًا
 Custom template,قالب مخصص
@@ -3148,7 +3074,7 @@ Per paid order,لكل طلب مدفوع
 Customer since {0},عميل منذ {0}
 Email customer,راسل العميل
 {0} has not ordered yet,لم يطلب {0} شيئًا بعد
-"Their orders, spending and favourite products will show here.",ستظهر هنا طلباته وإنفاقه ومنتجاته المفضلة.
+"Their orders, spending, and favourite products will show here.",ستظهر هنا طلباته وإنفاقه ومنتجاته المفضلة.
 Spent by month,الإنفاق حسب الشهر
 Most bought,الأكثر شراءً
 No comments or emails yet.,لا توجد تعليقات أو رسائل بعد.
@@ -3169,7 +3095,7 @@ Orders waiting for their payment show up here.,تظهر هنا الطلبات ا
 Nothing on its way,لا شيء في الطريق
 Orders that have left your store show up here.,تظهر هنا الطلبات التي غادرت متجرك.
 No closed orders,لا توجد طلبات مغلقة
-"Delivered, returned and cancelled orders show up here.",تظهر هنا الطلبات المسلَّمة والمرتجعة والملغاة.
+"Delivered, returned, and cancelled orders show up here.",تظهر هنا الطلبات المسلَّمة والمرتجعة والملغاة.
 Payment method,طريقة الدفع
 "No orders match ""{0}""","لا توجد طلبات تطابق ""{0}"""
 No orders match these filters,لا توجد طلبات تطابق عوامل التصفية هذه
@@ -3638,7 +3564,6 @@ New menu,قائمة جديدة
 No entries yet,لا توجد عناصر بعد
 No menus yet,لا توجد قوائم بعد
 Pick a {0} menu.,اختر قائمة من نوع {0}.
-Pick it in the theme settings to show it on your storefront.,اخترها في إعدادات القالب لعرضها في متجرك.
 Pick whether this is a header or a footer menu.,اختر ما إذا كانت هذه قائمة ترويسة أم تذييل.
 That entry is not part of this menu.,هذا العنصر ليس جزءًا من هذه القائمة.
 The menu and every entry in it are removed. Products and pages are not deleted.,ستُحذف القائمة وكل عناصرها. لن تُحذف المنتجات والصفحات.
@@ -3646,8 +3571,8 @@ The menu and every entry in it are removed. Products and pages are not deleted.,
 "{0} is a menu entry, not a menu.",{0} عنصر في قائمة وليس قائمة.
 "{0} is a menu, not a menu entry.",{0} قائمة وليس عنصرًا في قائمة.
 {0} is shown on your storefront. Pick another menu in the theme settings first.,{0} معروضة في متجرك. اختر قائمة أخرى في إعدادات القالب أولًا.
-Header Menu,قائمة الترويسة
-Footer Menu,قائمة التذييل
+Header menu,قائمة الترويسة
+Footer menu,قائمة التذييل
 The Header menu the storefront shows in its navigation bar.,قائمة الترويسة التي يعرضها المتجر في شريط التنقل.
 The Footer menu the storefront shows in its footer: top-level entries are the columns.,قائمة التذييل التي يعرضها المتجر في تذييله: العناصر العليا هي الأعمدة.
 Search menus,ابحث في القوائم
@@ -3674,11 +3599,10 @@ Pick the header and footer menus in,اختر قوائم الرأس والتذي�
 Collapse all,طي الكل
 Expand all,توسيع الكل
 Add custom domain,إضافة نطاق مخصص
-Current Theme,القالب الحالي
-Theme Library,مكتبة القوالب
+Current theme,القالب الحالي
 New option,خيار جديد
 Options are shared across products. Any product can turn one into a variant option.,الخيارات مشتركة بين المنتجات. ويمكن لأي منتج أن يحوّل أحدها إلى خيار للمتغيّرات.
-"Options are the choices a shopper picks, like size, colour or format.","الخيارات هي الاختيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة."
+"Options are the choices a shopper picks, like size, colour, or format.",الخيارات هي الاختيارات التي يختارها المتسوق، مثل المقاس أو اللون أو الصيغة.
 Default Products Per Page,العدد الافتراضي للمنتجات في كل صفحة
 No info pages match “{0}”,لا توجد صفحات معلومات تطابق «{0}»
 No published info pages,لا توجد صفحات معلومات منشورة
@@ -3855,7 +3779,6 @@ Choose an option first.,اختر خيارًا أولًا.
 Top level,المستوى الأعلى
 "Discard changes to ""{0}""?",تجاهل التغييرات على «{0}»؟
 Your unsaved edits will be lost.,ستفقد التعديلات غير المحفوظة.
-Add to {0},إضافة إلى {0}
 Add entry,إضافة عنصر
 1 linked group,مجموعة مرتبطة واحدة
 {0} linked groups,{0} مجموعات مرتبطة
@@ -3872,11 +3795,8 @@ Collapse,طي
 Expand,توسيع
 Unpublished — hidden on your store,غير منشور — مخفي في متجرك
 Hidden from menu,مخفي من القائمة
-Hidden because a parent section is hidden,مخفي لأن القسم الرئيسي مخفي
 Label is required.,التسمية مطلوبة.
 URL is required.,الرابط مطلوب.
-Storefront link,رابط واجهة المتجر
-Hidden entries and anything nested inside them stay off your store.,تبقى العناصر المخفية وكل ما بداخلها مخفية في متجرك.
 Menu renamed,تمت إعادة تسمية القائمة
 Menu type updated,تم تحديث نوع القائمة
 Pick another menu in Theme before changing this menu type.,اختر قائمة أخرى في السمة قبل تغيير نوع هذه القائمة.
@@ -3884,9 +3804,8 @@ Shown in footer,معروضة في التذييل
 Shown in header,معروضة في الترويسة
 Change in Theme,تغيير في السمة
 This menu is live on your store. Pick another menu in Theme before deleting it.,هذه القائمة معروضة حالياً في متجرك. اختر قائمة أخرى في السمة قبل حذفها.
-Removes this menu and every entry in it. Products and pages are not deleted.,يحذف هذه القائمة وكل العناصر بداخلها. لن تُحذف المنتجات أو الصفحات.
 Heading only,عنوان فقط
-e.g. Summer sale,مثال: تخفيضات الصيف
+e.g. New arrivals,مثال: وصل حديثًا
 https:// or /pages/about,https:// أو /pages/about
 Enter a label to add this entry.,أدخل تسمية لإضافة هذا العنصر.
 Enter a URL for this link.,أدخل رابطاً لهذا العنصر.
@@ -3895,23 +3814,15 @@ This menu could not be found,تعذّر العثور على هذه القائم�
 You do not have access to this menu,ليس لديك صلاحية الوصول إلى هذه القائمة
 Ask a store admin if you need permission to edit menus.,اطلب من مدير المتجر منحك صلاحية تعديل القوائم.
 Back to menus,العودة إلى القوائم
-No destination picked yet,لم يتم اختيار وجهة بعد
-Missing destination,وجهة مفقودة
-Not published — hidden on your store,غير منشور — مخفي في متجرك
 Entry details,تفاصيل العنصر
 {0} pixels,{0} بكسل
 Pick a destination for this link.,اختر وجهة لهذا الرابط.
 Updates on save,يتحدّث عند الحفظ
-Hidden right now because a parent section is hidden.,مخفي حالياً لأن القسم الرئيسي مخفي.
-Live menus cannot change type or be deleted. Pick another menu in Theme first.,لا يمكن تغيير نوع القوائم المعروضة أو حذفها. اختر قائمة أخرى في السمة أولاً.
 No link (heading),بلا رابط (عنوان)
 "This collection is not published yet, so shoppers do not see this entry.","هذه المجموعة غير منشورة بعد، لذا لن يراها المتسوقون."
-{0} of {1} shown,{0} من {1} معروضة
 Something went wrong while loading this menu. Try again.,حدث خطأ أثناء تحميل هذه القائمة. أعد المحاولة.
 1 nested,عنصر فرعي واحد
 {0} nested,{0} عناصر فرعية
-Pick another menu in Theme first.,اختر قائمة أخرى في السمة أولاً.
-Something went wrong while loading this menu.,حدث خطأ أثناء تحميل هذه القائمة.
 Packing,قيد التعبئة
 Start packing,بدء التعبئة
 Split into packages,تقسيم إلى طرود
@@ -4398,10 +4309,8 @@ Landing sessions,جلسات الوصول
 Landing sessions per page. The storefront doesn't record a separate page-view count.,جلسات الدخول لكل صفحة. لا تسجّل واجهة المتجر عدد مشاهدات منفصلًا للصفحات.
 Sessions appear once shoppers browse the storefront.,تظهر الجلسات عندما يتصفح المتسوقون واجهة المتجر.
 Publish theme changes?,هل تريد نشر تغييرات القالب؟
-This theme will stay inactive until you switch to it.,سيظل هذا القالب غير نشط إلى أن تختاره.
 Shoppers will see the new layout immediately.,سيرى المتسوقون التصميم الجديد فورًا.
 The layout will update. Your store will stay private.,سيتم تحديث التصميم. سيظل متجرك خاصًا.
-Publish theme,نشر القالب
 Theme updated. Store still private.,تم تحديث القالب. لا يزال المتجر خاصًا.
 Save draft,حفظ المسودة
 Editing,قيد التحرير
@@ -4409,7 +4318,6 @@ Missing collection,المجموعة مفقودة
 Start with a draft. Add photos and stock on the next screen.,ابدأ بمسودة. أضف الصور والمخزون في الشاشة التالية.
 Enter a non-negative delivery charge.,أدخل تكلفة توصيل غير سالبة.
 Delivery after discounts,التوصيل بعد الخصومات
-Enter a rate to estimate checkout,أدخل تعرفة لتقدير مبلغ الدفع
 After discount,بعد الخصم
 COD fee,رسوم الدفع عند الاستلام
 Other charges and tax,الرسوم الأخرى والضريبة
@@ -4705,7 +4613,6 @@ Search all movements,ابحث في كل الحركات
 Most products,الأكثر منتجات
 Fewest products,الأقل منتجات
 Most used,الأكثر استخدامًا
-Most given,الأكثر خصمًا
 Nothing is running low,لا يوجد مخزون منخفض
 Sizes at or under their low stock level show up here.,تظهر هنا المقاسات التي بلغت حد المخزون المنخفض أو دونه.
 Nothing is out of stock,لا يوجد مخزون نافد
@@ -4914,6 +4821,8 @@ Your store is ready,متجرك جاهز
 Your store is live,متجرك منشور الآن
 Publish your store so customers can browse and place orders.,انشر متجرك ليتمكن العملاء من التصفح وتقديم الطلبات.
 Anyone with your store link can browse products and place orders.,يمكن لأي شخص لديه رابط متجرك تصفح المنتجات وتقديم الطلبات.
+Open in Commera,افتح في Commera
+{0} has no file {1},لا يحتوي {0} على الملف {1}
 Partially returned,تم الإرجاع جزئيًا
 Refund recorded for {0},سُجّل رد مبلغ {0}
 Only record this after returning {0} to the customer for {1}. This action does not send money or change stock.,سجّل العملية فقط بعد إعادة {0} إلى العميل للطلب {1}. لا يؤدي هذا الإجراء إلى إرسال الأموال أو تغيير المخزون.
@@ -4941,12 +4850,1547 @@ Return window,مدة الإرجاع
 "Each package can be returned for this many days after its delivery date, in your store time zone. The last day is included. 0 turns off online returns.",يمكن إرجاع كل طرد خلال هذا العدد من الأيام بعد تاريخ تسليمه، وفق المنطقة الزمنية لمتجرك. اليوم الأخير محسوب. القيمة 0 توقف الإرجاع عبر الإنترنت.
 Return Period (Days) After Delivery,مدة الإرجاع (بالأيام) بعد التسليم
 "Each parcel has its own return window. It starts on the day the parcel is delivered, in the site's time zone, and includes the last day. A parcel delivered before delivery times were recorded uses the carrier's delivery scan, or its dispatch date if there is no scan. Set 0 to turn off online returns.",لكل طرد مدة إرجاع خاصة به. تبدأ يوم تسليم الطرد وفق المنطقة الزمنية للموقع، وتشمل اليوم الأخير. الطرد الذي سُلّم قبل بدء تسجيل أوقات التسليم يعتمد على مسح التسليم لدى شركة الشحن، أو على تاريخ إرساله إن لم يوجد مسح. اضبط القيمة على 0 لإيقاف الإرجاع عبر الإنترنت.
+Open in Studio,فتح في Studio
+"Publish it again in Studio, then reload this page.",انشرها مرة أخرى في Studio، ثم أعد تحميل هذه الصفحة.
+"Reload this page. If it still fails, ask the person who built it to publish it again.",أعد تحميل هذه الصفحة. إذا استمرت المشكلة، فاطلب ممّن أنشأها أن ينشرها مرة أخرى.
+Icon {0} isn't in Commera's icon set.,الأيقونة {0} ليست ضمن مجموعة أيقونات Commera.
+Hidden Pages must be a list of Studio Page names.,يجب أن تكون الصفحات المخفية قائمة بأسماء صفحات Studio.
+Exported App,تطبيق مُصدَّر
+"{0} is exported to a Frappe app, so Commera can't change it. Turn on Publish as Island where the app is developed, then link it again.",تم تصدير {0} إلى تطبيق Frappe، لذلك لا يمكن لـ Commera تغييره. فعّل Publish as Island حيث يجري تطوير التطبيق، ثم اربطه مرة أخرى.
+Commera Custom Plugin,إضافة Commera مخصّصة
+Studio App,تطبيق Studio
+Dashboard,لوحة التحكم
+Share with Commera Users,مشاركة مع مستخدمي Commera
+Hidden Pages,الصفحات المخفية
+"A Lucide icon name from Commera's plugin icon set, such as repeat or truck.",اسم أيقونة Lucide من مجموعة أيقونات إضافات Commera، مثل repeat أو truck.
+The app whose published pages this plugin shows. Commera turns on Publish as Island for it.,التطبيق الذي تعرض هذه الإضافة صفحاته المنشورة. يفعّل Commera خيار Publish as Island له.
+Commera Admins and System Managers always see the plugin.,يرى مسؤولو Commera ومديرو النظام الإضافة دائمًا.
+A list of Studio Page names to leave out of the sidebar. They still open by address.,قائمة بأسماء صفحات Studio التي لا تظهر في الشريط الجانبي. يمكن فتحها عبر عنوانها.
+You need the Studio User role to build custom plugins.,تحتاج إلى دور Studio User لإنشاء إضافات مخصّصة.
+Enter a name with at least one letter or number.,أدخل اسمًا يحتوي على حرف أو رقم واحد على الأقل.
+Custom plugins need a newer version of Frappe.,تتطلب الإضافات المخصّصة إصدارًا أحدث من Frappe.
+This page is ready to build in Studio.,هذه الصفحة جاهزة للبناء في Studio.
+Studio apps could not be loaded,تعذّر تحميل تطبيقات Studio
+Tools that you build here or install as apps.,أدوات تنشئها هنا أو تثبّتها كتطبيقات.
+New plugin,إضافة جديدة
+Custom plugins,الإضافات المخصّصة
+App plugins,إضافات التطبيقات
+"The plugin leaves the dashboard for everyone. Its Studio app and pages stay, and you can link the app again later.",ستختفي الإضافة من لوحة التحكم لدى الجميع. يبقى تطبيق Studio وصفحاته، ويمكنك ربط التطبيق مرة أخرى لاحقًا.
+Delete plugin,حذف الإضافة
+Plugin deleted,تم حذف الإضافة
+Back to plugins,العودة إلى الإضافات
+Open plugin,فتح الإضافة
+Show in the dashboard,إظهار في لوحة التحكم
+Pages in the sidebar,الصفحات في الشريط الجانبي
+The pages you publish in Studio are listed here.,تظهر هنا الصفحات التي تنشرها في Studio.
+Show {0} in the sidebar,إظهار {0} في الشريط الجانبي
+Custom plugins could not be loaded,تعذّر تحميل الإضافات المخصّصة
+No custom plugins yet,لا توجد إضافات مخصّصة بعد
+"Build a small tool in Studio, such as a returns tracker, and use it in the dashboard.",أنشئ أداة صغيرة في Studio، مثل متتبّع المرتجعات، واستخدمها في لوحة التحكم.
+Create new,إنشاء جديد
+Link a Studio app,ربط تطبيق Studio
+Not published yet,لم يُنشر بعد
+Opening Studio…,جارٍ فتح Studio…
+Link app,ربط التطبيق
+Create and open Studio,إنشاء الإضافة وفتح Studio
+How to add the plugin,طريقة إنشاء الإضافة
+No Studio apps to link,لا توجد تطبيقات Studio لربطها
+"Every app you can link is already a plugin, or Studio has no apps yet.",كل تطبيق يمكنك ربطه هو إضافة بالفعل، أو لا توجد تطبيقات في Studio بعد.
+Studio app,تطبيق Studio
+Pick an app,اختر تطبيقًا
+What people see in the sidebar and in search.,ما يراه المستخدمون في الشريط الجانبي وفي البحث.
+Returns tracker,متتبّع المرتجعات
+"Change icon, now {0}",تغيير الأيقونة، الحالية {0}
+Icons,الأيقونات
+Building,قيد البناء
+Build failed,فشل البناء
+Getting the pages ready,جارٍ تجهيز الصفحات
+No published pages,لا توجد صفحات منشورة
+1 page in the sidebar,صفحة واحدة في الشريط الجانبي
+{0} pages in the sidebar,الصفحات في الشريط الجانبي: {0}
+1 published page,صفحة منشورة واحدة
+{0} published pages,الصفحات المنشورة: {0}
+Add new plugin,إنشاء إضافة جديدة
+Open plugin settings,فتح إعدادات الإضافات
+"This is part of a Commera plugin, so only someone with access to the store dashboard can change it.",هذا جزء من إضافة في Commera، لذا لا يمكن تغييره إلا لمن لديه صلاحية الوصول إلى لوحة تحكم المتجر.
 Sales report,تقرير المبيعات
 Customer report,تقرير العملاء
 This report needs Frappe Insights,يحتاج هذا التقرير إلى Frappe Insights
 "Install or update the Insights app on this site. Your sales, storefront, inventory, and customer dashboards then show here.",ثبّت تطبيق Insights على هذا الموقع أو حدّثه، لتظهر هنا لوحات المبيعات وواجهة المتجر والمخزون والعملاء.
 Ask your site administrator to install or update the Insights app. Your dashboards then show here.,اطلب من مسؤول الموقع تثبيت تطبيق Insights أو تحديثه، لتظهر لوحاتك هنا.
 This dashboard did not load,لم يتم تحميل لوحة المعلومات هذه
+This usually takes less than a minute. The page opens by itself.,يستغرق هذا عادةً أقل من دقيقة. تُفتح الصفحة تلقائيًا.
+Technical details,التفاصيل التقنية
+"Adds scripts or blocks to your store pages, such as a popup or a banner.",تضيف نصوصًا برمجية أو كتلًا إلى صفحات متجرك، مثل نافذة منبثقة أو لافتة.
+Not loaded,لم يُحمّل
+1 addition,عنصر واحد
+{0} additions,العناصر: {0}
+App plugins could not be loaded,تعذّر تحميل إضافات التطبيقات
+Name and icon,الاسم والأيقونة
+"While this is off, nobody sees it here.",عند إيقاف هذا الخيار لا يراها أحد هنا.
+Edit in Studio,تعديل في Studio
+Start a Studio app with one page. It stays a draft until you publish it.,ابدأ تطبيق Studio بصفحة واحدة. يبقى مسودة حتى تنشره.
+e.g. Returns tracker,مثال: متتبّع المرتجعات
+Which deliveries to show,عمليات الإرسال المراد عرضها
+No failed deliveries,لا توجد عمليات إرسال فاشلة
+Build its pages in Studio and publish them. The plugin then goes live by itself.,أنشئ صفحاتها في Studio وانشرها. تصبح الإضافة مُفعّلة تلقائيًا بعد ذلك.
+This usually takes less than a minute. The screen updates by itself.,يستغرق هذا عادةً أقل من دقيقة. تتحدّث الشاشة تلقائيًا.
+This plugin can't open,لا يمكن فتح هذه الإضافة
+"Go to Studio and publish it again. If Studio shows an error, fix that first.",انتقل إلى Studio وانشرها مرة أخرى. إذا عرض Studio خطأً فأصلحه أولًا.
+"Publish as Island is off in Studio. Turn it on in the app's settings, then publish the app again.",خيار Publish as Island متوقف في Studio. شغّله في إعدادات التطبيق، ثم انشر التطبيق مرة أخرى.
+1 failed delivery,عملية إرسال فاشلة واحدة
+{0} failed deliveries,عمليات إرسال فاشلة: {0}
+1 addition could not be loaded,تعذّر تحميل عنصر واحد
+{0} additions could not be loaded,عناصر تعذّر تحميلها: {0}
+Ask the developer of this app for a fix.,اطلب من مطوّر هذا التطبيق حلًا.
+No app plugins yet,لا توجد إضافات تطبيقات بعد
+An app that adds to the dashboard shows up here once it is installed.,يظهر هنا أي تطبيق يضيف إلى لوحة التحكم بعد تثبيته.
+This applies once the plugin is live.,يسري هذا عندما تصبح الإضافة مُفعّلة.
+Admins see it either way.,يراها المسؤولون في الحالتين.
+This is taking longer than usual. The page still opens by itself.,يستغرق هذا وقتًا أطول من المعتاد. ستُفتح الصفحة تلقائيًا.
+{0} can't open,تعذّر فتح {0}
+Shipment dispatched,تم إرسال الشحنة
+Order updated,تم تحديث الطلب
+Product updated,تم تحديث المنتج
+Stock changed,تغيّر المخزون
+Collection updated,تم تحديث المجموعة
+Page updated,تم تحديث الصفحة
+Menu updated,تم تحديث القائمة
+Cart created,تم إنشاء السلة
+Discount used,تم استخدام الخصم
+What Commera told this plugin about your store.,ما أبلغه Commera لهذه الإضافة عن متجرك.
+Changes in your store show up here.,تظهر هنا التغييرات في متجرك.
+Nothing on the dashboard. It may still act on changes in your store.,لا شيء في لوحة التحكم. قد تستجيب مع ذلك للتغييرات في متجرك.
+"While this is off, only admins see it. You don't.",عند إيقاف هذا الخيار لا يراها إلا المسؤولون. أنت لا تراها.
+These apply once the plugin is live.,تسري هذه عندما تصبح الإضافة مُفعّلة.
+Off hides a page from the sidebar. Anyone signed in can still open its Studio link.,الإيقاف يخفي الصفحة من الشريط الجانبي. يظل بإمكان أي مستخدم سجّل دخوله فتح رابطها في Studio.
+Nobody sees it here.,لا يراها أحد هنا.
+Reload to update the sidebar.,أعد التحميل لتحديث الشريط الجانبي.
+1 not loaded,عنصر لم يُحمّل
+Shared,مشتركة
+This applies once it shows in the dashboard.,يسري هذا عند ظهورها في لوحة التحكم.
+These apply once the plugin shows in the dashboard.,تسري هذه عند ظهور الإضافة في لوحة التحكم.
+Trying again…,جارٍ إعادة المحاولة…
+Retrying…,جارٍ إعادة الإرسال…
+"Nobody sees it here, but its Studio link still works.",لا يراها أحد هنا، لكن رابطها في Studio يظل يعمل.
+Show an app from Studio. Its published pages become the plugin's pages.,اعرض تطبيقًا من Studio. تصبح صفحاته المنشورة صفحات الإضافة.
 {0} reads as Low stock at or below this number. Nobody is notified.,يظهر {0} كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
 Every variant of {0} reads as Low stock at or below this number. Nobody is notified.,كل متغيّر من {0} يظهر كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
 Choose variants of this product.,اختر متغيّرات من هذا المنتج.
+About,حول
+What's new,ما الجديد
+Documentation,التوثيق
+Report an issue,الإبلاغ عن مشكلة
+Installed apps,التطبيقات المثبّتة
+Installed apps could not be loaded,تعذّر تحميل التطبيقات المثبّتة
+New in {0},جديد في {0}
+Copy {0} version,نسخ إصدار {0}
+Could not copy the version,تعذّر نسخ الإصدار
+"{0} must be a hex color, such as #b91c1c.",يجب أن يكون {0} رمزًا سداسيًا للون، مثل #b91c1c.
+"The payment was already captured, so this order keeps its discount past the limit: {0}",تم تحصيل الدفعة بالفعل، لذا يحتفظ هذا الطلب بخصمه رغم تجاوز الحد: {0}
+{0} couldn't run,تعذّر تشغيل {0}
+Analytics settings could not be loaded,تعذّر تحميل إعدادات التحليلات
+Deliveries could not be loaded,تعذّر تحميل عمليات الإرسال
+Options could not be loaded,تعذّر تحميل الخيارات
+Store details could not be loaded,تعذّر تحميل بيانات المتجر
+Business details could not be loaded,تعذّر تحميل بيانات النشاط التجاري
+Advanced settings could not be loaded,تعذّر تحميل الإعدادات المتقدمة
+Revenue report could not be loaded,تعذّر تحميل تقرير الإيرادات
+Storefront report could not be loaded,تعذّر تحميل تقرير واجهة المتجر
+Price updated for {0} (1 size),تم تحديث سعر {0} (مقاس واحد)
+Edit discounted price of {0},تعديل السعر بعد الخصم لـ {0}
+Enter a quantity above zero.,أدخل كمية أكبر من صفر.
+Adjustment recorded for 1 line,تم تسجيل التسوية لسطر واحد
+Its 1 product stays in your store and keeps its other collections.,يبقى منتجها الوحيد في متجرك ويحتفظ بمجموعاته الأخرى.
+All available stock is already in your cart.,كل الكمية المتوفرة موجودة في سلتك بالفعل.
+This product is not available.,هذا المنتج غير متوفر.
+Could not add this to your cart.,تعذّرت إضافة هذا إلى سلتك.
+Could not open checkout.,تعذّر فتح صفحة الدفع.
+Added to cart,أُضيف إلى السلة
+Added to cart.,أُضيف إلى السلة.
+The profile image must be an uploaded file or an https:// URL.,يجب أن تكون صورة الملف الشخصي ملفًا مرفوعًا أو رابطًا يبدأ بـ https://.
+{0} has no variants with attribute values to import.,لا يحتوي {0} على متغيّرات بقيم سمات لاستيرادها.
+Sent by {0}.,أرسلها {0}.
+{0} is back.,{0} متوفر من جديد.
+"Good news, {0}. It's back.",أخبار سارة يا {0}. المنتج متوفر من جديد.
+Good news. It's back.,أخبار سارة. المنتج متوفر من جديد.
+"The piece you asked about is back. We can't hold it for you, so order soon if you still want it.",المنتج الذي سألت عنه متوفر من جديد. لا يمكننا حجزه لك، فاطلبه قريبًا إن كنت لا تزال تريده.
+Shop now,تسوّق الآن
+You're receiving this because you asked us to email you when this item is back.,تصلك هذه الرسالة لأنك طلبت منا مراسلتك عندما يتوفر هذا المنتج من جديد.
+Order {0} is cancelled.,تم إلغاء الطلب {0}.
+Your order {0} is cancelled.,تم إلغاء طلبك {0}.
+"Nothing will be shipped, and you don't need to do anything.",لن يُشحن أي شيء، ولا تحتاج إلى القيام بأي إجراء.
+Your refund,المبلغ المسترد
+Back to {0}.,يُعاد إلى {0}.
+View your order,عرض طلبك
+You're receiving this because you placed an order at {0}.,تصلك هذه الرسالة لأنك قدّمت طلبًا في {0}.
+Questions about your refund? Reply to this email and we'll help.,لديك أسئلة عن استرداد المبلغ؟ رد على هذه الرسالة وسنساعدك.
+Order {0} confirmed. {1}.,تم تأكيد الطلب {0}. {1}.
+"Thanks, {0}. Your order is in.",شكرًا يا {0}. وصلنا طلبك.
+Thanks. Your order is in.,شكرًا. وصلنا طلبك.
+We've received your order and our team is getting it ready. We'll email you again with tracking details as soon as it ships.,استلمنا طلبك ويعمل فريقنا على تجهيزه. سنراسلك مرة أخرى بتفاصيل التتبع فور شحنه.
+Shipping to,الشحن إلى
+Billing to,الفاتورة باسم
+Same as shipping address,مثل عنوان الشحن
+Questions about your order? Reply to this email and we'll help.,لديك أسئلة عن طلبك؟ رد على هذه الرسالة وسنساعدك.
+Order {0} was delivered.,تم توصيل الطلب {0}.
+"Delivered. Enjoy it, {0}.",تم التوصيل. استمتع به يا {0}.
+Delivered. Enjoy it.,تم التوصيل. استمتع به.
+Your order reached your shipping address. We hope everything fits just right.,وصل طلبك إلى عنوان الشحن. نتمنى أن يكون كل شيء على مقاسك تمامًا.
+What arrived,ما وصلك
+How did it go?,كيف كانت تجربتك؟
+"If something doesn't fit or isn't what you hoped, you can return it until {0}.",إذا لم يناسبك شيء أو لم يكن كما توقعت، يمكنك إرجاعه حتى {0}.
+Start a return,ابدأ الإرجاع
+Didn't get your parcel? Reply to this email and we'll look into it.,لم يصلك الطرد؟ رد على هذه الرسالة وسنتحقق من الأمر.
+"Your link to order {0}, placed on {1}.",رابط طلبك {0} المقدَّم في {1}.
+"Hi {0}, here's the link to your order.",مرحبًا {0}، إليك رابط طلبك.
+Here's the link to your order.,إليك رابط طلبك.
+Use the button below to see where your order is and what's in it.,استخدم الزر أدناه لتعرف أين طلبك وما يحتويه.
+Placed on,تاريخ الطلب
+"This link is private. Anyone who has it can see your order, so please don't forward this email.",هذا الرابط خاص. يستطيع أي شخص يملكه رؤية طلبك، لذا يُرجى عدم إعادة توجيه هذه الرسالة.
+You're receiving this because someone asked for the link to this order at {0}.,تصلك هذه الرسالة لأن أحدهم طلب رابط هذا الطلب في {0}.
+Didn't ask for this link? You can ignore this email.,لم تطلب هذا الرابط؟ يمكنك تجاهل هذه الرسالة.
+{0} refunded for order {1}.,تم استرداد {0} للطلب {1}.
+"{0}, your refund is on its way.",{0}، المبلغ المسترد في طريقه إليك.
+Your refund is on its way.,المبلغ المسترد في طريقه إليك.
+We sent the money back. Banks can take a few days to show it.,أعدنا إليك المبلغ. قد تستغرق البنوك بضعة أيام لإظهاره.
+Refunded on {0},تم الاسترداد في {0}
+Back to {0}. Allow a few days for it to show.,يُعاد إلى {0}. قد يستغرق ظهوره بضعة أيام.
+Allow a few days for it to show.,قد يستغرق ظهوره بضعة أيام.
+Don't see it after a few days? Reply to this email and we'll check with the bank.,لا تراه بعد بضعة أيام؟ رد على هذه الرسالة وسنتحقق مع البنك.
+Return {0} received for order {1}.,تم استلام المرتجع {0} للطلب {1}.
+Your return for order {0} reached us.,وصلنا مرتجعك للطلب {0}.
+Return {0},المرتجع {0}
+"Thanks, {0}. We got your return.",شكرًا يا {0}. وصلنا مرتجعك.
+Thanks. We got your return.,شكرًا. وصلنا مرتجعك.
+Your returned items reached us. We'll email you again when your refund is on its way.,وصلتنا المنتجات التي أرجعتها. سنراسلك مرة أخرى عندما يكون المبلغ المسترد في طريقه إليك.
+Return number,رقم المرتجع
+"Received on {0}, for order {1}.",تم الاستلام في {0}، للطلب {1}.
+Items you returned,المنتجات التي أرجعتها
+You're receiving this because you returned an item to {0}.,تصلك هذه الرسالة لأنك أرجعت منتجًا إلى {0}.
+Order {0} shipped with {1}.,تم شحن الطلب {0} مع {1}.
+Order {0} shipped.,تم شحن الطلب {0}.
+"{0}, part of your order is on its way.",{0}، جزء من طلبك في طريقه إليك.
+Part of your order is on its way.,جزء من طلبك في طريقه إليك.
+Some of your items left our store today. We'll email you again when the rest ships.,غادرت بعض منتجاتك متجرنا اليوم. سنراسلك مرة أخرى عند شحن الباقي.
+"{0}, your order is on its way.",{0}، طلبك في طريقه إليك.
+Your order is on its way.,طلبك في طريقه إليك.
+It left our store today. Use the tracking number below to follow it to your door.,غادر متجرنا اليوم. استخدم رقم التتبع أدناه لمتابعته حتى باب منزلك.
+It left our store today and is on its way to you.,غادر متجرنا اليوم وهو في طريقه إليك.
+Carrier,شركة الشحن
+Tracking number,رقم التتبع
+In this parcel,في هذا الطرد
+Not home on the day? The courier will try again the next working day.,لن تكون في المنزل يوم التوصيل؟ سيحاول المندوب مرة أخرى في يوم العمل التالي.
+Your payment of {0} didn't go through. Your cart is saved.,لم تتم عملية دفع {0}. سلتك محفوظة.
+"{0}, your payment didn't go through.",{0}، لم تتم عملية الدفع.
+Your payment didn't go through.,لم تتم عملية الدفع.
+"Your order isn't lost. Your cart is saved, so you can try again with the same method or a different one.",طلبك لم يضِع. سلتك محفوظة، فيمكنك المحاولة مرة أخرى بالطريقة نفسها أو بطريقة أخرى.
+To pay,المبلغ المستحق
+Last tried with {0}.,آخر محاولة كانت بـ {0}.
+Try payment again,أعد محاولة الدفع
+You're receiving this because you started a checkout at {0}.,تصلك هذه الرسالة لأنك بدأت إتمام طلب في {0}.
+"If money left your account, your bank will return it within 5 to 7 working days.",إذا خُصم مبلغ من حسابك، فسيعيده البنك خلال 5 إلى 7 أيام عمل.
+Your quote {0} is ready to review.,عرض السعر {0} جاهز للمراجعة.
+"{0}, your quote is ready.",{0}، عرض السعر جاهز.
+Your quote is ready.,عرض السعر جاهز.
+Review your custom pricing and complete checkout before {0}.,راجع أسعارك الخاصة وأتمم الطلب قبل {0}.
+Review your custom pricing and complete checkout when you're ready.,راجع أسعارك الخاصة وأتمم الطلب متى كنت مستعدًا.
+Quote total,إجمالي عرض السعر
+You're receiving this because you requested a quote at {0}.,تصلك هذه الرسالة لأنك طلبت عرض سعر في {0}.
+Your {0} sign-in code is {1}. It expires in {2} minutes.,رمز تسجيل الدخول إلى {0} هو {1}. تنتهي صلاحيته خلال {2} دقيقة.
+Your sign-in code,رمز تسجيل الدخول
+Enter this code to sign in to {0}.,أدخل هذا الرمز لتسجيل الدخول إلى {0}.
+The code expires in {0} minutes.,تنتهي صلاحية الرمز خلال {0} دقيقة.
+Didn't ask for a code? You can ignore this email. Your account is safe.,لم تطلب رمزًا؟ يمكنك تجاهل هذه الرسالة. حسابك آمن.
+You're receiving this because someone asked to sign in to {0} with this email address.,تصلك هذه الرسالة لأن أحدهم طلب تسجيل الدخول إلى {0} بعنوان البريد الإلكتروني هذا.
+qty,الكمية
+Sale,تخفيض
+Discount ({0}),خصم ({0})
+Includes {0} {1},يشمل {1} بقيمة {0}
+Credited to,لصالح
+Against invoice,مقابل الفاتورة
+Dated {0},بتاريخ {0}
+Refund to,الاسترداد إلى
+Credit,دائن
+Tax reversed,الضريبة المستردة
+Total credited,إجمالي المبلغ الدائن
+Rate,السعر
+Taxable value,القيمة الخاضعة للضريبة
+IGST,ضريبة IGST
+CGST,ضريبة CGST
+SGST,ضريبة SGST
+Place of supply {0},مكان التوريد {0}
+Amount in words: {0},المبلغ كتابةً: {0}
+Packing slip,قسيمة التعبئة
+Billed to,الفاتورة باسم
+Shipped to,الشحن إلى
+Same as billing address,مثل عنوان الفاتورة
+Tax breakdown,تفاصيل الضريبة
+Add items worth,أضف منتجات بقيمة
+more to get free delivery,إضافية للحصول على توصيل مجاني
+Add items to continue,أضف منتجات للمتابعة
+Your bag,حقيبتك
+items,منتجات
+Updating…,جارٍ التحديث…
+Include {0} in checkout,تضمين {0} عند إتمام الطلب
+order summary,ملخص الطلب
+non-refundable delivery charge,رسوم توصيل غير قابلة للاسترداد
+proceed to checkout,المتابعة لإتمام الطلب
+Your latest changes are not saved yet. We'll keep trying.,لم تُحفظ آخر تغييراتك بعد. سنواصل المحاولة.
+Copy cart link,نسخ رابط السلة
+Loading your bag,جارٍ تحميل حقيبتك
+This payment method is not available.,طريقة الدفع هذه غير متاحة.
+TOTAL,الإجمالي
+select delivery option,اختر طريقة التوصيل
+home delivery,التوصيل إلى المنزل
+pickup from store,الاستلام من المتجر
+billing details,تفاصيل الفاتورة
+Select Pickup Location,اختر موقع الاستلام
+Additional cash on delivery charge of,رسوم إضافية للدفع عند الاستلام بقيمة
+will apply,ستُطبَّق
+Non refundable fee of,رسوم غير قابلة للاسترداد بقيمة
+Proceed to pay,المتابعة للدفع
+your cart,سلتك
+New Arrivals,وصل حديثًا
+Best Picks,أفضل الاختيارات
+review,تقييم
+reviews,تقييمات
+incl. VAT,شامل ضريبة القيمة المضافة
+EU,أوروبي
+Only,فقط
+left in stock,متبقية في المخزون
+Out of stock?,نفد من المخزون؟
+We'll email you when it's back in stock.,سنراسلك عندما يتوفر من جديد.
+Add to shopping bag,أضف إلى حقيبة التسوق
+Continue Shopping,متابعة التسوق
+Go to Cart,الذهاب إلى السلة
+available colors,الألوان المتاحة
+product details,تفاصيل المنتج
+Customer Reviews,تقييمات العملاء
+Verified Purchase,عملية شراء موثّقة
+Response from the seller,رد البائع
+No reviews yet.,لا توجد تقييمات بعد.
+Load more reviews,تحميل المزيد من التقييمات
+Thanks! Your review is waiting for approval.,شكرًا! تقييمك بانتظار الموافقة.
+You've already reviewed this product.,لقد قيّمت هذا المنتج من قبل.
+Edit your review,عدّل تقييمك
+Write a review,اكتب تقييمًا
+Review title (optional),عنوان التقييم (اختياري)
+Share your thoughts about this product,شاركنا رأيك في هذا المنتج
+Submit Review,إرسال التقييم
+You might also be interested in,قد يعجبك أيضًا
+You will be notified when item is available,سنُعلمك عندما يتوفر المنتج
+personal information,المعلومات الشخصية
+PO box,صندوق البريد
+Please enter a valid email,يُرجى إدخال بريد إلكتروني صالح
+Please enter a valid 6-digit OTP,يُرجى إدخال رمز تحقق صالح من 6 أرقام
+Account created successfully,تم إنشاء الحساب بنجاح
+Logged in successfully,تم تسجيل الدخول بنجاح
+"OTP sent successfully, please check your email.",تم إرسال رمز التحقق بنجاح، يُرجى مراجعة بريدك الإلكتروني.
+Order cancelled successfully!,تم إلغاء الطلب بنجاح!
+Are you sure you want to cancel this order?,هل أنت متأكد أنك تريد إلغاء هذا الطلب؟
+Loading,جارٍ التحميل
+available,متوفر
+Reason for Return,سبب الإرجاع
+Return,إرجاع
+Please select at least one item to return.,يُرجى اختيار منتج واحد على الأقل لإرجاعه.
+Return raised successfully!,تم تقديم طلب الإرجاع بنجاح!
+Just now,الآن
+Please select a rating,يُرجى اختيار تقييم
+close,إغلاق
+Searching,جارٍ البحث
+Search is not available right now.,البحث غير متاح حاليًا.
+No products found for,لم يُعثر على منتجات لـ
+Search Results,نتائج البحث
+Please Select,يُرجى الاختيار
+Let's get started,لنبدأ
+Sign In,تسجيل الدخول
+Sign Up,إنشاء حساب
+Verify OTP,تحقق من الرمز
+Didn't receive code,لم يصلك الرمز
+Sending...,جارٍ الإرسال...
+Resend,إعادة الإرسال
+Resend in,إعادة الإرسال خلال
+Go back,رجوع
+First Name,الاسم الأول
+Last Name,اسم العائلة
+Enter your email and we'll send you a code to continue.,أدخل بريدك الإلكتروني وسنرسل إليك رمزًا للمتابعة.
+Enter your email,أدخل بريدك الإلكتروني
+Arriving,يصل
+size,المقاس
+view order,عرض الطلب
+Only {0} left in stock.,تبقّى {0} فقط في المخزون.
+This item is out of stock.,هذا المنتج نفد من المخزون.
+"Your cart was changed in another tab, so it now shows the latest cart.",تغيّرت سلتك في علامة تبويب أخرى، لذا تعرض الآن أحدث نسخة منها.
+Cart link copied,تم نسخ رابط السلة
+Copy this cart link,انسخ رابط السلة هذا
+Newsletter sign up,الاشتراك في النشرة البريدية
+"Get all the latest information on Events, Sales and Offers. Sign up for the newsletter today",احصل على آخر أخبار الفعاليات والتخفيضات والعروض. اشترك في النشرة البريدية اليوم
+{0}. All Rights Reserved,{0}. جميع الحقوق محفوظة
+My Account,حسابي
+Orders history,سجل الطلبات
+Customer Service,خدمة العملاء
+Contact us,اتصل بنا
+FAQ,الأسئلة الشائعة
+phone,الهاتف
+email,البريد الإلكتروني
+working days/hours,أيام/ساعات العمل
+Could not reach the store. Check your connection and try again.,تعذّر الوصول إلى المتجر. تحقق من اتصالك وحاول مرة أخرى.
+Internal Server Error,خطأ داخلي في الخادم
+You can't log out from the preview.,لا يمكنك تسجيل الخروج من المعاينة.
+Billing details,تفاصيل الفاتورة
+Billing Address,عنوان الفاتورة
+use existing address,استخدم عنوانًا محفوظًا
+add new address,أضف عنوانًا جديدًا
+saved addresses,العناوين المحفوظة
+Shipping address same as billing,عنوان الشحن مثل عنوان الفاتورة
+Shipping Address,عنوان الشحن
+billing addresses,عناوين الفواتير
+shipping addresses,عناوين الشحن
+Address deleted successfully,تم حذف العنوان بنجاح
+my profile,ملفي الشخصي
+Phone number,رقم الهاتف
+billing information,معلومات الفوترة
+my wishlist,مفضلتي
+Update,تحديث
+Profile updated successfully,تم تحديث الملف الشخصي بنجاح
+No items in wishlist,لا توجد منتجات في المفضلة
+Checking payment status,جارٍ التحقق من حالة الدفع
+Please do not refresh,يُرجى عدم تحديث الصفحة
+"This is taking longer than usual. We will email you once the payment goes through, and your orders page shows its status.",يستغرق هذا وقتًا أطول من المعتاد. سنراسلك فور إتمام الدفع، وتعرض صفحة طلباتك حالته.
+Your payment did not go through,لم تتم عملية الدفع
+Your orders page shows the current status of every order you have placed.,تعرض صفحة طلباتك الحالة الحالية لكل طلب قدّمته.
+Your order is confirmed,تم تأكيد طلبك
+Taking you to your order,جارٍ نقلك إلى طلبك
+Checked out with an account? Sign in to confirm your order,أتممت الطلب بحساب؟ سجّل الدخول لتأكيد طلبك
+Order Id,رقم الطلب
+payment method,طريقة الدفع
+Order Summary,ملخص الطلب
+Item(s) subtotal,المجموع الفرعي للمنتجات
+Shipping & Handling,الشحن والتجهيز
+rounding adjustment,تعديل التقريب
+grand total,الإجمالي الكلي
+Track Order,تتبع الطلب
+View details,عرض التفاصيل
+partially returned,مُرجع جزئيًا
+No orders found,لم يُعثر على طلبات
+Order {order_number} confirmed,تم تأكيد الطلب {order_number}
+Order {order_number} is cancelled,تم إلغاء الطلب {order_number}
+{item_name} is back in stock,{item_name} متوفر من جديد
+Your link to order {order_number},رابط طلبك {order_number}
+Your {store_name} sign-in code,رمز تسجيل الدخول إلى {store_name}
+Your order {order_number} has shipped,تم شحن طلبك {order_number}
+Your order {order_number} was delivered,تم توصيل طلبك {order_number}
+Your refund for order {order_number} is on its way,المبلغ المسترد للطلب {order_number} في طريقه إليك
+We received your return for order {order_number},استلمنا مرتجعك للطلب {order_number}
+Your payment to {store_name} didn't go through,لم تتم عملية الدفع إلى {store_name}
+Your quote {quote_id} is ready,عرض السعر {quote_id} جاهز
+Sent when a wholesale quote is ready for the buyer to review and pay.,يُرسل عندما يكون عرض سعر الجملة جاهزًا ليراجعه المشتري ويدفعه.
+The {0} email is listed twice.,رسالة {0} مدرجة مرتين.
+The {0} email cannot be turned off: shoppers need it to sign in or open their order.,لا يمكن إيقاف رسالة {0}: يحتاجها المتسوقون لتسجيل الدخول أو فتح طلبهم.
+"Custom {0} email failed, sent the built-in one",فشلت رسالة {0} المخصصة، فأُرسلت الرسالة المدمجة
+Abandoned checkout email is turned off.,رسالة الطلب غير المكتمل متوقفة.
+No outgoing email account is configured.,لم يُضبط أي حساب بريد صادر.
+Tax invoice,فاتورة ضريبية
+Tax invoice number,رقم الفاتورة الضريبية
+Invoice number,رقم الفاتورة
+{0} due,مستحق: {0}
+This invoice was issued electronically and is valid without a signature.,صدرت هذه الفاتورة إلكترونيًا وهي صالحة دون توقيع.
+Credit note,إشعار دائن
+Credit note number,رقم الإشعار الدائن
+The credit is refunded to your original payment method. Questions? Write to us and we'll help.,يُرد المبلغ الدائن إلى طريقة الدفع الأصلية. لديك أسئلة؟ راسلنا وسنساعدك.
+Something missing or wrong in this parcel? Write to us and quote the order number.,هل ينقص شيء من هذا الطرد أو فيه خطأ؟ راسلنا واذكر رقم الطلب.
+We've received your order and our team is getting it ready.,استلمنا طلبك ويعمل فريقنا على تجهيزه.
+Need to change something? Write to us and quote the order number.,تريد تغيير شيء؟ راسلنا واذكر رقم الطلب.
+You do not have permission to access gift cards.,ليس لديك صلاحية للوصول إلى بطاقات الهدايا.
+Set a company in store settings before enabling gift cards.,عيّن شركة في إعدادات المتجر قبل تفعيل بطاقات الهدايا.
+Unsupported gift card payment type: {0}.,نوع دفع بطاقة الهدايا غير مدعوم: {0}.
+Journal entry amount must be greater than zero.,يجب أن يكون مبلغ قيد اليومية أكبر من صفر.
+Could not find a {0} group account for company {1}.,تعذّر العثور على حساب مجموعة {0} للشركة {1}.
+Gift card code must be between {0} and {1} alphanumeric characters.,يجب أن يتراوح رمز بطاقة الهدايا بين {0} و{1} حرفًا أو رقمًا.
+Gift card code may contain only letters and numbers.,يجوز أن يحتوي رمز بطاقة الهدايا على أحرف وأرقام فقط.
+Enter a gift card code.,أدخل رمز بطاقة الهدايا.
+Gift card {0} not found.,بطاقة الهدايا {0} غير موجودة.
+Idempotency key {0} was already used with different gift card details.,تم استخدام مفتاح التكرار {0} مسبقًا مع تفاصيل بطاقة هدايا مختلفة.
+Only active gift cards can be frozen.,لا يمكن تجميد إلا بطاقات الهدايا النشطة.
+Only frozen gift cards can be unfrozen.,لا يمكن إلغاء تجميد إلا بطاقات الهدايا المجمّدة.
+This gift card is already disabled.,بطاقة الهدايا هذه معطّلة بالفعل.
+Cannot disable a gift card with active checkout holds.,لا يمكن تعطيل بطاقة هدايا عليها حجوزات دفع نشطة.
+Expired automatically.,انتهت صلاحيتها تلقائيًا.
+Expired on {0}.,انتهت صلاحيتها في {0}.
+Account {0} does not match with Company {1} in Mode of Account: {2},الحساب {0} لا يطابق الشركة {1} في طريقة الدفع: {2}
+"Row {0}: Account {1} must be an active ledger Liability account with an empty account type, or of type Bank, Cash, or Receivable.","الصف {0}: يجب أن يكون الحساب {1} حساب التزامات تفصيليًا نشطًا بنوع حساب فارغ، أو من نوع بنك أو نقد أو ذمم مدينة."
+Row {0}: Account {1} is disabled.,الصف {0}: الحساب {1} معطّل.
+Cannot sort gift cards by {0}.,لا يمكن فرز بطاقات الهدايا حسب {0}.
+Set a company in store settings before issuing gift cards.,عيّن شركة في إعدادات المتجر قبل إصدار بطاقات الهدايا.
+Initial value must be greater than zero.,يجب أن تكون القيمة الأولية أكبر من صفر.
+Gift card amount cannot exceed the maximum issue limit of {0}.,لا يمكن أن يتجاوز مبلغ بطاقة الهدايا الحد الأقصى للإصدار البالغ {0}.
+Disabled gift cards cannot be updated.,لا يمكن تعديل بطاقات الهدايا المعطّلة.
+Recipient details cannot be changed after the notification has been sent.,لا يمكن تغيير بيانات المستلم بعد إرسال الإشعار.
+Expiry date cannot be in the past.,لا يمكن أن يكون تاريخ انتهاء الصلاحية في الماضي.
+Credit amount must be greater than zero.,يجب أن يكون مبلغ الإضافة أكبر من صفر.
+Cannot credit a disabled gift card.,لا يمكن إضافة رصيد إلى بطاقة هدايا معطّلة.
+Cannot credit an expired gift card.,لا يمكن إضافة رصيد إلى بطاقة هدايا منتهية الصلاحية.
+Debit amount must be greater than zero.,يجب أن يكون مبلغ الخصم أكبر من صفر.
+Only active gift cards can be debited.,لا يمكن الخصم إلا من بطاقات الهدايا النشطة.
+Debit amount exceeds the available balance of {0}.,يتجاوز مبلغ الخصم الرصيد المتاح البالغ {0}.
+A gift card with this code already exists.,توجد بطاقة هدايا بهذا الرمز بالفعل.
+Could not generate a unique gift card code. Please try again.,تعذّر إنشاء رمز فريد لبطاقة الهدايا. يرجى المحاولة مرة أخرى.
+Account {0} must be an active ledger account for {1}.,يجب أن يكون الحساب {0} حساب دفتر أستاذ نشطًا للشركة {1}.
+Account {0} must be a {1} account.,يجب أن يكون الحساب {0} حساب {1}.
+Gift card liability account {0} must have an empty account type.,يجب أن يكون نوع الحساب فارغًا لحساب التزامات بطاقات الهدايا {0}.
+Invalid gift card status: {0}.,حالة بطاقة الهدايا غير صالحة: {0}.
+Invalid gift card source: {0}.,مصدر بطاقة الهدايا غير صالح: {0}.
+Gift card balance cannot be negative.,لا يمكن أن يكون رصيد بطاقة الهدايا سالبًا.
+Reserved amount cannot be negative.,لا يمكن أن يكون المبلغ المحجوز سالبًا.
+Reserved amount cannot exceed the gift card balance.,لا يمكن أن يتجاوز المبلغ المحجوز رصيد بطاقة الهدايا.
+Gift cards with transaction history cannot be deleted. Disable the gift card instead.,لا يمكن حذف بطاقات الهدايا التي تحتوي على سجل معاملات. قم بتعطيل البطاقة بدلًا من ذلك.
+Invalid gift card hold status: {0}.,حالة حجز بطاقة الهدايا غير صالحة: {0}.
+Hold amount must be greater than zero.,يجب أن يكون مبلغ الحجز أكبر من صفر.
+Invalid default expiry policy: {0}.,سياسة انتهاء الصلاحية الافتراضية غير صالحة: {0}.
+Default expiry duration must be greater than zero.,يجب أن تكون مدة انتهاء الصلاحية الافتراضية أكبر من صفر.
+Invalid default expiry unit: {0}.,وحدة انتهاء الصلاحية الافتراضية غير صالحة: {0}.
+Maximum issue amount cannot be negative.,لا يمكن أن يكون الحد الأقصى لمبلغ الإصدار سالبًا.
+Maximum gift cards per order must be at least 1.,يجب أن يكون الحد الأقصى لبطاقات الهدايا في الطلب 1 على الأقل.
+Tax-exempt item tax template {0} must belong to {1}.,يجب أن ينتمي قالب الضريبة المعفى من الضريبة {0} إلى {1}.
+Gift card transactions are immutable and cannot be modified.,معاملات بطاقات الهدايا غير قابلة للتعديل.
+Invalid gift card transaction type: {0}.,نوع معاملة بطاقة الهدايا غير صالح: {0}.
+Balance after transaction cannot be negative.,لا يمكن أن يكون الرصيد بعد المعاملة سالبًا.
+Gift card transactions are immutable and cannot be deleted.,معاملات بطاقات الهدايا غير قابلة للحذف.
+Cash on delivery is not available for orders containing gift cards.,الدفع عند الاستلام غير متاح للطلبات التي تحتوي على بطاقات هدايا.
+Notification target must be recipient or customer.,يجب أن يكون مستلم الإشعار هو المستلم أو العميل.
+Cannot send notification for a disabled gift card.,لا يمكن إرسال إشعار لبطاقة هدايا معطّلة.
+This gift card is scheduled for future delivery and cannot be sent to the recipient yet.,بطاقة الهدايا هذه مجدولة للتسليم في تاريخ مستقبلي ولا يمكن إرسالها إلى المستلم بعد.
+This gift card does not have a recipient email address.,لا تحتوي بطاقة الهدايا هذه على عنوان بريد إلكتروني للمستلم.
+This gift card does not have a customer email address.,لا تحتوي بطاقة الهدايا هذه على عنوان بريد إلكتروني للعميل.
+Alex,أليكس
+Sam,سام
+Wishing you a wonderful birthday!,نتمنى لك عيد ميلاد سعيدًا!
+Enter a product title.,أدخل عنوان المنتج.
+Add at least one gift card denomination.,أضف فئة واحدة على الأقل لبطاقة الهدايا.
+Each gift card denomination must be greater than zero.,يجب أن تكون كل فئة لبطاقة الهدايا أكبر من صفر.
+Gift card expiry days cannot be negative.,لا يمكن أن تكون أيام انتهاء صلاحية بطاقة الهدايا سالبة.
+Compare-at sale pricing is not allowed on gift card products.,لا يُسمح بتسعير التخفيض المقارن على منتجات بطاقات الهدايا.
+Timezone offset must be a whole number of minutes.,يجب أن يكون فرق المنطقة الزمنية عددًا صحيحًا من الدقائق.
+Timezone offset must be between {0} and {1} minutes.,يجب أن يتراوح فرق المنطقة الزمنية بين {0} و{1} دقيقة.
+Line attributes must be a JSON object.,يجب أن تكون سمات البند كائن JSON.
+Enter a recipient email address to send this gift card as a gift.,أدخل عنوان البريد الإلكتروني للمستلم لإرسال بطاقة الهدايا كهدية.
+Recipient name cannot exceed {0} characters.,لا يمكن أن يتجاوز اسم المستلم {0} حرفًا.
+Personal message cannot exceed {0} characters.,لا يمكن أن تتجاوز الرسالة الشخصية {0} حرفًا.
+Enter a valid send date in YYYY-MM-DD format.,أدخل تاريخ إرسال صالحًا بصيغة YYYY-MM-DD.
+Send date cannot be in the past.,لا يمكن أن يكون تاريخ الإرسال في الماضي.
+Send date cannot be more than {0} days in the future.,لا يمكن أن يتجاوز تاريخ الإرسال {0} يومًا في المستقبل.
+Digital orders do not require a delivery option.,لا تتطلب الطلبات الرقمية خيار توصيل.
+Your {store_name} gift card is ready,بطاقة الهدية الخاصة بك من {store_name} جاهزة
+You received a {store_name} gift card,لقد استلمت بطاقة هدية من {store_name}
+Your {store_name} gift card receipt,إيصال بطاقة الهدية الخاصة بك من {store_name}
+Gift card issued,إصدار بطاقة هدية
+Sent to the buyer or customer when a gift card is issued to them.,يُرسل إلى المشتري أو العميل عند إصدار بطاقة هدية له.
+Gift card received,استلام بطاقة هدية
+Sent to a gift recipient with their gift card code and personal message.,يُرسل إلى مستلم الهدية متضمنًا رمز بطاقة الهدية والرسالة الشخصية.
+Gift card receipt,إيصال بطاقة الهدية
+Sent to the buyer confirming a gift card purchased for a recipient.,يُرسل إلى المشتري لتأكيد بطاقة هدية تم شراؤها لمستلم.
+Your {0} gift card for {1} is ready.,بطاقة الهدية الخاصة بك من {0} بقيمة {1} جاهزة.
+"{0}, your gift card is ready.","{0}، بطاقة الهدية الخاصة بك جاهزة."
+Your gift card is ready.,بطاقة الهدية الخاصة بك جاهزة.
+Use the code below at checkout on {0}.,استخدم الرمز أدناه عند إتمام الطلب في {0}.
+Gift card value,قيمة بطاقة الهدية
+Expires,تنتهي الصلاحية
+Never,لا تنتهي أبدًا
+Gift card code,رمز بطاقة الهدية
+View gift card,عرض بطاقة الهدية
+You're receiving this because a gift card was issued for you at {0}.,تتلقى هذا البريد لأنه تم إصدار بطاقة هدية لك في {0}.
+{0} sent you a {1} gift card for {2}.,أرسل إليك {0} بطاقة هدية من {1} بقيمة {2}.
+"{0}, you received a gift card.","{0}، لقد استلمت بطاقة هدية."
+You received a gift card.,لقد استلمت بطاقة هدية.
+{0} sent you a gift card to spend at {1}.,أرسل إليك {0} بطاقة هدية للإنفاق في {1}.
+Personal message,رسالة شخصية
+You're receiving this because someone sent you a gift card from {0}.,تتلقى هذا البريد لأن شخصًا ما أرسل إليك بطاقة هدية من {0}.
+Your {0} gift card receipt for {1}.,إيصال بطاقة الهدية الخاصة بك من {0} بقيمة {1}.
+Your gift card receipt,إيصال بطاقة الهدية الخاصة بك
+We've scheduled your gift card for delivery to {0} on {1}.,لقد جدولنا تسليم بطاقة الهدية الخاصة بك إلى {0} في {1}.
+We've sent your gift card to {0}.,لقد أرسلنا بطاقة الهدية الخاصة بك إلى {0}.
+Recipient,المستلم
+Scheduled for {0},مجدولة ليوم {0}
+Gift card reference,مرجع بطاقة الهدية
+You're receiving this because you purchased a gift card at {0}.,تتلقى هذا البريد لأنك اشتريت بطاقة هدية من {0}.
+Cannot combine refund as gift card with explicit tender amounts.,لا يمكن الجمع بين الاسترداد كبطاقة هدية ومبالغ وسائل الدفع المحددة.
+Gateway refund amount cannot be negative.,لا يمكن أن يكون مبلغ استرداد بوابة الدفع سالبًا.
+Gateway refund amount cannot exceed {0}.,لا يمكن أن يتجاوز مبلغ استرداد بوابة الدفع {0}.
+Gift card refund allocations must be a list.,يجب أن تكون مخصصات استرداد بطاقات الهدايا قائمة.
+Each gift card refund allocation must be an object.,يجب أن يكون كل مخصص لاسترداد بطاقة هدية كائنًا.
+Duplicate gift card {0} in refund allocation.,بطاقة الهدية {0} مكررة في مخصصات الاسترداد.
+Gift card {0} was not redeemed on this order.,لم يتم استبدال بطاقة الهدية {0} في هذا الطلب.
+Gift card {0} refund amount must be between 0 and {1}.,يجب أن يتراوح مبلغ استرداد بطاقة الهدية {0} بين 0 و{1}.
+Requested refund total does not match the sum of tender amounts.,إجمالي الاسترداد المطلوب لا يطابق مجموع مبالغ وسائل الدفع.
+Cash on delivery is not available when paying with a gift card.,الدفع عند الاستلام غير متاح عند الدفع ببطاقة هدية.
+We removed the unavailable gift card and updated your total.,قمنا بإزالة بطاقة الهدية غير المتاحة وتحديث الإجمالي.
+Gift Card Removed,تمت إزالة بطاقة الهدية
+Gift card {0} is no longer active.,لم تعد بطاقة الهدية {0} نشطة.
+Gift card {0} has expired.,انتهت صلاحية بطاقة الهدية {0}.
+Gift card {0} currency does not match the order.,عملة بطاقة الهدية {0} لا تطابق عملة الطلب.
+"Gift card {0} no longer has enough balance ({1} available, {2} needed).","لم يعد في بطاقة الهدية {0} رصيد كافٍ ({1} متاح، {2} مطلوب)."
+Gift card {0} no longer has sufficient balance for redemption.,لم يعد في بطاقة الهدية {0} رصيد كافٍ للاستبدال.
+Redeemed on order {0},تم الاستبدال في الطلب {0}
+Gift card redemption {0} for {1},استبدال بطاقة الهدية {0} للطلب {1}
+Your gift card balance changed. Please review your checkout and try again.,تغيّر رصيد بطاقة الهدية الخاصة بك. يرجى مراجعة صفحة الدفع والمحاولة مرة أخرى.
+Gift Card Updated,تم تحديث بطاقة الهدية
+Gift cards are not enabled for this store.,بطاقات الهدايا غير مفعّلة لهذا المتجر.
+Gift cards cannot be used to purchase gift cards.,لا يمكن استخدام بطاقات الهدايا لشراء بطاقات هدايا.
+You can apply at most {0} gift cards to an order.,يمكنك تطبيق {0} بطاقات هدايا كحد أقصى في الطلب الواحد.
+Gift card code is invalid or unavailable.,رمز بطاقة الهدية غير صالح أو غير متاح.
+This gift card is already applied to your cart.,بطاقة الهدية هذه مطبّقة بالفعل على سلتك.
+This gift card is in {0} and cannot be used for a {1} order.,بطاقة الهدية هذه بعملة {0} ولا يمكن استخدامها لطلب بعملة {1}.
+Enter a discount code or gift card code.,أدخل رمز خصم أو رمز بطاقة هدية.
+Gift card is no longer available.,لم تعد بطاقة الهدية متاحة.
+Gift card currency {0} does not match {1}.,عملة بطاقة الهدية {0} لا تطابق {1}.
+Gift card ({0}),بطاقة هدية ({0})
+Gift Card,بطاقة هدية
+{0} + Gift Card,{0} + بطاقة هدية
+Balance due,الرصيد المستحق
+Your gift card balance has been updated and is ready to use.,تم تحديث رصيد بطاقة الهدية الخاصة بك وهو جاهز للاستخدام.
+Credited to {0}. Ready to use right away.,تمت إضافته إلى {0}. جاهز للاستخدام فورًا.
+Cannot refund this order automatically because gift card {0} has {1} spent and {2} reserved.,لا يمكن استرداد هذا الطلب تلقائيًا لأن بطاقة الهدية {0} تم إنفاق {1} منها وحجز {2}.
+Cannot refund this order automatically because gift card {0} has {1} already spent.,لا يمكن استرداد هذا الطلب تلقائيًا لأن بطاقة الهدية {0} تم إنفاق {1} منها بالفعل.
+Cannot refund this order automatically because gift card {0} has {1} reserved in an active checkout.,لا يمكن استرداد هذا الطلب تلقائيًا لأن بطاقة الهدية {0} محجوز منها {1} في عملية دفع نشطة.
+Cannot refund this order automatically because gift card {0} has already been used.,لا يمكن استرداد هذا الطلب تلقائيًا لأن بطاقة الهدية {0} قد استُخدمت بالفعل.
+Refund credit for order {0},إشعار دائن للاسترداد للطلب {0}
+Refund for order {0},استرداد للطلب {0}
+Enable gift cards in settings before refunding as a gift card.,فعّل بطاقات الهدايا في الإعدادات قبل الاسترداد كبطاقة هدية.
+Refund issued for order {0},تم إصدار استرداد للطلب {0}
+Split-tender gift card shortfall on {0},عجز في رصيد بطاقة الهدية للدفع المقسّم في {0}
+Gift card shortfall after {0} payment: {1} ({2}),عجز في رصيد بطاقة الهدية بعد دفع {0}: {1} ({2})
+"A split-tender {0} payment of {1} settled, but the applied gift card could not be debited.","تمت تسوية دفعة {0} المقسّمة بقيمة {1}، ولكن تعذّر خصم المبلغ من بطاقة الهدية المطبّقة."
+Reason: {0},السبب: {0}
+No order was placed and no gift card balance was taken below zero. Review and refund the gateway payment.,لم يتم إنشاء طلب ولم ينخفض رصيد أي بطاقة هدية إلى ما دون الصفر. راجع دفعة بوابة الدفع واستردها.
+Your gift card balance changed before your payment was confirmed.,تغيّر رصيد بطاقة الهدية الخاصة بك قبل تأكيد دفعتك.
+Our team has been notified and will assist you with your payment.,تم إخطار فريقنا وسيساعدك بشأن دفعتك.
+Gift card product created,تم إنشاء منتج بطاقة الهدية
+Create gift card product,إنشاء منتج بطاقة هدية
+{0} is ready,{0} جاهز
+Published to your storefront with tax-exempt liability accounting configured.,تم النشر على واجهة متجرك مع تهيئة محاسبة الالتزامات المعفاة من الضريبة.
+Saved as a draft with tax-exempt liability accounting configured. Publish it whenever you are ready.,تم الحفظ كمسودة مع تهيئة محاسبة الالتزامات المعفاة من الضريبة. انشره عندما تكون جاهزًا.
+Denominations,الفئات
+Store Gift Card,بطاقة هدية المتجر
+Add denomination,إضافة فئة
+Denomination {0},الفئة {0}
+Remove denomination,إزالة الفئة
+Shoppers choose from these fixed values. Non-stock and 0% tax settings are applied automatically.,يختار المتسوقون من هذه القيم الثابتة. يتم تطبيق إعدادات عدم التخزين وضريبة 0% تلقائيًا.
+Expiry override in days (optional),تخصيص مدة الصلاحية بالأيام (اختياري)
+Use store default,استخدام إعدادات المتجر الافتراضية
+Leave blank or 0 to follow your store default expiration policy.,اتركه فارغًا أو 0 لاتباع سياسة انتهاء الصلاحية الافتراضية لمتجرك.
+Publish on storefront,النشر على واجهة المتجر
+Make this gift card product immediately visible to shoppers.,اجعل منتج بطاقة الهدية هذا مرئيًا للمتسوقين فورًا.
+Create product,إنشاء المنتج
+Auto-generated,توليد تلقائي
+Custom code,رمز مخصص
+Issue gift card,إصدار بطاقة هدية
+"Gift card was issued, but the email could not be sent: {0}",تم إصدار بطاقة الهدية، ولكن تعذّر إرسال البريد الإلكتروني: {0}
+Gift card code copied,تم نسخ رمز بطاقة الهدية
+Save or copy this code now,احفظ هذا الرمز أو انسخه الآن
+"For security, this full gift card code is shown only once and cannot be viewed again after you close this dialog.",لأسباب أمنية، يظهر رمز بطاقة الهدية الكامل هذا مرة واحدة فقط ولا يمكن عرضه مجددًا بعد إغلاق هذه النافذة.
+Copy code,نسخ الرمز
+Email not sent,لم يتم إرسال البريد الإلكتروني
+Initial value,القيمة الأولية
+e.g. 500,مثال: 500
+WELCOME-2026,WELCOME-2026
+At least 8 letters or numbers. Hyphens and spaces are ignored at checkout.,8 أحرف أو أرقام على الأقل. يتم تجاهل الشرطات والمسافات عند الدفع.
+A secure 16-character code will be generated automatically and shown once after issuing.,سيتم توليد رمز آمن من 16 حرفًا تلقائيًا وعرضه مرة واحدة بعد الإصدار.
+Customer (optional),العميل (اختياري)
+Customer email (optional),البريد الإلكتروني للعميل (اختياري)
+name@example.com,name@example.com
+Send to a recipient,إرسال إلى مستلم
+Deliver this gift card to someone else with an optional message and send date.,أرسل بطاقة الهدية هذه إلى شخص آخر مع رسالة اختيارية وتاريخ إرسال.
+Recipient email,البريد الإلكتروني للمستلم
+recipient@example.com,recipient@example.com
+Recipient name,اسم المستلم
+Optional message included in the recipient email,رسالة اختيارية تُدرج في بريد المستلم
+Send on (optional),تاريخ الإرسال (اختياري)
+Leave blank to activate immediately.,اتركه فارغًا للتفعيل فورًا.
+Expiration date (optional),تاريخ انتهاء الصلاحية (اختياري)
+Leave blank to use your store default policy.,اتركه فارغًا لاستخدام السياسة الافتراضية لمتجرك.
+Internal note,ملاحظة داخلية
+Visible to staff only,مرئية للموظفين فقط
+Send email notification,إرسال إشعار بالبريد الإلكتروني
+Scheduled gift cards are emailed automatically on the send date.,يتم إرسال بطاقات الهدايا المجدولة بالبريد الإلكتروني تلقائيًا في تاريخ الإرسال.
+Email the gift card immediately to the recipient or customer.,أرسل بطاقة الهدية بالبريد الإلكتروني فورًا إلى المستلم أو العميل.
+Issue another,إصدار بطاقة أخرى
+Refunded {0} as a new gift card,تم استرداد {0} كبطاقة هدية جديدة
+Issued gift card {0}.,تم إصدار بطاقة الهدية {0}.
+Payment Entry {0},قيد الدفع {0}
+Issue {0} gift card,إصدار بطاقة هدية بقيمة {0}
+Refund as new gift card,استرداد كبطاقة هدية جديدة
+Issue a new active gift card to the customer instead of returning funds to the original payment method.,إصدار بطاقة هدية نشطة جديدة للعميل بدلًا من إعادة المبلغ إلى وسيلة الدفع الأصلية.
+Gift card refund amount,مبلغ الاسترداد كبطاقة هدية
+Up to {0} refundable on this order.,حتى {0} قابل للاسترداد على هذا الطلب.
+Refund allocation by tender,توزيع الاسترداد حسب وسيلة الدفع
+Fill max,تعبئة الحد الأقصى
+Original payment (manual),الدفعة الأصلية (يدوي)
+Original payment method,وسيلة الدفع الأصلية
+Gift card,بطاقة هدية
+Unavailable for refund,غير متاحة للاسترداد
+Total to refund,إجمالي الاسترداد
+Enter an amount greater than zero.,أدخل مبلغًا أكبر من صفر.
+Cannot deduct more than the available balance of {0}.,لا يمكن خصم مبلغ يتجاوز الرصيد المتاح البالغ {0}.
+Added {0} credit,تمت إضافة رصيد بقيمة {0}
+Deducted {0},تم خصم {0}
+Gift card frozen,تم تجميد بطاقة الهدية
+Gift card unfrozen,تم إلغاء تجميد بطاقة الهدية
+Gift card disabled permanently,تم تعطيل بطاقة الهدية نهائيًا
+Customer updated,تم تحديث العميل
+Expiration date updated,تم تحديث تاريخ انتهاء الصلاحية
+Balance adjustment,تعديل الرصيد
+Add credit,إضافة رصيد
+Deduct balance,خصم رصيد
+Amount ({0}),المبلغ ({0})
+Note (optional),ملاحظة (اختياري)
+Reason for adjustment,سبب التعديل
+Deduct,خصم
+Lifecycle,دورة الحياة
+Unfreeze gift card,إلغاء تجميد بطاقة الهدية
+Freeze gift card,تجميد بطاقة الهدية
+Freeze reason (optional),سبب التجميد (اختياري)
+e.g. Suspected fraud review,مثال: مراجعة اشتباه احتيال
+Freeze,تجميد
+Disable permanently,تعطيل نهائي
+Assign,تعيين
+No customer assigned.,لم يتم تعيين عميل.
+Origin and accounting,المصدر والمحاسبة
+Origin order,الطلب الأصلي
+Issue entry,قيد الإصدار
+Breakage entry,قيد الرصيد غير المستخدم
+Expiration date,تاريخ انتهاء الصلاحية
+Set date,تحديد تاريخ
+Never expires,لا تنتهي صلاحيتها
+Disable this gift card permanently?,هل تريد تعطيل بطاقة الهدية هذه نهائيًا؟
+This cannot be undone,لا يمكن التراجع عن هذا الإجراء
+"Once disabled, this gift card can never be re-enabled or redeemed again.",بمجرد التعطيل، لا يمكن إعادة تفعيل بطاقة الهدية هذه أو استخدامها مجددًا.
+e.g. Refunded or compromised code,مثال: طلب مسترد أو رمز مُخترق
+Recognize remaining {0} as breakage income,الاعتراف بالرصيد المتبقي البالغ {0} كإيراد أرصدة غير مستخدمة
+Gift cards,بطاقات الهدايا
+"Configure gift card accounting, expiration rules, limits, and storefront policies.",اضبط محاسبة بطاقات الهدايا، وقواعد انتهاء الصلاحية، والحدود، وسياسات واجهة المتجر.
+Try again to check your gift card settings.,حاول مجددًا للتحقق من إعدادات بطاقات الهدايا.
+Enable gift cards,تفعيل بطاقات الهدايا
+"Allow selling, issuing, and redeeming digital gift cards. Provisions default ERPNext liability accounting automatically.",السماح ببيع بطاقات الهدايا الرقمية وإصدارها واستخدامها. يتم إعداد محاسبة الالتزامات الافتراضية في ERPNext تلقائيًا.
+ERPNext accounting,محاسبة ERPNext
+"Accounts used for deferred gift card liability, promotional issuance, breakage income, and tax-exempt gift card sales.",الحسابات المستخدمة لالتزامات بطاقات الهدايا المؤجلة، والإصدار الترويجي، وإيرادات الأرصدة غير المستخدمة، ومبيعات بطاقات الهدايا المعفاة من الضريبة.
+Liability account,حساب الالتزامات
+Current liability ledger credited when gift cards are sold or issued and debited on redemption.,حساب الالتزامات المتداولة الذي يُقيد دائنًا عند بيع أو إصدار بطاقات الهدايا ومدينًا عند الاستخدام.
+Select liability account,اختر حساب الالتزامات
+Promotional expense account,حساب المصروفات الترويجية
+Expense account debited for manually issued gift cards and discounted gift card shortfalls.,حساب المصروفات الذي يُقيد مدينًا لبطاقات الهدايا الصادرة يدويًا وفروق بطاقات الهدايا المخفّضة.
+Select expense account,اختر حساب المصروفات
+Breakage income account,حساب إيرادات الأرصدة غير المستخدمة
+Income account credited when unused expired or disabled gift card balances are recognized as breakage.,حساب الإيرادات الذي يُقيد دائنًا عند الاعتراف بأرصدة بطاقات الهدايا المنتهية أو المعطّلة غير المستخدمة.
+Select income account,اختر حساب الإيرادات
+Tax-exempt item tax template,قالب ضريبة الصنف المعفي من الضريبة
+Zero-tax template applied automatically to gift card products at purchase time.,قالب ضريبي بنسبة صفر يُطبّق تلقائيًا على منتجات بطاقات الهدايا عند الشراء.
+Select tax template,اختر قالب الضريبة
+Expiration and limits,انتهاء الصلاحية والحدود
+Default expiry schedule and guardrails for issuance and checkout.,جدول انتهاء الصلاحية الافتراضي وضوابط الإصدار والدفع.
+Default expiry policy,سياسة انتهاء الصلاحية الافتراضية
+Applied when a gift card product or manual issuance does not specify an expiry date.,تُطبّق عندما لا يحدد منتج بطاقة الهدية أو الإصدار اليدوي تاريخ انتهاء صلاحية.
+Default expiry duration,مدة الصلاحية الافتراضية
+Length of time from issuance before a gift card expires.,المدة الزمنية منذ الإصدار قبل انتهاء صلاحية بطاقة الهدية.
+Expiry duration value,قيمة مدة الصلاحية
+Expiry duration unit,وحدة مدة الصلاحية
+Default expiry unit,وحدة الصلاحية الافتراضية
+Maximum manual issue amount,الحد الأقصى لمبلغ الإصدار اليدوي
+Cap on a single manually issued gift card. Leave at 0 for no cap.,الحد الأقصى لقيمة بطاقة هدية واحدة صادرة يدويًا. اتركه 0 دون حد أقصى.
+Maximum cards per order,الحد الأقصى للبطاقات في الطلب
+Maximum number of gift cards a shopper can redeem on a single order.,أقصى عدد من بطاقات الهدايا يمكن للمتسوق استخدامها في طلب واحد.
+Storefront and posting policies,سياسات واجهة المتجر والترحيل
+"Control how gift cards behave at checkout, in promotions, and on manual issuance.",تحكّم في سلوك بطاقات الهدايا عند الدفع، وفي العروض الترويجية، وعند الإصدار اليدوي.
+Allow buying gift cards with gift cards,السماح بشراء بطاقات هدايا ببطاقات هدايا
+Off by default to prevent recycling gift card balances into new gift cards.,مُعطّل افتراضيًا لمنع تدوير أرصدة بطاقات الهدايا في بطاقات جديدة.
+Gift card purchase policy,سياسة شراء بطاقات الهدايا
+Allow targeted discounts on gift cards,السماح بالخصومات المخصّصة على بطاقات الهدايا
+Permit discounts that explicitly target a gift card product. Store-wide discounts remain excluded.,السماح بالخصومات التي تستهدف منتج بطاقة هدية صراحةً. تبقى خصومات المتجر العامة مستثناة.
+Targeted discount policy,سياسة الخصومات المخصّصة
+Post journal entry on manual issue,ترحيل قيد يومية عند الإصدار اليدوي
+Debit Promotional Expense and credit Gift Card Liability automatically when staff issue free gift cards.,قيد المصروفات الترويجية مدينًا والتزامات بطاقات الهدايا دائنًا تلقائيًا عند إصدار الموظفين بطاقات هدايا مجانية.
+Manual issue accounting,محاسبة الإصدار اليدوي
+Enable public balance checker,تفعيل أداة التحقق العامة من الرصيد
+Allow shoppers to check remaining gift card balances and expiry dates on the storefront.,السماح للمتسوقين بالتحقق من الرصيد المتبقي وتواريخ انتهاء صلاحية بطاقات الهدايا في واجهة المتجر.
+Public balance checker,أداة التحقق العامة من الرصيد
+Frozen,مجمّدة
+Exhausted,مستهلكة
+"Balance, high to low",الرصيد، من الأعلى إلى الأقل
+"Initial value, high to low",القيمة الأولية، من الأعلى إلى الأقل
+All sources,كل المصادر
+Purchased,مُشتراة
+Bulk Import,استيراد جماعي
+Issued,صادرة
+Redeemed,مستخدمة
+Credit added,تمت إضافة رصيد
+Balance deducted,تم خصم رصيد
+Breakage,رصيد غير مستخدم
+Never expire,لا تنتهي صلاحيتها
+Expire after duration,تنتهي بعد مدة
+Days,أيام
+Months,أشهر
+Years,سنوات
+Enter an initial value greater than zero.,أدخل قيمة أولية أكبر من صفر.
+Custom codes must be at least 8 characters.,يجب أن تتكون الرموز المخصّصة من 8 أحرف على الأقل.
+Enter a valid recipient email address.,أدخل عنوان بريد إلكتروني صالحًا للمستلم.
+Add at least one denomination.,أضف فئة واحدة على الأقل.
+Each denomination must be greater than zero.,يجب أن تكون كل فئة أكبر من صفر.
+Cannot exceed the refundable balance.,لا يمكن تجاوز الرصيد القابل للاسترداد.
+Enter a valid non-negative amount.,أدخل مبلغًا صالحًا غير سالب.
+Exceeds the refundable gateway amount.,يتجاوز المبلغ القابل للاسترداد عبر بوابة الدفع.
+Exceeds the refundable amount on this card.,يتجاوز المبلغ القابل للاسترداد على هذه البطاقة.
+Enter a refund amount greater than zero.,أدخل مبلغ استرداد أكبر من صفر.
+Combined refund exceeds the remaining refundable balance.,يتجاوز إجمالي الاسترداد الرصيد المتبقي القابل للاسترداد.
+{0} active balance,{0} رصيد نشط
+Expires {0},تنتهي في {0}
+View all gift cards,عرض كل بطاقات الهدايا
+Recipient details updated,تم تحديث بيانات المستلم
+Gift card email resent to recipient,تمت إعادة إرسال بريد بطاقة الهدية إلى المستلم
+Gift card email resent to customer,تمت إعادة إرسال بريد بطاقة الهدية إلى العميل
+Could not load this gift card,تعذّر تحميل بطاقة الهدية هذه
+Gift card not found,لم يتم العثور على بطاقة الهدية
+No gift card matches {0}.,لا توجد بطاقة هدية تطابق {0}.
+Issued {0},صدرت في {0}
+of {0} initial value,من قيمة أولية {0}
+{0} currently reserved in checkout,{0} محجوز حاليًا في عملية دفع
+Available balance ready to spend: {0}. Holds release automatically if checkout does not complete.,الرصيد المتاح للإنفاق: {0}. تُحرّر المبالغ المحجوزة تلقائيًا إذا لم تكتمل عملية الدفع.
+Gift card is frozen,بطاقة الهدية مجمّدة
+Reason: {0}. Frozen on {1}.,السبب: {0}. تم التجميد في {1}.
+Frozen on {0}. Unfreeze to resume redemptions.,تم التجميد في {0}. ألغِ التجميد لاستئناف الاستخدام.
+Gift card is permanently disabled,بطاقة الهدية معطّلة نهائيًا
+Reason: {0}. Disabled on {1}.,السبب: {0}. تم التعطيل في {1}.
+Disabled on {0}.,تم التعطيل في {0}.
+Recipient and delivery,المستلم والتوصيل
+Edit recipient,تعديل المستلم
+Add recipient,إضافة مستلم
+Resend to recipient,إعادة الإرسال إلى المستلم
+Resend to customer,إعادة الإرسال إلى العميل
+Scheduled send date,تاريخ الإرسال المجدول
+Delivery status,حالة التسليم
+Sent {0},أُرسلت في {0}
+Not sent yet,لم تُرسل بعد
+Delivered to customer on {0}.,تم التسليم إلى العميل في {0}.
+No separate recipient configured.,لم يتم تعيين مستلم منفصل.
+Transactions,المعاملات
+Event,الحدث
+References,المراجع
+Balance,الرصيد
+No transactions recorded yet.,لم تُسجّل معاملات بعد.
+Back to gift cards,العودة إلى بطاقات الهدايا
+No active gift cards,لا توجد بطاقات هدايا نشطة
+Issued or purchased cards with an available balance appear here.,تظهر هنا البطاقات الصادرة أو المشتراة التي تحتوي على رصيد متاح.
+No scheduled gift cards,لا توجد بطاقات هدايا مجدولة
+Gift cards scheduled for future recipient delivery appear here.,تظهر هنا بطاقات الهدايا المجدولة للتسليم لاحقًا إلى المستلم.
+No frozen gift cards,لا توجد بطاقات هدايا مجمّدة
+Cards placed on temporary hold appear here.,تظهر هنا البطاقات الموضوعة قيد التجميد المؤقت.
+No exhausted gift cards,لا توجد بطاقات هدايا مستهلكة
+Fully redeemed gift cards appear here.,تظهر هنا بطاقات الهدايا المستخدمة بالكامل.
+No expired gift cards,لا توجد بطاقات هدايا منتهية الصلاحية
+Gift cards past their expiration date appear here.,تظهر هنا بطاقات الهدايا التي تجاوزت تاريخ انتهاء صلاحيتها.
+No disabled gift cards,لا توجد بطاقات هدايا معطّلة
+Permanently disabled gift cards appear here.,تظهر هنا بطاقات الهدايا المعطّلة نهائيًا.
+Customer or recipient,العميل أو المستلم
+No gift cards match,لا توجد بطاقات هدايا مطابقة
+"No gift cards match ""{0}""","لا توجد بطاقات هدايا تطابق ""{0}"""
+All currencies,كل العملات
+Outstanding liability,الالتزام المستحق
+Across all open cards,عبر جميع البطاقات المفتوحة
+Active cards,البطاقات النشطة
+Ready to redeem,جاهزة للاستخدام
+Sold (30d),المبيعات (30 يومًا)
+Purchased in last 30 days,مُشتراة خلال آخر 30 يومًا
+Redeemed (30d),المستخدمة (30 يومًا)
+Spent in last 30 days,مُنفَقة خلال آخر 30 يومًا
+Gift cards are turned off,بطاقات الهدايا متوقفة
+Enable gift cards in settings so shoppers can buy and redeem them at checkout.,فعّل بطاقات الهدايا في الإعدادات ليتمكن المتسوقون من شرائها واستخدامها عند الدفع.
+"Search last 4 digits, customer, recipient, or order",ابحث بآخر 4 أرقام أو العميل أو المستلم أو الطلب
+No gift cards yet,لا توجد بطاقات هدايا بعد
+"Issue a gift card manually, or create a gift card product to sell on your storefront.",أصدر بطاقة هدية يدويًا، أو أنشئ منتج بطاقة هدية لبيعه على واجهة متجرك.
+Gift cards could not be loaded,تعذّر تحميل بطاقات الهدايا
+Filter by source,تصفية حسب المصدر
+Filter by currency,تصفية حسب العملة
+Digital gift cards,بطاقات الهدايا الرقمية
+Refund gift cards issued,بطاقات هدايا الاسترداد الصادرة
+Gift card updated,تم تحديث بطاقة الهدية
+Gift card redeemed,تم استبدال بطاقة الهدية
+Gift card credited,تمت إضافة رصيد إلى بطاقة الهدية
+Gift card debited,تم خصم رصيد من بطاقة الهدية
+Gift card disabled,تم تعطيل بطاقة الهدية
+Gift card expired,انتهت صلاحية بطاقة الهدية
+A gift card is issued or activated for use,يتم إصدار بطاقة هدية أو تفعيلها للاستخدام
+"A gift card's expiry, customer, recipient, note, or freeze status changes","تتغيّر صلاحية بطاقة الهدية أو العميل أو المستلم أو الملاحظة أو حالة التجميد"
+A gift card balance is redeemed toward an order,يتم استبدال رصيد بطاقة هدية في طلب
+Funds are added to a gift card by refund or manual adjustment,تُضاف أموال إلى بطاقة هدية عن طريق الاسترداد أو التعديل اليدوي
+Funds are deducted from a gift card by manual adjustment,تُخصم أموال من بطاقة هدية عن طريق التعديل اليدوي
+A gift card is permanently disabled,يتم تعطيل بطاقة هدية نهائيًا
+A gift card expires after its expiry date,تنتهي صلاحية بطاقة هدية بعد تاريخ انتهائها
+You do not have create permission on Commera Gift Card.,ليس لديك إذن إنشاء على بطاقة هدية Commera.
+Unknown Currency: {0},عملة غير معروفة: {0}
+Unknown Customer: {0},عميل غير معروف: {0}
+Expiry days must be a whole number.,يجب أن تكون أيام انتهاء الصلاحية عددًا صحيحًا.
+Expiry days cannot be negative.,لا يمكن أن تكون أيام انتهاء الصلاحية سالبة.
+You do not have permission to issue gift cards.,ليس لديك إذن لإصدار بطاقات الهدايا.
+Would issue gift card {0},سيتم إصدار بطاقة الهدية {0}
+Issued gift card {0},تم إصدار بطاقة الهدية {0}
+Issue a gift card automatically and optionally email it to the customer or recipient.,إصدار بطاقة هدية تلقائيًا وإرسالها اختياريًا بالبريد الإلكتروني إلى العميل أو المستلم.
+When a gift card is issued or activated for use.,عند إصدار بطاقة هدية أو تفعيلها للاستخدام.
+When a gift card balance is redeemed toward an order.,عند استبدال رصيد بطاقة هدية في طلب.
+When a gift card expires after its expiry date.,عند انتهاء صلاحية بطاقة هدية بعد تاريخ انتهائها.
+Gift card balance lookup is not enabled for this store.,التحقق من رصيد بطاقة الهدية غير مفعّل لهذا المتجر.
+Gift card not found.,بطاقة الهدية غير موجودة.
+Gift card QR code,رمز الاستجابة السريعة لبطاقة الهدية
+Gift card: {0},بطاقة الهدية: {0}
+Paid by gift card.,مدفوع ببطاقة الهدية.
+Amount due: {0},المبلغ المستحق: {0}
+Discount code or gift card,رمز خصم أو بطاقة هدية
+Gift card {0} was removed.,تمت إزالة بطاقة الهدية {0}.
+Remove gift card,إزالة بطاقة الهدية
+Remaining balance:,الرصيد المتبقي:
+Gift cards applied,بطاقات الهدايا المطبقة
+Amount due,المبلغ المستحق
+Gift card balance,رصيد بطاقة الهدية
+Initial value: {0},القيمة الأولية: {0}
+For {0},إلى {0}
+Print,طباعة
+Your code will appear here once the gift card is delivered.,سيظهر الرمز الخاص بك هنا بمجرد تسليم بطاقة الهدية.
+Scan or enter this code at checkout.,امسح هذا الرمز أو أدخله عند إتمام الطلب.
+No expiration date,لا يوجد تاريخ انتهاء صلاحية
+Add to Wallet,إضافة إلى المحفظة
+Check another balance,تحقق من رصيد آخر
+Check gift card balance,تحقق من رصيد بطاقة الهدية
+Enter your gift card code to view its live remaining balance and expiration date.,أدخل رمز بطاقة الهدية لعرض الرصيد المتبقي المباشر وتاريخ انتهاء الصلاحية.
+Check balance,تحقق من الرصيد
+Remaining balance,الرصيد المتبقي
+Balance lookup unavailable,التحقق من الرصيد غير متاح
+Gift card balance lookup is currently unavailable.,التحقق من رصيد بطاقة الهدية غير متاح حاليًا.
+Gift cards unavailable,بطاقات الهدايا غير متاحة
+Recent activity,النشاط الأخير
+Balance: {0},الرصيد: {0}
+Gift cards you purchase for yourself or receive will appear here with their live balance and activity.,ستظهر بطاقات الهدايا التي تشتريها لنفسك أو تستلمها هنا مع رصيدها المباشر ونشاطها.
+Check a gift card balance,تحقق من رصيد بطاقة هدية
+Delivered by email · {0},التسليم عبر البريد الإلكتروني · {0}
+Digital gift cards are delivered by email. No shipping address is needed.,يتم تسليم بطاقات الهدايا الرقمية عبر البريد الإلكتروني. لا حاجة لعنوان شحن.
+Covered by gift card.,مغطى ببطاقة الهدية.
+Digital delivery by email. No shipping required.,التسليم رقميًا عبر البريد الإلكتروني. لا حاجة للشحن.
+Send as a gift,إرسال كهدية
+Send this gift card to someone else,أرسل بطاقة الهدية هذه إلى شخص آخر
+Send on,إرسال في
+This gift card has been fully used.,تم استخدام بطاقة الهدية هذه بالكامل.
+This gift card has expired and can no longer be redeemed.,انتهت صلاحية بطاقة الهدية هذه ولم يعد بالإمكان استبدالها.
+This gift card is temporarily frozen. Please contact the store for help.,تم تجميد بطاقة الهدية هذه مؤقتًا. يرجى التواصل مع المتجر للمساعدة.
+This gift card has been disabled and can no longer be used.,تم تعطيل بطاقة الهدية هذه ولم يعد بالإمكان استخدامها.
+This gift card is scheduled for delivery and will activate when sent.,بطاقة الهدية هذه مجدولة للتسليم وسيتم تفعيلها عند إرسالها.
+Unknown,غير معروف
+Credited,تم الإيداع
+Debited,تم الخصم
+Recipient: {0},المستلم: {0}
+Sends on {0},تُرسل في {0}
+Apply discount or gift card,تطبيق خصم أو بطاقة هدية
+Please enter a discount code or gift card code,يرجى إدخال رمز خصم أو رمز بطاقة هدية
+Breakage recognized,تم الاعتراف بالرصيد غير المستخدم
+Closed via breakage recognition.,أُغلقت عبر الاعتراف بالرصيد غير المستخدم.
+Invalid as-of date. Use YYYY-MM-DD.,تاريخ القطع غير صالح. استخدم الصيغة YYYY-MM-DD.
+Gift cards filter must be a list of gift card IDs.,يجب أن يكون مرشّح بطاقات الهدايا قائمة من معرّفات البطاقات.
+Unsupported bulk gift card mode: {0}.,وضع بطاقات الهدايا المجمّع غير مدعوم: {0}.
+Bulk job token is required.,رمز المهمة المجمّعة مطلوب.
+Bulk gift card job was not found or has expired.,لم يتم العثور على مهمة بطاقات الهدايا المجمّعة أو انتهت صلاحيتها.
+Download token is required.,رمز التنزيل مطلوب.
+You do not have permission to download this CSV.,ليس لديك صلاحية لتنزيل ملف CSV هذا.
+Batch count must be between 1 and {0}.,يجب أن يكون عدد الدفعة بين 1 و{0}.
+Currency {0} does not exist.,العملة {0} غير موجودة.
+Offset account {0} must be an active ledger account for {1}.,يجب أن يكون حساب المقاصة {0} حساب دفتر أستاذ نشطًا للشركة {1}.
+Code prefix cannot exceed {0} alphanumeric characters.,لا يمكن أن تتجاوز بادئة الرمز {0} أحرف وأرقام.
+Code prefix may contain only letters and numbers.,قد تحتوي بادئة الرمز على أحرف وأرقام فقط.
+CSV content is empty.,محتوى CSV فارغ.
+CSV must include 'code' and 'balance' columns.,يجب أن يتضمن ملف CSV عمودَي 'code' و'balance'.
+CSV contains no gift card rows to import.,لا يحتوي ملف CSV على صفوف بطاقات هدايا للاستيراد.
+CSV import cannot exceed {0} rows per upload.,لا يمكن أن يتجاوز استيراد CSV عدد {0} صف لكل عملية رفع.
+Set a company in store settings before importing gift cards.,حدّد شركة في إعدادات المتجر قبل استيراد بطاقات الهدايا.
+Migrated via CSV import,تمت الهجرة عبر استيراد CSV
+Gift card code is required.,رمز بطاقة الهدية مطلوب.
+Duplicate gift card code in CSV.,رمز بطاقة هدية مكرّر في ملف CSV.
+Balance must be greater than zero.,يجب أن يكون الرصيد أكبر من صفر.
+Remaining balance cannot exceed initial value.,لا يمكن أن يتجاوز الرصيد المتبقي القيمة الأولية.
+Customer {0} not found.,العميل {0} غير موجود.
+Invalid recipient email address.,عنوان البريد الإلكتروني للمستلم غير صالح.
+Invalid expiration date. Use YYYY-MM-DD.,تاريخ انتهاء الصلاحية غير صالح. استخدم الصيغة YYYY-MM-DD.
+Expiration date cannot be in the past.,لا يمكن أن يكون تاريخ انتهاء الصلاحية في الماضي.
+Generate batch,إنشاء دفعة
+Default (Temporary Opening),الافتراضي (الرصيد الافتتاحي المؤقت)
+CSV import complete,اكتمل استيراد CSV
+Gift card batch generated,تم إنشاء دفعة بطاقات الهدايا
+Bulk issue or import gift cards,إصدار مجمّع أو استيراد بطاقات الهدايا
+Bulk gift card job failed.,فشلت مهمة بطاقات الهدايا المجمّعة.
+Gift card CSV downloaded,تم تنزيل ملف CSV لبطاقات الهدايا
+Generating gift cards in the background…,جارٍ إنشاء بطاقات الهدايا في الخلفية…
+You can wait here until your one-time CSV download is ready.,يمكنك الانتظار هنا حتى يصبح تنزيل CSV لمرة واحدة جاهزًا.
+Download your CSV now,نزّل ملف CSV الآن
+{0} gift cards generated,تم إنشاء {0} بطاقة هدية
+Total value: {0},القيمة الإجمالية: {0}
+Download CSV,تنزيل CSV
+Cards created,البطاقات المُنشأة
+Journal Entry,قيد اليومية
+Imported,المستورَدة
+Imported balance,الرصيد المستورَد
+Opening Journal Entry,قيد اليومية الافتتاحي
+Skipped rows ({0}),الصفوف المتخطّاة ({0})
+Imported gift cards,بطاقات الهدايا المستورَدة
+Number of cards,عدد البطاقات
+Up to {0} cards per batch.,حتى {0} بطاقة في كل دفعة.
+Value per card,القيمة لكل بطاقة
+Code prefix (optional),بادئة الرمز (اختياري)
+e.g. CORP,مثال: CORP
+Up to 8 letters or numbers prepended to each code.,حتى 8 أحرف أو أرقام تُضاف في بداية كل رمز.
+Internal note (optional),ملاحظة داخلية (اختياري)
+e.g. Corporate holiday gifting campaign,مثال: حملة هدايا الأعياد للشركات
+Post batched GL Journal Entry,ترحيل قيد يومية مجمّع للأستاذ العام
+Debits Promotional Expense and credits Gift Card Liability for {0}.,يقيد مدينًا في المصروفات الترويجية ودائنًا في التزام بطاقات الهدايا بمبلغ {0}.
+Debits Promotional Expense and credits Gift Card Liability for the batch total.,يقيد مدينًا في المصروفات الترويجية ودائنًا في التزام بطاقات الهدايا لإجمالي الدفعة.
+Upload a CSV file or paste rows below,ارفع ملف CSV أو الصق الصفوف أدناه
+"Required columns: code and balance. Optional: currency, initial_value, customer, recipient_email, recipient_name, expires_on, and note.","الأعمدة المطلوبة: code وbalance. والاختيارية: currency وinitial_value وcustomer وrecipient_email وrecipient_name وexpires_on وnote."
+Choose CSV,اختيار ملف CSV
+Sample CSV,ملف CSV نموذجي
+CSV content,محتوى CSV
+Missing required columns: {0},الأعمدة المطلوبة المفقودة: {0}
+{0} rows detected,تم رصد {0} صفوف
+Post opening Journal Entry,ترحيل قيد يومية افتتاحي
+Credits Gift Card Liability for the sum of imported remaining balances.,يقيد دائنًا في التزام بطاقات الهدايا بمجموع الأرصدة المتبقية المستورَدة.
+Debit offset account,حساب المقاصة المدين
+Start another batch,بدء دفعة أخرى
+Import gift cards,استيراد بطاقات الهدايا
+Recognize breakage for {0},الاعتراف بالرصيد غير المستخدم للبطاقة {0}
+Recognize breakage,الاعتراف بالرصيد غير المستخدم
+Recognized {0} across {1} gift cards,تم الاعتراف بمبلغ {0} عبر {1} بطاقة هدية
+No eligible gift cards remained to recognize.,لم تتبقَّ بطاقات هدايا مؤهّلة للاعتراف بها.
+1 gift card closed and posted to breakage income,تم إغلاق بطاقة هدية واحدة وترحيلها إلى إيراد الأرصدة غير المستخدمة
+{0} gift cards closed and posted to breakage income,تم إغلاق {0} بطاقة هدية وترحيلها إلى إيراد الأرصدة غير المستخدمة
+Expired cards were transitioned to Disabled and their remaining balances were zeroed out.,تم تحويل البطاقات المنتهية الصلاحية إلى معطّلة وتصفير أرصدتها المتبقية.
+Total breakage recognized,إجمالي الرصيد غير المستخدم المعترف به
+As of date (optional),حتى تاريخ (اختياري)
+Include expired or disabled cards up to this date.,تضمين البطاقات المنتهية الصلاحية أو المعطّلة حتى هذا التاريخ.
+Could not preview eligible breakage,تعذّرت معاينة الأرصدة غير المستخدمة المؤهّلة
+Eligible cards,البطاقات المؤهّلة
+Total breakage amount,إجمالي مبلغ الرصيد غير المستخدم
+Debit: {0},مدين: {0}
+Credit: {0},دائن: {0}
+Gift Card Liability,التزام بطاقات الهدايا
+Gift Card Breakage Income,إيراد الأرصدة غير المستخدمة لبطاقات الهدايا
+No eligible gift cards,لا توجد بطاقات هدايا مؤهّلة
+Only expired or disabled cards with a remaining unreserved balance and no prior breakage entry are eligible.,تُعد البطاقات المنتهية الصلاحية أو المعطّلة ذات الرصيد المتبقي غير المحجوز وبدون قيد سابق فقط مؤهّلة.
+Journal Entry note (optional),ملاحظة قيد اليومية (اختياري)
+e.g. Q4 expired gift card breakage recognition,مثال: الاعتراف بأرصدة بطاقات الهدايا المنتهية للربع الرابع
+Enter a whole number between 1 and {0}.,أدخل عددًا صحيحًا بين 1 و{0}.
+Code prefix cannot exceed {0} characters.,لا يمكن أن تتجاوز بادئة الرمز {0} أحرف.
+Upload a CSV file or paste CSV rows to import.,ارفع ملف CSV أو الصق صفوف CSV للاستيراد.
+CSV must include code and balance columns.,يجب أن يتضمن ملف CSV عمودَي الرمز والرصيد.
+CSV must contain at least one gift card row.,يجب أن يحتوي ملف CSV على صف واحد على الأقل لبطاقة هدية.
+Bulk issue or import CSV,إصدار مجمّع أو استيراد CSV
+Expired gift cards cannot be credited.,لا يمكن إضافة رصيد إلى بطاقات الهدايا المنتهية الصلاحية.
+Expired gift cards cannot be debited.,لا يمكن الخصم من بطاقات الهدايا المنتهية الصلاحية.
+No valid exchange rate found from {0} to {1}. Configure a Currency Exchange rate before posting gift card GL entries.,لم يتم العثور على سعر صرف صالح من {0} إلى {1}. قم بتكوين سعر صرف العملات قبل ترحيل قيود الأستاذ العام لبطاقات الهدايا.
+Converted journal entry amount must be greater than zero.,يجب أن يكون مبلغ قيد اليومية المحوَّل أكبر من صفر.
+Sales order items filter must be a list of item row IDs.,يجب أن يكون مرشّح بنود أمر البيع قائمة من معرّفات صفوف البنود.
+Refund amount exceeds the {0} refundable without disabling additional purchased gift cards. Include the purchased gift card item(s) to refund more.,يتجاوز مبلغ الاسترداد قيمة {0} القابلة للاسترداد دون تعطيل بطاقات هدايا مشتراة إضافية. أضف بنود بطاقات الهدايا المشتراة لاسترداد مبلغ أكبر.
+Importing gift cards in the background…,جارٍ استيراد بطاقات الهدايا في الخلفية…
+You can wait here until your CSV import finishes.,يمكنك الانتظار هنا حتى ينتهي استيراد ملف CSV.
+Could not complete bulk job,تعذّر إكمال المهمة المجمّعة
+Purchased gift cards in this order,بطاقات الهدايا المشتراة في هذا الطلب
+"Choose whether to disable and reverse purchased gift cards, or leave them unchecked to refund only physical items.","اختر ما إذا كنت تريد تعطيل بطاقات الهدايا المشتراة وعكس قيودها، أو اتركها غير محددة لاسترداد المنتجات الفعلية فقط."
+Already used,مستخدمة بالفعل
+Exceeds the refundable amount for the selected items.,يتجاوز المبلغ القابل للاسترداد للبنود المحددة.
+Manually issued,صادرة يدويًا
+Current balance,الرصيد الحالي
+Recognized breakage,الأرصدة غير المستخدمة المعترف بها
+"Liability activity, excluded from merchandise sales","حركة الالتزامات، مستبعدة من مبيعات البضائع"
+Couldn't copy. Select the code to copy it manually.,تعذّر النسخ. حدّد الرمز لنسخه يدويًا.
+Use auto-generated code,استخدام رمز مُنشأ تلقائيًا
+Add custom code,إضافة رمز مخصّص
+Add expiration date,إضافة تاريخ انتهاء
+Add internal note,إضافة ملاحظة داخلية
+Bulk issue gift cards,إصدار بطاقات هدايا بالجملة
+Connection lost while checking batch,فُقد الاتصال أثناء التحقّق من الدفعة
+Your batch may still be running in the background. Reconnect to check its status before starting another batch.,قد لا تزال الدفعة قيد التنفيذ في الخلفية. أعد الاتصال للتحقّق من حالتها قبل بدء دفعة أخرى.
+Up to 8 letters or numbers.,حتى 8 أحرف أو أرقام.
+Defaults to store expiry policy.,يستخدم سياسة انتهاء الصلاحية الافتراضية للمتجر.
+Record in accounts,تسجيل في الحسابات
+Posts one journal entry for {0}.,يُرحّل قيد يومية واحدًا بمبلغ {0}.
+Posts one journal entry for the batch total.,يُرحّل قيد يومية واحدًا لإجمالي الدفعة.
+Reconnect to batch,إعادة الاتصال بالدفعة
+No breakage recognized,لم يُعترف بأي رصيد غير مستخدم
+No gift cards were closed,لم تُغلق أي بطاقات هدايا
+"Configure expiration rules, limits, storefront policies, and ERPNext accounting.",إعداد قواعد انتهاء الصلاحية، والحدود، وسياسات واجهة المتجر، ومحاسبة ERPNext.
+Storefront policies,سياسات واجهة المتجر
+"Credited on sale, debited on redemption.",دائن عند البيع، ومدين عند الاسترداد.
+Debited on complimentary issuance and promos.,مدين عند الإصدار المجاني والعروض الترويجية.
+Credited when expired or disabled balances close.,دائن عند إغلاق الأرصدة المنتهية أو المعطّلة.
+0% tax template applied to gift card sales.,قالب ضريبي بنسبة 0% يُطبَّق على مبيعات بطاقات الهدايا.
+Balance {0},الرصيد {0}
+Unclosed card balances,أرصدة البطاقات غير المغلقة
+In last 30 days,خلال آخر 30 يومًا
+"Search code, customer, or order",ابحث بالرمز أو العميل أو الطلب
+Add a customer or email to send this gift card.,أضف عميلًا أو بريدًا إلكترونيًا لإرسال بطاقة الهدية هذه.
+Issue without email,إصدار بدون بريد إلكتروني
+Send on {0},الإرسال في {0}
+Send now,الإرسال الآن
+Remove gift card ending in {0},إزالة بطاقة الهدية المنتهية بـ {0}
+Gift card applied,تم تطبيق بطاقة الهدية
+Digital gift card,بطاقة هدية رقمية
+Remaining gift card balance,الرصيد المتبقي لبطاقة الهدية
+Tap to copy code,انقر لنسخ الرمز
+Enter your code to see its balance and expiry date.,أدخل رمزك لعرض رصيده وتاريخ انتهاء صلاحيته.
+Checking…,جارٍ التحقق…
+Add discount or gift card,أضف رمز خصم أو بطاقة هدية
+Add a personal note...,أضف ملاحظة شخصية...
+Leave blank to send right away.,اتركه فارغًا للإرسال فورًا.
+Sends on,تاريخ الإرسال
+Your gift card for {0} is scheduled for {1}.,بطاقة الهدية المخصّصة لـ {0} مجدولة ليوم {1}.
+Your gift card has been sent to {0}.,تم إرسال بطاقة الهدية الخاصة بك إلى {0}.
+"{0}, your gift card is ready","{0}، بطاقة الهدية الخاصة بك جاهزة"
+Your gift card is ready,بطاقة الهدية الخاصة بك جاهزة
+"{0}, you received a gift card","{0}، لقد استلمت بطاقة هدية"
+You received a gift card,لقد استلمت بطاقة هدية
+Enter this code at checkout.,أدخل هذا الرمز عند إتمام الطلب.
+Ending in {0},تنتهي بالرمز {0}
+Code or gift card,رمز خصم أو بطاقة هدية
+Showing result for previous code,عرض النتيجة للرمز السابق
+Gift card {0} applied,تم تطبيق بطاقة الهدية {0}
+{0} gift cards applied,تم تطبيق {0} بطاقات هدايا
+Your gift card for {0} is ready.,بطاقة الهدية المخصّصة لـ {0} جاهزة.
+Gift card ending in {0},بطاقة الهدية المنتهية بـ {0}
+We couldn't find an active gift card with that code. Check the code and try again.,لم نعثر على بطاقة هدية نشطة بهذا الرمز. تحقّق من الرمز وحاول مرة أخرى.
+You can close this dialog while it runs and reopen Bulk issue anytime.,يمكنك إغلاق هذه النافذة أثناء التنفيذ وإعادة فتح الإصدار بالجملة في أي وقت.
+Max {0} per batch.,بحد أقصى {0} لكل دفعة.
+Defaults to store expiration policy.,تستخدم سياسة انتهاء الصلاحية الافتراضية للمتجر.
+Code prefix,بادئة الرمز
+Add balance,إضافة رصيد
+Default expiration policy,سياسة انتهاء الصلاحية الافتراضية
+Default expiration schedule and guardrails for issuance and checkout.,جدول انتهاء الصلاحية الافتراضي وضوابط الإصدار وإتمام الطلب.
+Applied when a gift card product or manual issuance does not specify an expiration date.,تُطبَّق عندما لا يحدّد منتج بطاقة الهدية أو الإصدار اليدوي تاريخ انتهاء صلاحية.
+Default expiration duration,مدة انتهاء الصلاحية الافتراضية
+Expiration duration value,قيمة مدة انتهاء الصلاحية
+Expiration duration unit,وحدة مدة انتهاء الصلاحية
+Default expiration unit,وحدة انتهاء الصلاحية الافتراضية
+Cap on a single manually issued gift card. Leave blank for no limit.,الحد الأقصى لبطاقة هدية واحدة صادرة يدويًا. اتركه فارغًا لعدم وضع حد.
+Allow shoppers to check remaining gift card balances and expiration dates on the storefront.,السماح للمتسوقين بالتحقق من أرصدة بطاقات الهدايا المتبقية وتواريخ انتهاء صلاحيتها في واجهة المتجر.
+The gift card email will be sent to {0} on {1}.,سيُرسل بريد بطاقة الهدية إلى {0} في {1}.
+The gift card email will be sent on {0}.,سيُرسل بريد بطاقة الهدية في {0}.
+Email the code to {0},إرسال الرمز بالبريد الإلكتروني إلى {0}
+Email the code to the customer,إرسال الرمز بالبريد الإلكتروني إلى العميل
+Unredeemed balances,الأرصدة غير المستردة
+Search gift cards,البحث في بطاقات الهدايا
+Enter your code to see its balance and expiration date.,أدخل رمزك لعرض رصيده وتاريخ انتهاء صلاحيته.
+Expiration override in days (optional),تجاوز مدة انتهاء الصلاحية بالأيام (اختياري)
+Balance added,تمت إضافة رصيد
+"Activates on {0}. Recipient emails are off in Email settings, so share the code manually.","تُفعَّل في {0}. رسائل البريد الإلكتروني للمستلمين متوقفة في إعدادات البريد، لذا شارك الرمز يدويًا."
+"Gift card emails are off in Email settings, so share the code manually.","رسائل البريد الإلكتروني لبطاقات الهدايا متوقفة في إعدادات البريد، لذا شارك الرمز يدويًا."
+Recipient name (optional),اسم المستلم (اختياري)
+Personal message (optional),رسالة شخصية (اختياري)
+Schedule gift card,جدولة بطاقة الهدية
+Batch status expired,انتهت صلاحية حالة الدفعة
+The background status record has expired. Created cards remain in your gift card list.,انتهت صلاحية سجل الحالة في الخلفية. تبقى البطاقات المُنشأة في قائمة بطاقات الهدايا.
+Discard and start new,تجاهل وبدء دفعة جديدة
+Added {0} to balance,تمت إضافة {0} إلى الرصيد
+This gift card is scheduled for delivery and will activate once delivered.,بطاقة الهدية هذه مجدولة للتسليم وسيتم تفعيلها عند التسليم.
+This gift card is scheduled for delivery on {0}.,بطاقة الهدية هذه مجدولة للتسليم في {0}.
+Your code will appear here once delivered.,سيظهر الرمز هنا عند التسليم.
+Outgoing email is not configured. Configure an outgoing email account to send gift card emails.,البريد الإلكتروني الصادر غير مُعدّ. قم بإعداد حساب بريد إلكتروني صادر لإرسال رسائل بطاقات الهدايا.
+Your gift card for {0} is on its way.,بطاقة الهدية المخصّصة لـ {0} في طريقها الآن.
+Sending shortly,سيتم الإرسال قريبًا
+Your gift card for {0} activates on {1}.,سيتم تفعيل بطاقة الهدية المخصّصة لـ {0} في {1}.
+Activates on,تُفعَّل في
+This gift card activates on {0}.,سيتم تفعيل بطاقة الهدية هذه في {0}.
+This gift card is scheduled and will activate on its start date.,بطاقة الهدية هذه مجدولة وسيتم تفعيلها في تاريخ بدئها.
+Your code will appear here once activated.,سيظهر الرمز هنا عند التفعيل.
+Digital gift card. No shipping required.,بطاقة هدية رقمية. لا يلزم الشحن.
+Delivery failed,فشل التسليم
+Delivery failed. Use Resend to try again.,فشل التسليم. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Sending to customer shortly.,سيتم الإرسال إلى العميل قريبًا.
+Customer email failed. Use Resend to try again.,فشل إرسال البريد الإلكتروني إلى العميل. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Deducted {0} from balance,تم خصم {0} من الرصيد
+We can no longer show this batch's progress. Created cards remain in your gift card list.,لم يعد بإمكاننا عرض تقدّم هذه الدفعة. تبقى البطاقات المُنشأة في قائمة بطاقات الهدايا.
+We couldn't deliver your gift card to {0} yet. Please contact {1} for help.,لم نتمكن من تسليم بطاقة الهدية الخاصة بك إلى {0} بعد. يرجى التواصل مع {1} للمساعدة.
+We couldn't deliver your gift card to {0} yet. Please contact {1} at {2} for help.,لم نتمكن من تسليم بطاقة الهدية الخاصة بك إلى {0} بعد. يرجى التواصل مع {1} على {2} للمساعدة.
+"Delivery failed. Edit the recipient email if needed, then resend.","فشل التسليم. عدّل البريد الإلكتروني للمستلم إذا لزم الأمر، ثم أعد الإرسال."
+"Your gift card was already sent to {0}, but the latest resend couldn't be delivered. Please contact {1} at {2} for help.","تم إرسال بطاقة الهدية الخاصة بك بالفعل إلى {0}، ولكن تعذّر تسليم أحدث محاولة إعادة إرسال. يرجى التواصل مع {1} على {2} للمساعدة."
+"Your gift card was already sent to {0}, but the latest resend couldn't be delivered. Please contact {1} for help.","تم إرسال بطاقة الهدية الخاصة بك بالفعل إلى {0}، ولكن تعذّر تسليم أحدث محاولة إعادة إرسال. يرجى التواصل مع {1} للمساعدة."
+Resend failed,فشلت إعادة الإرسال
+Sent {0}. Latest resend failed. Use Resend to try again.,تم الإرسال في {0}. فشلت أحدث إعادة إرسال. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Previously sent. Latest resend failed. Use Resend to try again.,تم الإرسال سابقًا. فشلت أحدث إعادة إرسال. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Sent to customer on {0}. Latest resend failed. Use Resend to try again.,تم الإرسال إلى العميل في {0}. فشلت أحدث إعادة إرسال. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Previously sent to customer. Latest resend failed. Use Resend to try again.,تم الإرسال إلى العميل سابقًا. فشلت أحدث إعادة إرسال. استخدم إعادة الإرسال للمحاولة مرة أخرى.
+Gift card {0} no longer has sufficient available balance.,لم يعد في بطاقة الهدية {0} رصيد متاح كافٍ.
+Cannot refund a purchased gift card after it has been partially or fully redeemed. Disable the card or handle the remaining balance manually.,لا يمكن استرداد مبلغ بطاقة هدية مشتراة بعد استبدالها جزئيًا أو كليًا. عطّل البطاقة أو تعامل مع الرصيد المتبقي يدويًا.
+Unsupported code kind: {0}.,نوع الرمز غير مدعوم: {0}.
+Not tracked,غير متتبَّع
+Stock is not tracked for {0}.,لا يتم تتبّع المخزون لـ {0}.
+Stock is not tracked for this product.,لا يتم تتبّع المخزون لهذا المنتج.
+"Variants you remove leave the store but are not deleted: past orders keep them, and adding the value again brings it back with its price.","المتغيّرات التي تزيلها تغادر المتجر ولكن لا تُحذف: تحتفظ بها الطلبات السابقة، وإضافة القيمة مرة أخرى تعيدها بسعرها."
+The current variants go off sale and keep their past orders.,تتوقف المتغيّرات الحالية عن البيع وتحتفظ بطلباتها السابقة.
+The current item goes off sale and keeps its past orders.,يتوقف بيع الصنف الحالي ويحتفظ بطلباته السابقة.
+Expiry date cannot be before the scheduled send date.,لا يمكن أن يسبق تاريخ انتهاء الصلاحية تاريخ الإرسال المجدول.
+Refund at least {0} to cover the purchased gift cards that this refund disables.,استرد {0} على الأقل لتغطية بطاقات الهدايا المشتراة التي يعطّلها هذا الاسترداد.
+Gift card {0} has expired. Refund its amount as a new gift card instead.,انتهت صلاحية بطاقة الهدية {0}. استرد مبلغها كبطاقة هدية جديدة بدلًا من ذلك.
+The gift card used to pay has expired. Refund this order as a new gift card instead.,انتهت صلاحية بطاقة الهدية المستخدمة في الدفع. استرد هذا الطلب كبطاقة هدية جديدة بدلًا من ذلك.
+{0} of this order was paid with a gift card that has expired. Refund that part as a new gift card.,دُفع {0} من هذا الطلب ببطاقة هدية انتهت صلاحيتها. استرد هذا الجزء كبطاقة هدية جديدة.
+This CSV download link has expired or was already cleared.,انتهت صلاحية رابط تنزيل ملف CSV هذا أو تم مسحه بالفعل.
+CSV saved and cleared,تم حفظ ملف CSV ومسح الرموز
+Download again,تنزيل مرة أخرى
+I saved the CSV,حفظت ملف CSV
+"For security, the full gift card codes stay available for up to 1 hour, or until you confirm that you saved them or clear them. After that, they cannot be retrieved again.",لأغراض الأمان، تبقى رموز بطاقات الهدايا الكاملة متاحة لمدة تصل إلى ساعة واحدة، أو حتى تؤكد أنك حفظتها أو تمسحها. بعد ذلك، لا يمكن استرجاعها مرة أخرى.
+You haven't confirmed that you saved the CSV of codes. Starting another batch permanently clears it.,لم تؤكد بعد أنك حفظت ملف CSV الذي يحتوي على الرموز. سيؤدي بدء دفعة أخرى إلى مسحه نهائيًا.
+Only record this after returning {0} to the customer for {1}. This action does not send that money. Only the gift card part is credited automatically.,سجّل العملية فقط بعد إعادة {0} إلى العميل للطلب {1}. لا يؤدي هذا الإجراء إلى إرسال ذلك المبلغ. يُضاف الجزء المدفوع ببطاقة الهدية فقط إلى رصيدها تلقائيًا.
+Select the purchased gift cards to disable and refund.,اختر بطاقات الهدايا المشتراة التي تريد تعطيلها واسترداد قيمتها.
+Select at least one purchased gift card to refund.,اختر بطاقة هدية مشتراة واحدة على الأقل لاستردادها.
+"The purchased gift cards are already used, so they cannot be refunded.",استُخدمت بطاقات الهدايا المشتراة بالفعل، لذلك لا يمكن استرداد قيمتها.
+This refund permanently disables these gift cards,يعطّل هذا الاسترداد بطاقات الهدايا هذه نهائيًا
+"Their balances drop to zero, and the codes stop working. This cannot be undone.",تصبح أرصدتها صفرًا، وتتوقف الرموز عن العمل. لا يمكن التراجع عن ذلك.
+Marketing,التسويق
+No sections yet,لا توجد أقسام بعد
+Product page,صفحة المنتج
+Collection page,صفحة المجموعة
+Content page,صفحة المحتوى
+Loading sections,جارٍ تحميل الأقسام
+Loading preview,جارٍ تحميل المعاينة
+Back to themes,العودة إلى السمات
+Colour scheme,نظام الألوان
+Brand colour,لون العلامة التجارية
+Text on brand colour,لون النص فوق لون العلامة التجارية
+Heading font,خط العناوين
+"Without a logo, the header shows your store name.",بدون شعار، يعرض رأس الصفحة اسم متجرك.
+Each top-level entry is a footer column.,كل عنصر في المستوى الأعلى هو عمود في التذييل.
+Show,إظهار
+Could not load {0},تعذّر تحميل {0}
+Users,المستخدمون
+Remove {0} users?,إزالة {0} من المستخدمين؟
+They can no longer open this dashboard. Their account is kept.,لن يتمكنوا من فتح لوحة التحكم هذه بعد الآن. تبقى حساباتهم محفوظة.
+{0} users removed,تمت إزالة {0} من المستخدمين
+Invite sent again to {0},أُرسلت الدعوة مجددًا إلى {0}
+Cancel this invite?,إلغاء هذه الدعوة؟
+"The link sent to {0} stops working, and they get an email about it.",يتوقف الرابط المُرسل إلى {0} عن العمل، ويصله بريد إلكتروني بذلك.
+Cancel invite,إلغاء الدعوة
+Keep invite,الإبقاء على الدعوة
+Invite to {0} cancelled,أُلغيت الدعوة المرسلة إلى {0}
+Send again,إرسال مجددًا
+People who can open this dashboard.,الأشخاص الذين يمكنهم فتح لوحة التحكم هذه.
+Add users,إضافة مستخدمين
+Users could not be loaded,تعذّر تحميل المستخدمين
+Managed in ERPNext,تتم إدارته في ERPNext
+Search users,البحث عن مستخدمين
+Bulk actions,إجراءات جماعية
+No users match,لا يوجد مستخدمون مطابقون
+No users yet,لا يوجد مستخدمون بعد
+Invited,تمت دعوته
+You,أنت
+Actions for {0},إجراءات {0}
+{0} is not an email address.,{0} ليس عنوان بريد إلكتروني.
+"{0} added, {1} invited",تمت إضافة {0}، ودعوة {1}
+{0} users added,تمت إضافة {0} من المستخدمين
+Invite sent to {0},أُرسلت الدعوة إلى {0}
+{0} invites sent,تم إرسال {0} من الدعوات
+Everyone here is already added or invited,جميع هؤلاء مضافون أو مدعوون بالفعل
+People who already have an account join right away. Everyone else gets an email invite.,ينضم من لديهم حساب بالفعل على الفور. ويتلقى الباقون دعوة بالبريد الإلكتروني.
+This store cannot send email yet,لا يمكن لهذا المتجر إرسال البريد الإلكتروني بعد
+"You can add people who already have an account. To invite others, set up an outgoing email account in ERPNext.",يمكنك إضافة من لديهم حساب بالفعل. لدعوة آخرين، أعدّ حساب بريد إلكتروني صادر في ERPNext.
+Only a store admin can manage users.,لا يمكن إلا لمدير المتجر إدارة المستخدمين.
+Set up an outgoing email account to invite people who do not have an account yet: {0},أعدّ حساب بريد إلكتروني صادر لدعوة من ليس لديهم حساب بعد: {0}
+The account for {0} is disabled. Enable it in ERPNext first.,حساب {0} معطّل. فعّله في ERPNext أولًا.
+You cannot change your own access.,لا يمكنك تغيير صلاحية وصولك.
+You cannot change access for {0}.,لا يمكنك تغيير صلاحية وصول {0}.
+{0} gets their role from a Role Profile. Change it in ERPNext.,يحصل {0} على دوره من ملف تعريف الأدوار. غيّره من ERPNext.
+{0} invited you to {1},دعاك {0} إلى {1}
+Your invite to {0} was cancelled,أُلغيت دعوتك إلى {0}
+Your invite to {0} expired,انتهت صلاحية دعوتك إلى {0}
+Accept by {0} to open the store dashboard.,اقبل الدعوة قبل {0} لفتح لوحة تحكم المتجر.
+Join {0},انضم إلى {0}
+{0} invited you to the store dashboard.,دعاك {0} إلى لوحة تحكم المتجر.
+Accept by,اقبل قبل
+Accept invite,قبول الدعوة
+Not expecting this? You can ignore this email.,لم تكن تتوقع هذه الرسالة؟ يمكنك تجاهلها.
+Your invite was cancelled,أُلغيت دعوتك
+Your invite expired,انتهت صلاحية دعوتك
+The link to join {0} no longer works. Ask the store for a new invite if you still need access.,لم يعد رابط الانضمام إلى {0} يعمل. اطلب من المتجر دعوة جديدة إذا كنت لا تزال بحاجة إلى الوصول.
+You're receiving this because {0} invited this email address.,تتلقى هذه الرسالة لأن {0} دعا عنوان البريد الإلكتروني هذا.
+This link no longer works. Ask the store for a new invite.,لم يعد هذا الرابط يعمل. اطلب من المتجر دعوة جديدة.
+Log in as {0} to join.,سجّل الدخول باسم {0} للانضمام.
+Choose a password.,اختر كلمة مرور.
+This link no longer works,لم يعد هذا الرابط يعمل
+"It was already used, or it has expired. If you joined before, log in. If not, ask the store for a new invite.",تم استخدامه من قبل أو انتهت صلاحيته. إذا انضممت سابقًا فسجّل الدخول، وإلا فاطلب من المتجر دعوة جديدة.
+This invite is for {0}. You are logged in as {1}.,هذه الدعوة موجهة إلى {0}. أنت مسجّل الدخول باسم {1}.
+You already have an account as {0}.,لديك حساب بالفعل باسم {0}.
+Log out and switch account,تسجيل الخروج وتبديل الحساب
+Log in to join,سجّل الدخول للانضمام
+Choose a password,اختر كلمة مرور
+Show password,إظهار كلمة المرور
+Joining,جارٍ الانضمام
+Join store,الانضمام إلى المتجر
+Enter your name.,اكتب اسمك.
+You do not log in to this store with a password.,أنت لا تسجّل الدخول إلى هذا المتجر بكلمة مرور.
+Choose a password you are not using now.,اختر كلمة مرور غير التي تستخدمها الآن.
+Your current password is not right.,كلمة المرور الحالية غير صحيحة.
+Set password,تعيين كلمة المرور
+Change password,تغيير كلمة المرور
+Password set,تم تعيين كلمة المرور
+Password changed,تم تغيير كلمة المرور
+You stay logged in here. Your other devices are logged out.,ستبقى مسجّل الدخول هنا. وسيتم تسجيل الخروج من أجهزتك الأخرى.
+Current password,كلمة المرور الحالية
+New password,كلمة المرور الجديدة
+Choose an image file,اختر ملف صورة
+Photo saved,تم حفظ الصورة
+Photo removed,تمت إزالة الصورة
+Name saved,تم حفظ الاسم
+Edit name,تعديل الاسم
+Change photo,تغيير الصورة
+Upload photo,رفع صورة
+Install,تثبيت
+Install {0},تثبيت {0}
+More themes,المزيد من القوالب
+{0} installed,تم تثبيت {0}
+Could not download the theme. Please try again.,تعذّر تنزيل القالب. حاول مرة أخرى.
+This site does not use Commera Cloud,هذا الموقع لا يستخدم Commera Cloud
+Theme not found,لم يتم العثور على القالب
+This theme is already being installed.,يجري تثبيت هذا القالب بالفعل.
+Could not install {0}. Please try again.,تعذّر تثبيت {0}. حاول مرة أخرى.
+Could not reach Commera Cloud.,تعذّر الوصول إلى Commera Cloud.
+Could not load theme,تعذّر تحميل القالب
+Switch theme to {0},تغيير القالب إلى {0}
+A clean storefront for any catalog,واجهة متجر أنيقة تناسب أي كتالوج
+Changes you made to it will be lost.,ستفقد التغييرات التي أجريتها عليه.
+Delete theme,حذف القالب
+{0} is the live theme. Switch to another theme first.,{0} هو القالب المباشر. انتقل إلى قالب آخر أولًا.
+"{0} comes with an app, so it cannot be deleted here.","{0} جزء من تطبيق، لذلك لا يمكن حذفه من هنا."
+{0} is built on {1}. Delete {0} first.,{0} مبني على {1}. احذف {0} أولًا.
+See what a shopper would pay.,اعرف ما سيدفعه المتسوق.
+Other discount code,رمز خصم آخر
+Number of items,عدد المنتجات
+Amount spent,المبلغ المنفق
+Amount off,مبلغ الخصم
+Any of these products,أي من هذه المنتجات
+Limit uses per order,حدّد مرات الاستخدام لكل طلب
+Shoppers add these to the cart themselves.,يضيف المتسوقون هذه المنتجات إلى السلة بأنفسهم.
+Uses per order,مرات الاستخدام لكل طلب
+Limit delivery price,حدّد سعر التوصيل
+Off the delivery charge,الخصم من رسوم التوصيل
+100% makes delivery free.,‏100% تجعل التوصيل مجانيًا.
+Only when delivery costs up to,فقط عندما لا يتجاوز سعر التوصيل
+Any price,أي سعر
+Making {0} codes. Reload in a minute to download them.,يجري إنشاء {0} رمز. أعد التحميل بعد دقيقة لتنزيلها.
+How shoppers get it,كيف يحصل عليه المتسوقون
+Such as {0},مثل {0}
+Shoppers type this at checkout.,يكتبه المتسوقون عند إتمام الشراء.
+"One-time codes with the same rules, one per person.",رموز تُستخدم مرة واحدة بالقواعد نفسها، رمز لكل شخص.
+Download,تنزيل
+Generate more,توليد المزيد
+Starts with,يبدأ بـ
+Eight random letters follow it.,تليه ثمانية أحرف عشوائية.
+Add maximum discount,إضافة حد أقصى للخصم
+Taken off,يُخصم من
+Each product,كل منتج
+Once per order,مرة واحدة لكل طلب
+Converted for carts in another currency.,يُحوَّل للسلال بعملة أخرى.
+Give a bigger discount on bigger orders.,امنح خصمًا أكبر على الطلبات الأكبر.
+Spend from,الإنفاق من
+Tier {0} spend from,الشريحة {0}: الإنفاق من
+At least this many items,هذا العدد من المنتجات على الأقل
+Spend at least,إنفاق لا يقل عن
+They must be signed in.,يجب أن يكونوا مسجّلي الدخول.
+Prepaid only,الدفع المسبق فقط
+Stops once shoppers have saved this much.,يتوقف عندما يوفّر المتسوقون هذا المبلغ.
+Works together with other discounts that also allow it.,يعمل مع الخصومات الأخرى التي تسمح بذلك أيضًا.
+Campaign and accounting,الحملة والمحاسبة
+Add exclusions,إضافة استثناءات
+Remove end date,إزالة تاريخ الانتهاء
+Add end date,إضافة تاريخ انتهاء
+Pick a date,اختر تاريخًا
+Starts by itself on {0}.,يبدأ تلقائيًا في {0}.
+Summary,الملخص
+Take a percentage or an amount off some or all products.,اخصم نسبة أو مبلغًا من بعض المنتجات أو كلها.
+Take a percentage or an amount off the whole order.,اخصم نسبة أو مبلغًا من الطلب كاملًا.
+"Make delivery free, or charge less for it.",اجعل التوصيل مجانيًا أو بسعر أقل.
+"Up to {0} off, by spend",خصم يصل إلى {0} حسب الإنفاق
+{0} off all products,خصم {0} على كل المنتجات
+{0} off chosen products,خصم {0} على منتجات مختارة
+{0} off once per order,خصم {0} مرة واحدة لكل طلب
+{0} off each product,خصم {0} على كل منتج
+"Buy {0}, get {1} at {2}% off",اشترِ {0} واحصل على {1} بخصم {2}%
+"Buy {0}, get {1} at {2} off each",اشترِ {0} واحصل على {1} بخصم {2} لكل منها
+{0} off from {1},خصم {0} ابتداءً من {1}
+Up to {0} off,خصم حتى {0}
+Only {0},{0} فقط
+{0} and {1} more,{0} و{1} أخرى
+Orders from {0},الطلبات من {0}
+At least {0} items,{0} منتجات على الأقل
+Ended {0},انتهى {0}
+Starts {0},يبدأ {0}
+Ends {0},ينتهي {0}
+No end date,بلا تاريخ انتهاء
+Enter a percentage from 1 to 100.,أدخل نسبة من 1 إلى 100.
+Enter an amount.,أدخل مبلغًا.
+Choose the products to buy.,اختر المنتجات المطلوب شراؤها.
+Choose the products they get.,اختر المنتجات التي يحصلون عليها.
+Add at least one tier.,أضف مستوى واحدًا على الأقل.
+"Choose at least one, or pick All products.",اختر عنصرًا واحدًا على الأقل، أو حدّد كل المنتجات.
+"Enter a code, or generate one.",أدخل رمزًا أو ولّد واحدًا.
+Enter a name shoppers will see.,أدخل اسمًا سيراه المتسوقون.
+The end date is before the start date.,تاريخ الانتهاء يسبق تاريخ البدء.
+Choose at least one group.,اختر مجموعة واحدة على الأقل.
+Choose at least one customer.,اختر عميلًا واحدًا على الأقل.
+No active discounts,لا توجد خصومات نشطة
+Discounts shoppers can use now show up here.,تظهر هنا الخصومات التي يمكن للمتسوقين استخدامها الآن.
+Nothing scheduled,لا شيء مجدول
+Discounts with a later start date show up here.,تظهر هنا الخصومات التي تبدأ لاحقًا.
+Discounts that reached their limit or budget show up here.,تظهر هنا الخصومات التي بلغت حدّها أو ميزانيتها.
+No expired discounts,لا توجد خصومات منتهية
+Discounts past their end date show up here.,تظهر هنا الخصومات التي تجاوزت تاريخ انتهائها.
+No disabled discounts,لا توجد خصومات معطّلة
+Discounts you deactivate show up here.,تظهر هنا الخصومات التي تعطّلها.
+"No discounts match ""{0}""","لا توجد خصومات تطابق ""{0}"""
+"No discounts match ""{0}"" in {1}","لا توجد خصومات تطابق ""{0}"" في {1}"
+No discounts match these filters,لا توجد خصومات تطابق عوامل التصفية هذه
+{0} used,استُخدم {0}
+Not used yet,لم يُستخدم بعد
+Could not load discounts,تعذّر تحميل الخصومات
+Search all discounts,البحث في كل الخصومات
+Discount activated,تم تفعيل الخصم
+Discount deactivated,تم تعطيل الخصم
+Ended on {0}.,انتهى في {0}.
+Change dates,تغيير التواريخ
+Raise limit,رفع الحد
+of {0} allowed,من {0} مسموح بها
+Average order,متوسط الطلب
+Discount not found,الخصم غير موجود
+Back to discounts,العودة إلى الخصومات
+Shoppers can't use it today. This is what it would give.,لا يمكن للمتسوقين استخدامه اليوم. هذا ما كان سيمنحه.
+Returning,عائد
+Delivery charge,رسوم التوصيل
+Add another code,إضافة رمز آخر
+Add a code,إضافة رمز
+Remove code,إزالة الرمز
+Add delivery charge,إضافة رسوم التوصيل
+Remove delivery charge,إزالة رسوم التوصيل
+Remove limit,إزالة الحد
+Discount on these,الخصم على هذه المنتجات
+Remove maximum discount,إزالة الحد الأقصى للخصم
+Use another currency,استخدام عملة أخرى
+Use store currency,استخدام عملة المتجر
+Any amount,أي مبلغ
+Not filled in yet,لم يُملأ بعد
+Orders must meet this as well as a spend tier.,يجب أن تستوفي الطلبات هذا الشرط بالإضافة إلى شريحة إنفاق.
+Remove exclusions,إزالة الاستثناءات
+{0}% off shipping,خصم {0}% على الشحن
+No percentage yet,لا توجد نسبة بعد
+No amount yet,لا يوجد مبلغ بعد
+{0} off chosen collections,خصم {0} على مجموعات مختارة
+{0} off chosen brands,خصم {0} على علامات تجارية مختارة
+{0} off any order,خصم {0} على أي طلب
+Buys: {0},يشتري: {0}
+Gets: {0},يحصل على: {0}
+Goes live on {0},يبدأ للمتسوقين في {0}
+Goes live when you create it,يبدأ للمتسوقين بمجرد إنشائه
+Enter a minimum amount.,أدخل حدًا أدنى للمبلغ.
+"Pick an end date, or remove it.",اختر تاريخ انتهاء أو أزله.
+Nothing used up,لا شيء مستنفد
+Highest discount given,أعلى خصم ممنوح
+"Give shoppers a code, or take money off automatically.",امنح المتسوقين رمزًا، أو طبّق الخصم تلقائيًا.
+Shoppers will no longer be able to use it. This can't be undone.,لن يتمكن المتسوقون من استخدامه بعد الآن. لا يمكن التراجع عن ذلك.
+Raise limits,رفع الحدود
+Raise budget,رفع الميزانية
+Shoppers can't use this discount.,لا يمكن للمتسوقين استخدام هذا الخصم.
+"All {0} uses are taken, so shoppers can't use it.",استُنفدت كل مرات الاستخدام البالغة {0}، لذا لا يمكن للمتسوقين استخدامه.
+"Its uses and budget are used up, so shoppers can't use it.",استُنفدت مرات استخدامه وميزانيته، لذا لا يمكن للمتسوقين استخدامه.
+"The budget of {0} is spent, so shoppers can't use it.",أُنفقت الميزانية البالغة {0}، لذا لا يمكن للمتسوقين استخدامه.
+"Save your changes, then activate it.",احفظ تغييراتك ثم فعّله.
+"Such as buy 2 shirts, get 1 free.",مثل: اشترِ قميصين واحصل على الثالث مجانًا.
+Would apply,سينطبق
+"Add at least one spend tier, or turn spend tiers off.",أضف شريحة إنفاق واحدة على الأقل، أو أوقف شرائح الإنفاق.
+name,الاسم
+how shoppers get it,طريقة حصول المتسوقين عليه
+start date,تاريخ البدء
+end date,تاريخ الانتهاء
+value type,نوع القيمة
+discount,الخصم
+maximum discount,الحد الأقصى للخصم
+what the amount comes off,ما يُخصم منه المبلغ
+currency,العملة
+"spend more, save more",أنفق أكثر، وفّر أكثر
+what it applies to,ما ينطبق عليه
+skip items already on sale,تخطي المنتجات المخفضة
+what the customer buys,ما يشتريه العميل
+quantity or amount to buy,الكمية أو المبلغ المطلوب شراؤه
+uses per order,مرات الاستخدام لكل طلب
+quantity the customer gets,الكمية التي يحصل عليها العميل
+discount on those items,الخصم على تلك المنتجات
+delivery options,خيارات التوصيل
+discount on delivery,الخصم على التوصيل
+highest delivery price,أعلى سعر توصيل
+minimum purchase,الحد الأدنى للشراء
+who can use it,من يمكنه استخدامه
+combining with product discounts,الجمع مع خصومات المنتجات
+combining with order discounts,الجمع مع خصومات الطلبات
+combining with shipping discounts,الجمع مع خصومات الشحن
+total uses,إجمالي مرات الاستخدام
+once per customer,مرة واحدة لكل عميل
+budget,الميزانية
+campaign,الحملة
+discount account,حساب الخصم
+changed the spend tiers,غيّر شرائح الإنفاق
+changed the products,غيّر المنتجات
+changed the customer groups,غيّر مجموعات العملاء
+changed the customers,غيّر العملاء
+{0} created this discount,أنشأ {0} هذا الخصم
+{0} activated this discount,فعّل {0} هذا الخصم
+{0} deactivated this discount,أوقف {0} هذا الخصم
+turned on {0},فعّل {0}
+turned off {0},أوقف {0}
+removed the {0},أزال {0}
+set {0} to,ضبط {0} على
+changed {0},غيّر {0}
+changed the code from {0} to {1},غيّر الرمز من {0} إلى {1}
+generated {0} unique codes,أنشأ {0} من الرموز الفريدة
+Only on {0},على {0} فقط
+Only when delivery costs up to {0},فقط عندما لا تتجاوز تكلفة التوصيل {0}
+Up to {0} times per order,حتى {0} مرات لكل طلب
+Enter a different spend amount for this tier.,أدخل مبلغ إنفاق مختلفًا لهذه الشريحة.
+Each spend tier needs a different spend amount.,يجب أن يكون لكل شريحة إنفاق مبلغ مختلف.
+This can't be undone.,لا يمكن التراجع عن هذا.
+changed the collections,غيّر المجموعات
+changed the brands,غيّر العلامات التجارية
+Retired,متوقف
+"Replaced by another code. Shoppers can't use it, and past orders keep it.",استُبدل برمز آخر. لا يمكن للمتسوقين استخدامه، وتحتفظ به الطلبات السابقة.
+"Could not reach the store. Check your connection, then try again.",تعذّر الوصول إلى المتجر. تحقق من اتصالك ثم حاول مجددًا.
+"Spend {0}, get {1} free",أنفق {0}، واحصل على {1} مجانًا
+"Spend {0}, get {1} at {2}% off",أنفق {0} واحصل على {1} بخصم {2}%
+"Spend {0}, get {1} at {2} off each",أنفق {0} واحصل على {1} بخصم {2} لكل منها
+Enter a code to replace {0}.,أدخل رمزًا ليحل محل {0}.
+Enter a whole quantity of 1 or more.,أدخل كمية صحيحة من 1 فأكثر.
+Limited to the {0} left in the budget.,محدود بالمبلغ المتبقي من الميزانية وهو {0}.
+code,الرمز
+"Enter a whole number, or leave it empty for no limit.",أدخل عددًا صحيحًا، أو اتركه فارغًا لعدم وضع حد.
+{0} must be a whole number.,يجب أن يكون {0} عددًا صحيحًا.
+Shoppers couldn't use it with these limits. This is what it would give.,لن يتمكن المتسوقون من استخدامه بهذه الحدود. هذا ما كان سيمنحه.
+Replaced code,رمز مستبدَل
+Used unique code,رمز فريد مستخدم
+Unused unique code,رمز فريد غير مستخدم
+This discount isn't in the cart. Add one of its codes to include it.,هذا الخصم ليس في السلة. أضف أحد رموزه لإدراجه.
+This discount isn't in the cart. Fill in its Code in the form to include it.,هذا الخصم ليس في السلة. أدخل رمزه في النموذج لإدراجه.
+{0} per order,{0} لكل طلب
+Add entry inside {0},إضافة عنصر داخل {0}
+Could not load menus,تعذّر تحميل القوائم
+"To show it on your store, pick it in Theme.",لعرضها في متجرك، اخترها في السمة.
+Removes the menu and its entries. Products and pages stay.,يحذف القائمة وعناصرها. تبقى المنتجات والصفحات.
+None yet,لا يوجد بعد
+Nested entries,العناصر المتداخلة
+Nested entries are hidden too.,تُخفى العناصر المتداخلة أيضًا.
+Link on your store,الرابط في متجرك
+No destination,بلا وجهة
+e.g. Main menu,مثال: القائمة الرئيسية
+Locked while this menu is live.,مقفل ما دامت هذه القائمة معروضة.
+Live menus cannot be deleted.,لا يمكن حذف القوائم المعروضة.
+Pick in Theme,اختر في السمة
+"Hidden because ""{0}"" is hidden.","مخفي لأن ""{0}"" مخفي."
+"Show ""{0}""","إظهار ""{0}"""
+Previewing {0}. Shoppers still see {1}.,تتم معاينة {0}. ما زال المتسوقون يرون {1}.
+Exit preview,إنهاء المعاينة
+You have unsaved changes,لديك تغييرات غير محفوظة
+Do you want to publish them too?,هل تريد نشرها أيضًا؟
+Do you want to save and publish them?,هل تريد حفظها ونشرها؟
+Publish without them,النشر بدونها

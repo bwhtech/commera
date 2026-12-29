@@ -12,6 +12,7 @@ from frappe import _
 from frappe.utils import add_to_date, now_datetime
 from frappe.utils.data import cstr, get_datetime
 from frappe.website.utils import cleanup_page_name
+from requests.adapters import HTTPAdapter
 
 from commera.sdk.events import WEBHOOK_EVENTS, CommeraEvent
 
@@ -27,7 +28,7 @@ FAILURE_LIMIT = 10
 FAILURE_WINDOW_HOURS = 24
 ALLOW_LOCAL_URLS_CONFIG = "commera_webhooks_allow_local_urls"
 REPLAYED_FIELDS = ("webhook", "event", "event_id", "reference_doctype", "reference_name", "is_test")
-EVENT_GROUP_ORDER = ("Orders", "Catalogue", "Storefront content")
+EVENT_GROUP_ORDER = ("Orders", "Catalogue", "Storefront content", "Gift cards")
 EVENT_METADATA: dict[str, tuple[str, str, str]] = {
 	"order_placed": ("Orders", "Order placed", "A shopper completes checkout"),
 	"order_paid": ("Orders", "Order paid", "Payment is captured, including cash on delivery"),
@@ -54,6 +55,41 @@ EVENT_METADATA: dict[str, tuple[str, str, str]] = {
 		"Storefront content",
 		"Menu updated",
 		"The menu, footer or store settings change",
+	),
+	"gift_card_issued": (
+		"Gift cards",
+		"Gift card issued",
+		"A gift card is issued or activated for use",
+	),
+	"gift_card_updated": (
+		"Gift cards",
+		"Gift card updated",
+		"A gift card's expiry, customer, recipient, note, or freeze status changes",
+	),
+	"gift_card_redeemed": (
+		"Gift cards",
+		"Gift card redeemed",
+		"A gift card balance is redeemed toward an order",
+	),
+	"gift_card_credited": (
+		"Gift cards",
+		"Gift card credited",
+		"Funds are added to a gift card by refund or manual adjustment",
+	),
+	"gift_card_debited": (
+		"Gift cards",
+		"Gift card debited",
+		"Funds are deducted from a gift card by manual adjustment",
+	),
+	"gift_card_disabled": (
+		"Gift cards",
+		"Gift card disabled",
+		"A gift card is permanently disabled",
+	),
+	"gift_card_expired": (
+		"Gift cards",
+		"Gift card expired",
+		"A gift card expires after its expiry date",
 	),
 }
 EVENTS = WEBHOOK_EVENTS
@@ -135,11 +171,33 @@ def get_url_error(url: str) -> str | None:
 
 def is_private_host(hostname: str) -> bool:
 	try:
-		addresses = {info[4][0] for info in socket.getaddrinfo(hostname, None)}
+		addresses = resolve(hostname)
 	except (socket.gaierror, UnicodeError):
 		# A name that does not resolve reaches nothing, and its post fails on its own.
 		return False
-	return any(not ipaddress.ip_address(address.split("%")[0]).is_global for address in addresses)
+	return not all(is_global(address) for address in addresses)
+
+
+def resolve(hostname: str) -> list[str]:
+	return list(dict.fromkeys(info[4][0] for info in socket.getaddrinfo(hostname, None)))
+
+
+def is_global(address: str) -> bool:
+	return ipaddress.ip_address(address.split("%")[0]).is_global
+
+
+def resolve_public_address(hostname: str) -> str:
+	"""The address to post to. The post connects to it, so DNS cannot answer with a public address for
+	the check and a private one for the connection."""
+	try:
+		addresses = resolve(hostname)
+	except (socket.gaierror, UnicodeError) as error:
+		raise requests.ConnectionError(f"Could not resolve {hostname}") from error
+	if not addresses or not all(is_global(address) for address in addresses):
+		raise PrivateAddressError(
+			_("The URL must point to a public address, not to localhost or a private network.")
+		)
+	return addresses[0]
 
 
 def deliver(event: CommeraEvent):
@@ -232,8 +290,9 @@ def send(webhook, log, body: str) -> bool:
 def post(url: str, log, body: str, signature: str) -> tuple[int | None, str | None]:
 	"""Returns the response code and an error. A redirect is an error: following it could reach a private host."""
 	try:
-		response = requests.post(
+		response = http_post(
 			url,
+			pin_public_address=not frappe.conf.get(ALLOW_LOCAL_URLS_CONFIG),
 			data=body,
 			headers={
 				"Content-Type": "application/json",
@@ -249,6 +308,38 @@ def post(url: str, log, body: str, signature: str) -> tuple[int | None, str | No
 	if 200 <= response.status_code < 300:
 		return response.status_code, None
 	return response.status_code, f"{response.status_code} {response.reason or ''}".strip()
+
+
+class PrivateAddressError(requests.ConnectionError):
+	pass
+
+
+def http_post(url: str, pin_public_address: bool = True, **kwargs) -> requests.Response:
+	"""Post to `url`, connected to the public address its name resolves to now. Proxy settings from the
+	environment are ignored: a proxy would resolve the name again, past the check."""
+	with requests.Session() as session:
+		session.trust_env = False
+		if pin_public_address:
+			parts = urlsplit(url)
+			address = resolve_public_address(parts.hostname)
+			host = f"[{address}]" if ":" in address else address
+			port = f":{parts.port}" if parts.port else ""
+			kwargs["headers"] = {**kwargs.get("headers", {}), "Host": f"{parts.hostname}{port}"}
+			session.mount("https://", PinnedHostAdapter(parts.hostname))
+			url = parts._replace(netloc=f"{host}{port}").geturl()
+		return session.post(url, **kwargs)
+
+
+class PinnedHostAdapter(HTTPAdapter):
+	"""Connects to an address while TLS sends and verifies the hostname, as a plain post to the name would."""
+
+	def __init__(self, hostname: str):
+		self.hostname = hostname
+		super().__init__()
+
+	def init_poolmanager(self, *args, **kwargs):
+		kwargs.update(server_hostname=self.hostname, assert_hostname=self.hostname)
+		super().init_poolmanager(*args, **kwargs)
 
 
 def sign(secret: str, body: str) -> str:

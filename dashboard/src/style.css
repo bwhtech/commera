@@ -82,6 +82,32 @@ a {
   touch-action: manipulation;
 }
 
+/* A 28px button keeps its look and answers a finger across 44px. */
+@media (pointer: coarse) {
+  :is(button, a).touch-target,
+  .touch-target [role='switch'] {
+    position: relative;
+  }
+
+  :is(button, a).touch-target::after,
+  .touch-target [role='switch']::after {
+    content: '';
+    position: absolute;
+    inset: -0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fui-skeleton {
+    animation: none;
+  }
+}
+
+/* The reload bar ends the panel, so the body above it needs less end space. */
+:has(+ .sidebar-reload-bar) [data-slot='scroll-area-viewport'] {
+  padding-bottom: 1.5rem;
+}
+
 /* iOS Safari zooms into any field under 16px and never zooms back out; frappe-ui's fields are 14px. */
 @media (pointer: coarse) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']),

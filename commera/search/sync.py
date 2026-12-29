@@ -19,6 +19,8 @@ def on_update(doc, method=None):
 
 
 def after_rename(doc, method=None, old=None, new=None, merge=False):
+	if old and old != new:
+		enqueue_remove(doc.doctype, old)
 	enqueue_upsert(doc.doctype, doc.name)
 
 
@@ -105,6 +107,10 @@ def bump_if_priced(doctype):
 
 
 def upsert_doc(doctype, name):
+	if not new_search_engine().index_exists():
+		# A fresh site has no index: build it, which indexes this doc too.
+		ensure_index_built()
+		return
 	write_if_indexed(lambda engine: engine.index_doc(doctype, name))
 
 

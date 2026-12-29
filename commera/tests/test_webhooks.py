@@ -98,7 +98,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 
 	def deliver_and_fail(self, event: CommeraEvent, post=post_unless_down):
 		# deliver commits its logs before it raises, which would commit the test's fixtures with them.
-		with patch("commera.webhooks.requests.post", side_effect=post), patch.object(frappe.db, "commit"):
+		with patch("commera.webhooks.http_post", side_effect=post), patch.object(frappe.db, "commit"):
 			with self.assertRaises(WebhookDeliveryError):
 				deliver(event)
 
@@ -135,7 +135,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 		item_style = frappe.db.get_value("Style Attribute Variant", {"route": route}, "item_style")
 		make_webhook(["product_updated"])
 
-		with patch("commera.webhooks.requests.post", return_value=make_response()) as post:
+		with patch("commera.webhooks.http_post", return_value=make_response()) as post:
 			deliver(self.make_event("product_updated", {"item_code": item_style, "changed": ["price"]}))
 
 		body, headers = post.call_args.kwargs["data"], post.call_args.kwargs["headers"]
@@ -162,7 +162,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 			created_at=now_datetime(),
 		)
 
-		with patch("commera.webhooks.requests.post", return_value=make_response()) as post:
+		with patch("commera.webhooks.http_post", return_value=make_response()) as post:
 			deliver(event)
 
 		self.assertEqual(frappe.parse_json(post.call_args.kwargs["data"])["data"]["handles"], [route])
@@ -170,7 +170,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 	def test_a_delivery_is_logged_with_what_was_posted(self):
 		webhook = make_webhook(["menu_updated"])
 
-		with patch("commera.webhooks.requests.post", return_value=make_response()) as post:
+		with patch("commera.webhooks.http_post", return_value=make_response()) as post:
 			deliver(self.make_event("menu_updated", {}))
 
 		[log] = get_logs(webhook.name)
@@ -194,7 +194,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 		self.assertGreater(down_log.next_retry_at, now_datetime())
 		self.assertEqual(frappe.db.get_value("Commera Webhook", down.name, "failed_attempts"), 1)
 
-		with patch("commera.webhooks.requests.post", side_effect=post_unless_down) as post:
+		with patch("commera.webhooks.http_post", side_effect=post_unless_down) as post:
 			with patch.object(frappe.db, "commit"), self.assertRaises(WebhookDeliveryError):
 				deliver(event)
 
@@ -299,12 +299,12 @@ class TestWebhooks(ProductDetailPriceTestCase):
 
 	def test_a_replay_posts_the_logged_body_signed_with_the_current_secret(self):
 		webhook = make_webhook(["menu_updated"])
-		with patch("commera.webhooks.requests.post", return_value=make_response()):
+		with patch("commera.webhooks.http_post", return_value=make_response()):
 			deliver(self.make_event("menu_updated", {}))
 		[original] = get_logs(webhook.name)
 		secret = webhooks_api.rotate_secret(webhook.name)["secret"]
 
-		with patch("commera.webhooks.requests.post", return_value=make_response(500, "Server Error")) as post:
+		with patch("commera.webhooks.http_post", return_value=make_response(500, "Server Error")) as post:
 			row = webhooks_api.replay(original.name)
 
 		headers = post.call_args.kwargs["headers"]
@@ -319,7 +319,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 	def test_a_test_is_logged_and_never_counts_as_a_failure(self):
 		webhook = make_webhook(["menu_updated"], url=DOWN_URL)
 
-		with patch("commera.webhooks.requests.post", side_effect=post_unless_down) as post:
+		with patch("commera.webhooks.http_post", side_effect=post_unless_down) as post:
 			row = webhooks_api.send_test(webhook.name)
 
 		payload = frappe.parse_json(post.call_args.kwargs["data"])
@@ -480,7 +480,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 		webhook = make_webhook(["menu_updated"])
 		with (
 			patch("commera.webhooks.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("127.0.0.1", 0))]),
-			patch("commera.webhooks.requests.post") as post,
+			patch("commera.webhooks.http_post") as post,
 		):
 			self.deliver_and_fail(self.make_event("menu_updated", {}), post=post)
 
@@ -499,7 +499,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 
 	def test_deleting_a_webhook_deletes_its_logs(self):
 		webhook = make_webhook(["menu_updated"])
-		with patch("commera.webhooks.requests.post", return_value=make_response()):
+		with patch("commera.webhooks.http_post", return_value=make_response()):
 			deliver(self.make_event("menu_updated", {}))
 
 		webhooks_api.delete_webhook(webhook.name)

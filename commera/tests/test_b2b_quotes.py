@@ -12,6 +12,7 @@ from commera.api.admin import orders as admin_orders
 from commera.api.storefront import checkout as checkout_api
 from commera.api.storefront import wholesale as b2b_api
 from commera.b2b.quotes import effective_quote_status
+from commera.cart_stock import MAX_CART_LINES
 from commera.checkout.payments import resolve_checkout_payment
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
 from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
@@ -276,6 +277,9 @@ class TestB2BQuotes(IntegrationTestCase):
 		self.assertFalse(frappe.db.get_value("Quotation", sent["name"], "custom_reviewed_checkout"))
 
 	def render_quote(self, name):
+		return self.render_account_page("/account/quotes/detail", "pages/account/quotes/detail.html", id=name)
+
+	def render_account_page(self, path, template_path, **form):
 		from werkzeug.test import EnvironBuilder
 		from werkzeug.wrappers import Request
 
@@ -283,17 +287,36 @@ class TestB2BQuotes(IntegrationTestCase):
 		from commera.shop_themes.theme_resolver import ThemePageRenderer
 
 		theme = get_theme_context("Commera Standard")
-		path = "/account/quotes/detail"
 		request = Request(EnvironBuilder(path=path).get_environ())
 		with (
 			patch.object(frappe.local, "request", request, create=True),
-			patch.dict(frappe.local.form_dict, id=name),
+			patch.dict(frappe.local.form_dict, form),
 			render_theme_context(theme),
 		):
 			renderer = ThemePageRenderer(path.strip("/"))
 			renderer.theme_dirs = theme["dirs"]
-			renderer.template_path = "pages/account/quotes/detail.html"
+			renderer.template_path = template_path
 			return renderer.render().get_data(as_text=True)
+
+	def test_a_missing_quote_links_back_to_the_quotes(self):
+		self.make_approved_buyer()
+		html = self.render_quote(f"ZZ-MISSING-{frappe.generate_hash(length=6)}")
+		self.assertIn("Quote not available", html)
+		self.assertIn("Back to quotes</a>", html)
+
+	def test_a_buyer_without_quotes_is_sent_shopping(self):
+		self.make_approved_buyer()
+		html = self.render_account_page("/account/quotes", "pages/account/quotes/index.html")
+		self.assertIn("No quotes yet", html)
+		self.assertIn("Continue shopping</a>", html)
+
+	def test_an_empty_filter_offers_every_quote(self):
+		self.make_approved_buyer()
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		b2b_api.request_quote()
+		html = self.render_account_page("/account/quotes", "pages/account/quotes/index.html", status="closed")
+		self.assertIn("No quotes in this view", html)
+		self.assertIn("View all quotes</a>", html)
 
 	def test_standard_offers_an_address_form_on_the_quote(self):
 		sent, _customer = self.quote_without_address()
@@ -589,6 +612,59 @@ class TestB2BQuotes(IntegrationTestCase):
 		self.assertEqual(declined["status"], "Declined")
 		self.assertEqual(declined["docstatus"], 2)
 
+	def test_a_quote_request_refuses_an_item_no_published_product_sells(self):
+		internal = self.create_item(sale_rate=40.0, stock_qty=10.0)
+		self.set_price(internal, self.wholesale_list, 30.0)
+		self.make_approved_buyer()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "is not for sale"):
+			b2b_api.request_quote(lines=[{"item_code": internal, "qty": 1}])
+		with self.assertRaisesRegex(frappe.ValidationError, "at most"):
+			b2b_api.request_quote(lines=[{"item_code": self.item, "qty": 1000}])
+
+	def test_a_quote_with_more_lines_than_a_cart_can_be_paid(self):
+		buyer, customer = self.make_approved_buyer()
+		frappe.set_user("Administrator")
+		address = self.make_address(customer, "Dock", "2 Dock Road", billing=True, shipping=True)
+		frappe.set_user(buyer)
+		created = b2b_api.request_quote(lines=[{"item_code": self.item, "qty": 1}])
+		frappe.set_user("Administrator")
+		quotation = frappe.get_doc("Quotation", created["name"])
+		for _row in range(MAX_CART_LINES):
+			quotation.append("items", {"item_code": self.second_item, "qty": 1, "warehouse": self.warehouse})
+		quotation.save()
+		sent = admin_b2b.send_quote(created["name"])
+		self.assertGreater(len(sent["items"]), MAX_CART_LINES)
+		frappe.set_user(buyer)
+
+		b2b_api.start_quote_payment(
+			sent["name"],
+			COD_PAYMENT_MODE,
+			expected_total=sent["grand_total"],
+			billing_address=address,
+			shipping_address=address,
+		)
+		result = resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
+
+		order = frappe.get_doc("Sales Order", result["order_name"])
+		self.assertEqual(len(order.items), MAX_CART_LINES + 1)
+
+	def test_declining_a_sent_quote_needs_the_right_to_cancel_it(self):
+		self.make_approved_buyer()
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		created = b2b_api.request_quote()
+		frappe.set_user("Administrator")
+		sent = admin_b2b.send_quote(created["name"])
+
+		def refuse_cancel(quote=None, permission="read"):
+			if permission == "cancel":
+				raise frappe.PermissionError
+
+		with patch("commera.api.admin.b2b.check_quote_access", side_effect=refuse_cancel):
+			with self.assertRaises(frappe.PermissionError):
+				admin_b2b.decline_quote(sent["name"])
+		self.assertEqual(frappe.db.get_value("Quotation", sent["name"], "docstatus"), 1)
+
 
 class TestQuoteDirectParity(test_market_taxes.MarketTaxTestCase):
 	def test_unchanged_quote_matches_direct_wholesale_checkout_totals(self):
@@ -637,3 +713,132 @@ class TestQuoteDirectParity(test_market_taxes.MarketTaxTestCase):
 				(flt(resent["subtotal"]), flt(resent["tax"]), flt(resent["grand_total"])),
 				(150.0, 15.0, 165.0),
 			)
+
+
+class TestB2BQuoteRequestConcurrency(IntegrationTestCase):
+	def setUp(self):
+		self.addCleanup(frappe.set_user, "Administrator")
+		ensure_fiscal_year()
+
+	def test_request_quote_retries_when_cart_changes_concurrently(self):
+		from commera.tests import get_test_configurator
+		from commera.tests.test_order_access import make_website_user
+		from commera.tests.test_server_cart import commit_on_other_connection
+
+		frappe.db.rollback()
+		if frappe.db.db_type == "mariadb":
+			frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
+			self.addCleanup(frappe.db.sql, "SET SESSION innodb_snapshot_isolation = DEFAULT")
+
+		settings = frappe.get_cached_doc("Commera Settings")
+		currency = frappe.db.get_value("Price List", settings.get_default_price_list(), "currency")
+		saved_settings = {
+			field: settings.get(field)
+			for field in (
+				"b2b_enabled",
+				"b2b_allow_quotes",
+				"b2b_default_price_list",
+				"b2b_require_po_number",
+			)
+		}
+		suffix = frappe.generate_hash(length=8).upper()
+		wholesale_list = make_price_list(f"ZZ Quote Race {suffix}", currency)
+		item = frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": f"ZZ-QRACE-{suffix}",
+				"item_name": f"ZZ-QRACE-{suffix}",
+				"item_group": "All Item Groups",
+				"stock_uom": "Nos",
+				"is_stock_item": 0,
+			}
+		).insert(ignore_permissions=True)
+		item_price = frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": item.name,
+				"price_list": wholesale_list,
+				"price_list_rate": 75.0,
+			}
+		).insert(ignore_permissions=True)
+		variant = frappe.get_doc(
+			{
+				"doctype": "Style Attribute Variant",
+				"configurator": get_test_configurator(),
+				"item_style": item.name,
+				"attribute_value": f"Race {suffix}",
+				"display_name": f"ZZ Quote Race {suffix}",
+				"route": f"zz-qrace-{suffix.lower()}",
+				"sizes": [{"size": "Standard", "item_code": item.name}],
+				"is_published": 1,
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.set_single_value(
+			"Commera Settings",
+			{
+				"b2b_enabled": 1,
+				"b2b_allow_quotes": 1,
+				"b2b_default_price_list": wholesale_list,
+				"b2b_require_po_number": 0,
+			},
+		)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+
+		buyer = make_website_user()
+		frappe.set_user(buyer)
+		b2b_api.apply_for_b2b("Race Trade LLC")
+		customer = get_party().name
+		frappe.set_user("Administrator")
+		admin_b2b.save_customer_b2b(customer, "Approved")
+		frappe.set_user(buyer)
+		cart_sdk.add_lines([{"item_code": item.name, "qty": 2}])
+		cart_name = get_session_cart(for_update=False).name
+
+		# Commit fixtures so another connection can edit the cart while request_quote runs.
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		self.addCleanup(
+			self.cleanup_committed,
+			saved_settings=saved_settings,
+			buyer=buyer,
+			customer=customer,
+			cart_name=cart_name,
+			variant=variant.name,
+			item_price=item_price.name,
+			item=item.name,
+			wholesale_list=wholesale_list,
+		)
+
+		frappe.set_user(buyer)
+		self.assertEqual(frappe.get_all("Commera Cart Line", filters={"parent": cart_name}, pluck="qty"), [2])
+		commit_on_other_connection(
+			"update `tabCommera Cart` set revision = revision + 1 where name = %s", cart_name
+		)
+		commit_on_other_connection("update `tabCommera Cart Line` set qty = 3 where parent = %s", cart_name)
+
+		quote = b2b_api.request_quote()
+
+		self.assertEqual(quote["status"], "Requested")
+		remaining = frappe.get_all("Commera Cart Line", filters={"parent": cart_name}, pluck="qty")
+		expected = (3.0, []) if frappe.db.db_type == "postgres" else (2.0, [1])
+		self.assertEqual((flt(quote["items"][0]["qty"]), remaining), expected)
+
+	def cleanup_committed(
+		self, *, saved_settings, buyer, customer, cart_name, variant, item_price, item, wholesale_list
+	):
+		frappe.db.rollback()
+		frappe.set_user("Administrator")
+		for name in frappe.get_all("Quotation", filters={"party_name": customer}, pluck="name"):
+			frappe.delete_doc("Quotation", name, force=True, ignore_permissions=True)
+		frappe.db.delete("Commera Cart Line", {"parent": cart_name})
+		frappe.db.delete("Commera Cart", {"name": cart_name})
+		frappe.delete_doc("Style Attribute Variant", variant, force=True, ignore_permissions=True)
+		frappe.delete_doc("Item Price", item_price, force=True, ignore_permissions=True)
+		frappe.delete_doc("Item", item, force=True, ignore_permissions=True)
+		frappe.db.set_single_value("Commera Settings", saved_settings)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+		frappe.delete_doc("Customer", customer, force=True, ignore_permissions=True)
+		frappe.delete_doc("Price List", wholesale_list, force=True, ignore_permissions=True)
+		for contact in frappe.get_all("Contact", filters={"user": buyer}, pluck="name"):
+			frappe.delete_doc("Contact", contact, force=True, ignore_permissions=True)
+		frappe.delete_doc("User", buyer, force=True, ignore_permissions=True)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit

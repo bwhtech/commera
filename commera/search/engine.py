@@ -42,6 +42,7 @@ class SearchFilters(TypedDict, total=False):
 	brands: list[str]
 	colors: list[str]
 	sizes: list[str]
+	options: dict[str, list[str]]
 	min_price: float
 	max_price: float
 	has_discount: bool

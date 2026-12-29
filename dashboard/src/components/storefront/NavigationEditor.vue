@@ -1,13 +1,16 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { onKeyStroke, useMediaQuery, useWindowSize } from '@vueuse/core'
+import { onKeyStroke, useElementSize, useMediaQuery, useWindowSize } from '@vueuse/core'
 import { usePageQuery } from '../../utils/pageWidth'
-import { Button, Dropdown, Skeleton, Tooltip, Tree, dialog, toast } from 'frappe-ui'
+import { Button, Dropdown, Tooltip, Tree, dialog, toast } from 'frappe-ui'
 import EmptyState from '../EmptyState.vue'
 import AddMenuEntryDialog from './AddMenuEntryDialog.vue'
 import MenuSettings from './MenuSettings.vue'
+import MenuTreeSkeleton from './MenuTreeSkeleton.vue'
 import NavInspector from './NavInspector.vue'
+import { errorMessage } from '../../data/errors'
+import { useMenuList } from '../../data/menuList'
 import { useNavMenu } from '../../data/navMenu'
 import { useIsMobile } from '../../utils/useIsMobile'
 import { __ } from '../../data/translation'
@@ -44,9 +47,11 @@ const {
   openAddDialog,
 } = useNavMenu()
 
+const { menus } = useMenuList()
 const isMobile = useIsMobile()
 const isDesktop = usePageQuery('(min-width: 1024px)')
 const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+const isCoarse = useMediaQuery('(pointer: coarse)')
 const { width: windowWidth } = useWindowSize()
 
 const isFooter = computed(() => menuType.value === 'Footer')
@@ -67,25 +72,9 @@ const totalEntries = computed(() => {
   return count
 })
 
-const visibleEntries = computed(() => {
-  const expanded = new Set(expandedKeys.value)
-  let count = 0
-  const walk = (nodes) => {
-    for (const node of nodes) {
-      count += 1
-      if (node.children?.length && expanded.has(node.name)) walk(node.children)
-    }
-  }
-  walk(menu.value)
-  return count
-})
-
-const entryCountLabel = computed(() => {
-  if (visibleEntries.value < totalEntries.value) {
-    return __('{0} of {1} shown', [visibleEntries.value, totalEntries.value])
-  }
-  return totalEntries.value === 1 ? __('1 entry') : __('{0} entries', [totalEntries.value])
-})
+const entryCountLabel = computed(() =>
+  totalEntries.value === 1 ? __('1 entry') : __('{0} entries', [totalEntries.value]),
+)
 
 const parentKeys = computed(() => {
   const keys = []
@@ -100,16 +89,17 @@ const parentKeys = computed(() => {
   return keys
 })
 
-const hiddenByParent = computed(() => {
-  const names = new Set()
-  const walk = (nodes, parentHidden) => {
+// Each entry under a hidden one, with the nearest entry that hides it.
+const hiddenBy = computed(() => {
+  const hiders = new Map()
+  const walk = (nodes, hider) => {
     for (const node of nodes) {
-      if (parentHidden) names.add(node.name)
-      walk(node.children ?? [], parentHidden || !node.visible)
+      if (hider) hiders.set(node.name, hider)
+      walk(node.children ?? [], node.visible ? hider : node)
     }
   }
-  walk(menu.value, false)
-  return names
+  walk(menu.value, null)
+  return hiders
 })
 
 const allExpanded = computed(() => parentKeys.value.every((key) => expandedKeys.value.includes(key)))
@@ -117,6 +107,11 @@ const allExpanded = computed(() => parentKeys.value.every((key) => expandedKeys.
 function toggleExpandAll() {
   expandedKeys.value = allExpanded.value ? [] : [...parentKeys.value]
 }
+
+// The list beside the pane is the way out, so the button is for a dead end that stands alone.
+const showBackToMenus = computed(
+  () => !errorDetails.value.retryable && (!isDesktop.value || !menus.value.length),
+)
 
 const errorDetails = computed(() => {
   const err = loadError.value
@@ -138,7 +133,7 @@ const errorDetails = computed(() => {
   }
   return {
     title: __('Could not load this menu'),
-    description: __('Something went wrong while loading this menu.'),
+    description: errorMessage(err, ''),
     retryable: true,
   }
 })
@@ -177,6 +172,8 @@ const PANEL_DEFAULT_WIDTH = 384
 const PANEL_MIN_WIDTH = 320
 const PANEL_MAX_WIDTH = 640
 const PANEL_STEP = 32
+// The sidebar, the menu list, and a tree with room for its destination column keep this much.
+const PANEL_RESERVED_WIDTH = 960
 
 function readPanelWidth() {
   try {
@@ -189,8 +186,9 @@ function readPanelWidth() {
 
 const rawPanelWidth = ref(readPanelWidth())
 const maxAllowedWidth = computed(() =>
-  Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, windowWidth.value - 640)),
+  Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, windowWidth.value - PANEL_RESERVED_WIDTH)),
 )
+const canResize = computed(() => maxAllowedWidth.value > PANEL_MIN_WIDTH)
 const panelWidth = computed(() =>
   Math.min(maxAllowedWidth.value, Math.max(PANEL_MIN_WIDTH, rawPanelWidth.value)),
 )
@@ -226,12 +224,56 @@ function stepResize(delta) {
 }
 
 const treeContainer = ref(null)
+const { width: treeWidth } = useElementSize(treeContainer)
+// The same width as the container query that leaves a warning only its icon.
+const isIconOnly = computed(() => isDesktop.value && !isCoarse.value && treeWidth.value < 470)
+
+// The entry whose details were last open, or null after the menu's settings.
 let lastSelectedKey = null
+watch([selectedName, settingsOpen], ([name, settings]) => {
+  if (name) lastSelectedKey = name
+  else if (settings) lastSelectedKey = null
+})
 
 function scrollHost() {
   return isDesktop.value
     ? treeContainer.value
     : document.querySelector('[data-slot="mobile-shell-scroll"]')
+}
+
+// A section's item holds its children's items, so the row is found from its own label up.
+function focusRow(name) {
+  treeContainer.value
+    ?.querySelector(`[data-entry-name="${CSS.escape(name)}"]`)
+    ?.closest('[role="treeitem"]')
+    ?.focus({ preventScroll: true })
+}
+
+function restoreFocus() {
+  if (lastSelectedKey) focusRow(lastSelectedKey)
+  else document.querySelector('[data-menu-settings]')?.focus({ preventScroll: true })
+}
+
+// A panel turned around mid-way carries on from where it is, in either direction.
+const resumeFrom = ref(null)
+const leaveOpacity = ref('')
+watch(panelOpen, (open) => {
+  const entering = !open && document.querySelector('aside.commera-menu-panel-enter-active')
+  leaveOpacity.value = entering ? getComputedStyle(entering).opacity : ''
+  const leaving = open && document.querySelector('aside.commera-menu-panel-leave-active')
+  if (!leaving) return (resumeFrom.value = null)
+  const { transform, opacity } = getComputedStyle(leaving)
+  resumeFrom.value = { x: new DOMMatrix(transform).m41, opacity }
+})
+
+function holdOpacity(panel) {
+  panel.style.opacity = leaveOpacity.value
+}
+
+function placePanel(panel) {
+  if (!resumeFrom.value) return
+  panel.style.setProperty('--panel-from', `${resumeFrom.value.x}px`)
+  panel.style.setProperty('--panel-from-opacity', resumeFrom.value.opacity)
 }
 
 watch(panelOpen, async (open, wasOpen) => {
@@ -240,28 +282,21 @@ watch(panelOpen, async (open, wasOpen) => {
     savedTreeScrollTop.value = scrollHost()?.scrollTop ?? 0
     await nextTick()
     scrollHost()?.scrollTo({ top: 0 })
+    document.querySelector('[data-panel-heading]')?.focus({ preventScroll: true })
   } else if (!open && wasOpen) {
     await nextTick()
     scrollHost()?.scrollTo({ top: savedTreeScrollTop.value })
-    if (lastSelectedKey) {
-      treeContainer.value
-        ?.querySelector(`[role="treeitem"]:has([data-entry-name="${CSS.escape(lastSelectedKey)}"])`)
-        ?.focus({ preventScroll: true })
-    }
+    restoreFocus()
   }
 })
 
 async function closePanel() {
   if (!(await guardDirty())) return
-  const focusKey = selectedName.value || lastSelectedKey
   selectedName.value = null
   settingsOpen.value = false
-  if (focusKey && isDesktop.value) {
-    await nextTick()
-    treeContainer.value
-      ?.querySelector(`[role="treeitem"]:has([data-entry-name="${CSS.escape(focusKey)}"])`)
-      ?.focus({ preventScroll: true })
-  }
+  if (!isDesktop.value) return
+  await nextTick()
+  restoreFocus()
 }
 
 function hasOpenOverlay() {
@@ -277,7 +312,7 @@ const adding = ref(false)
 const addTitle = computed(() => {
   if (addingUnder.value) {
     const parent = findNode(addingUnder.value)
-    return parent ? __('Add to {0}', [parent.label]) : __('Add entry')
+    return parent ? __('Add entry inside {0}', [parent.label]) : __('Add entry')
   }
   return isFooter.value ? __('Add column') : __('Add section')
 })
@@ -285,7 +320,6 @@ const addTitle = computed(() => {
 async function selectEntry(name) {
   if (selectedName.value === name && !settingsOpen.value) return
   if (!(await guardDirty())) return
-  lastSelectedKey = name
   settingsOpen.value = false
   selectedName.value = name
 }
@@ -354,7 +388,8 @@ function isNotPublished(node) {
 
 function targetSummary(node, collapsed = false) {
   let base = ''
-  if (node.link_type === 'Item Group') {
+  if (isMissingTarget(node)) base = ''
+  else if (node.link_type === 'Item Group') {
     const total = node.item_groups?.length ?? 0
     if (total) base = total === 1 ? __('1 linked group') : __('{0} linked groups', [total])
   } else if (node.link_type === 'Collection') {
@@ -364,9 +399,9 @@ function targetSummary(node, collapsed = false) {
   } else if (node.link_type === 'Page') {
     base = node.link_label ? __('Page · {0}', [node.link_label]) : __('Page')
   } else if (node.link_type === 'Brand') {
-    base = node.brand ? __('Brand · {0}', [node.brand]) : __('Brand')
+    base = __('Brand · {0}', [node.brand])
   } else if (node.link_type === 'URL') {
-    base = node.url || __('Custom URL')
+    base = node.url
   }
   const nested =
     collapsed && node.children?.length
@@ -376,6 +411,20 @@ function targetSummary(node, collapsed = false) {
       : ''
   if (base && nested) return `${base} · ${nested}`
   return base || nested
+}
+
+function warning(node) {
+  if (isMissingTarget(node)) return __('No destination')
+  return isNotPublished(node) ? __('Not published') : ''
+}
+
+// A selected row is darker, so its quiet text steps up to stay readable.
+function mutedInk(node) {
+  return selectedName.value === node.name ? 'text-ink-gray-7' : 'text-ink-gray-6'
+}
+
+function isHidden(node) {
+  return !node.visible || hiddenBy.value.has(node.name)
 }
 
 async function removeEntry(node) {
@@ -455,6 +504,19 @@ async function reparentEntry(node, toParent) {
   }
 }
 
+function visibilityAction(node) {
+  const hider = node.visible && hiddenBy.value.get(node.name)
+  // Hidden from above, so the useful step is on the entry that hides it.
+  if (hider) {
+    return { label: __('Show "{0}"', [hider.label]), icon: 'lucide-eye', onClick: () => toggleVisible(hider) }
+  }
+  return {
+    label: node.visible ? __('Hide from menu') : __('Show in menu'),
+    icon: node.visible ? 'lucide-eye-off' : 'lucide-eye',
+    onClick: () => toggleVisible(node),
+  }
+}
+
 function rowActions(node) {
   const location = locateNode(node.name)
   const isFirst = !location || location.index === 0
@@ -495,11 +557,7 @@ function rowActions(node) {
   }
 
   options.push(
-    {
-      label: node.visible ? __('Hide from menu') : __('Show in menu'),
-      icon: node.visible ? 'lucide-eye-off' : 'lucide-eye',
-      onClick: () => toggleVisible(node),
-    },
+    visibilityAction(node),
     {
       group: 'delete',
       hideLabel: true,
@@ -514,104 +572,77 @@ function rowActions(node) {
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col sm:min-h-0 lg:flex-row lg:overflow-hidden">
-    <div
-      ref="treeContainer"
-      class="flex min-w-0 flex-1 flex-col sm:overflow-y-auto"
-      :class="{ 'max-lg:hidden': panelOpen }"
-    >
-      <div v-if="loadError" class="flex flex-1 items-center justify-center px-4">
-        <EmptyState
-          icon="lucide-triangle-alert"
-          :title="errorDetails.title"
-          :description="errorDetails.description"
-        >
-          <template #actions>
-            <Button
-              v-if="errorDetails.retryable"
-              variant="solid"
-              theme="gray"
-              icon-left="lucide-refresh-cw"
-              :label="__('Try again')"
-              @click="load(props.menuId)"
-            />
-            <Button
-              :variant="errorDetails.retryable ? 'subtle' : 'solid'"
-              theme="gray"
-              :label="__('Back to menus')"
-              :route="{ name: 'StorefrontNavigation' }"
-            />
-          </template>
-        </EmptyState>
-      </div>
-
-      <div v-else-if="!showSkeleton && !menu.length" class="flex flex-1 items-center justify-center px-4">
-        <EmptyState
-          icon="lucide-list-tree"
-          :title="__('No entries yet')"
-          :description="isFooter ? __('Add a column, then the links inside it.') : __('Add a section, then the links inside it.')"
-        >
-          <Button
-            variant="solid"
-            theme="gray"
-            icon-left="lucide-plus"
-            :label="isFooter ? __('Add column') : __('Add section')"
-            @click="openAddDialog('')"
-          />
-        </EmptyState>
-      </div>
-
-      <div v-else class="w-full max-w-3xl px-3 pb-12 pt-4 sm:px-6 lg:pb-24">
-        <Transition name="commera-fade" mode="out-in">
-          <div
-            v-if="showSkeleton"
-            key="skeleton"
-            role="status"
-            aria-busy="true"
-            :aria-label="__('Loading menu')"
-            class="sm:ps-5"
+  <div class="relative flex flex-1 flex-col sm:min-h-0 lg:flex-row lg:overflow-hidden">
+    <div class="flex min-w-0 flex-1 flex-col sm:min-h-0" :class="{ 'max-lg:hidden': panelOpen }">
+      <slot name="header" />
+      <div ref="treeContainer" class="menu-tree-pane flex min-w-0 flex-1 flex-col sm:min-h-0 sm:overflow-y-auto">
+        <div v-if="loadError" class="flex flex-1 items-center justify-center px-4">
+          <EmptyState
+            icon="lucide-triangle-alert"
+            :title="errorDetails.title"
+            :description="errorDetails.description"
           >
-            <div class="mb-2 flex h-7 items-center justify-between pe-1.5">
-              <Skeleton class="h-4 w-24 rounded-4" />
-              <Skeleton class="h-3.5 w-24 rounded-4" />
-            </div>
-            <div
-              v-for="(row, index) in [
-                { indent: '', width: 'w-28', summary: true },
-                { indent: 'ps-6', width: 'w-36', summary: false },
-                { indent: 'ps-6', width: 'w-32', summary: false },
-                { indent: 'mt-1.5', width: 'w-24', summary: true },
-                { indent: 'ps-6', width: 'w-36', summary: false },
-                { indent: 'ps-6', width: 'w-28', summary: false },
-              ]"
-              :key="index"
-              class="flex h-9 items-center gap-1.5 max-sm:h-11"
-              :class="row.indent"
-            >
-              <Skeleton class="size-6 shrink-0 rounded-4" />
-              <Skeleton class="h-4 rounded-4" :class="row.width" />
-              <Skeleton v-if="row.summary" class="ms-auto me-10 h-3.5 w-20 shrink-0 rounded-4 max-sm:hidden" />
-            </div>
-          </div>
+            <template v-if="errorDetails.retryable || showBackToMenus" #actions>
+              <Button
+                v-if="errorDetails.retryable"
+                class="touch-target"
+                variant="subtle"
+                theme="gray"
+                :label="__('Try again')"
+                @click="load(props.menuId)"
+              />
+              <Button
+                v-if="showBackToMenus"
+                class="touch-target"
+                variant="subtle"
+                theme="gray"
+                :label="__('Back to menus')"
+                :route="{ name: 'StorefrontNavigation' }"
+              />
+            </template>
+          </EmptyState>
+        </div>
 
-          <div v-else key="tree">
-            <div v-if="ready" class="mb-2 flex min-h-7 items-center justify-between gap-2 pe-1.5 sm:ps-5">
+        <div v-else-if="!showSkeleton && !menu.length" class="flex flex-1 items-center justify-center px-4">
+          <EmptyState
+            icon="lucide-list-tree"
+            :title="__('No entries yet')"
+            :description="isFooter ? __('Add a column, then the links inside it.') : __('Add a section, then the links inside it.')"
+          >
+            <template #actions>
+              <Button
+                class="touch-target"
+                variant="solid"
+                theme="gray"
+                icon-left="lucide-plus"
+                :label="isFooter ? __('Add column') : __('Add section')"
+                @click="openAddDialog('')"
+              />
+            </template>
+          </EmptyState>
+        </div>
+
+        <div v-else class="w-full max-w-3xl px-3 pb-12 pt-4 sm:px-5 lg:pb-24">
+          <MenuTreeSkeleton v-if="showSkeleton" />
+
+          <div v-else class="menu-fade-in">
+            <div v-if="ready" class="mb-2 flex h-9 items-center justify-between gap-2 lg:h-7">
               <Button
                 v-if="parentKeys.length"
                 variant="ghost"
                 size="sm"
-                class="-ms-1.5 max-sm:h-9"
+                class="touch-target -ms-2 max-lg:h-9"
                 :icon-left="allExpanded ? 'lucide-chevrons-down-up' : 'lucide-chevrons-up-down'"
                 :label="allExpanded ? __('Collapse all') : __('Expand all')"
                 @click="toggleExpandAll"
               />
               <span v-else />
-              <span class="text-xs text-ink-gray-6 tabular-nums">
+              <span class="pe-1.5 text-xs text-ink-gray-6 tabular-nums lg:pe-2.5">
                 <bdi>{{ entryCountLabel }}</bdi>
               </span>
             </div>
 
-            <div class="menu-tree-wrap sm:ps-5" @keydown.capture="onTreeKeydownCapture">
+            <div class="menu-tree-wrap -ms-1.5" @keydown.capture="onTreeKeydownCapture">
               <Tree
                 v-model:expanded="expandedKeys"
                 :nodes="menu"
@@ -623,17 +654,18 @@ function rowActions(node) {
                 <template #item="{ node, level, expanded, hasChildren, toggle }">
                   <div
                     v-if="isMenuNode(node)"
-                    class="relative flex min-h-full min-w-0 flex-1 items-center gap-1.5 rounded-5 pe-1 transition-colors duration-150 max-sm:py-1.5"
+                    class="relative flex min-h-8 min-w-0 flex-1 items-center gap-1.5 rounded-4 pe-1 transition-colors duration-150 max-lg:py-1"
                     :class="[
                       selectedName === node.name || highlightedName === node.name
-                        ? 'bg-surface-gray-2'
-                        : 'hover:bg-surface-gray-1',
+                        ? 'bg-surface-gray-3'
+                        : 'hover:bg-surface-gray-2 row-with-menu',
                       busyNode === node.name ? 'pointer-events-none opacity-60' : '',
                     ]"
                     @click.stop="selectEntry(node.name)"
                   >
                     <span
-                      class="drag-handle pointer-events-none absolute -start-5 hidden size-5 items-center justify-center rounded-4 bg-surface-base text-ink-gray-4 transition-opacity duration-150"
+                      class="drag-handle pointer-events-none absolute hidden size-5 items-center justify-center text-ink-gray-5 transition-opacity duration-150"
+                      :class="level === 1 ? '-start-4' : '-start-[2.125rem]'"
                       aria-hidden="true"
                     >
                       <span class="lucide-grip-vertical size-3.5" />
@@ -643,7 +675,7 @@ function rowActions(node) {
                       v-if="hasChildren"
                       type="button"
                       data-slot="toggle"
-                      class="relative flex size-6 shrink-0 items-center justify-center rounded-4 text-ink-gray-6 hover:bg-surface-gray-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-5 max-sm:after:absolute max-sm:after:-inset-2.5 max-sm:after:content-['']"
+                      class="relative flex size-6 shrink-0 items-center justify-center rounded-4 text-ink-gray-6 hover:bg-surface-gray-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-5"
                       :aria-label="expanded ? __('Collapse') : __('Expand')"
                       tabindex="-1"
                       @click.stop="toggle()"
@@ -661,102 +693,80 @@ function rowActions(node) {
                       tabindex="-1"
                       :data-entry-name="node.name"
                       :aria-current="selectedName === node.name ? 'true' : undefined"
-                      class="min-w-0 flex-1 py-0.5 text-start transition-colors duration-150 focus-visible:rounded-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-5"
+                      class="entry-main min-w-0 flex-1 text-start transition-colors duration-150 focus-visible:rounded-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-5"
                       @click.stop="selectEntry(node.name)"
                     >
-                      <span
-                        class="block truncate text-base"
-                        :class="[
-                          level === 1 ? 'font-medium' : 'font-normal',
-                          node.visible && !hiddenByParent.has(node.name)
-                            ? level === 1
-                              ? 'text-ink-gray-9'
-                              : 'text-ink-gray-8'
-                            : 'text-ink-gray-4',
-                        ]"
-                      >
-                        <bdi>{{ node.label }}</bdi>
+                      <span class="flex min-w-0 items-center gap-1.5">
+                        <span
+                          class="truncate"
+                          :title="node.label"
+                          :class="[
+                            level === 1 ? 'text-base-medium' : 'text-base',
+                            isHidden(node) ? mutedInk(node) : level === 1 ? 'text-ink-gray-9' : 'text-ink-gray-8',
+                          ]"
+                        >
+                          <bdi>{{ node.label }}</bdi>
+                        </span>
+                        <Tooltip v-if="!node.visible" :text="__('Hidden from menu')">
+                          <span
+                            class="lucide-eye-off size-3.5 shrink-0"
+                            :class="mutedInk(node)"
+                            role="img"
+                            :aria-label="__('Hidden')"
+                          />
+                        </Tooltip>
+                        <span v-else-if="isHidden(node)" class="sr-only">{{ __('Hidden') }}</span>
                       </span>
                       <span
-                        v-if="targetSummary(node, hasChildren && !expanded)"
-                        class="block truncate text-xs text-ink-gray-6 tabular-nums sm:hidden"
+                        v-if="targetSummary(node, hasChildren && !expanded) || warning(node)"
+                        class="flex min-w-0 items-center gap-1.5 text-xs tabular-nums"
+                        :class="mutedInk(node)"
                       >
-                        <bdi>{{ targetSummary(node, hasChildren && !expanded) }}</bdi>
+                        <span
+                          v-if="targetSummary(node, hasChildren && !expanded)"
+                          class="entry-destination truncate"
+                          :title="targetSummary(node, hasChildren && !expanded)"
+                        >
+                          <bdi>{{ targetSummary(node, hasChildren && !expanded) }}</bdi>
+                        </span>
+                        <Tooltip v-if="warning(node)" :text="isIconOnly ? warning(node) : ''">
+                          <span class="flex shrink-0 items-center gap-1 text-ink-amber-8">
+                            <span class="lucide-triangle-alert size-3.5" aria-hidden="true" />
+                            <span class="entry-warning">{{ warning(node) }}</span>
+                          </span>
+                        </Tooltip>
                       </span>
                     </button>
 
-                    <div class="ms-2 flex shrink-0 items-center gap-2">
-                      <span
-                        v-if="targetSummary(node, hasChildren && !expanded)"
-                        class="hidden max-w-48 truncate text-xs text-ink-gray-6 tabular-nums sm:inline"
-                        :title="targetSummary(node, hasChildren && !expanded)"
-                      >
-                        <bdi>{{ targetSummary(node, hasChildren && !expanded) }}</bdi>
-                      </span>
-
-                      <Tooltip v-if="isMissingTarget(node)" :text="__('No destination picked yet')">
-                        <span
-                          class="lucide-triangle-alert size-3.5 shrink-0 text-ink-amber-6"
-                          role="img"
-                          :aria-label="__('Missing destination')"
-                        />
-                      </Tooltip>
-                      <Tooltip v-else-if="isNotPublished(node)" :text="__('Not published — hidden on your store')">
-                        <span
-                          class="lucide-triangle-alert size-3.5 shrink-0 text-ink-amber-6"
-                          role="img"
-                          :aria-label="__('Not published')"
-                        />
-                      </Tooltip>
-
-                      <Tooltip v-if="!node.visible" :text="__('Hidden from menu')">
-                        <span
-                          class="lucide-eye-off size-3.5 shrink-0 text-ink-gray-5"
-                          role="img"
-                          :aria-label="__('Hidden')"
-                        />
-                      </Tooltip>
-                      <Tooltip
-                        v-else-if="hiddenByParent.has(node.name)"
-                        :text="__('Hidden because a parent section is hidden')"
-                      >
-                        <span
-                          class="lucide-eye-off size-3.5 shrink-0 text-ink-gray-4"
-                          role="img"
-                          :aria-label="__('Hidden')"
-                        />
-                      </Tooltip>
-
-                      <span
-                        data-row-actions
-                        class="row-action-wrap inline-flex shrink-0 transition-opacity duration-150"
-                        :class="{ 'row-action-visible': selectedName === node.name }"
-                        @click.stop
-                      >
-                        <Dropdown align="end" :offset="6" :options="rowActions(node)">
-                          <Button
-                            variant="ghost"
-                            tabindex="-1"
-                            class="relative !size-7 shrink-0 max-sm:!size-9 max-sm:after:absolute max-sm:after:-inset-1 max-sm:after:content-['']"
-                            :aria-label="__('Entry actions')"
-                          >
-                            <template #icon>
-                              <span class="lucide-ellipsis size-4 text-ink-gray-6" aria-hidden="true" />
-                            </template>
-                          </Button>
-                        </Dropdown>
-                      </span>
-                    </div>
+                    <span
+                      data-row-actions
+                      class="row-action-wrap inline-flex shrink-0 transition-opacity duration-150"
+                      :class="{ 'row-action-visible': selectedName === node.name }"
+                      @click.stop
+                    >
+                      <Dropdown align="end" :offset="6" :options="rowActions(node)">
+                        <Button
+                          variant="ghost"
+                          tabindex="-1"
+                          class="relative !size-7 shrink-0"
+                          :aria-label="__('Entry actions')"
+                        >
+                          <template #icon>
+                            <span class="lucide-ellipsis size-4 text-ink-gray-6" aria-hidden="true" />
+                          </template>
+                        </Button>
+                      </Dropdown>
+                    </span>
                   </div>
                 </template>
               </Tree>
             </div>
           </div>
-        </Transition>
+        </div>
       </div>
     </div>
 
-    <Transition :name="isDesktop ? 'commera-menu-panel' : ''">
+    <Transition :name="isDesktop ? 'commera-menu-panel' : ''" @before-enter="placePanel" @before-leave="holdOpacity">
       <aside
         v-if="panelOpen"
         :aria-label="settingsOpen ? __('Menu settings') : __('Entry details')"
@@ -764,6 +774,7 @@ function rowActions(node) {
         :style="{ '--panel-width': `${panelWidth}px` }"
       >
         <div
+          v-if="canResize"
           role="separator"
           aria-orientation="vertical"
           tabindex="0"
@@ -788,16 +799,15 @@ function rowActions(node) {
           />
         </div>
 
-        <Transition name="commera-panel-swap" mode="out-in">
-          <MenuSettings v-if="settingsOpen" key="settings" @close="closePanel" />
-          <NavInspector
-            v-else-if="selected"
-            key="inspector"
-            :hidden-by-parent="hiddenByParent.has(selected.name)"
-            @close="closePanel"
-            @remove="removeEntry"
-          />
-        </Transition>
+        <MenuSettings v-if="settingsOpen" @close="closePanel" />
+        <NavInspector
+          v-else-if="selected"
+          :hidden-by="hiddenBy.get(selected.name)"
+          @add="(entry) => openAddDialog(entry.name)"
+          @close="closePanel"
+          @remove="removeEntry"
+          @show="toggleVisible"
+        />
       </aside>
     </Transition>
 
@@ -806,9 +816,46 @@ function rowActions(node) {
 </template>
 
 <style scoped>
+.menu-tree-pane {
+  container-type: inline-size;
+}
+
 .menu-tree-wrap :deep(.frappe-tree) {
   --tree-row-height: 36px;
   --tree-indent: 24px;
+}
+
+/* The destination sits under the label, and beside it once the pane has room for both. Its column
+   starts at one line for every level, and stays there when the details panel opens. */
+.menu-tree-wrap {
+  --entry-depth: 0;
+}
+
+.menu-tree-wrap :deep([aria-level='2']) {
+  --entry-depth: 1;
+}
+
+.menu-tree-wrap :deep([aria-level='3']) {
+  --entry-depth: 2;
+}
+
+.menu-tree-wrap :deep([aria-level='4']) {
+  --entry-depth: 3;
+}
+
+.entry-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@container (min-width: 470px) {
+  .entry-main {
+    display: grid;
+    grid-template-columns: calc(14rem - var(--entry-depth) * var(--tree-indent)) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.75rem;
+  }
 }
 
 .menu-tree-wrap :deep(.frappe-tree > li + li) {
@@ -822,15 +869,65 @@ function rowActions(node) {
 }
 
 .menu-tree-wrap :deep([role='treeitem']:focus-visible > [data-slot='row']) {
-  @apply rounded-5;
+  @apply rounded-4;
   outline: var(--focus-outline-default);
   outline-offset: 1px;
 }
 
-@media (max-width: 639.98px) {
+/* Beside an open panel a mouse keeps one-line rows, so the entry just clicked stays under the pointer. */
+@media (min-width: 1024px) and (not (pointer: coarse)) {
+  @container (max-width: 469.98px) {
+    .entry-main {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.375rem;
+    }
+
+    .entry-destination {
+      display: none;
+    }
+
+    .entry-warning {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+}
+
+@media (max-width: 1023.98px), (pointer: coarse) {
   .menu-tree-wrap :deep(.frappe-tree) {
     --tree-row-height: 44px;
   }
+
+  .menu-tree-wrap :deep([data-slot='toggle'])::after,
+  .menu-tree-wrap :deep([data-row-actions] button)::after {
+    content: '';
+    position: absolute;
+    inset: -0.625rem;
+  }
+
+  .menu-tree-wrap :deep([data-row-actions] button) {
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+  }
+
+  .menu-tree-wrap :deep([data-row-actions] button)::after {
+    inset: -0.25rem;
+  }
+}
+
+/* Row menus open in the body, outside this page's element. */
+@media (pointer: coarse) {
+  :global(body:has(.menu-tree-pane) [role='menuitem'] > [data-slot='item-list-row']) {
+    min-height: 44px;
+  }
+}
+
+.row-with-menu:has([data-row-actions] [aria-expanded='true']) {
+  @apply bg-surface-gray-2;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -857,31 +954,41 @@ function rowActions(node) {
 </style>
 
 <style>
+.menu-fade-in {
+  animation: menu-fade-in 140ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+
+@keyframes menu-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Fades into the space the tree has just given up. Leaves solid, over the tree that has already taken
+   its width back, so nothing shows through. */
 .commera-menu-panel-enter-active {
-  transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.commera-menu-panel-leave-active {
-  transition: opacity 130ms ease-in;
+.commera-menu-panel-enter-from {
+  opacity: var(--panel-from-opacity, 0);
 }
 
-.commera-menu-panel-enter-from,
-.commera-menu-panel-leave-to {
-  opacity: 0;
+aside.commera-menu-panel-leave-active {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  pointer-events: none;
 }
 
-.commera-panel-swap-enter-active,
 .commera-fade-enter-active {
   transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.commera-panel-swap-leave-active,
 .commera-fade-leave-active {
-  transition: opacity 100ms ease-in;
+  transition: opacity 100ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.commera-panel-swap-enter-from,
-.commera-panel-swap-leave-to,
 .commera-fade-enter-from,
 .commera-fade-leave-to {
   opacity: 0;
@@ -890,34 +997,28 @@ function rowActions(node) {
 @media (prefers-reduced-motion: no-preference) {
   .commera-menu-panel-enter-active {
     transition:
-      opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
-      transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+      opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
+      transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   .commera-menu-panel-leave-active {
-    transition:
-      opacity 130ms ease-in,
-      transform 130ms ease-in;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
   }
 
-  .commera-menu-panel-enter-from,
+  .commera-menu-panel-enter-from {
+    transform: translateX(var(--panel-from, 1.5rem));
+  }
+
+  .commera-menu-panel-enter-from:dir(rtl) {
+    transform: translateX(var(--panel-from, -1.5rem));
+  }
+
   .commera-menu-panel-leave-to {
-    transform: translateX(0.5rem);
+    transform: translateX(100%);
   }
 
-  .commera-menu-panel-enter-from:dir(rtl),
   .commera-menu-panel-leave-to:dir(rtl) {
-    transform: translateX(-0.5rem);
-  }
-
-  .commera-panel-swap-enter-active {
-    transition:
-      opacity 140ms cubic-bezier(0.23, 1, 0.32, 1),
-      transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
-  }
-
-  .commera-panel-swap-enter-from {
-    transform: translateY(0.25rem);
+    transform: translateX(-100%);
   }
 }
 </style>

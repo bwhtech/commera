@@ -29,7 +29,7 @@ async function create() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="__('Return items')" size="md">
+  <Dialog v-model:open="open" :title="__('Return items')" size="md" :dismissible="!submit.loading">
     <div class="space-y-4">
       <p class="text-p-sm text-ink-gray-6">
         {{ __('Review and submit the draft in ERPNext to restock. This step does not issue a refund.') }}

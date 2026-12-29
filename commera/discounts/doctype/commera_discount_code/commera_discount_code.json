@@ -7,6 +7,7 @@
 		"code",
 		"discount",
 		"is_generated",
+		"retired",
 		"times_used"
 	],
 	"fields": [
@@ -37,6 +38,14 @@
 			"description": "A generated code can be used once."
 		},
 		{
+			"fieldname": "retired",
+			"fieldtype": "Check",
+			"label": "Retired",
+			"default": "0",
+			"no_copy": 1,
+			"description": "Replaced by another code. Shoppers can't use it, and past orders keep it."
+		},
+		{
 			"fieldname": "times_used",
 			"fieldtype": "Int",
 			"label": "Times Used",
@@ -47,7 +56,7 @@
 		}
 	],
 	"links": [],
-	"modified": "2026-10-11 00:00:00.000000",
+	"modified": "2026-12-28 00:00:00.000000",
 	"modified_by": "Administrator",
 	"module": "Discounts",
 	"name": "Commera Discount Code",

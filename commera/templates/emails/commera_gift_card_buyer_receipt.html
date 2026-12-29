@@ -1,0 +1,38 @@
+{%- import "commera/templates/emails/macros.html" as email with context -%}
+{%- set value_text = gift_card.initial_value_display or email_money(gift_card.initial_value, gift_card.currency) -%}
+{%- set recipient_display = gift_card.recipient_name or gift_card.recipient_email -%}
+{%- set resolved_order_url = order_url if order_url is defined and order_url else gift_card.order_url -%}
+{%- set receipt = buyer_receipt if buyer_receipt is defined and buyer_receipt else {} -%}
+{%- set intro_text = receipt.intro if receipt.intro is defined else _("Your gift card for {0} is ready.").format(recipient_display) -%}
+{%- set delivery_detail = {"label": receipt.delivery_label if receipt.delivery_label is defined else _("Delivery"), "value": receipt.delivery_value if receipt.delivery_value is defined else _("Ready")} -%}
+{%- set value_detail = {
+	"label": _("Gift card value"),
+	"value": value_text,
+	"isolate_ltr": True,
+	"subvalue": _("Gift card ending in {0}") if gift_card.last_characters else None,
+	"subvalue_code": gift_card.last_characters or None,
+} -%}
+{%- set recipient_detail = {"label": _("Recipient"), "value": gift_card.recipient_name, "subvalue": gift_card.recipient_email, "break_word": True} if (gift_card.recipient_name and gift_card.recipient_email) else {"label": _("Recipient"), "value": recipient_display, "break_word": True} -%}
+{%- call email.layout(_("Your {0} gift card receipt for {1}.").format(brand.name, value_text), language) -%}
+{{ email.header(brand, _("Order {0}").format(gift_card.sales_order) if gift_card.sales_order else None) }}
+{%- call email.card(first=True) %}
+{{ email.heading(_("Your gift card receipt"), fit_mobile=True) }}
+{{ email.intro(intro_text) }}
+{{ email.detail_grid([
+	[value_detail, {"label": _("Expires"), "value": gift_card.expires_on_display or _("Never")}],
+	[recipient_detail, delivery_detail],
+]) }}
+{%- if gift_card.recipient_message %}
+{{ email.message_box(_("Personal message"), gift_card.recipient_message) }}
+{%- endif %}
+{%- if receipt.support_is_primary and receipt.support_mailto %}
+{{ email.button(receipt.support_mailto, _("Contact support"), full_width=True) }}
+{%- if resolved_order_url %}
+{{ email.text_link(resolved_order_url, _("View order")) }}
+{%- endif %}
+{%- elif resolved_order_url %}
+{{ email.button(resolved_order_url, _("View order"), full_width=True) }}
+{%- endif %}
+{%- endcall %}
+{{ email.footer(brand, _("You're receiving this because you purchased a gift card at {0}.").format(brand.name)) }}
+{%- endcall -%}

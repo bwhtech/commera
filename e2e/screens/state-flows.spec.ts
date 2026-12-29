@@ -405,7 +405,7 @@ test.describe('state flows', () => {
 			url.href.includes('discounts.save_discount');
 
 		await page.goto(editorUrl);
-		await expect(body).toContainText('Setup');
+		await expect(body).toContainText('Shoppers type this at checkout.');
 		await pushRoute(page, '/discounts');
 		await expect(page, 'leaving an untouched discount was blocked').toHaveURL(
 			/\/discounts$/,
@@ -416,7 +416,7 @@ test.describe('state flows', () => {
 		).not.toContainText('Discard unsaved changes?');
 
 		await page.goto(editorUrl);
-		await expect(body).toContainText('Setup');
+		await expect(body).toContainText('Shoppers type this at checkout.');
 		const valueBox = await findInputWithValue(page, '5');
 		await valueBox.click();
 		await valueBox.pressSequentially('0');

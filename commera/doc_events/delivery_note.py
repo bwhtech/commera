@@ -14,21 +14,13 @@ def on_submit(delivery_note, method=None):
 def announce_returns(note):
 	from commera.orders.packages import read_package_shipments
 	from commera.orders.status import get_fulfilment_status
-	from commera.plugin_events import STORE_ORDER_TYPE, fire_event
+	from commera.plugin_events import fire_event
 
 	if note.return_against:
 		shipment = read_package_shipments([note.return_against]).get(note.return_against)
 		if shipment and shipment.custom_shipment_status == "RTO":
 			return
-	order_names = {item.against_sales_order for item in note.items if item.against_sales_order}
-	if not order_names:
-		return
-	orders = frappe.get_all(
-		"Sales Order",
-		filters={"name": ["in", list(order_names)], "order_type": STORE_ORDER_TYPE},
-		pluck="name",
-	)
-	for order in orders:
+	for order in sorted(get_store_orders(note)):
 		status = get_fulfilment_status(order)
 		if status not in ("Returned", "Partially Returned"):
 			continue
@@ -42,20 +34,38 @@ def announce_returns(note):
 		)
 
 
+def get_store_orders(note) -> set:
+	from commera.plugin_events import STORE_ORDER_TYPE
+
+	order_names = {item.against_sales_order for item in note.items if item.against_sales_order}
+	if not order_names:
+		return set()
+	return set(
+		frappe.get_all(
+			"Sales Order",
+			filters={"name": ["in", list(order_names)], "order_type": STORE_ORDER_TYPE},
+			pluck="name",
+		)
+	)
+
+
 @latest_committed_reads()
 def create_credit_notes(return_note):
-	so_details = {item.so_detail for item in return_note.items if item.so_detail}
-	if not so_details:
+	# Only store orders get automatic credit notes; staff handle other ERPNext returns themselves.
+	store_orders = get_store_orders(return_note)
+	items = [
+		item for item in return_note.items if item.so_detail and item.against_sales_order in store_orders
+	]
+	if not items:
 		return
-	invoiced = get_invoiced_lines(list(so_details))
+	invoiced = get_invoiced_lines(list({item.so_detail for item in items}))
 	parcel_qty = {}
-	for item in return_note.items:
-		if item.so_detail:
-			key = (item.so_detail, item.dn_detail)
-			parcel_qty[key] = parcel_qty.get(key, 0) + abs(flt(item.qty))
+	for item in items:
+		key = (item.so_detail, item.dn_detail)
+		parcel_qty[key] = parcel_qty.get(key, 0) + abs(flt(item.qty))
 
 	# A parcel can be invoiced partly on its own and partly against the order.
-	parcels = {item.dn_detail for item in return_note.items if item.dn_detail}
+	parcels = {item.dn_detail for item in items if item.dn_detail}
 	parcel_bills = {row.name for row in invoiced if row.dn_detail in parcels}
 	order_bills = {row.name for row in invoiced if not row.dn_detail}
 	with system_user_session():
@@ -151,7 +161,11 @@ def save_credit_note(invoice_name: str, returned_qty: dict):
 		tax.idx = index
 
 	credit_note.calculate_taxes_and_totals()
-	if flt(invoice.discount_amount) and not flt(invoice.get("custom_code_order_discount")):
+	if (
+		flt(invoice.discount_amount)
+		and flt(invoice.total) > 0
+		and not flt(invoice.get("custom_code_order_discount"))
+	):
 		share = abs(flt(credit_note.total)) / flt(invoice.total)
 		credit_note.additional_discount_percentage = 0
 		credit_note.discount_amount = -flt(
