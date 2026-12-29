@@ -228,6 +228,28 @@ def get_advanced_docfields():
 	return docfields
 
 
+@frappe.whitelist(methods=["GET"])
+def get_installed_apps() -> list[dict]:
+	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+	apps = [
+		{
+			"name": app,
+			"title": frappe.get_hooks("app_title", default=[app], app_name=app)[0],
+			"version": getattr(frappe.get_module(app), "__version__", ""),
+			"logo": get_app_logo(app),
+		}
+		for app in frappe.get_installed_apps(_ensure_on_bench=True)
+		if app != "commera"
+	]
+	return sorted(apps, key=lambda app: app["title"].casefold())
+
+
+def get_app_logo(app: str) -> str | None:
+	apps_screen = frappe.get_hooks("add_to_apps_screen", app_name=app)
+	logos = [entry.get("logo") for entry in apps_screen] + frappe.get_hooks("app_logo_url", app_name=app)
+	return next((logo for logo in logos if logo), None)
+
+
 @frappe.whitelist()
 def get_advanced_settings():
 	"""The long tail of setup fields, grouped by the section they sit under in Desk."""
