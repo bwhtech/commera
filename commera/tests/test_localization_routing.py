@@ -74,6 +74,8 @@ class RoutingTestCase(IntegrationTestCase):
 		frappe.flags.redirect_location = None
 		# Frappe's init_request runs the before_request hooks after it has set the language.
 		localize_request()
+		self.addCleanup(setattr, frappe.local, "login_manager", getattr(frappe.local, "login_manager", None))
+		frappe.local.login_manager = frappe._dict(user=frappe.session.user, resume=True)
 		# Then frappe.app authenticates the request and runs the auth_hooks.
 		validate_auth()
 
