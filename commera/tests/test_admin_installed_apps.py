@@ -17,6 +17,10 @@ class TestAdminInstalledApps(IntegrationTestCase):
 		self.assertEqual(apps["erpnext"]["version"], erpnext.__version__)
 		self.assertTrue(apps["erpnext"]["logo"])
 
+	def test_apps_are_sorted_by_name(self):
+		titles = [app["title"].casefold() for app in get_installed_apps()]
+		self.assertEqual(titles, sorted(titles))
+
 	def test_a_shopper_cannot_read_the_list(self):
 		create_user(SHOPPER, "Customer")
 		with self.set_user(SHOPPER), self.assertRaises(frappe.PermissionError):

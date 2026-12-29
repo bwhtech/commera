@@ -231,7 +231,7 @@ def get_advanced_docfields():
 @frappe.whitelist(methods=["GET"])
 def get_installed_apps() -> list[dict]:
 	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
-	return [
+	apps = [
 		{
 			"name": app,
 			"title": frappe.get_hooks("app_title", default=[app], app_name=app)[0],
@@ -241,12 +241,13 @@ def get_installed_apps() -> list[dict]:
 		for app in frappe.get_installed_apps(_ensure_on_bench=True)
 		if app != "commera"
 	]
+	return sorted(apps, key=lambda app: app["title"].casefold())
 
 
 def get_app_logo(app: str) -> str | None:
 	apps_screen = frappe.get_hooks("add_to_apps_screen", app_name=app)
 	logos = [entry.get("logo") for entry in apps_screen] + frappe.get_hooks("app_logo_url", app_name=app)
-	return next(filter(None, logos), None)
+	return next((logo for logo in logos if logo), None)
 
 
 @frappe.whitelist()
