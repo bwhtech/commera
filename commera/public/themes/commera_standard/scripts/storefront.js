@@ -172,7 +172,9 @@ function typeahead() {
 			if (product.price === null) return '';
 			const amount = commera.format.money(product.price, product.currency);
 			// A function, as "$" in a price is special in a replacement string.
-			return product.price_varies ? from_template.replace('{0}', () => amount) : amount;
+			return product.price_varies
+				? from_template.replace('{0}', () => amount)
+				: amount;
 		},
 	};
 }
