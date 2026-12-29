@@ -775,3 +775,57 @@ class TestBusinessAddress(GstTestCase):
 		self.assertFalse(get_home()["gst_address_missing"])
 		self.fill_cart()
 		self.assertTrue(checkout.set_addresses(INDIAN_ADDRESS)["shipping_address"])
+
+
+class TestGiftCardHsn(GstTestCase):
+	"""India Compliance refuses an item without an HSN code, and creating a gift card product gave it none."""
+
+	def setUp(self):
+		super().setUp()
+		self.addCleanup(set_gst_settings, set_gst_settings({"validate_hsn_code": 1, "min_hsn_digits": "6"}))
+
+	def create_product(self, **values) -> list[str]:
+		from commera.api.admin.gift_cards import create_gift_card_product
+
+		product = create_gift_card_product(
+			title=f"ZZ HSN Card {frappe.generate_hash(length=6)}", denominations=[100, 200], **values
+		)
+		names = [product["item_template"], *(row["item_code"] for row in product["variants"])]
+		return frappe.get_all("Item", {"name": ["in", names]}, pluck="gst_hsn_code")
+
+	def test_a_gift_card_product_gets_the_default_code_or_the_chosen_one(self):
+		from commera.api.admin.gift_cards import get_gift_card_product_defaults
+
+		defaults = get_gift_card_product_defaults()
+		self.assertEqual((defaults["show_hsn"], defaults["hsn_required"]), (True, True))
+		self.assertEqual(defaults["gst_hsn_code"], "999799")
+		self.assertTrue(defaults["gst_hsn_label"])
+		self.assertEqual(self.create_product(), ["999799"] * 3)
+		self.assertEqual(self.create_product(gst_hsn_code="997159"), ["997159"] * 3)
+		with self.assertRaisesRegex(frappe.ValidationError, "from the list"):
+			self.create_product(gst_hsn_code="000000")
+
+	def test_the_category_code_comes_before_the_default(self):
+		from commera.gift_cards.products import get_gift_card_product_defaults
+
+		self.create_product()
+		frappe.db.set_value("Item Group", "Gift Cards", "gst_hsn_code", "997159")
+		frappe.clear_document_cache("Item Group", "Gift Cards")
+		self.addCleanup(frappe.clear_document_cache, "Item Group", "Gift Cards")
+		self.assertEqual(get_gift_card_product_defaults()["gst_hsn_code"], "997159")
+		self.assertEqual(self.create_product(), ["997159"] * 3)
+
+	def test_no_default_is_offered_when_the_store_needs_longer_codes(self):
+		from commera.gift_cards.products import get_gift_card_product_defaults
+
+		set_gst_settings({"min_hsn_digits": "8"})
+		self.assertEqual(get_gift_card_product_defaults()["gst_hsn_code"], "")
+
+	def test_an_amount_added_later_keeps_the_products_code(self):
+		from commera.gift_cards.products import set_up_added_amount
+
+		self.create_product(gst_hsn_code="997159")
+		template = frappe.get_last_doc("Item", {"commera_is_gift_card": 1, "has_variants": 1})
+		variant = frappe.new_doc("Item")
+		set_up_added_amount(template.name, variant)
+		self.assertEqual(variant.gst_hsn_code, "997159")
