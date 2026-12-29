@@ -9,6 +9,8 @@ const MARKDOWN_ROUTES: Record<string, { canonical: string; mdPath: string }> = {
 	'/': { canonical: '/', mdPath: '/index.md' },
 	'/changelog': { canonical: '/changelog/', mdPath: '/changelog.md' },
 	'/changelog/': { canonical: '/changelog/', mdPath: '/changelog.md' },
+	'/features': { canonical: '/features/', mdPath: '/features.md' },
+	'/features/': { canonical: '/features/', mdPath: '/features.md' },
 	'/features/order-fulfilment': { canonical: '/features/order-fulfilment/', mdPath: '/features/order-fulfilment.md' },
 	'/features/order-fulfilment/': { canonical: '/features/order-fulfilment/', mdPath: '/features/order-fulfilment.md' },
 	'/features/ai-agents': { canonical: '/features/ai-agents/', mdPath: '/features/ai-agents.md' },

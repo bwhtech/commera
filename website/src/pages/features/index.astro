@@ -1,0 +1,92 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Icon from '../../components/Icon.astro';
+import FeatureGallery from '../../components/FeatureGallery.astro';
+import { introduction, moreFeatures } from '../../data/feature-index';
+import { LINKS } from '../../data/landing';
+import { ogImagePath } from '../../data/og';
+---
+
+<Layout
+	title="Ecommerce features | Commera"
+	description="Explore Commera’s storefront, inventory management, order fulfilment, accounting, AI agents, and customisations."
+	canonicalPath={LINKS.features}
+	markdownPath="/features.md"
+	socialImage={{
+		src: ogImagePath(LINKS.features),
+		alt: 'Explore Commera. A shop with a striped orange awning and parcels by the door.',
+	}}
+>
+	<div class="wrap feature-index">
+		<div class="heading">
+			<h1>
+				<span>Features<svg viewBox="0 0 295 22" width="295" height="22" preserveAspectRatio="none" aria-hidden="true">
+					<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
+				</svg></span>
+			</h1>
+			<p>{introduction}</p>
+		</div>
+		<FeatureGallery />
+		<section>
+			<h2>More features</h2>
+			<div class="links">
+				{moreFeatures.map(({ label, href, summary, icon }) => (
+					<a href={href}>
+						<Icon id={icon} size={20} />
+						<div>
+							<h3>{label}</h3>
+							<p>{summary}</p>
+						</div>
+						<Icon id="arrow-right" size={17} />
+					</a>
+				))}
+			</div>
+		</section>
+	</div>
+</Layout>
+
+<style>
+	.feature-index { padding-block: clamp(50px, 5vw, 76px) clamp(60px, 7vw, 100px); }
+	.heading {
+		isolation: isolate;
+		text-align: center;
+		margin-bottom: 22px;
+	}
+	h1 { margin: 0; font-size: clamp(52px, 5.6vw, 78px); }
+	h1 svg { height: .16em; bottom: -.12em; }
+	.heading p { max-width: 490px; margin: 26px auto 0; text-wrap: balance; }
+	section { margin-top: clamp(48px, 5.5vw, 84px); }
+	.links {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		column-gap: clamp(24px, 4vw, 64px);
+	}
+	h2 { font-size: clamp(28px, 2.55vw, 36px); margin-bottom: 24px; }
+	a {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		gap: 12px;
+		padding-block: 22px;
+		border-top: 1px solid var(--border);
+	}
+	a :global(svg:first-child) { margin-top: 2px; color: light-dark(#c45108, #ff9d59); }
+	a :global(svg:last-child) { margin-top: 4px; color: var(--quiet); transition: transform .2s var(--ease-out); }
+	h3 { font-size: 19px; letter-spacing: -.03em; line-height: 24px; }
+	.links p { margin-top: 5px; font-size: 15px; line-height: 22px; }
+	@media (hover: hover) and (pointer: fine) {
+		a:hover :global(svg:last-child) { transform: translateX(4px); color: var(--accent); }
+		a:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
+	}
+	@media (max-width: 980px) {
+		.links { grid-template-columns: repeat(2, 1fr); column-gap: 36px; }
+	}
+	@media (max-width: 800px) {
+		.heading p { margin-top: 20px; }
+		h1 { font-size: clamp(40px, 10vw, 60px); }
+	}
+	@media (max-width: 680px) {
+		.links { display: block; }
+		h2 { margin-bottom: 18px; }
+		a { padding-block: 17px; }
+	}
+</style>

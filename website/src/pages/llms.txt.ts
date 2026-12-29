@@ -14,6 +14,7 @@ Each page listed below also answers \`Accept: text/markdown\` with a Markdown ve
 ## Pages
 
 - [Home](${page('/index.md')}): Product overview, storefront & themes, payments & shipping integrations, AI agents, merchant dashboard, features, Frappe/ERPNext ecosystem, and pricing.
+- [Features](${page('/features.md')}): Browse all Commera features and open individual feature guides.
 - [Order fulfilment](${page('/features/order-fulfilment.md')}): Split shipments, parcel tracking, shipping labels, and customer emails.
 - [Work with AI agents](${page('/features/ai-agents.md')}): Prioritise shipments, plan reorders, build collections in bulk, schedule promotions, and check sales from chat.
 - [Accounting and tax](${page('/features/accounting.md')}): Automatic double-entry ERPNext ledger, Profit & Loss, Balance Sheet, Trial Balance, global tax rules, and India GST compliance.
