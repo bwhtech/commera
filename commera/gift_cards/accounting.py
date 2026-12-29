@@ -20,6 +20,8 @@ PROMOTIONAL_EXPENSE_ACCOUNT_NAME = "Gift Card Promotional Expense"
 BREAKAGE_INCOME_ACCOUNT_NAME = "Gift Card Breakage Income"
 TAX_EXEMPT_ACCOUNT_NAME = "Gift Card Tax Exempt"
 TAX_EXEMPT_TEMPLATE_TITLE = "Gift Card Tax Exempt"
+# A gift card sale is not a supply under GST (CBIC Circular 243/37/2024), so it is not nil-rated either.
+GIFT_CARD_GST_TREATMENT = "Non-GST"
 
 
 def ensure_gift_card_accounting(
@@ -203,8 +205,8 @@ def ensure_tax_exempt_item_template(company: str) -> str:
 	)
 	if existing:
 		cover_new_tax_accounts(existing, company)
-	if nil_rated := india.get_nil_rated_template(company):
-		return nil_rated
+	if non_gst := india.get_untaxed_template(company, GIFT_CARD_GST_TREATMENT):
+		return non_gst
 	if existing:
 		return existing
 
@@ -250,7 +252,7 @@ def cover_new_tax_accounts(template_name: str, company: str) -> None:
 def set_zero_rate_treatment(template) -> None:
 	"""India Compliance marks a new template taxable, and then refuses its 0% rate."""
 	if template.meta.has_field("gst_treatment"):
-		template.gst_treatment = "Nil-Rated"
+		template.gst_treatment = GIFT_CARD_GST_TREATMENT
 
 
 def get_company_tax_accounts(company: str) -> list[str]:

@@ -1,8 +1,13 @@
 import frappe
 
-from commera.gift_cards.accounting import SETTINGS_DOCTYPE, ensure_gift_card_accounting_if_enabled
+from commera.gift_cards.accounting import (
+	GIFT_CARD_GST_TREATMENT,
+	SETTINGS_DOCTYPE,
+	ensure_gift_card_accounting_if_enabled,
+)
 from commera.store_config import get_store_company
 from commera.storefront_cache import bump_catalog_and_prices
+from commera.taxes.regional import india
 from commera.taxes.service import get_base_tax_row, set_base_row
 
 
@@ -13,6 +18,7 @@ def execute():
 	template = frappe.db.get_single_value(SETTINGS_DOCTYPE, "tax_exempt_item_tax_template")
 	if not company or not template:
 		return
+	template = use_non_gst_template(company, template)
 
 	changed = False
 	for name in frappe.get_all("Item", filters={"commera_is_gift_card": 1}, pluck="name"):
@@ -27,3 +33,13 @@ def execute():
 		changed = True
 	if changed:
 		bump_catalog_and_prices()
+
+
+def use_non_gst_template(company: str, template: str) -> str:
+	"""Commera used to pick the nil-rated template, but a gift card sale is not a supply under GST."""
+	non_gst = india.get_untaxed_template(company, GIFT_CARD_GST_TREATMENT)
+	if not non_gst or frappe.db.get_value("Item Tax Template", template, "gst_treatment") != "Nil-Rated":
+		return template
+	frappe.db.set_single_value(SETTINGS_DOCTYPE, "tax_exempt_item_tax_template", non_gst)
+	frappe.clear_document_cache(SETTINGS_DOCTYPE, SETTINGS_DOCTYPE)
+	return non_gst
