@@ -204,7 +204,7 @@
 												<span class="tabular min-w-8 text-center text-sm font-medium text-ink-gray-9" x-text="return_qtys[item.item_code] || item.max_qty"></span>
 												<button type="button" @click="step_return_qty(item.item_code, 1, item.max_qty)" :disabled="(return_qtys[item.item_code] || item.max_qty) >= item.max_qty" class="grid size-10 place-items-center text-ink-gray-7 hover:text-ink-gray-9 disabled:opacity-40" :aria-label="'{{ _('Increase return quantity for') }} ' + item.title">{{ icon("plus", "size-4") }}</button>
 											</div>
-											<div class="relative min-w-0 flex-1 sm:max-w-sm">
+											<div class="relative min-w-0 flex-1 sm:min-w-60 sm:max-w-sm">
 												<select x-model="reasons[item.item_code]" :aria-label="'{{ _('Reason for returning') }} ' + item.title" class="field h-10 text-sm !text-ink-gray-8 dark:[color-scheme:dark]">
 													<option value="">{{ _("Select a reason (optional)") }}</option>
 													<template x-for="reason in reasons_list" :key="reason.name">
@@ -213,7 +213,7 @@
 												</select>
 												<span class="pointer-events-none absolute inset-y-0 end-3 grid place-items-center text-ink-gray-6">{{ icon("down", "size-4") }}</span>
 											</div>
-											<div class="min-w-0 flex-1">
+											<div class="min-w-0 flex-1 sm:min-w-60">
 												<input type="text" x-model="comments[item.item_code]" maxlength="240" placeholder="{{ _('Add a note (optional)') }}" :aria-label="'{{ _('Comment for returning') }} ' + item.title" class="field h-10 text-sm">
 											</div>
 										</div>
