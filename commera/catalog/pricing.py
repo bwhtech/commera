@@ -342,7 +342,10 @@ def apply_variant_prices(
 	on_progress=None,
 ) -> dict:
 	"""Price every size Item under a template; non-positive rates leave that price list untouched."""
+	from commera.gift_cards.products import check_price_is_editable
+
 	require_variant_pricing_permissions(item_template)
+	check_price_is_editable(item_template)
 	if style_attribute_variant_list:
 		style_attribute_variant_list = frappe.parse_json(style_attribute_variant_list)
 

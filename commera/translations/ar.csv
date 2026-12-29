@@ -4567,6 +4567,7 @@ New category,فئة جديدة
 Add category,إضافة فئة
 Choose an HSN / SAC code to continue.,اختر رمز HSN / SAC للمتابعة.
 Choose an HSN / SAC code for this category.,اختر رمز HSN / SAC لهذه الفئة.
+Choose an HSN / SAC code from the list.,اختر رمز HSN / SAC من القائمة.
 Add 1 photo,إضافة صورة واحدة
 Add {0} photos,إضافة {0} صور
 Upload from device,رفع من الجهاز
@@ -5977,7 +5978,7 @@ The gift card email will be sent on {0}.,سيُرسل بريد بطاقة اله
 Email the code to {0},إرسال الرمز بالبريد الإلكتروني إلى {0}
 Email the code to the customer,إرسال الرمز بالبريد الإلكتروني إلى العميل
 Unredeemed balances,الأرصدة غير المستردة
-Search gift cards,البحث في بطاقات الهدايا
+Search last 4 characters,ابحث بآخر 4 أحرف
 Enter your code to see its balance and expiration date.,أدخل رمزك لعرض رصيده وتاريخ انتهاء صلاحيته.
 Expiration override in days (optional),تجاوز مدة انتهاء الصلاحية بالأيام (اختياري)
 Balance added,تمت إضافة رصيد
@@ -6394,3 +6395,10 @@ You have unsaved changes,لديك تغييرات غير محفوظة
 Do you want to publish them too?,هل تريد نشرها أيضًا؟
 Do you want to save and publish them?,هل تريد حفظها ونشرها؟
 Publish without them,النشر بدونها
+Each one sells for its amount. Add or remove amounts under Options.,يُباع كل منها بقيمته. أضف القيم أو أزلها من الخيارات.
+A gift card sells for its amount. Add or remove amounts under Options instead.,تُباع بطاقة الهدية بقيمتها. أضف القيم أو أزلها من الخيارات بدلًا من ذلك.
+Keep the {0} option. It holds the gift card's amounts.,أبقِ خيار {0}، فهو يحتوي على قيم بطاقة الهدية.
+{0} is not an amount. Enter a number above zero.,{0} ليس قيمة صالحة. أدخل رقمًا أكبر من الصفر.
+Edit photos,تعديل الصور
+No tax,بدون ضريبة
+Gift cards are sold without tax. Tax is charged when the card is spent.,تُباع بطاقات الهدايا بدون ضريبة. تُحتسب الضريبة عند استخدام البطاقة.

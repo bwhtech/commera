@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Alert, Badge, Button, Dialog, FormControl, Switch, TextInput, toast } from 'frappe-ui'
-import { trySubmit, useAdminAction } from '../data/api'
+import HsnPicker from './product/HsnPicker.vue'
+import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { bootValue } from '../data/boot'
 import { moneyIn, symbolFor } from '../data/format'
 import { DEFAULT_DENOMINATIONS, parseDenominationsDraft } from '../data/giftCards'
@@ -24,6 +25,20 @@ const titleError = ref('')
 const denominationsError = ref('')
 const createdProduct = ref(null)
 
+// Null until the merchant picks a code; the server's default applies until then.
+const pickedHsn = ref(null)
+const hsnError = ref('')
+
+const defaults = useAdminRead('gift_cards.get_gift_card_product_defaults', { immediate: false, quiet: true })
+const showHsn = computed(() => Boolean(defaults.data?.show_hsn))
+const hsnRequired = computed(() => Boolean(defaults.data?.hsn_required))
+const hsnCode = computed(() => pickedHsn.value ?? defaults.data?.gst_hsn_code ?? '')
+
+function pickHsn(value) {
+  pickedHsn.value = value
+  hsnError.value = ''
+}
+
 const createAction = useAdminAction('gift_cards.create_gift_card_product')
 
 const dialogTitle = computed(() =>
@@ -37,12 +52,16 @@ function resetForm() {
   publish.value = false
   titleError.value = ''
   denominationsError.value = ''
+  pickedHsn.value = null
+  hsnError.value = ''
   createdProduct.value = null
 }
 
 watch(open, (isOpen) => {
-  if (isOpen) resetForm()
-})
+  if (!isOpen) return
+  resetForm()
+  defaults.reload()
+}, { immediate: true })
 
 function addDenomination() {
   denominations.value = [...denominations.value, '']
@@ -65,13 +84,15 @@ async function submit() {
   if (parsed.error) {
     denominationsError.value = parsed.error
   }
-  if (titleError.value || denominationsError.value) return
+  hsnError.value = showHsn.value && hsnRequired.value && !hsnCode.value ? __('Select an HSN / SAC code.') : ''
+  if (titleError.value || denominationsError.value || hsnError.value) return
 
   const payload = {
     title: cleanTitle,
     denominations: JSON.stringify(parsed.amounts),
     expiry_days: expiryDays.value !== '' ? Number(expiryDays.value) : undefined,
     publish: publish.value ? 1 : 0,
+    gst_hsn_code: hsnCode.value || undefined,
   }
   const ok = await trySubmit(createAction, payload)
   if (!ok || !createAction.data) return
@@ -169,6 +190,17 @@ function openProduct() {
             {{ __('Shoppers choose from these fixed values. Non-stock and 0% tax settings are applied automatically.') }}
           </p>
         </div>
+
+        <HsnPicker
+          v-if="showHsn"
+          :model-value="hsnCode"
+          :label-text="hsnCode === defaults.data?.gst_hsn_code ? defaults.data?.gst_hsn_label : ''"
+          :hint="title"
+          :required="hsnRequired"
+          :error="hsnError"
+          fill
+          @update:model-value="pickHsn"
+        />
 
         <FormControl
           v-model="expiryDays"

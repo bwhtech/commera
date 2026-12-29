@@ -523,6 +523,8 @@ class TestGiftCardBuilderThemes(ProductDetailPriceTestCase):
 		listing_cards = get_data_for(PRODUCT_LISTING, {})["products"]
 		by_url = {card["url"]: card for card in listing_cards}
 		self.assertIs(by_url[gc_data["url"]]["is_gift_card"], True)
+		self.assertTrue(by_url[gc_data["url"]]["price"].startswith("From "))
+		self.assertFalse(by_url[regular_data["url"]]["price"].startswith("From "))
 		self.assertIs(by_url[regular_data["url"]]["is_gift_card"], False)
 
 	def test_agent_context_documents_gift_cards_and_theme_slug_tokens(self):

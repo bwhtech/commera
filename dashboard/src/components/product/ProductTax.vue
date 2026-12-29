@@ -55,7 +55,10 @@ const rateOptions = computed(() => {
   return options
 })
 
+const isGiftCard = computed(() => Boolean(props.product.is_gift_card))
+
 const activeRateLabel = computed(() => {
+  if (isGiftCard.value) return __('No tax')
   if (!props.draft.tax_template) return defaultRateLabel.value
   const match = (taxOptions.data?.rates ?? []).find((row) => row.value === props.draft.tax_template)
   return match?.label || props.draft.tax_template
@@ -171,7 +174,11 @@ watch(
           </div>
 
           <template v-else>
+            <p v-if="isGiftCard" class="text-p-sm text-ink-gray-6">
+              {{ __('Gift cards are sold without tax. Tax is charged when the card is spent.') }}
+            </p>
             <FormControl
+              v-else
               type="select"
               :label="__('Tax rate')"
               :model-value="draft.tax_template ?? ''"
@@ -202,12 +209,12 @@ watch(
               <Button size="sm" variant="ghost" :label="__('Use')" @click="onHsnChange(suggestedHsn.code)" />
             </div>
 
-            <p v-if="taxesOff" class="text-sm text-ink-gray-6">
+            <p v-if="taxesOff && !isGiftCard" class="text-sm text-ink-gray-6">
               {{ __('Taxes are off for your store. A rate set here applies once you turn them on.') }}
             </p>
 
             <button
-              v-if="pricingLinkLabel"
+              v-if="pricingLinkLabel && !isGiftCard"
               type="button"
               @click="openSettings('taxes')"
               class="inline-flex items-center gap-1 text-sm text-ink-gray-6 transition-colors hover:text-ink-gray-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 max-sm:-my-1.5 max-sm:py-1.5"

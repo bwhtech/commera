@@ -11,9 +11,9 @@
 				<span class="min-w-0">
 					<span class="block text-md text-ink-gray-8 [overflow-wrap:anywhere]"><bdi x-text="product.title"></bdi></span>
 					<span x-show="product.color" class="block text-base text-ink-gray-6 [overflow-wrap:anywhere]"><bdi x-text="product.color"></bdi></span>
-					<span class="tabular block text-base font-medium text-ink-gray-9 sm:hidden" x-html="money(product)"></span>
+					<span class="tabular block text-base font-medium text-ink-gray-9 sm:hidden" x-html='money(product, {{ _("From {0}") | tojson }})'></span>
 				</span>
-				<span class="tabular hidden whitespace-nowrap text-md font-medium text-ink-gray-9 sm:block" x-html="money(product)"></span>
+				<span class="tabular hidden whitespace-nowrap text-md font-medium text-ink-gray-9 sm:block" x-html='money(product, {{ _("From {0}") | tojson }})'></span>
 			</a>
 		</template>
 	</div>
