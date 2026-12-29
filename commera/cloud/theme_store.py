@@ -56,6 +56,8 @@ def install_store_theme(slug: str) -> str:
 	theme_url = get_theme_url(slug)
 	if not theme_url:
 		frappe.throw(_("This site does not use Commera Cloud"))
+	if installed_theme := frappe.db.exists("Shop Theme", {"marketplace_theme": slug}):
+		return installed_theme
 	lock_install(slug)
 	try:
 		bundle = fetch(theme_url).json()
