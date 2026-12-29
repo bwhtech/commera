@@ -30,12 +30,22 @@ export function moveOptionRowFirst(optionRows, attribute) {
   return index < 0 ? optionRows : moveOptionRow(optionRows, index, 0)
 }
 
+export function pickedColors(row) {
+  return Object.fromEntries(
+    row.values.filter((value) => typeof row.colors?.[value] === 'string').map((value) => [value, row.colors[value]]),
+  )
+}
+
 export function optionPayload(optionRows) {
-  return optionRows.map((row) => ({
-    attribute: row.attribute,
-    values: row.values,
-    ...(row.isNew ? { is_new: true } : {}),
-  }))
+  return optionRows.map((row) => {
+    const colors = pickedColors(row)
+    return {
+      attribute: row.attribute,
+      values: row.values,
+      ...(row.isNew ? { is_new: true } : {}),
+      ...(Object.keys(colors).length ? { colors } : {}),
+    }
+  })
 }
 
 export function combinationKey(values) {

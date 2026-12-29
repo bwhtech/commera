@@ -33,6 +33,7 @@ TEMPLATE_OPTION_LIMIT = 100
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_customer_emails() -> list[dict]:
 	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
 	settings = frappe.get_cached_doc(SETTINGS_DOCTYPE)
@@ -58,6 +59,7 @@ def set_email_template(email: str, email_template: str | None = None) -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_email_template_options(search_text: str | None = None) -> list[dict]:
 	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
 	filters = {"name": ("like", f"%{cstr(search_text)}%")} if search_text else {}
@@ -280,9 +282,30 @@ def get_abandoned_checkout_args() -> dict:
 	}
 
 
+def get_gift_card_issued_args() -> dict:
+	from commera.gift_cards.emails import EMAIL_ISSUED, get_sample_gift_card_email_args
+
+	return get_sample_gift_card_email_args(EMAIL_ISSUED)
+
+
+def get_gift_card_received_args() -> dict:
+	from commera.gift_cards.emails import EMAIL_RECEIVED, get_sample_gift_card_email_args
+
+	return get_sample_gift_card_email_args(EMAIL_RECEIVED)
+
+
+def get_gift_card_buyer_receipt_args() -> dict:
+	from commera.gift_cards.emails import EMAIL_BUYER_RECEIPT, get_sample_gift_card_email_args
+
+	return get_sample_gift_card_email_args(EMAIL_BUYER_RECEIPT)
+
+
 SAMPLE_EMAIL_ARGS = {
 	"sign_in_code": get_sign_in_code_args,
 	"back_in_stock": get_back_in_stock_args,
 	"quote_ready": get_quote_ready_args,
 	"abandoned_checkout": get_abandoned_checkout_args,
+	"gift_card_issued": get_gift_card_issued_args,
+	"gift_card_received": get_gift_card_received_args,
+	"gift_card_buyer_receipt": get_gift_card_buyer_receipt_args,
 }

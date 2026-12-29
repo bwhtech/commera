@@ -12,6 +12,7 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	get_session_cart,
 	set_guest_cart_key,
 )
+from commera.core import retry_on_deadlock
 from commera.guest import (
 	CART_TOKEN_HEADER,
 	get_guest_cart_token,
@@ -21,7 +22,7 @@ from commera.guest import (
 )
 from commera.localization import get_localization, url
 from commera.sdk import cart as cart_sdk
-from commera.sdk.types import PricedCart
+from commera.sdk.types import AppliedCodeCart, PricedCart
 from commera.utils import get_next_url
 
 CHECKOUT_CODE_PREFIX = "commera:storefront_checkout:"
@@ -38,9 +39,13 @@ def get_cart() -> PricedCart | None:
 	if not is_cache_enabled():
 		return cart_sdk.get_priced_cart()
 
-	meta = get_session_cart_meta(["name", "revision", "modified", "market", "discount_codes"])
+	meta = get_session_cart_meta(["name", "revision", "modified", "market", "discount_codes", "gift_cards"])
 	if not meta:
 		return None
+
+	# Gift card balances can drift externally, so bypass cached cart responses while cards are applied.
+	if meta.gift_cards:
+		return cart_sdk.get_priced_cart()
 
 	# When switching markets with discount codes, dropped_codes is returned once; bypass cache on that switch.
 	current_market = get_localization().market.handle
@@ -57,6 +62,7 @@ def get_cart() -> PricedCart | None:
 
 
 @rate_limited_guest_api("POST", limit=600, seconds=60 * 60)
+@retry_on_deadlock
 def add_lines(lines: list | str | None = None) -> PricedCart:
 	"""Add `[{item_code, qty, attributes}]`; only items a published product sells."""
 	lines = [
@@ -71,6 +77,7 @@ def add_lines(lines: list | str | None = None) -> PricedCart:
 
 
 @rate_limited_guest_api("POST", limit=600, seconds=60 * 60)
+@retry_on_deadlock
 def update_lines(lines: list | str | None = None) -> PricedCart:
 	"""Set `[{line_id, qty}]`; a quantity of 0 removes the line."""
 	lines = [
@@ -81,6 +88,7 @@ def update_lines(lines: list | str | None = None) -> PricedCart:
 
 
 @rate_limited_guest_api("POST", limit=600, seconds=60 * 60)
+@retry_on_deadlock
 def set_lines(lines: list | str | None = None, revision: int | None = None) -> PricedCart | None:
 	"""Make the cart hold exactly `[{line_id, qty}]` kept and `[{item_code, qty, attributes}]` new lines;
 	a kept line at qty 0 goes. A `revision` other than the cart's raises CartChangedError."""
@@ -100,6 +108,7 @@ def set_lines(lines: list | str | None = None, revision: int | None = None) -> P
 
 
 @rate_limited_guest_api("POST", limit=600, seconds=60 * 60)
+@retry_on_deadlock
 def remove_lines(line_ids: list | str | None = None) -> PricedCart:
 	return cart_sdk.remove_lines(get_list_of(line_ids, str, _("Send the line ids as a list of strings.")))
 
@@ -115,24 +124,39 @@ def get_list_of(value: list | str | None, item_type: type, message: str) -> list
 
 
 @rate_limited_guest_api("POST", limit=30, seconds=60 * 60)
+@retry_on_deadlock
 def add_discount_code(code: str) -> PricedCart:
 	return cart_sdk.add_discount_code(cstr(code).strip())
 
 
 @rate_limited_guest_api("POST", limit=100, seconds=60 * 60)
+@retry_on_deadlock
 def remove_discount_code(code: str) -> PricedCart:
 	return cart_sdk.remove_discount_code(cstr(code).strip())
 
 
+@rate_limited_guest_api("POST", limit=15, seconds=600)
+@retry_on_deadlock
+def apply_code(code: str, kind: str = "auto") -> AppliedCodeCart:
+	return cart_sdk.apply_code(cstr(code).strip(), kind=cstr(kind or "auto").strip())
+
+
+@rate_limited_guest_api("POST", limit=30, seconds=600)
+@retry_on_deadlock
+def remove_gift_card(gift_card_id: str) -> PricedCart:
+	return cart_sdk.remove_gift_card(cstr(gift_card_id).strip())
+
+
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=60, seconds=60 * 60, user_based=True)
+@retry_on_deadlock
 def adopt_cart() -> PricedCart | None:
 	"""Move the guest cart of the X-Commera-Cart-Token header into the signed-in shopper's cart."""
 	token = frappe.request.headers.get(CART_TOKEN_HEADER)
 	if not token:
 		frappe.throw(_("Send the cart token of the cart to adopt."))
 	validate_cart_token(token)
-	adopt_guest_cart(sha256_hash(token))
+	adopt_guest_cart(sha256_hash(token), raise_on_deadlock=True)
 	return cart_sdk.get_priced_cart()
 
 

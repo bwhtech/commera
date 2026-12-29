@@ -23,7 +23,8 @@ def handle():
 		return reject()
 
 	payload = frappe.request.get_data()
-	headers = dict(frappe.request.headers)
+	# Lowercase names, as HTTP/2 sends them, so a provider reads one spelling.
+	headers = {key.lower(): value for key, value in frappe.request.headers.items()}
 
 	try:
 		result = get_provider(profile.name).handle_webhook(payload, headers)

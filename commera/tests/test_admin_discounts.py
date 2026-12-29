@@ -1,10 +1,18 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.desk.form.activity import get_activity_timeline
 from frappe.utils.data import add_days, today
+from frappe.utils.number_format import NumberFormat
 
 from commera.api.admin import discounts as admin_discounts
-from commera.discounts.codes import MAX_CODES_IN_REQUEST, generate_codes
+from commera.discounts.activity import get_code_change_note, get_note_change, parse_number
+from commera.discounts.codes import (
+	MAX_CODES_IN_REQUEST,
+	generate_codes,
+	get_code_discount,
+	get_code_owner,
+)
 from commera.tests.test_discount_codes import CAP_RATE, SHIRT_RATE, DiscountCodeTestCase
 
 
@@ -53,6 +61,46 @@ class TestAdminDiscounts(DiscountCodeTestCase):
 		self.assertEqual(updated["code"], "ZZ-SECOND")
 		self.assertFalse(frappe.db.exists("Commera Discount Code", "ZZ-FIRST"))
 
+	def test_a_used_code_stops_working_once_it_is_replaced(self):
+		saved = self.save(code="zz-before")
+		frappe.db.set_value("Commera Discount Code", "ZZ-BEFORE", "times_used", 1)
+
+		updated = admin_discounts.save_discount({**saved, "code": "zz-after"})
+
+		self.assertEqual(updated["code"], "ZZ-AFTER")
+		self.assertIsNone(get_code_discount("ZZ-BEFORE"))
+		self.assertEqual(get_code_discount("ZZ-AFTER"), saved["name"])
+		self.assertEqual(get_code_owner("ZZ-BEFORE"), saved["name"])
+
+	def test_a_replaced_code_works_again_when_it_is_put_back(self):
+		saved = self.save(code="zz-before")
+		frappe.db.set_value("Commera Discount Code", "ZZ-BEFORE", "times_used", 1)
+		updated = admin_discounts.save_discount({**saved, "code": "zz-after"})
+
+		restored = admin_discounts.save_discount({**updated, "code": "zz-before"})
+
+		self.assertEqual(restored["code"], "ZZ-BEFORE")
+		self.assertEqual(get_code_discount("ZZ-BEFORE"), saved["name"])
+		self.assertFalse(frappe.db.exists("Commera Discount Code", "ZZ-AFTER"))
+
+	def test_shoppers_read_the_new_code_after_a_change(self):
+		saved = self.save(code="zz-typo", eligibility="First Order")
+
+		updated = admin_discounts.save_discount({**saved, "code": "zz-fixed"})
+		result = admin_discounts.test_discount(
+			updated, [{"item_code": self.shirt, "qty": 1}], codes=["zz-fixed"]
+		)
+
+		self.assertEqual(updated["title"], "ZZ-FIXED")
+		self.assertTrue(result["codes"][0]["reason"].startswith("ZZ-FIXED "), result["codes"])
+
+	def test_a_title_of_its_own_stays_when_the_code_changes(self):
+		saved = self.save(code="zz-one", title="Diwali offer")
+
+		updated = admin_discounts.save_discount({**saved, "code": "zz-two"})
+
+		self.assertEqual(updated["title"], "Diwali offer")
+
 	def test_specific_customers_are_saved_and_read_back_with_their_names(self):
 		saved = self.save(eligibility="Specific Customers", customers=[{"customer": self.customer.name}])
 
@@ -71,6 +119,244 @@ class TestAdminDiscounts(DiscountCodeTestCase):
 		self.assertIn(scheduled["name"], scheduled_names)
 		self.assertNotIn(active["name"], scheduled_names)
 		self.assertEqual([row["name"] for row in found], [active["name"]])
+
+	def test_each_tab_lists_the_discounts_with_its_status(self):
+		ended = {"starts_on": add_days(today(), -9), "ends_on": add_days(today(), -2)}
+		by_status = {
+			"expired": self.save(**ended)["name"],
+			"disabled": self.save(enabled=0, **ended)["name"],
+			"scheduled": self.save(starts_on=add_days(today(), 5))["name"],
+		}
+
+		for tab, name in by_status.items():
+			listed = {row["name"] for row in admin_discounts.get_discounts(tab, page_length=100)["discounts"]}
+			self.assertEqual(listed & set(by_status.values()), {name}, tab)
+
+	def test_a_chosen_product_reads_back_with_its_name(self):
+		saved = self.save(
+			discount_type="Amount Off Products",
+			applies_to="Specific Products",
+			targets=[{"role": "Applies To", "target_type": "Item", "target": self.shirt}],
+		)
+
+		self.assertEqual(saved["targets"][0]["title"], frappe.db.get_value("Item", self.shirt, "item_name"))
+
+	def get_history(self, name: str) -> list[str]:
+		visible_types = ["milestone", {"version": []}]
+		rows = get_activity_timeline("Commera Discount", name, visible_types)["activities"]
+		texts = []
+		for row in rows:
+			data = row["data"]
+			parts = [data.get(key) for key in ("label", "text", "prefix", "from", "to")]
+			texts.append(" ".join(part for part in parts if part))
+		return texts
+
+	# Frappe writes no versions while testing unless it is told it is not.
+	@patch.object(frappe, "in_test", False)
+	def test_the_history_reads_in_the_words_of_the_form(self):
+		saved = self.save(targets=[], tiers=[{"minimum_subtotal": 2000, "value": 5}], tiered=1)
+		name = saved["name"]
+		self.assertEqual(len(self.get_history(name)), 1)
+
+		admin_discounts.save_discount(
+			{
+				**saved,
+				"value": 12.5,
+				"maximum_discount": 500,
+				"tiers": [{"minimum_subtotal": "2000", "value": "5"}],
+			}
+		)
+		history = self.get_history(name)
+		self.assertIn("changed discount 10% 12.5%", history)
+		self.assertTrue(any(row.startswith("set maximum discount to") for row in history), history)
+		self.assertNotIn("changed the spend tiers", history)
+
+		admin_discounts.save_discount(
+			{"name": name, "enabled": 0, "maximum_discount": 0, "code": f"zz{frappe.generate_hash(length=6)}"}
+		)
+		history = self.get_history(name)
+		self.assertIn("removed the maximum discount", history)
+		self.assertTrue(any("deactivated this discount" in row for row in history), history)
+		self.assertTrue(any(row.startswith("changed code ZZ") for row in history), history)
+
+	@patch.object(frappe, "in_test", False)
+	def get_history_after(self, *edits, **values) -> list[str]:
+		saved = self.save(currency="INR", **values)
+		for edit in edits:
+			admin_discounts.save_discount({"name": saved["name"], **edit})
+		# As a merchant reads it: a sign may be set apart by a space that does not break.
+		return [row.replace("\u00a0", " ") for row in self.get_history(saved["name"])]
+
+	def test_the_history_says_options_dates_and_money_as_the_form_does(self):
+		history = self.get_history_after(
+			{"ends_on": "2027-03-31", "budget": 5000.5, "maximum_discount": 750},
+			{"minimum_requirement": "Subtotal", "minimum_subtotal": 999},
+			{"minimum_requirement": "Quantity", "minimum_quantity": 3},
+			{"minimum_requirement": "None"},
+			{"eligibility": "First Order", "payment_condition": "Prepaid"},
+		)
+
+		for row in (
+			"set end date to Mar 31, 2027",
+			"set budget to ₹5,000.50",
+			"set maximum discount to ₹750",
+			"changed minimum purchase No minimum Orders from ₹999",
+			"changed minimum purchase Orders from ₹999 At least 3 items",
+			"changed minimum purchase At least 3 items No minimum",
+			"changed who can use it Everyone First order only",
+			"changed payment method Any payment method Prepaid only",
+		):
+			self.assertIn(row, history)
+
+	def test_the_history_keeps_the_unit_a_value_had_at_the_time(self):
+		history = self.get_history_after(
+			{"value": 15},
+			{"value_type": "Fixed Amount", "value": 300},
+			{"value": 1400},
+			{"value_type": "Percentage", "value": 20},
+		)
+
+		for row in (
+			"changed discount 10% 15%",
+			"changed discount 15% ₹300",
+			"changed discount ₹300 ₹1,400",
+			"changed discount ₹1,400 20%",
+		):
+			self.assertIn(row, history)
+		self.assertFalse([row for row in history if "value type" in row])
+
+	def test_a_reward_made_free_is_one_change(self):
+		history = self.get_history_after(
+			{"get_value_type": "Free", "get_value": 0}, get_value_type="Percentage", get_value=50
+		)
+
+		self.assertEqual(
+			[row for row in history if "those items" in row],
+			["changed discount on those items Percentage off Free"],
+		)
+
+	def test_a_code_with_markup_reads_as_typed_in_the_history(self):
+		self.assertEqual(get_note_change(get_code_change_note("A&B", "<I>"))["to"], "<I>")
+
+	def test_a_saved_code_is_replaced_but_not_cleared(self):
+		saved = self.save(code="zz-keep")
+		admin_discounts.create_codes(saved["name"], 2, "zz-gen-")
+
+		with self.assertRaisesRegex(frappe.ValidationError, "replace ZZ-KEEP"):
+			admin_discounts.save_discount({**saved, "code": ""})
+		switched_off = admin_discounts.save_discount({"name": saved["name"], "enabled": 0})
+		self.assertEqual(switched_off["code"], "ZZ-KEEP")
+
+	def test_a_search_by_a_replaced_code_says_so(self):
+		saved = self.save(code="zz-before")
+		frappe.db.set_value("Commera Discount Code", "ZZ-BEFORE", "times_used", 1)
+		admin_discounts.save_discount({**saved, "code": "zz-after"})
+
+		[by_old] = admin_discounts.get_discounts(search="zz-before")["discounts"]
+		[by_new] = admin_discounts.get_discounts(search="zz-after")["discounts"]
+
+		self.assertEqual(by_old["matched_code"], {"code": "ZZ-BEFORE", "state": "replaced"})
+		self.assertIsNone(by_new["matched_code"])
+
+	def test_a_search_by_a_unique_code_says_whether_it_was_used(self):
+		saved = self.save(code="zz-campaign")
+		used, unused = generate_codes(saved["name"], 2, "zz-gen-")
+		frappe.db.set_value("Commera Discount Code", used, "times_used", 1)
+
+		for code, state in ((used, "used"), (unused, "unused")):
+			[found] = admin_discounts.get_discounts(search=code.lower())["discounts"]
+			self.assertEqual(found["matched_code"], {"code": code, "state": state})
+
+	def test_half_a_use_is_refused_rather_than_saved_as_no_limit(self):
+		for value in ("0.5", -1):
+			with self.subTest(value=value), self.assertRaisesRegex(frappe.ValidationError, "whole number"):
+				self.save(usage_limit=value)
+		self.assertEqual(self.save(usage_limit="5")["usage_limit"], 5)
+
+	def test_the_test_cart_knows_who_used_the_discount_before(self):
+		saved = self.save(once_per_customer=1)
+		frappe.get_doc(
+			{"doctype": "Commera Discount Use", "discount": saved["name"], "customer": self.customer.name}
+		).insert(ignore_permissions=True, ignore_mandatory=True, ignore_links=True)
+
+		result = admin_discounts.test_discount(
+			saved,
+			[{"item_code": self.shirt, "qty": 1}],
+			customer=self.customer.name,
+			codes=[saved["code"]],
+		)
+
+		self.assertEqual(result["discount"], 0)
+		self.assertIn("already used", result["codes"][0]["reason"])
+
+	def test_a_unique_code_stands_in_for_the_reusable_one_in_the_test_cart(self):
+		saved = self.save(code="zz-campaign")
+		[unique] = generate_codes(saved["name"], 1, "zz-gen-")
+
+		result = admin_discounts.test_discount(saved, [{"item_code": self.shirt, "qty": 1}], codes=[unique])
+
+		[state] = result["codes"]
+		self.assertEqual((state["applied"], state["is_own"], result["includes_discount"]), (True, True, True))
+
+	def test_the_test_cart_says_when_the_discount_is_left_out(self):
+		other = self.create_code(percentage=5)
+		draft = {"method": "Code", "discount_type": "Amount Off Order", "value_type": "Percentage"}
+		draft["value"] = 25
+		lines = [{"item_code": self.shirt, "qty": 1}]
+
+		without = admin_discounts.test_discount(draft, lines, codes=[other])
+		included = admin_discounts.test_discount({**draft, "code": "zz-own"}, lines, codes=["zz-own"])
+
+		self.assertEqual((without["includes_discount"], included["includes_discount"]), (False, True))
+
+	def test_the_test_cart_stops_at_the_budget_checkout_has_left(self):
+		saved = self.save(method="Automatic", title="zz budget", code=None, value=50, budget=100)
+		lines = [{"item_code": self.shirt, "qty": 10}]
+
+		def test_with(given: float, **edits):
+			frappe.db.set_value("Commera Discount", saved["name"], "discount_given", given)
+			result = admin_discounts.test_discount({**saved, **edits}, lines)
+			return result["discount"], result["budget_limit"], result["budget_spent"]
+
+		self.assertEqual(test_with(60), (40, 40, False))
+		self.assertEqual(test_with(100), (100, None, True))
+		self.assertEqual(test_with(60, budget=50), (50, None, True))
+		self.assertEqual(test_with(100, budget=5000), (SHIRT_RATE * 5, None, False))
+
+	def test_the_test_cart_prices_whole_quantities_only(self):
+		draft = {"discount_type": "Amount Off Order", "value_type": "Percentage", "value": 10}
+
+		for quantity in (0, 1.9, -1, ""):
+			lines = [{"item_code": self.shirt, "qty": quantity}]
+			with self.subTest(quantity=quantity), self.assertRaisesRegex(frappe.ValidationError, "whole"):
+				admin_discounts.test_discount(draft, lines)
+
+	def test_the_history_names_the_kind_of_targets_that_changed(self):
+		groups = [{"role": "Applies To", "target_type": "Item Group", "target": "All Item Groups"}]
+		history = self.get_history_after(
+			{"targets": groups},
+			discount_type="Amount Off Products",
+			applies_to="Specific Collections",
+		)
+
+		self.assertIn("changed the collections", history)
+
+	def test_the_history_reads_numbers_in_the_sites_number_format(self):
+		with patch(
+			"commera.discounts.activity.get_number_format", return_value=NumberFormat.from_string("#.###,##")
+		):
+			self.assertEqual(parse_number("€ 5.000,50"), 5000.5)
+		self.assertEqual(parse_number("₹ 5,000.50"), 5000.5)
+
+	def test_spend_tiers_need_different_spend_amounts(self):
+		tiers = [{"minimum_subtotal": 2000, "value": 5}, {"minimum_subtotal": 2000, "value": 10}]
+
+		with self.assertRaisesRegex(frappe.ValidationError, "different spend amount"):
+			self.save(tiered=1, tiers=tiers)
+
+	def test_spend_tiers_need_a_tier(self):
+		with self.assertRaises(frappe.ValidationError):
+			self.save(tiered=1, tiers=[])
 
 	def test_the_list_carries_what_its_summary_reads(self):
 		saved = self.save(
@@ -257,7 +543,8 @@ class TestAdminDiscounts(DiscountCodeTestCase):
 		self.assertEqual((before["discount"], before["codes"]), (0, []))
 		self.assertEqual(after["discount"], 18)
 		self.assertEqual(
-			after["codes"], [{"code": "ZZ-DRAFT", "applied": True, "amount": 18, "reason": None}]
+			after["codes"],
+			[{"code": "ZZ-DRAFT", "applied": True, "amount": 18, "reason": None, "is_own": True}],
 		)
 
 	def test_the_test_cart_stacks_another_live_code(self):

@@ -64,9 +64,8 @@ const otherMatches = computed(() => matches.value.filter((match) => match !== ch
 // Split around the placeholder so the match keeps its emphasis inside one translatable sentence.
 const [pinnedNearBefore, pinnedNearAfter] = __('Pinned near {0}. Drag the pin if it is off.').split('{0}')
 
-// findLocation is one request: a lookup started while another is out aborts it, and that one
-// must not then read as "not found". Only the newest lookup answers; null means it failed or
-// was replaced, which is different from an empty answer.
+// findLocation is one request, so a newer lookup aborts the older one, which must not read as
+// "not found". Only the newest answers; null means failed or replaced, not an empty answer.
 const lookups = createSequence()
 
 async function lookUp(query) {
@@ -81,7 +80,7 @@ onMounted(async () => {
   if (hasPin.value || !values.country) return
 
   const [country] = (await lookUp(values.country)) ?? []
-  if (country?.bounds && !hasPin.value) map.value.fitBounds(country.bounds)
+  if (country?.bounds && !hasPin.value) map.value?.fitBounds(country.bounds)
 })
 
 // A pin the lookup placed follows the address as it is corrected; one the owner placed or dragged,
@@ -113,7 +112,7 @@ async function placeFromAddress() {
 function chooseMatch(match) {
   chosenMatch.value = match
   pinSource.value = 'match'
-  map.value.moveTo(match.latitude, match.longitude)
+  map.value?.moveTo(match.latitude, match.longitude)
 }
 
 function placedByHand() {
@@ -140,7 +139,7 @@ async function useCurrentLocation() {
     const { coords } = await readDevicePosition()
     placedByHand()
     pinSource.value = 'device'
-    map.value.moveTo(coords.latitude, coords.longitude)
+    map.value?.moveTo(coords.latitude, coords.longitude)
   } catch (error) {
     // Code 1 is the owner (or the browser) refusing; anything else is the device not answering.
     toast.error(

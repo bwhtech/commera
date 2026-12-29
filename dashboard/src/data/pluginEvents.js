@@ -5,7 +5,35 @@ import { errorMessage } from './errors'
 import { __ } from './translation'
 import { bulkSummary, runEach } from '../utils/runEach'
 
+// Worded like the Webhooks tab, for every event in commera/sdk/events.py that a plugin can hear.
+const EVENT_LABELS = {
+  order_placed: __('Order placed'),
+  order_paid: __('Order paid'),
+  order_fulfilled: __('Order shipped'),
+  order_shipment_dispatched: __('Shipment dispatched'),
+  order_delivered: __('Order delivered'),
+  order_cancelled: __('Order cancelled'),
+  order_refunded: __('Order refunded'),
+  order_returned: __('Order returned'),
+  order_updated: __('Order updated'),
+  product_updated: __('Product updated'),
+  inventory_changed: __('Stock changed'),
+  collection_updated: __('Collection updated'),
+  page_updated: __('Page updated'),
+  menu_updated: __('Menu updated'),
+  cart_created: __('Cart created'),
+  discount_used: __('Discount used'),
+  gift_card_issued: __('Gift card issued'),
+  gift_card_updated: __('Gift card updated'),
+  gift_card_redeemed: __('Gift card redeemed'),
+  gift_card_credited: __('Gift card credited'),
+  gift_card_debited: __('Gift card debited'),
+  gift_card_disabled: __('Gift card disabled'),
+  gift_card_expired: __('Gift card expired'),
+}
+
 export function eventLabel(event) {
+  if (EVENT_LABELS[event]) return EVENT_LABELS[event]
   const words = event.replace(/_/g, ' ')
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
@@ -15,6 +43,10 @@ export function statusKey(row) {
   if (row.status === 'Failed') return 'failed'
   if (row.status === 'Running') return 'sending'
   return row.attempts > 0 ? 'retrying' : 'queued'
+}
+
+export function failedDeliveriesLabel(count) {
+  return count === 1 ? __('1 failed delivery') : __('{0} failed deliveries', [count])
 }
 
 export function timeLabel(row) {
@@ -39,7 +71,8 @@ export function useDeliveryRetry(onRetried) {
       const result = await runEach(deliveries, (delivery) => retryAction.submit({ delivery }))
       if (!result.failed.length) toast.success(__('Sending to {0} again', [app]))
       else toast.error(bulkSummary(result, retrySentences(app), (error) => errorMessage(error)))
-      onRetried()
+      // The list still shows the old rows until it is read again, so a second click waits for that too.
+      await onRetried()
     } finally {
       retrying.value = null
     }

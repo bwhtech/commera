@@ -4,7 +4,7 @@
 import frappe
 from frappe import _
 from frappe.utils import add_days, create_batch, nowdate
-from frappe.utils.data import cstr, flt
+from frappe.utils.data import cint, cstr, flt
 
 from commera.catalog.listing import get_low_stock_levels, get_shared_level, get_size_stock
 from commera.catalog.options import get_current_options, get_variant_values, sort_by_size_order
@@ -29,11 +29,24 @@ def build_product_detail(item_template: str) -> dict:
 	template = frappe.db.get_value(
 		"Item",
 		item_template,
-		["name", "item_name", "image", "item_group", "description", "disabled", "modified", "has_variants"],
+		[
+			"name",
+			"item_name",
+			"image",
+			"item_group",
+			"description",
+			"disabled",
+			"modified",
+			"has_variants",
+			"is_stock_item",
+			"commera_is_gift_card",
+		],
 		as_dict=True,
 	)
 	if not template:
 		frappe.throw(_("Product {0} not found").format(item_template))
+	tracks_stock = bool(cint(template.is_stock_item))
+	is_gift_card = bool(cint(template.commera_is_gift_card))
 
 	configurators = frappe.get_all(
 		"Style Attribute Configurator",
@@ -84,9 +97,9 @@ def build_product_detail(item_template: str) -> dict:
 		values_by_item,
 	)
 	prices_by_item_code = get_size_prices(item_codes)
-	stock_by_item_code = get_size_stock(item_codes)
+	stock_by_item_code = get_size_stock(item_codes) if tracks_stock else {}
 	specs_by_item_code = get_shipping_specs(item_codes)
-	low_stock_levels = get_low_stock_levels(item_codes)
+	low_stock_levels = get_low_stock_levels(item_codes) if tracks_stock else {}
 
 	sizes_by_variant = {}
 	for row in sizes:
@@ -103,9 +116,9 @@ def build_product_detail(item_template: str) -> dict:
 				# default_rate is the MRP shown struck through once a sale_rate is set.
 				"default_rate": price.get("default_rate"),
 				"sale_rate": price.get("sale_rate"),
-				"stock": stock.get("stock", 0),
-				"committed": stock.get("committed", 0),
-				"restock_level": low_stock_levels.get(cstr(row.item_code)),
+				"stock": stock.get("stock", 0) if tracks_stock else None,
+				"committed": stock.get("committed", 0) if tracks_stock else 0,
+				"restock_level": low_stock_levels.get(cstr(row.item_code)) if tracks_stock else None,
 				**{key: specs.get(key) for key in SPEC_KEYS},
 			}
 		)
@@ -138,8 +151,10 @@ def build_product_detail(item_template: str) -> dict:
 		),
 		"description": template.description,
 		"disabled": bool(template.disabled),
+		"tracks_stock": tracks_stock,
+		"is_gift_card": is_gift_card,
 		"updated": template.modified,
-		"restock_level": get_shared_level(low_stock_levels),
+		"restock_level": get_shared_level(low_stock_levels) if tracks_stock else None,
 		"option_attribute": option_attribute,
 		"options": [{"attribute": attribute, "values": values} for attribute, values in options],
 		"can_edit_options": bool(template.has_variants and configurators)

@@ -2,6 +2,7 @@ Provider marks belong to their respective owners.
 
 Stripe — SVG Logos via @iconify/json (CC0), logos:stripe
 Razorpay — bwh_payments_core/logos/razorpay.svg
+PayU — bwh_payments/public/images/gateways/payu.svg
 Telr — https://telr.com/brand/telr-logo-en.png
 Tabby — https://tabby.ai/en-AE (header wordmark)
 M-Pesa — bwh_payments_core/logos/mpesa.svg

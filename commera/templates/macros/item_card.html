@@ -40,7 +40,7 @@
 <div class="flex flex-col w-fit">
     <div class="relative w-fit ">
         <div class="w-fit overflow-hidden rounded-lg">
-            <img src="{{ image }}" alt="" class="{{image_size}} object-cover rounded-lg transition duration-300 ease-in-out hover:scale-110" />
+            <img src="{{ image | e }}" alt="" class="{{image_size}} object-cover rounded-lg transition duration-300 ease-in-out hover:scale-110" />
         </div>
         {% if discount %}
             <div class="absolute start-3 top-3 z-40">
@@ -49,16 +49,16 @@
                 </span>
             </div>
         {% endif %}
-        
+        {% if show_wishlist %}
         <div class="absolute end-3 top-2 z-40" x-data='{
                             get in_wishlist() {
-                                return $store.wishlist.is_in_wishlist({{ json.dumps(product_obj) }})
+                                return $store.wishlist.is_in_wishlist({{ product_obj | tojson }})
                             }
                         }'>
             <button @click.prevent='
                             in_wishlist
-                                ? $store.wishlist.remove({{ json.dumps(product_obj) }})
-                                : $store.wishlist.add({{ json.dumps(product_obj) }})
+                                ? $store.wishlist.remove({{ product_obj | tojson }})
+                                : $store.wishlist.add({{ product_obj | tojson }})
                         ' class="rounded-full bg-white p-2 opacity-75 hover:opacity-100 cursor-pointer">
         
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor"
@@ -70,6 +70,7 @@
                 </svg>
             </button>
         </div>
+        {% endif %}
 
         {% if variations %}
             <div class="absolute bottom-3 left-1/2 z-40 -translate-x-1/2">
@@ -80,8 +81,8 @@
         {% endif %}
     </div>
 
-    <h3 class="mt-6 font-medium text-link {{  current_variant.brand_size  }}" title="{{_(brand|title)}}">
-        <bdi>{{_(brand|title)}}</bdi>
+    <h3 class="mt-6 font-medium text-link {{  current_variant.brand_size  }}" title="{{ _(brand|title) | e }}">
+        <bdi>{{ _(brand|title) | e }}</bdi>
     </h3>
     <h4 class="{{ current_variant.product_name_size }}" title="{{ _(product_name|title)|e }}">
         <bdi>{% if product_name|length > 25 %}
@@ -89,7 +90,7 @@
         {% else %}
         {{ _(product_name|title)|e }}
         {% endif %}</bdi>
-        <bdi>{{_(attribute_value|title)}}</bdi>
+        <bdi>{{ _(attribute_value|title) | e }}</bdi>
     </h4>
     <p class="{{ current_variant.price_size }} flex">
         {% if discount %}

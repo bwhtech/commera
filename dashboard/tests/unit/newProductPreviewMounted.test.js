@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import * as Vue from 'vue'
 import { findNode, loadComponent, mount } from '../helpers/mountVue.js'
 import { pageChoiceCount, pageChoices, previewPages } from '../../src/data/newProductPages.js'
+import { pickedColors } from '../../src/data/optionSizes.js'
 import { PLACEHOLDER_ATTRIBUTE, hasPrice, newProductPageOption } from '../../src/data/product.js'
 import { productIcon } from '../../src/data/productIcons.js'
 
@@ -32,7 +33,7 @@ function renderPreview(optionRows = [row('Color'), row('Size', ['S', 'M'])]) {
     TabsRoot: box('tabs'), TabsTrigger: box('tab'),
     ProductPlaceholder: box('placeholder'), SwatchDot: box('swatch'),
     direction: 'rtl', useAdminRead: () => request, storeExamples: { productTitle: 'Shirt' },
-    symbolFor: () => '₹', pageChoiceCount, pageChoices, previewPages, PLACEHOLDER_ATTRIBUTE, hasPrice, newProductPageOption,
+    symbolFor: () => '₹', pageChoiceCount, pageChoices, previewPages, pickedColors, PLACEHOLDER_ATTRIBUTE, hasPrice, newProductPageOption,
   })
   const state = Vue.reactive({ optionRows })
   const view = mount({ render: () => Vue.h(Preview, { optionRows: state.optionRows }) })

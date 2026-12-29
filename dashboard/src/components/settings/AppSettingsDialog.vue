@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ConfigProvider } from 'reka-ui'
-import { direction, isMcpSettingsAvailable } from '../../data/boot'
+import { direction, isAdmin, isMcpSettingsAvailable } from '../../data/boot'
 import {
+  Avatar,
   Button,
   Icon,
   SettingsContent,
@@ -12,6 +13,7 @@ import {
   SettingsPanel,
   SettingsSidebar,
 } from 'frappe-ui'
+import AboutSettings from './AboutSettings.vue'
 import AdvancedSettings from './AdvancedSettings.vue'
 import AiAgentsSettings from './AiAgentsSettings.vue'
 import AppsSettings from './AppsSettings.vue'
@@ -19,7 +21,9 @@ import CloudSettingsPanel from './CloudSettingsPanel.vue'
 import CashOnDeliverySettings from './CashOnDeliverySettings.vue'
 import CheckoutSettings from './CheckoutSettings.vue'
 import B2BSettings from './B2BSettings.vue'
+import GiftCardSettings from './GiftCardSettings.vue'
 import CustomerEmailsSettings from './CustomerEmailsSettings.vue'
+import ProfileSettings from './profile/ProfileSettings.vue'
 import PluginSettingsPanel from './PluginSettingsPanel.vue'
 import GeneralSettings from './GeneralSettings.vue'
 import PluginsSettings from './PluginsSettings.vue'
@@ -29,10 +33,13 @@ import LocationsSettings from './LocationsSettings.vue'
 import MarketsSettings from './markets/MarketsSettings.vue'
 import ShippingSections from './ShippingSections.vue'
 import TaxSettings from './TaxSettings.vue'
+import UsersSettings from './users/UsersSettings.vue'
 import WebhooksSettings from './webhooks/WebhooksSettings.vue'
 import { isCloudBillingAvailable, refreshBilling } from '../../data/cloudBilling'
 import { isCloudDomainsAvailable, refreshDomains } from '../../data/cloudDomains'
 import { paymentIntegrations } from '../../data/integrations'
+import { useInlineRead } from '../../data/api'
+import { personName } from '../../data/users'
 import { webhookStore } from '../../data/webhooks'
 import { pluginSettingsTabs } from '../../ia/plugins'
 import { SETTINGS_NAV_GROUPS, settings } from '../../ia/settings'
@@ -46,6 +53,8 @@ const tab = computed({
   get: () => (isMobile.value ? settings.pickedTab : settings.tab),
   set: (value) => (settings.tab = value),
 })
+
+const profile = useInlineRead('settings.get_profile')
 
 const isCloudOverlayOpen = ref(false)
 
@@ -65,6 +74,8 @@ watch(
   () => settings.open,
   (isOpen) => {
     if (!isOpen) return
+    profile.reload()
+    if (!isAdmin) return
     webhookStore.loadOnce()
   },
   { immediate: true },
@@ -74,10 +85,11 @@ watch(
 <template>
   <!-- Reka defaults teleported tabs to ltr; provide direction for layout and keyboard navigation. -->
   <ConfigProvider :dir="direction">
+    <!-- Hidden panels read admin data as they mount, so a builder who is no admin gets only the open one. -->
     <SettingsDialog
       :open="settings.open"
       v-model:tab="tab"
-      :unmount-on-hide="false"
+      :unmount-on-hide="!isAdmin"
       @update:open="setOpen"
     >
       <template #title>{{ __('Commera settings') }}</template>
@@ -101,25 +113,45 @@ watch(
         <SettingsNavGroup
           v-for="group in SETTINGS_NAV_GROUPS"
           :key="group.id"
-          :label="group.label"
+          :label="isMobile && group.id === 'account' ? '' : group.label"
           :class="{ 'border-t border-outline-gray-1 pt-3': group.divider }"
         >
-          <SettingsNavItem v-for="item in group.tabs" :key="item.value" :value="item.value">
-            <template #prefix>
-              <Icon v-if="item.entry" :name="item.icon" class="size-4" />
-              <span v-else :class="[item.icon, 'size-4']" aria-hidden="true" />
-            </template>
-            {{ item.label }}
-            <template v-if="item.value === 'webhooks' && webhookStore.hasFailingWebhook.value" #suffix>
-              <span class="size-2 rounded-full bg-surface-red-7" role="img" :aria-label="__('A webhook is failing')" />
-            </template>
-          </SettingsNavItem>
+          <template v-for="item in group.tabs" :key="item.value">
+            <SettingsNavItem
+              v-if="isMobile && item.value === 'profile' && profile.data"
+              :value="item.value"
+              class="!h-auto !gap-3 py-2"
+            >
+              <template #prefix>
+                <Avatar size="2xl" :image="profile.data.user_image" :label="personName(profile.data)" />
+              </template>
+              <span class="block truncate text-lg-semibold text-ink-gray-9">{{ personName(profile.data) }}</span>
+              <span class="mt-0.5 block truncate text-base text-ink-gray-6">{{ profile.data.email }}</span>
+              <template #suffix>
+                <span class="lucide-chevron-right size-4 text-ink-gray-5 rtl:-scale-x-100" aria-hidden="true" />
+              </template>
+            </SettingsNavItem>
+            <SettingsNavItem v-else :value="item.value">
+              <template #prefix>
+                <Icon v-if="item.entry" :name="item.icon" class="size-4" />
+                <span v-else :class="[item.icon, 'size-4']" aria-hidden="true" />
+              </template>
+              {{ item.label }}
+              <template v-if="item.value === 'webhooks' && webhookStore.hasFailingWebhook.value" #suffix>
+                <span class="size-2 rounded-full bg-surface-red-7" role="img" :aria-label="__('A webhook is failing')" />
+              </template>
+            </SettingsNavItem>
+          </template>
         </SettingsNavGroup>
       </SettingsSidebar>
 
       <!-- min-w-0 on the column and every panel: frappe-ui gives them `flex-1` with no
            min-width, so below ~780px the right-hand controls are clipped clean off. -->
       <SettingsContent class="commera-settings min-w-0" :class="{ 'max-sm:hidden': !settings.pickedTab }">
+        <SettingsPanel value="profile" class="min-w-0">
+          <ProfileSettings :request="profile" />
+        </SettingsPanel>
+
         <SettingsPanel value="general" class="min-w-0">
           <GeneralSettings :active="settings.open && settings.tab === 'general'" />
         </SettingsPanel>
@@ -144,6 +176,10 @@ watch(
 
         <SettingsPanel value="emails" class="min-w-0">
           <CustomerEmailsSettings :active="settings.open && settings.tab === 'emails'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="users" class="min-w-0">
+          <UsersSettings :active="settings.open && settings.tab === 'users'" />
         </SettingsPanel>
 
         <SettingsPanel value="payments" class="min-w-0">
@@ -174,6 +210,10 @@ watch(
 
         <SettingsPanel value="wholesale" class="min-w-0">
           <B2BSettings :active="settings.open && settings.tab === 'wholesale'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="gift-cards" class="min-w-0">
+          <GiftCardSettings :active="settings.open && settings.tab === 'gift-cards'" />
         </SettingsPanel>
 
         <SettingsPanel value="analytics" class="min-w-0">
@@ -207,6 +247,10 @@ watch(
 
         <SettingsPanel value="advanced" class="min-w-0">
           <AdvancedSettings :active="settings.open && settings.tab === 'advanced'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="about" class="min-w-0">
+          <AboutSettings :active="settings.open && settings.tab === 'about'" />
         </SettingsPanel>
       </SettingsContent>
     </SettingsDialog>

@@ -26,12 +26,17 @@ before_request = [
 ]
 after_request = [
 	"commera.search.engine_cache.close_search_engine",
+	"commera.markdown_pages.negotiation.add_alternate_link",
 ]
 before_job = ["commera.item_price_guard.install_guard"]
 # Frappe runs auth_hooks after its API key and OAuth checks, so a storefront API call knows its user.
-auth_hooks = ["commera.localization.routing.localize_api_request"]
+auth_hooks = [
+	"commera.storefront_access.block_private_storefront_api",
+	"commera.localization.routing.localize_api_request",
+]
 
 website_route_rules = [
+	{"from_route": "/commera/join", "to_route": "/commera-join"},
 	# SPA client-side routing: every /commera deep link resolves to the same shell so a reload does not 404.
 	{"from_route": "/commera/<path:app_path>", "to_route": "/commera"},
 	# -> Products
@@ -50,6 +55,10 @@ website_route_rules = [
 	{"from_route": "/account/orders/detail", "to_route": "/account/orders/detail.html"},
 	{"from_route": "/account/wishlist", "to_route": "/account/wishlist.html"},
 	{"from_route": "/account/address", "to_route": "/account/address.html"},
+	{"from_route": "/account/gift-cards", "to_route": "/account/gift-cards"},
+	# -> Gift cards (balance route must stay before <token>)
+	{"from_route": "/gift-cards/balance", "to_route": "/gift-cards/balance"},
+	{"from_route": "/gift-cards/<token>", "to_route": "/gift-cards/view"},
 	# ------------
 	# Crawl infrastructure (language-agnostic)
 	# ------------
@@ -59,6 +68,13 @@ website_route_rules = [
 
 on_session_creation = "commera.commera_ecommerce.doctype.commera_cart.commera_cart.keep_guest_cart"
 on_login = "commera.roles.save_commera_default_app"
+
+user_invitation = {
+	"allowed_roles": {
+		"System Manager": ["Commera Admin"],
+		"Commera Admin": ["Commera Admin"],
+	},
+}
 
 # Runs before every core renderer (frappe/website/path_resolver.py); the private-store gate must stay first.
 page_renderer = [
@@ -189,7 +205,7 @@ commera_hooks = {
 	],
 }
 setup_wizard_complete = [
-	"commera.swatches.drop_unused_colour_attribute",
+	"commera.onboarding.queue_setup_wizard_post_tasks",
 	"commera.cloud.link.queue_initial_link",
 	"commera.plugin_events.add_plugin_user",
 ]
@@ -204,6 +220,7 @@ automation_actions = [
 	"commera.automation.actions.SendStoreEmailTemplate",
 	"commera.automation.actions.SendQuoteReminder",
 	"commera.automation.actions.GenerateDiscountCode",
+	"commera.automation.actions.IssueGiftCard",
 	"commera.automation.actions.SetCustomerGroup",
 ]
 automation_relationships = ["commera.automation.relationships.CommeraRelationshipProvider"]
@@ -215,6 +232,18 @@ doc_events = {
 		# Move translations only when the rename runs, after Frappe validates the target.
 		"after_rename": "commera.localization.content.rename_translations",
 	},
+	"Studio App": {
+		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+	},
+	"Studio App File": {
+		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+	},
+	"Studio Component": {
+		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+	},
+	"Studio Page": {
+		"validate": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
+	},
 	"Website Settings": {
 		"validate": "commera.localization.redirect_rules.canonicalize_redirect_targets",
 		"on_update": "commera.storefront_cache.bump_shop",
@@ -224,9 +253,6 @@ doc_events = {
 	},
 	"System Settings": {
 		"on_update": "commera.storefront_cache.bump_shop",
-	},
-	"User": {
-		"before_insert": "commera.utils.prevent_welcome_email",
 	},
 	"Address": {
 		"validate": "commera.core.validate_address_links",
@@ -334,11 +360,16 @@ doc_events = {
 		"on_update": "commera.doc_events.payment_request.on_payment_request_update",
 	},
 	"Quotation": {
-		"before_validate": "commera.discounts.pricing.remove_code_discounts",
+		"before_validate": [
+			"commera.gift_cards.checkout.sync_gift_card_flags",
+			"commera.discounts.pricing.remove_code_discounts",
+		],
 		"validate": [
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
 			"commera.taxes.business.validate_identity_fields",
+			"commera.gift_cards.recipient.validate_doc_gift_card_recipients",
+			"commera.gift_cards.redemption.allocate_gift_cards_on_quotation",
 		],
 		"on_late_payment": "commera.commera_payment_gateways.late_payments.notify_store_owners",
 	},
@@ -346,6 +377,7 @@ doc_events = {
 		"on_refund_update": "commera.plugin_events.on_refund_update",
 		"before_insert": "commera.discounts.pricing.drop_copied_discounts",
 		"before_validate": [
+			"commera.gift_cards.checkout.sync_gift_card_flags",
 			"commera.discounts.pricing.remove_code_discounts",
 			"commera.taxes.business.attach_on_confirmation",
 		],
@@ -353,6 +385,7 @@ doc_events = {
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
 			"commera.taxes.business.validate_identity_fields",
+			"commera.gift_cards.recipient.validate_doc_gift_card_recipients",
 		],
 		"after_insert": "commera.discounts.usage.record_discount_uses",
 		"on_submit": [
@@ -428,6 +461,7 @@ doc_events = {
 		],
 	},
 	"Item Price": {
+		"validate": "commera.gift_cards.products.validate_gift_card_item_price",
 		"on_update": [
 			"commera.plugin_events.on_item_price_change",
 			"commera.search.price_sync.on_item_price_change",
@@ -549,6 +583,10 @@ doc_events = {
 	"Shop Theme Settings": {
 		"on_update": "commera.storefront_cache.bump_theme",
 	},
+	"Shop Theme File": {
+		"on_update": "commera.storefront_cache.bump_theme",
+		"on_trash": "commera.storefront_cache.bump_theme",
+	},
 	"Theme Layout": {
 		"on_update": "commera.storefront_cache.bump_theme",
 		"on_trash": "commera.storefront_cache.bump_theme",
@@ -572,6 +610,7 @@ doc_events = {
 		"after_mapping": "commera.taxes.business.copy_pickup_gst_on_mapping",
 		"before_insert": "commera.naming.set_return_series",
 		"before_validate": [
+			"commera.gift_cards.checkout.sync_gift_card_flags",
 			"commera.discounts.pricing.remove_code_discounts",
 			"commera.taxes.business.preserve_invoice_pickup_gst",
 		],
@@ -579,8 +618,13 @@ doc_events = {
 			"commera.discounts.pricing.apply_code_discounts",
 			"commera.paid_checkout.restore_accepted_addresses",
 			"commera.taxes.business.validate_identity_fields",
+			"commera.gift_cards.gl.ensure_sales_invoice_gift_card_discount_accounts",
 		],
-		"on_submit": "commera.orders.status.update_so_status_from_related_doc",
+		"on_submit": [
+			"commera.orders.status.update_so_status_from_related_doc",
+			"commera.gift_cards.gl.reconcile_discounted_gift_card_invoice_gl",
+		],
+		"on_cancel": "commera.gift_cards.gl.cancel_discounted_gift_card_invoice_gl",
 	},
 	"Payment Entry": {"on_submit": "commera.doc_events.payment_entry.on_submit"},
 	"Translation": {
@@ -616,7 +660,9 @@ jinja = {
 		"commera.analytics.ai_referrers.get_ai_assistant_sources",
 		"commera.b2b.settings.get_b2b_context",
 		"commera.branding.get_brand_assets",
+		"commera.branding.get_configured_brand_assets",
 		"commera.builder_themes.head.commera_builder_head",
+		"commera.gift_cards.settings.get_gift_card_context",
 		"commera.guest.is_guest_checkout_enabled",
 		"commera.localization.cart_currency.get_cart_currency",
 		"commera.localization.formatter.email_money",
@@ -789,13 +835,17 @@ app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 # Permissions
 # -----------
 
-# permission_query_conditions = {
-# 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
-# }
-#
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
+permission_query_conditions = {
+	"Commera Custom Plugin": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.get_permission_query_conditions",
+}
+
+has_permission = {
+	"Commera Custom Plugin": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.has_permission",
+	"Studio App": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
+	"Studio App File": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
+	"Studio Component": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
+	"Studio Page": "commera.commera_ecommerce.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
+}
 
 # DocType Class
 # ---------------
@@ -803,8 +853,10 @@ app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 
 
 extend_doctype_class = {
+	"Mode of Payment": ["commera.gift_cards.mode_of_payment.GiftCardModeOfPayment"],
 	"Payment Entry": ["commera.doc_events.payment_entry.OrderPaymentEntry"],
 	"Shipping Rule": ["commera.shipping.shipping_rule.StoreShippingRule"],
+	"User Invitation": ["commera.doc_events.user_invitation.StoreUserInvitation"],
 }
 
 # Document Events
@@ -848,6 +900,7 @@ before_tests = "commera.install.before_tests"
 commera_order_confirmed = [
 	"commera.taxes.verification.schedule_gstin_check",
 	"commera.push.schedule_low_stock_check",
+	"commera.gift_cards.fulfillment.on_order_confirmed",
 ]
 
 # Overriding Methods
@@ -873,11 +926,6 @@ override_whitelisted_methods = {
 # -----------------------------------------------------------
 
 # ignore_links_on_delete = ["Communication", "ToDo"]
-
-# Request Events
-# ----------------
-
-after_request = ["commera.markdown_pages.negotiation.add_alternate_link"]
 
 # Job Events
 # ----------
@@ -918,7 +966,11 @@ scheduler_events = {
 	# so a retry due after 1 minute really runs up to a tick later.
 	"cron": {
 		"* * * * *": ["commera.plugin_events.run_due_deliveries"],
-		"*/5 * * * *": ["commera.abandoned_checkout.tracker.sweep_abandoned_checkouts"],
+		"*/5 * * * *": [
+			"commera.abandoned_checkout.tracker.sweep_abandoned_checkouts",
+			"commera.gift_cards.redemption.expire_overdue_holds",
+		],
+		"*/15 * * * *": ["commera.gift_cards.ledger.activate_scheduled_gift_cards"],
 	},
 	"hourly": [
 		"commera.plugin_events.sweep_missed_cod_payments",
@@ -939,6 +991,7 @@ scheduler_events = {
 		"commera.abandoned_checkout.tracker.cleanup_old_abandoned_checkouts",
 		"commera.search.build.rebuild_index_nightly",
 		"commera.og.generator.clear_old_cards",
+		"commera.gift_cards.ledger.expire_overdue_gift_cards",
 	],
 }
 

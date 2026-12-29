@@ -21,7 +21,7 @@ const sizes = '(max-width: 780px) 90vw, (max-width: 1140px) 65vw, 760px';
 	</a>
 )}
 {item.type === 'video' && (
-	<video playsinline controls preload="none" loading="lazy" poster={item.poster} src={item.src} aria-label={item.title}>
+	<video playsinline controls preload="none" poster={item.poster} src={item.src} aria-label={item.title}>
 		<a href={item.src}>{item.title}</a>
 	</video>
 )}

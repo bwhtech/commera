@@ -1,71 +1,43 @@
 import frappe
-from frappe.utils import add_to_date, get_url, now_datetime
+from frappe.utils import add_to_date, flt, get_url, now_datetime
 
 from commera.localization import StorefrontLanguages
 from commera.notifications import get_back_in_stock_context, is_customer_email_enabled, send_customer_email
+from commera.plugin_events import get_transaction_batch
+from commera.utils import get_available_stocks
+
+RESTOCK_VOUCHER_TYPES = ("Stock Entry", "Purchase Receipt", "Stock Reconciliation")
+RESTOCKED_ITEMS_FLAG = "commera_restocked_items"
 
 
 def send_product_back_in_stock_email(doc, method):
+	if doc.is_cancelled or doc.voucher_type not in RESTOCK_VOUCHER_TYPES or not adds_stock(doc):
+		return
 	ecommerce_warehouse = frappe.get_cached_value(
 		"Commera Settings", "Commera Settings", "ecommerce_warehouse"
 	)
 	if doc.warehouse != ecommerce_warehouse:
 		return
-	# The jobs read the voucher, which a worker sees only after this transaction commits.
-	if doc.voucher_type == "Stock Entry":
-		frappe.enqueue(
-			send_product_in_stock_email_stock_entry,
-			enqueue_after_commit=True,
-			doc=doc,
-			warehouse=ecommerce_warehouse,
-		)
-
-	if doc.voucher_type == "Purchase Receipt":
-		frappe.enqueue(
-			send_product_in_stock_email_purchase_receipt,
-			enqueue_after_commit=True,
-			doc=doc,
-			warehouse=ecommerce_warehouse,
-		)
-
-	if doc.voucher_type == "Stock Reconciliation":
-		frappe.enqueue(
-			send_product_in_stock_email_stock_reconciliation,
-			enqueue_after_commit=True,
-			doc=doc,
-			warehouse=ecommerce_warehouse,
-		)
+	get_transaction_batch(RESTOCKED_ITEMS_FLAG, set, enqueue_restocked_items).add(doc.item_code)
 
 
-def send_product_in_stock_email_stock_entry(doc, warehouse):
-	voucher = frappe.get_doc("Stock Entry", doc.voucher_no)
-
-	if not voucher.stock_entry_type == "Material Receipt":
-		return
-
-	for item in voucher.items:
-		if not item.t_warehouse == warehouse:
-			continue
-		notify_users_if_item_in_stock(item.item_code)
+def adds_stock(entry) -> bool:
+	# ERPNext inserts a reconciliation entry with no actual_qty and the counted stock as its balance.
+	if entry.voucher_type == "Stock Reconciliation" and entry.get("qty_after_transaction") is not None:
+		return flt(entry.qty_after_transaction) > 0
+	return flt(entry.actual_qty) > 0
 
 
-def send_product_in_stock_email_purchase_receipt(doc, warehouse):
-	voucher = frappe.get_doc("Purchase Receipt", doc.voucher_no)
-
-	if not voucher.set_warehouse == warehouse:
-		return
-
-	for item in voucher.items:
-		notify_users_if_item_in_stock(item.item_code)
+def enqueue_restocked_items():
+	# One job for the whole transaction: a voucher writes one ledger entry for each of its rows.
+	item_codes = frappe.local.flags.pop(RESTOCKED_ITEMS_FLAG, None)
+	if item_codes:
+		frappe.enqueue(notify_restocked_items, item_codes=sorted(item_codes))
 
 
-def send_product_in_stock_email_stock_reconciliation(doc, warehouse):
-	voucher = frappe.get_doc("Stock Reconciliation", doc.voucher_no)
-
-	for item in voucher.items:
-		if not item.warehouse == warehouse:
-			continue
-		notify_users_if_item_in_stock(item.item_code)
+def notify_restocked_items(item_codes: list[str]):
+	for item_code in item_codes:
+		notify_users_if_item_in_stock(item_code)
 
 
 def notify_users_if_item_in_stock(item_code):
@@ -84,7 +56,7 @@ def notify_users_if_item_in_stock(item_code):
 		color_size_item[0],
 		fields=["route", "is_published", "display_name"],
 	)
-	if not style_attribute_variant.is_published:
+	if not style_attribute_variant.is_published or not is_in_stock(item_code):
 		return
 	user_subscriptions = frappe.get_all(
 		"OOS Notify Subscription",
@@ -133,6 +105,11 @@ def notify_users_if_item_in_stock(item_code):
 				reference_doctype="OOS Notify Subscription",
 				reference_name=user,
 			)
+
+
+def is_in_stock(item_code: str) -> bool:
+	warehouse = frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
+	return bool(get_available_stocks([item_code], warehouse).get(item_code, {}).get("in_stock"))
 
 
 def claim_oos_subscription(item_code: str, user: str) -> bool:

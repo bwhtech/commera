@@ -14,6 +14,7 @@
   "qty",
   "value",
   "currency",
+  "base_value",
   "order_id",
   "section_break_context",
   "path",
@@ -83,6 +84,12 @@
    "length": 8
   },
   {
+   "description": "The purchase total in the company's currency, so totals add up across currencies.",
+   "fieldname": "base_value",
+   "fieldtype": "Currency",
+   "label": "Value (Company Currency)"
+  },
+  {
    "fieldname": "order_id",
    "fieldtype": "Link",
    "label": "Order ID",
@@ -147,7 +154,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-23 12:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Commera Ecommerce",
  "name": "Storefront Analytics Event",

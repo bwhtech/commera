@@ -7,7 +7,7 @@ export const LEDGER_FLOW = {
 	id: 'erpnext-backend',
 	badge: 'Powered by ERPNext',
 	title: 'You make customers happy, we handle the Ledger.',
-	copy: 'You don’t need an ERP integration or a separate accounting software. Everything you need is right here, right when you need it.',
+	copy: 'You don’t need an ERP integration or separate accounting software. Everything you need is right here, right when you need it.',
 	width: 1800,
 	height: 1075,
 	tabs: [
@@ -52,7 +52,7 @@ export const LEDGER_FLOW = {
 
 export const REPORTS_SHOWCASE = {
 	id: 'financial-reports',
-	title: 'Real financial statements, in realtime.',
+	title: 'Real financial statements, in real time.',
 	copy: 'Always stay on top of your financials with best-in-class reporting.',
 	width: 1800,
 	height: 1075,
@@ -111,7 +111,7 @@ export const TAXATION_SECTION = {
 export const INDIA_GST_SECTION = {
 	id: 'india-gst',
 	title: 'India GST, built right in.',
-	copy: 'Powered by Frappe’s India Compliance app. Add your GSTIN once to split CGST, SGST, and IGST automatically, print HSN tax invoices, and keep returns ready.',
+	copy: 'Add your GSTIN, choose your business address, and set product rates. Commera calculates GST at checkout and shows the tax breakdown on each invoice.',
 	width: 1800,
 	height: 1230,
 	tabs: [
@@ -131,19 +131,19 @@ export const INDIA_GST_SECTION = {
 	highlights: [
 		{
 			title: 'Auto CGST, SGST, and IGST',
-			copy: 'Picks the right GST split from the buyer’s delivery state on every order.',
+			copy: 'Commera uses your registration and the place of supply to work out the tax split.',
 		},
 		{
 			title: 'HSN / SAC & slab rates',
-			copy: 'Assign 5%, 12%, 18%, or exempt slabs per product with 6- or 8-digit HSN checks.',
+			copy: 'Set a default rate and choose a different rate or exemption for individual products.',
 		},
 		{
 			title: 'B2B GSTIN at checkout',
-			copy: 'Buyers enter their GSTIN at checkout to verify it and print it on their invoice.',
+			copy: 'Commera checks the format of a business buyer’s GSTIN at checkout and prints it on the invoice.',
 		},
 		{
 			title: 'GSTR-1, GSTR-3B, and e-Invoice',
-			copy: 'Every invoice flows straight into India Compliance for returns, e-Invoice, and e-Waybill.',
+			copy: 'Prepare returns from your invoices. Connect the government portals to generate e-Invoices and e-Waybills.',
 		},
 	],
 } as const;
@@ -163,7 +163,7 @@ export const QUESTIONS: [string, string][] = [
 	],
 	[
 		'How does India GST work out of the box?',
-		'With India Compliance enabled, Commera splits intra-state CGST + SGST and inter-state IGST by delivery state, validates HSN codes, and prints GST Tax Invoices ready for GSTR-1, GSTR-3B, e-Invoice, and e-Waybill.',
+		'Add your GSTIN and business address in Settings → Taxes, then check your product rates and HSN codes. Commera calculates GST at checkout and uses the same figures for tax invoices and returns.',
 	],
 	[
 		'Can I sell across multiple countries with different tax rates?',

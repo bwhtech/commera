@@ -109,7 +109,7 @@ def get_codes(discounts: list[str]) -> dict[str, list[str]]:
 		return codes
 	for row in frappe.get_all(
 		"Commera Discount Code",
-		filters={"discount": ["in", discounts]},
+		filters={"discount": ["in", discounts], "retired": 0},
 		fields=["name", "discount"],
 		order_by="creation asc",
 	):

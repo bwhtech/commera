@@ -51,6 +51,16 @@ export function monthName(month) {
   }).format(new Date(Date.UTC(2000, month - 1, 1)))
 }
 
+const monthAndYear = new Intl.DateTimeFormat([language, 'en'], {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+  calendar: 'gregory',
+  numberingSystem: 'latn',
+})
+
+export const monthYear = (iso) => monthAndYear.format(new Date(`${iso}T00:00:00Z`))
+
 export const discountMoney = (n, format = money) => `−${format(n)}`
 
 // Dates name their month in the shop's language, omitting the year when it matches this year.
@@ -70,6 +80,18 @@ export function shortDate(iso) {
   if (date.getUTCFullYear() !== new Date().getUTCFullYear()) return longDate(iso)
   return dayAndMonth.format(date)
 }
+
+const dayRange = new Intl.DateTimeFormat([language, 'en'], {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+  calendar: 'gregory',
+  numberingSystem: 'latn',
+})
+
+/** Two dates as one phrase that says the shared parts once, such as "Jan 1 – 11, 2027". */
+export const dateRange = (startIso, endIso) => dayRange.formatRange(new Date(`${startIso}T00:00:00Z`), new Date(`${endIso}T00:00:00Z`))
 
 const clockTime = new Intl.DateTimeFormat([language, 'en'], {
   hour: 'numeric',
@@ -116,6 +138,8 @@ const LABELS = {
   retrying: __('Retrying'),
   failed: __('Failed'),
   scheduled: __('Scheduled'),
+  frozen: __('Frozen'),
+  exhausted: __('Exhausted'),
   expired: __('Expired'),
   used_up: __('Used up'),
   disabled: __('Disabled'),
@@ -150,6 +174,8 @@ const THEMES = {
   shipped: 'blue',
   fulfilled: 'blue',
   scheduled: 'blue',
+  frozen: 'amber',
+  exhausted: 'gray',
   used_up: 'amber',
   unfulfilled: 'red',
   cancelled: 'red',

@@ -18,7 +18,7 @@ from commera.cart_charges import (
 	set_charges,
 )
 from commera.cart_prices import apply_market, is_priced_in, price_regular_lines
-from commera.cart_stock import validate_stock_available
+from commera.cart_stock import validate_items_listed, validate_stock_available
 from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	get_max_line_quantity,
 	get_quantities_by_item_code,
@@ -183,6 +183,9 @@ def release_cart_payment_requests(requests, *, keep_synced_payment: bool = False
 		if payment_request.status != "Pending":
 			continue
 		if payment_request.release_if_unpaid():
+			from commera.gift_cards.redemption import release_holds_for_payment_request
+
+			release_holds_for_payment_request(payment_request.name)
 			released.add(payment_request.name)
 			continue
 		if payment_request.status == "Paid":
@@ -195,10 +198,11 @@ def release_cart_payment_requests(requests, *, keep_synced_payment: bool = False
 	return released
 
 
-def recheck_cart_checkout(quotation, allowed_pending: set[str]):
+def recheck_cart_checkout(quotation, allowed_pending: set[str], *, allow_submitted: bool = False):
+	"""`allow_submitted`: a sent wholesale quote is submitted before it is paid."""
 	if quotation.is_new():
 		return
-	if quotation.docstatus != 0:
+	if quotation.docstatus != 0 and not allow_submitted:
 		refuse_paid_cart()
 
 	requests = get_current_cart_payment_requests(quotation.name)
@@ -314,6 +318,11 @@ def get_checkout_cart(cart: dict) -> dict:
 	else:
 		# Commera Cart checks its own lines; these are summed per item, so only the browser's are checked.
 		validate_cart_quantities(cart.get("items", []))
+		if is_guest():
+			# A guest's browser cart can name any item code; a published product must sell it.
+			validate_items_listed(
+				entry.get("variant", {}).get("item_code") for entry in cart.get("items", [])
+			)
 	if len(cart.get("items", [])) < 1:
 		frappe.throw(_("Can't checkout with empty cart"))
 	validate_stock_available(cart["items"])
@@ -409,6 +418,17 @@ def get_checkout_version(quotation, addresses: dict | None = None) -> str:
 	}
 	if quotation.get("commera_b2b_po_no"):
 		content["po_no"] = quotation.commera_b2b_po_no
+	from commera.gift_cards.ledger import get_currency_precision
+	from commera.gift_cards.redemption import get_gift_card_allocations, get_gift_card_amount
+
+	gift_card_allocations = get_gift_card_allocations(quotation)
+	gift_card_amount = get_gift_card_amount(quotation)
+	if gift_card_allocations or gift_card_amount:
+		precision = get_currency_precision(quotation.currency)
+		content["gift_card_allocations"] = [
+			(row.get("gift_card"), flt(row.get("amount"), precision)) for row in gift_card_allocations
+		]
+		content["gift_card_amount"] = flt(gift_card_amount, precision)
 	return sha256_hash(frappe.as_json(content))
 
 
@@ -471,9 +491,11 @@ def get_confirmed_cod_total(quotation) -> float | None:
 
 
 def get_payable_total(quotation, payment_mode: str) -> float:
+	from commera.gift_cards.redemption import get_amount_due
+
 	if is_cod(payment_mode):
-		return get_checkout_summary(quotation)["cash_on_delivery"]["total"]
-	return get_charge_amount(quotation)
+		return get_checkout_summary(quotation)["cash_on_delivery"]["amount_due"]
+	return get_amount_due(quotation)
 
 
 def copy_purchase_order(sales_order, quotation):

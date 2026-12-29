@@ -19,8 +19,9 @@ const isCollapsed = inject(sidebarCollapsedKey, computed(() => false))
 </script>
 
 <template>
-  <div class="pt-1.5 first:pt-0">
-    <SidebarLabel v-if="section.label" divider>{{ section.label }}</SidebarLabel>
+  <div class="first:pt-0" :class="isCollapsed ? 'pt-1.5' : 'pt-4'">
+    <!-- SidebarLabel is larger than the links it heads, so it is set smaller here. -->
+    <SidebarLabel v-if="section.label" divider class="!h-6 [&_h3]:!text-xs">{{ section.label }}</SidebarLabel>
 
     <div class="space-y-0.5">
       <template v-for="item in section.items" :key="item.to ?? item.label">

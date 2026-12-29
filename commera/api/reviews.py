@@ -44,7 +44,7 @@ def find_qualifying_purchase(variant: str) -> dict | None:
 	return rows[0] if rows else None
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=60 * 60)
 def submit_review(variant: str, rating: int, review_title: str | None = None, comment: str | None = None):
 	"""Not buyer-gated on purpose — the Verified Purchase badge distinguishes a reviewer who actually
@@ -80,18 +80,23 @@ def submit_review(variant: str, rating: int, review_title: str | None = None, co
 	review.sales_order = purchase.sales_order if purchase else None
 	review.purchased_item = purchase.item_code if purchase else None
 	review.is_published = 0
+	savepoint = "create_product_review"
+	frappe.db.savepoint(savepoint)
 	try:
 		# Portal shoppers have no create permission on Product Review; the checks above are the gate.
 		review.insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
+		frappe.db.rollback(save_point=savepoint)
 		# The upfront exists() check is TOCTOU under concurrent submits; the primary-key collision
 		# is the real guard, this just keeps the loser's error message friendly.
 		frappe.throw(_("You have already reviewed this product"))
+	else:
+		frappe.db.release_savepoint(savepoint)
 
 	return review.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=60 * 60)
 def update_review(name: str, rating: int, review_title: str | None = None, comment: str | None = None):
 	"""Every edit goes back through moderation: an approved review that could be silently rewritten

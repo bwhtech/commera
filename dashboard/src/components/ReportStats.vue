@@ -16,15 +16,15 @@ defineProps({
   <div
     class="grid grid-cols-2 rounded-5 border border-outline-gray-1"
     :class="
-      wideFrom === 'lg'
-        ? 'lg:grid-cols-4 lg:divide-x lg:divide-outline-gray-2 lg:rtl:divide-x-reverse'
-        : 'sm:grid-cols-4 sm:divide-x sm:divide-outline-gray-2 sm:rtl:divide-x-reverse'
+      stats.length === 5
+        ? 'lg:grid-cols-5 lg:divide-x lg:divide-outline-gray-2 lg:rtl:divide-x-reverse'
+        : wideFrom === 'lg'
+          ? 'lg:grid-cols-4 lg:divide-x lg:divide-outline-gray-2 lg:rtl:divide-x-reverse'
+          : 'sm:grid-cols-4 sm:divide-x sm:divide-outline-gray-2 sm:rtl:divide-x-reverse'
     "
   >
     <div v-for="stat in stats" :key="stat.key ?? stat.label" class="px-4 py-3.5">
-      <!-- The loading lines wear the real lines' font sizes, so the strip is as tall loading as loaded.
-           A fixed-height block drifted from the text it stood for (80px against 68px) and the strip
-           shrank when the numbers landed. -->
+      <!-- Match loaded text font sizes so the strip never shrinks when values arrive. -->
       <template v-if="loading">
         <p v-if="stat.label" class="text-sm text-ink-gray-5">{{ stat.label }}</p>
         <SkeletonText v-else class="w-20 text-sm" />
@@ -36,10 +36,8 @@ defineProps({
         <p class="text-sm text-ink-gray-5">{{ stat.label }}</p>
         <p class="mt-1 text-2xl text-ink-gray-9 tabular-nums">{{ stat.value }}</p>
 
-        <!-- A phone's tile is half the strip, where "+12% vs. previous period" takes two lines and a
-             range with no earlier period has no comparison at all. With compare on, the line holds two
-             lines' height there either way, so switching ranges does not grow and shrink the strip. Each line
-             repeats text-sm: a base style gives <p> its own line-height, so it does not inherit this one. -->
+        <!-- Hold two lines on mobile when compare is on so switching ranges does not resize the strip.
+             Each <p> repeats text-sm because base styles override inherited line-height. -->
         <div class="mt-1 text-sm" :class="compare && 'max-sm:min-h-[2lh]'">
           <p v-if="compare && stat.delta" class="text-sm" :class="stat.up ? 'text-ink-green-6' : 'text-ink-red-6'">
             {{ __('{0} vs. previous period', [stat.delta]) }}

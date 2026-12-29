@@ -447,3 +447,43 @@
 		box-shadow: var(--shadow-lift), 0 0 0 1px var(--float-edge);
 	}
 }
+
+.fs-switch small { display: block; font-size: 13px; font-weight: 450; }
+.fs-switch button:has(small) { min-height: 60px; line-height: 20px; }
+.fs-purpose { max-width: 660px; margin: 0 auto 22px; text-align: center; text-wrap: balance; }
+.fs-stage:has(.has-open) {
+	padding: 3%;
+	border: 1px solid var(--border);
+	background: var(--wash);
+	box-shadow: none;
+	border-radius: 18px;
+}
+.fs-shot.has-open { position: relative; background: var(--surface); box-shadow: var(--shadow-float); }
+.fs-preview { display: block; overflow: hidden; }
+.fs-open {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	font-size: 15px;
+	font-weight: 600;
+	min-height: 48px;
+	border-top: 1px solid var(--border);
+}
+@media (max-width: 760px) {
+	.fs-purpose { font-size: 16px; line-height: 24px; text-align: left; text-wrap: pretty; margin: 8px 6px 18px; }
+	.has-crop .fs-preview {
+		position: relative;
+		aspect-ratio: var(--crop-ratio);
+	}
+	.has-crop img {
+		position: absolute;
+		inset: 0 auto auto 0;
+		width: var(--crop-width);
+		max-width: none;
+		transform: translate(var(--crop-x), var(--crop-y));
+	}
+}
+@media (max-width: 760px) and (scripting: enabled) {
+	.fs-panel:not([data-pos="active"]):has(.has-crop) { height: 0; }
+}

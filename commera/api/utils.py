@@ -1,7 +1,6 @@
 from functools import wraps
 
 import frappe
-from erpnext.controllers.website_list_for_contact import get_transaction_list
 from frappe import _
 from frappe.rate_limiter import rate_limit
 
@@ -51,19 +50,6 @@ def get_order_detail(order_name: str, key: str | None = None):
 	return {"sales_order": detail}
 
 
-@frappe.whitelist()
-def get_whitelist_transaction_list(
-	doctype: str,
-	txt: str | None = None,
-	filters: dict | None = None,
-	limit_start: int | str = 0,
-	limit_page_length: int | str = 20,
-	order_by: str = "modified",
-	custom: bool = False,
-):
-	return get_transaction_list(doctype, txt, filters, limit_start, limit_page_length, order_by, custom)
-
-
 # Catalogue search is public and rate limited; it returns only published products.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=120, seconds=60)
@@ -72,7 +58,7 @@ def get_search_results(search: str):
 	return get_typeahead(search)["products"]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def notify_user_product(item: str):
 	notify_when_in_stock(item)
 

@@ -8,7 +8,7 @@ import time
 from urllib.parse import quote, unquote, urlsplit
 
 import frappe
-from frappe.utils import flt, get_files_path, get_url
+from frappe.utils import cstr, flt, get_files_path, get_url
 
 from commera import seo
 from commera.branding import get_brand_assets
@@ -79,9 +79,10 @@ def build_variant_card_context(variant_doc, with_price=True):
 	photo_url = None
 	if detail:
 		brand = detail["product"].brand or ""
-		amount = detail["sale_price"] or detail["default_price"]
-		if amount and with_price:
-			price = f"{seo.get_site_currency()} {flt(amount):.2f}"
+		# A sale price of 0 is a real price, not a missing one.
+		amount = detail["sale_price"] if detail["sale_price"] is not None else detail["default_price"] or None
+		if amount is not None and with_price:
+			price = f"{detail['currency'] or seo.get_site_currency()} {flt(amount):.2f}"
 		images = detail["images"]
 		if images:
 			photo_url = card_image_url(images[0])
@@ -109,11 +110,15 @@ def get_card_title(variant_doc) -> str:
 
 
 def get_variant_card_version(variant_doc) -> str:
-	"""What a product card's cache key must change with: the record, and its translated text."""
+	"""What a product card's cache key must change with: the record, its translated text, and its price."""
+	from commera.product_detail import get_product_detail
+
 	localization = get_localization()
 	market = localization.market.handle if localization.market else ""
 	text = [localization.language.code, market, seo.get_store_name(), get_card_title(variant_doc)]
-	return frappe.as_json([str(variant_doc.modified), *text])
+	detail = get_product_detail(variant_doc.route) or {}
+	price = [cstr(detail.get("selected_price")), cstr(detail.get("currency"))]
+	return frappe.as_json([str(variant_doc.modified), *text, *price])
 
 
 OG_CONTEXT_BUILDERS = {

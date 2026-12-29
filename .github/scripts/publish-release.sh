@@ -33,5 +33,9 @@ if [[ "${DRY_RUN:-}" == 1 ]]; then
 	exit 0
 fi
 
+# A beta or rc tag is a pre-release, so it never takes the Latest badge from a stable release.
+channel=(--latest)
+[[ "$tag" == *-* ]] && channel=(--prerelease --latest=false)
+
 gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$commit" --title "$tag" \
-	--notes "$notes" --latest
+	--notes "$notes" "${channel[@]}"

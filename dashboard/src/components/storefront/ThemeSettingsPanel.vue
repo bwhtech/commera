@@ -39,11 +39,13 @@ watch(isDirty, (dirty) => emit('dirty', dirty), { immediate: true })
 async function save() {
   saving.value = true
   try {
-    await saveThemeSettings(changes.value)
+    return await saveThemeSettings(changes.value)
   } finally {
     saving.value = false
   }
 }
+
+defineExpose({ save })
 
 function plainText(html) {
   if (!html) return ''
@@ -55,9 +57,9 @@ function plainText(html) {
 
 <template>
   <div class="flex h-full flex-col" data-theme-settings-panel>
-    <div class="shrink-0 border-b border-outline-gray-2 px-4 py-2">
+    <div class="touch-bar shrink-0 border-b border-outline-gray-2 px-4 py-3">
       <div class="flex items-center gap-1">
-        <h2 class="min-w-0 flex-1 truncate text-lg-semibold text-ink-gray-9">{{ __('Theme settings') }}</h2>
+        <h2 tabindex="-1" class="min-w-0 flex-1 truncate outline-none text-lg-semibold text-ink-gray-9">{{ __('Theme settings') }}</h2>
         <Button variant="ghost" icon="lucide-x" :aria-label="__('Close theme settings')" @click="emit('close')" />
       </div>
     </div>
@@ -69,10 +71,16 @@ function plainText(html) {
       <p v-if="!state.settings.groups?.length" class="text-p-sm text-ink-gray-5">
         {{ __('This theme ships no settings of its own.') }}
       </p>
-      <div class="flex flex-col gap-6">
+      <div class="flex flex-col gap-8">
         <section v-for="group in state.settings.groups" :key="group.label" class="flex flex-col gap-3">
-          <h4 class="text-xs text-ink-gray-5">{{ group.label }}</h4>
-          <div v-for="field in group.fields" :key="field.fieldname" class="flex flex-col gap-1.5">
+          <h3 class="text-base font-semibold text-ink-gray-9">{{ group.label }}</h3>
+          <div
+            v-for="field in group.fields"
+            :key="field.fieldname"
+            class="flex gap-1.5"
+            data-editor-field
+            :class="field.fieldtype === 'Check' ? 'flex-wrap items-center justify-between' : 'flex-col'"
+          >
             <FormLabel :id="`theme-${field.fieldname}`" :label="field.label" />
             <SettingsFieldControl
               :id="`theme-${field.fieldname}`"
@@ -81,7 +89,7 @@ function plainText(html) {
               :field="field"
               :disabled="!state.live || saving"
             />
-            <p v-if="plainText(field.description)" class="text-xs text-ink-gray-5">
+            <p v-if="plainText(field.description)" class="w-full text-p-sm text-ink-gray-5">
               {{ plainText(field.description) }}
             </p>
           </div>
@@ -89,8 +97,8 @@ function plainText(html) {
       </div>
     </ScrollArea>
 
-    <div class="shrink-0 border-t border-outline-gray-2 p-4">
-      <Button class="w-full" variant="solid" :label="__('Save')" :disabled="!isDirty || saving" :loading="saving" @click="save" />
+    <div class="touch-bar shrink-0 border-t border-outline-gray-2 p-4">
+      <Button class="w-full" variant="solid" :label="__('Save and publish')" :disabled="!isDirty || saving" :loading="saving" @click="save" />
     </div>
   </div>
 </template>

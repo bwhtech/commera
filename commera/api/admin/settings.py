@@ -1,14 +1,21 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+from urllib.parse import urlsplit
+
 import frappe
+from frappe import _
 from frappe.contacts.doctype.address.address import get_address_display, get_default_address
 from frappe.integrations.utils import make_get_request
-from frappe.utils.data import cint, cstr, flt, getdate
+from frappe.rate_limiter import rate_limit
+from frappe.utils.data import cint, cstr, flt, getdate, today
+from frappe.utils.password import check_password
 
 from commera.b2b.settings import B2B_SETTINGS_FIELDS
 from commera.data.product_taxonomy import CATEGORY_OPTIONS
 from commera.install_store_demo import can_install_demo
+from commera.onboarding import has_password, needs_password_setup
+from commera.roles import has_app_permission
 from commera.store_options import add_store_options
 from commera.utils import (
 	PICKUP_ADDRESS_FIELDS,
@@ -173,6 +180,7 @@ def validate_store_details(values):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_store_settings():
 	"""Branding and contact details - the fields a store owner touches most."""
 	return read_settings_fields(STORE_DETAIL_SETTINGS_FIELDS) | read_branding_fields()
@@ -195,6 +203,7 @@ def get_tab_fields(tab: str) -> tuple[str, ...]:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_tab_settings(tab: str):
 	return read_settings_fields(get_tab_fields(tab))
 
@@ -217,6 +226,28 @@ def get_advanced_docfields():
 		docfields.append(docfield)
 
 	return docfields
+
+
+@frappe.whitelist(methods=["GET"])
+def get_installed_apps() -> list[dict]:
+	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+	apps = [
+		{
+			"name": app,
+			"title": frappe.get_hooks("app_title", default=[app], app_name=app)[0],
+			"version": getattr(frappe.get_module(app), "__version__", ""),
+			"logo": get_app_logo(app),
+		}
+		for app in frappe.get_installed_apps(_ensure_on_bench=True)
+		if app != "commera"
+	]
+	return sorted(apps, key=lambda app: app["title"].casefold())
+
+
+def get_app_logo(app: str) -> str | None:
+	apps_screen = frappe.get_hooks("add_to_apps_screen", app_name=app)
+	logos = [entry.get("logo") for entry in apps_screen] + frappe.get_hooks("app_logo_url", app_name=app)
+	return next((logo for logo in logos if logo), None)
 
 
 @frappe.whitelist()
@@ -362,8 +393,13 @@ def get_company_profile():
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_locations():
 	"""Every active warehouse, and whether shoppers can collect an order from it."""
+	return read_locations()
+
+
+def read_locations():
 	settings = read_settings_fields(("ecommerce_warehouse", "store_pickup_enabled"))
 
 	warehouses = frappe.get_list(
@@ -414,7 +450,7 @@ def format_pickup_address(address) -> dict | None:
 @frappe.whitelist(methods=["POST"])
 def save_store_pickup(enabled: int):
 	write_settings_fields(("store_pickup_enabled",), {"store_pickup_enabled": enabled})
-	return get_locations()
+	return read_locations()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -422,7 +458,7 @@ def save_warehouse_pickup(warehouse: str, allow_pickup: int):
 	warehouse_doc = frappe.get_doc("Warehouse", warehouse)
 	warehouse_doc.custom_store_pickup = cint(allow_pickup)
 	warehouse_doc.save()
-	return get_locations()
+	return read_locations()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -449,7 +485,7 @@ def save_pickup_address(warehouse: str, values: dict | str):
 		address.insert(set_name=get_untranslated_address_name(address))
 	else:
 		address.save()
-	return get_locations()
+	return read_locations()
 
 
 @frappe.whitelist()
@@ -496,9 +532,10 @@ def format_geocoding_match(result: dict) -> dict:
 PROFILE_FIELDS = ("first_name", "last_name", "user_image")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_profile():
 	"""The signed-in user's own profile. Always self-scoped - this is not user administration."""
+	check_profile_access()
 	user = frappe.get_cached_doc("User", frappe.session.user)
 	return {
 		"name": user.name,
@@ -507,16 +544,73 @@ def get_profile():
 		"first_name": user.first_name,
 		"last_name": user.last_name,
 		"user_image": user.user_image,
+		"password_action": get_password_action(user.name),
 	}
 
 
 @frappe.whitelist(methods=["POST"])
-def save_profile(**kwargs):
-	"""Edit your own profile only; changing anyone else's is User administration's job."""
+def save_profile(first_name: str | None = None, last_name: str | None = None, user_image: str | None = None):
+	"""Edit your own profile only; changing anyone else's is User administration's job. None leaves a field."""
+	check_profile_access()
+	values = {"first_name": first_name, "last_name": last_name, "user_image": user_image}
+	if user_image:
+		validate_user_image(user_image)
 	user = frappe.get_doc("User", frappe.session.user)
 	for field in PROFILE_FIELDS:
-		if field in kwargs:
-			user.set(field, kwargs[field])
+		if values[field] is not None:
+			user.set(field, cstr(values[field]).strip())
 	user.save(ignore_permissions=True)
 
 	return get_profile()
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=600, user_based=True)
+def change_password(new_password: str, current_password: str | None = None):
+	check_profile_access()
+	user = frappe.get_doc("User", frappe.session.user)
+	action = get_password_action(user.name)
+	if not action:
+		frappe.throw(_("You do not log in to this store with a password."))
+	if not new_password:
+		frappe.throw(_("Choose a password."))
+	if action == "change":
+		check_current_password(user.name, current_password)
+		if new_password == current_password:
+			frappe.throw(_("Choose a password you are not using now."))
+
+	user.new_password = new_password
+	user.logout_all_sessions = 1
+	user.last_password_reset_date = today()
+	user.save(ignore_permissions=True)
+
+
+def check_current_password(user_name: str, current_password: str | None):
+	try:
+		check_password(user_name, current_password or "", delete_tracker_cache=False)
+	except frappe.AuthenticationError:
+		frappe.throw(_("Your current password is not right."))
+
+
+def get_password_action(user_name: str) -> str | None:
+	if frappe.get_system_settings("disable_user_pass_login"):
+		return None
+	if has_password(user_name):
+		return "change"
+	return "set" if needs_password_setup(user_name) else None
+
+
+def check_profile_access():
+	# Website users have their own account pages; this one belongs to the merchant dashboard.
+	if not has_app_permission():
+		raise frappe.PermissionError
+
+
+def validate_user_image(user_image: str):
+	"""A public file of this site or an https URL: never a private file, javascript:, or data: URL."""
+	image = cstr(user_image).strip()
+	parts = urlsplit(image)
+	is_site_file = not parts.scheme and not parts.netloc and image.startswith("/files/") and ".." not in image
+	is_web_image = parts.scheme == "https" and bool(parts.netloc)
+	if not (is_site_file or is_web_image):
+		frappe.throw(_("The profile image must be an uploaded file or an https:// URL."))

@@ -11,6 +11,7 @@ from commera.plugin_events import add_changed_products, get_handlers
 from commera.product_collections import variant_in_collections
 from commera.product_options import DEFAULT_OPTION_VALUE
 from commera.search.sync import enqueue_upsert_many
+from commera.storefront_cache import bump_catalog
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
@@ -124,6 +125,11 @@ def save_publish_state(publish, changed_names) -> list[str]:
 				)
 			)
 
+	# set_value fires no doc events, so clear what on_update would: cached docs and cached pages.
+	for name in changed_names:
+		frappe.clear_document_cache(PRODUCT_DOCTYPE, name)
+	if changed_names:
+		bump_catalog()
 	enqueue_upsert_many(PRODUCT_DOCTYPE, changed_names)
 	add_changed_products(item_templates, "published")
 

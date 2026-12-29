@@ -14,7 +14,7 @@
 		{% if section.settings.primary_label or section.settings.secondary_label %}
 		<div class="mt-6 flex flex-wrap gap-3 md:mt-9">
 			{% if section.settings.primary_label %}
-			<a href="{{ url(section.settings.primary_url or '/products') | e }}" class="group button-primary"><bdi>{{ section.settings.primary_label | e }}</bdi><span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100">{{ icon("right", "size-4") }}</span></a>
+			<a href="{{ url(section.settings.primary_url or '/products') | e }}" class="group button-primary"><bdi>{{ section.settings.primary_label | e }}</bdi><span class="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">{{ icon("right", "size-4") }}</span></a>
 			{% endif %}
 			{% if section.settings.secondary_label %}
 			<a href="{{ url(section.settings.secondary_url or '/products') | e }}" class="button-secondary"><bdi>{{ section.settings.secondary_label | e }}</bdi></a>

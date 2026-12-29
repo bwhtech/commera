@@ -2,16 +2,11 @@ import { openSettings } from '../ia/settings'
 import { useMethodAction } from './api'
 import { openAppearancePicker } from '../ia/appearancePicker'
 import { openLanguagePicker } from '../ia/languagePicker'
-import { isAdmin } from './boot'
+import { canBuildCustomPlugins, isAdmin } from './boot'
+import { openStorefront } from './storefront'
 import { __ } from './translation'
 
-// The storefront is served by this same site, so it is the origin's root — a
-// bare '/' redirects to the shopper's language.
-function openStorefront() {
-  window.open('/', '_blank', 'noopener')
-}
-
-// What the desktop store menu and the phone's More sheet both offer: the things that
+// What the desktop store menu and the phone's Menu page both offer: the things that
 // are about the account, not about the page you are on.
 export function useAccountMenu() {
   const logoutAction = useMethodAction('logout', { quiet: true })
@@ -25,17 +20,12 @@ export function useAccountMenu() {
     window.location.replace('/login')
   }
 
-  // Appearance and language belong to this browser/user, so staff without Settings can pick them.
-  const appearanceItem = { label: __('Appearance'), icon: 'lucide-sun-moon', onClick: openAppearancePicker }
-  const languageItem = { label: __('Language'), icon: 'lucide-languages', onClick: openLanguagePicker }
-  const logoutItem = { label: __('Log out'), icon: 'lucide-log-out', onClick: logout }
-  if (!isAdmin) return [appearanceItem, languageItem, logoutItem]
-
   return [
-    { label: __('Settings'), icon: 'lucide-settings', onClick: () => openSettings() },
-    appearanceItem,
-    languageItem,
-    { label: __('View storefront'), icon: 'lucide-external-link', onClick: openStorefront },
-    logoutItem,
-  ]
+    { label: __('Profile'), icon: 'lucide-circle-user-round', onClick: () => openSettings('profile') },
+    (isAdmin || canBuildCustomPlugins) && { label: __('Settings'), icon: 'lucide-settings', onClick: () => openSettings() },
+    { label: __('Appearance'), icon: 'lucide-sun-moon', onClick: openAppearancePicker },
+    { label: __('Language'), icon: 'lucide-languages', onClick: openLanguagePicker },
+    isAdmin && { label: __('View storefront'), icon: 'lucide-external-link', onClick: openStorefront },
+    { label: __('Log out'), icon: 'lucide-log-out', onClick: logout },
+  ].filter(Boolean)
 }

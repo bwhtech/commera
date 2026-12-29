@@ -48,6 +48,14 @@ class TestStoreCurrency(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, f"which sells in {self.store_currency}"):
 			price_list.save()
 
+	def test_unchanged_currency_save_on_a_mismatched_store_price_list_still_saves(self):
+		frappe.db.set_value("Price List", self.settings.sale_price_list, "currency", self.other_currency)
+		frappe.clear_document_cache("Price List", self.settings.sale_price_list)
+		price_list = frappe.get_doc("Price List", self.settings.sale_price_list)
+		price_list.enabled = 1
+
+		price_list.save()
+
 	def test_another_price_list_may_use_any_currency(self):
 		price_list = frappe.get_doc("Price List", self.make_price_list(self.store_currency))
 		price_list.currency = self.other_currency

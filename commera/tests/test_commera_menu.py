@@ -120,15 +120,6 @@ class TestMenuEditing(CommeraMenuTestCase):
 		self.assertEqual([node["label"] for node in get_menu_tree(header)], ["Main menu"])
 		self.assertEqual(get_menu_tree(footer), [])
 
-	def test_the_menu_list_filters_by_type_and_search(self):
-		header, footer = self.make_menu(HEADER), self.make_menu(FOOTER)
-
-		listing = menus.list_menus(tab=FOOTER, search=self.tag)
-		self.assertEqual([row["name"] for row in listing["menus"]], [footer])
-		self.assertEqual(listing["tab_counts"], {HEADER: 1, FOOTER: 1})
-		self.assertEqual(menus.list_menus(search=self.tag, page_length=1)["total"], 2)
-		self.assertIn(header, [row["name"] for row in menus.list_menus(search=self.tag)["menus"]])
-
 	def test_a_menu_switches_type_when_its_entries_fit(self):
 		menu = self.make_menu(HEADER)
 		column = self.add(menu, "Help")

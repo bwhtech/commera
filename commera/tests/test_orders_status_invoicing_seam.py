@@ -9,8 +9,9 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.api.admin.orders import confirm_order, fulfil_order, read_order_invoices
+from commera.api.admin.orders import confirm_order, fulfil_order
 from commera.core import COD_PAYMENT_MODE
+from commera.orders.invoicing import read_order_invoices
 from commera.orders.refunds import get_order_payments
 from commera.tests.test_admin_orders import make_test_sales_order
 

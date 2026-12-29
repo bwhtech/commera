@@ -22,6 +22,12 @@ const PADDING = 24
 const LABEL_HEIGHT = 28
 const CONTROLS_HEIGHT = 64
 
+const DEVICES = [
+  { label: __('Desktop'), value: 'desktop', icon: 'lucide-monitor' },
+  { label: __('Mobile'), value: 'mobile', icon: 'lucide-smartphone' },
+  { label: __('Desktop and mobile'), value: 'both', icon: 'lucide-columns-2' },
+]
+
 const ZOOMS = [
   { label: __('Fit'), value: 'fit' },
   { label: '75%', value: '0.75' },
@@ -44,8 +50,9 @@ const zoom = computed({
 })
 
 const layout = computed(() => {
+  const labelHeight = state.device === 'both' ? LABEL_HEIGHT : 0
   const availableWidth = Math.max(canvasWidth.value - PADDING * 2, 0)
-  const availableHeight = Math.max(canvasHeight.value - PADDING - LABEL_HEIGHT - CONTROLS_HEIGHT, 0)
+  const availableHeight = Math.max(canvasHeight.value - PADDING - labelHeight - CONTROLS_HEIGHT, 0)
   const showDesktop = state.device !== 'mobile'
   const showMobile = state.device !== 'desktop'
   const gap = showDesktop && showMobile ? FRAME_GAP : 0
@@ -74,12 +81,11 @@ onKeyStroke('Escape', (event) => {
       :data-preview-scale="layout.scale.toFixed(3)"
       data-preview-canvas
     >
-      <!-- useElementSize reads 0 until the observer first reports, and at width 0 the frames lay out
-           at scale 0: the centred row painted 136px wide and then sprang to full width, sliding the
-           labels across the canvas. Nothing is drawn until there is a width to fit. -->
+      <!-- useElementSize reads 0 until the observer first reports, and frames drawn at scale 0 then
+           spring to full width. Nothing is drawn until there is a width to fit. -->
       <div v-if="canvasWidth" class="mx-auto flex w-fit gap-10 px-6 pt-6">
         <div v-for="frame in layout.frames" :key="frame.key" :data-preview-device="frame.key">
-          <p class="h-7 text-p-sm text-ink-gray-5">{{ frame.label }} · {{ frame.width }}</p>
+          <p v-if="layout.frames.length > 1" class="h-7 text-p-sm text-ink-gray-5">{{ frame.label }} · {{ frame.width }}</p>
           <div
             class="overflow-hidden rounded-5 border border-outline-gray-2 bg-surface-base shadow-sm"
             :style="{ width: `${frame.width * layout.scale}px`, height: `${frame.height * layout.scale}px` }"
@@ -100,9 +106,11 @@ onKeyStroke('Escape', (event) => {
     </div>
 
     <div
+      v-if="state.loaded"
       class="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-5 border border-outline-gray-2 bg-surface-base p-1 shadow-lg"
       data-zoom-controls
     >
+      <TabButtons v-model="state.device" :options="DEVICES" :aria-label="__('Device')" />
       <TabButtons v-model="zoom" :options="ZOOMS" :aria-label="__('Preview zoom')" />
       <div class="mx-0.5 h-4 border-s border-outline-gray-2" />
       <Button

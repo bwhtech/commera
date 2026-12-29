@@ -32,7 +32,7 @@
 			<p class="rounded-xl bg-surface-gray-2 px-4 py-3 text-base text-ink-gray-8">{{ _("Your last request was not approved. You can apply again.") }}</p>
 			{% endif %}
 			<p class="text-md text-ink-gray-7">{{ _("Buying for a business? Apply for wholesale prices.") }}</p>
-			<p class="text-base text-ink-gray-6 [overflow-wrap:anywhere]">{{ _("Applying as") }} <bdi class="font-medium text-ink-gray-9">{{ applicant.full_name }}</bdi><span class="max-sm:hidden" aria-hidden="true"> · </span><span class="max-sm:block" dir="ltr">{{ applicant.email }}</span></p>
+			<p class="text-base text-ink-gray-6 [overflow-wrap:anywhere]">{{ _("Applying as") }} <bdi class="font-medium text-ink-gray-9">{{ applicant.full_name | e }}</bdi><span class="max-sm:hidden" aria-hidden="true"> · </span><span class="max-sm:block" dir="ltr">{{ applicant.email | e }}</span></p>
 		</div>
 
 		<form x-show="!submitted" @submit.prevent="apply" class="grid gap-4 sm:gap-5">

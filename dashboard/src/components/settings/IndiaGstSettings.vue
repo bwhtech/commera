@@ -381,7 +381,7 @@ async function saveAddress() {
                   <dd class="shrink-0 font-medium tabular-nums text-ink-gray-8">{{ row.value }}</dd>
                 </div>
               </dl>
-              <div v-if="india.erp_settings.url" class="border-t border-outline-gray-1 py-2">
+              <div v-if="india.erp_settings?.url" class="border-t border-outline-gray-1 py-2">
                 <Button
                   class="-ms-2"
                   variant="ghost"
@@ -389,7 +389,7 @@ async function saveAddress() {
                   size="sm"
                   icon-right="lucide-arrow-up-right"
                   :label="__('Manage GST settings')"
-                  @click="openExternal(india.erp_settings.url)"
+                  @click="openExternal(india.erp_settings?.url)"
                 />
               </div>
             </div>

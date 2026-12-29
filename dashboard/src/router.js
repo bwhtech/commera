@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { INSIGHTS_DASHBOARDS } from './data/analytics'
 import { hasInsights, isAdmin } from './data/boot'
-import { firstPageRoute, firstPluginRoute } from './ia/plugins'
+import { customPluginEntry, firstPageRoute, firstPluginRoute } from './ia/plugins'
 import { ia } from './ia/store'
 import { SETTINGS_TABS } from './ia/settings'
 import { attachSettingsRouter, DEFAULT_SETTINGS_TAB, failArrival, SETTINGS_ROUTE_NAME } from './ia/settingsRoute'
@@ -14,6 +14,8 @@ const builtInReportRoutes = [
 
 const routes = [
   { path: '/', name: 'Home', component: () => import('./pages/Home.vue') },
+  // The phone's list of every page without a tab.
+  { path: '/menu', name: 'Menu', component: () => import('./pages/Menu.vue') },
   { path: '/orders', name: 'Orders', component: () => import('./pages/Orders.vue') },
   { path: '/orders/:id', name: 'OrderDetail', component: () => import('./pages/OrderDetail.vue'), meta: { split: true } },
   { path: '/quotes', name: 'Quotes', component: () => import('./pages/Quotes.vue') },
@@ -33,8 +35,10 @@ const routes = [
   { path: '/inventory/adjustments', name: 'Adjustments', component: () => import('./pages/Adjustments.vue') },
   { path: '/pricing', name: 'Pricing', component: () => import('./pages/Pricing.vue') },
   { path: '/discounts', name: 'Discounts', component: () => import('./pages/Discounts.vue') },
-  { path: '/discounts/new/:type', name: 'DiscountNew', component: () => import('./pages/DiscountDetail.vue') },
-  { path: '/discounts/:id', name: 'DiscountDetail', component: () => import('./pages/DiscountDetail.vue') },
+  { path: '/discounts/new/:type', name: 'DiscountNew', component: () => import('./pages/DiscountDetail.vue'), meta: { split: true } },
+  { path: '/discounts/:id', name: 'DiscountDetail', component: () => import('./pages/DiscountDetail.vue'), meta: { split: true } },
+  { path: '/gift-cards', name: 'GiftCards', component: () => import('./pages/GiftCards.vue') },
+  { path: '/gift-cards/:id', name: 'GiftCardDetail', component: () => import('./pages/GiftCardDetail.vue'), meta: { split: true } },
   { path: '/automations', name: 'Automations', component: () => import('./pages/Automations.vue') },
   // Single route record covers `/automations/new` and `/automations/:id` so useUnsavedGuard survives first save.
   {
@@ -60,20 +64,33 @@ const routes = [
   },
   { path: '/storefront/theme', name: 'StorefrontTheme', component: () => import('./pages/storefront/Themes.vue') },
   {
+    path: '/storefront/theme/store/:name',
+    name: 'StorefrontStoreTheme',
+    component: () => import('./pages/storefront/StoreThemeDetail.vue'),
+    props: true,
+  },
+  {
     path: '/storefront/theme/:theme/editor',
     name: 'StorefrontThemeEditor',
-    component: () => import('./pages/storefront/ThemeLayoutEditor.vue'),
+    component: () => import('./pages/storefront/ThemeEditorRoute.vue'),
     meta: { fullscreen: true },
   },
   { path: '/storefront/navigation', redirect: '/storefront/menus' },
   { path: '/storefront/navigation/:menu', redirect: (to) => `/storefront/menus/${to.params.menu}` },
-  { path: '/storefront/menus', name: 'StorefrontNavigation', component: () => import('./pages/storefront/Navigation.vue') },
   {
-    path: '/storefront/menus/:menu',
-    name: 'StorefrontNavigationMenu',
-    component: () => import('./pages/storefront/NavigationMenu.vue'),
-    props: true,
+    path: '/storefront/menus',
+    component: () => import('./pages/storefront/Navigation.vue'),
     meta: { split: true },
+    children: [
+      // No component: with no menu picked, the parent fills the space beside its list.
+      { path: '', name: 'StorefrontNavigation' },
+      {
+        path: ':menu',
+        name: 'StorefrontNavigationMenu',
+        component: () => import('./pages/storefront/NavigationMenu.vue'),
+        props: true,
+      },
+    ],
   },
   { path: '/storefront/translations', name: 'StorefrontTranslations', component: () => import('./pages/storefront/Translations.vue') },
   {
@@ -101,6 +118,13 @@ const routes = [
       const known = SETTINGS_TABS.some((settingsTab) => settingsTab.value === to.params.tab)
       return known ? true : { path: `/settings/${DEFAULT_SETTINGS_TAB}`, replace: true }
     },
+  },
+  // Before /plugins/:app, which would take `custom` for an app.
+  { path: '/plugins/custom/:plugin', redirect: (to) => customPluginEntry(to.params.plugin) },
+  {
+    path: '/plugins/custom/:plugin/:path(.*)*',
+    name: 'CustomPluginPage',
+    component: () => import('./pages/CustomPluginPage.vue'),
   },
   // Like /analytics, an app with several pages is a disclosure in the sidebar, so its own path opens the first page.
   {
@@ -134,7 +158,7 @@ router.beforeEach((to) => {
 })
 
 router.beforeEach((to) => {
-  if (isAdmin || to.path.startsWith('/plugins/')) return true
+  if (isAdmin || to.name === 'Menu' || to.name === SETTINGS_ROUTE_NAME || to.path.startsWith('/plugins/')) return true
   const target = firstPluginRoute() ?? '/no-pages'
   return to.path === target ? true : { path: target, replace: true }
 })

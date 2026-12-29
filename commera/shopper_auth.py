@@ -1,6 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+import hmac
 import pickle
 from urllib.parse import urljoin
 
@@ -19,6 +20,11 @@ from commera.core import (
 from commera.order_access import get_order_email_origin
 
 MAX_OTP_ATTEMPTS = 5
+SHOPPER_ROLE = "Customer"
+# Each flow keeps its own code, so a code sent for one flow cannot be replayed in another.
+LOGIN = "login"
+SIGNUP = "signup"
+CHECKOUT = "checkout"
 
 
 def verify_otp(email: str, otp: str, purpose: str | None = None):
@@ -32,7 +38,9 @@ def verify_otp(email: str, otp: str, purpose: str | None = None):
 				if stored_otp is None:
 					break
 
-				matches = cint(otp) == cint(pickle.loads(stored_otp))
+				matches = hmac.compare_digest(
+					cstr(otp).strip().encode(), cstr(pickle.loads(stored_otp)).strip().encode()
+				)
 				attempts = int(transaction.get(attempts_key) or 0) + 1
 				exhausted = attempts >= MAX_OTP_ATTEMPTS
 				ttl_ms = transaction.pttl(cache_key)
@@ -94,7 +102,9 @@ def validate_single_email(email: str):
 		frappe.throw(_("Please enter a single valid email address."), frappe.InvalidEmailAddressError)
 
 
-def enqueue_shopper_otp(email: str, *, signup: bool, purpose: str | None = None):
+def enqueue_shopper_otp(
+	email: str, *, signup: bool, purpose: str | None = None, sign_in_existing: bool = False
+):
 	frappe.enqueue(
 		deliver_shopper_otp,
 		queue="short",
@@ -103,12 +113,20 @@ def enqueue_shopper_otp(email: str, *, signup: bool, purpose: str | None = None)
 		language=frappe.local.lang,
 		origin=get_order_email_origin(),
 		purpose=purpose,
+		sign_in_existing=sign_in_existing,
 	)
 
 
-def deliver_shopper_otp(email: str, signup: bool, language: str, origin: str, purpose: str | None = None):
-	# SDK signup can also sign in an existing shopper using its purpose-specific code.
-	user = get_user_by_email(email) if not signup or purpose is None else None
+def deliver_shopper_otp(
+	email: str,
+	signup: bool,
+	language: str,
+	origin: str,
+	purpose: str | None = None,
+	sign_in_existing: bool = False,
+):
+	# SDK signup can also sign in an existing shopper, so it sends that shopper a code.
+	user = None if signup and sign_in_existing else get_user_by_email(email)
 	with print_language(language):
 		if signup and user:
 			from commera.notifications import send_account_exists_email
@@ -134,9 +152,17 @@ def create_shopper_user(email: str, first_name: str, last_name: str | None = Non
 			"first_name": first_name,
 			"last_name": last_name,
 			"enabled": 1,
+			"send_welcome_email": 0,
+			"roles": [{"role": SHOPPER_ROLE}],
 		}
 	).insert(ignore_permissions=True)
 	return user.name
+
+
+def can_receive_otp(email: str) -> bool:
+	"""False for a disabled account or a staff account: OTP sign-in is for shoppers only."""
+	user = get_user_by_email(email)
+	return not user or bool(frappe.db.get_value("User", user, "enabled") and is_shopper_account(user))
 
 
 def get_placeholder_first_name(email: str) -> str:

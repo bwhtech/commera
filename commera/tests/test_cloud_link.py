@@ -51,7 +51,7 @@ class CloudLinkTestCase(IntegrationTestCase):
 			patch.dict(
 				frappe.conf,
 				{
-					link.SERVER_URL_CONFIG_KEY: SERVER_URL + "/",
+					link.CLOUD_URL_CONFIG_KEY: SERVER_URL + "/",
 					"pilot_endpoint": "https://pilot.example.test",
 					"pilot_auth_token": "token",
 				},
@@ -109,7 +109,7 @@ class TestLinkSite(CloudLinkTestCase):
 		link.link_site()
 		clear_attempts()
 
-		with patch.dict(frappe.conf, {link.SERVER_URL_CONFIG_KEY: "https://other.example.test"}):
+		with patch.dict(frappe.conf, {link.CLOUD_URL_CONFIG_KEY: "https://other.example.test"}):
 			self.assertTrue(link.is_link_pending())
 
 	def test_a_failed_link_is_retried_after_an_hour(self):
@@ -122,7 +122,7 @@ class TestLinkSite(CloudLinkTestCase):
 		self.assertTrue(link.is_link_pending())
 
 	def test_a_frappe_cloud_site_links_to_commera_cloud_by_default(self):
-		config = {link.SERVER_URL_CONFIG_KEY: None, link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001"}
+		config = {link.CLOUD_URL_CONFIG_KEY: None, link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001"}
 		with patch.dict(frappe.conf, config):
 			self.assertTrue(link.is_link_pending())
 			link.link_site()
@@ -137,12 +137,12 @@ class TestLinkSite(CloudLinkTestCase):
 			self.assertEqual(link.get_server_url(), SERVER_URL)
 
 	def test_a_site_without_a_server_url_is_left_alone(self):
-		no_url = {link.SERVER_URL_CONFIG_KEY: None}
+		no_url = {link.CLOUD_URL_CONFIG_KEY: None}
 		cases = {
 			"self-hosted Pilot bench": no_url | {link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: None},
 			"no Pilot": no_url | {link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001", "pilot_endpoint": None},
 			"turned off in config": {
-				link.SERVER_URL_CONFIG_KEY: "",
+				link.CLOUD_URL_CONFIG_KEY: "",
 				link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001",
 			},
 		}
@@ -293,7 +293,7 @@ class TestExchangeIdentityToken(IntegrationTestCase):
 			{"audience": SERVER_URL},
 		)
 		post.assert_called_once_with(
-			f"{SERVER_URL}{link.EXCHANGE_PATH}",
+			f"{SERVER_URL}{link.LINK_PATH}",
 			json={"token": token, "site_name": SITE},
 			timeout=15,
 			allow_redirects=False,

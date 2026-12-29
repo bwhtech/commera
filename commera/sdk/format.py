@@ -41,9 +41,9 @@ def isolate_left_to_right(text: str | None) -> str:
 	return f"\u2066{text}\u2069"
 
 
-def money_html(amount: float | None, currency: str | None = None) -> str:
+def money_html(amount: float | None, currency: str | None = None, precision: int | None = None) -> str:
 	"""Escaped presentation HTML for templates, including the sign screen-reader label."""
-	return Formatter.current().money(amount, currency)
+	return Formatter.current().money(amount, currency, precision=precision)
 
 
 def signed_money_html(amount, currency=None, minus="\u2212") -> str:

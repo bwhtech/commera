@@ -10,6 +10,7 @@ from frappe.utils import cint, cstr, flt
 from frappe.utils.background_jobs import get_job_status
 from rq.job import JobStatus
 
+from commera.core import latest_committed_reads
 from commera.orders.invoicing import invoice_cod_order
 from commera.plugin_events import (
 	STORE_ORDER_TYPE,
@@ -33,11 +34,19 @@ SHIPMENT_STATUS_LADDER = {
 # A parcel can skip Shipped (a Delivery Note with no carrier), so Delivered also announces it fulfilled first.
 FULFILMENT_EVENTS = {
 	"Shipped": ("order_fulfilled",),
+	"Fulfilled": ("order_fulfilled",),
 	"Delivered": ("order_fulfilled", "order_delivered"),
 	"Partially Returned": ("order_fulfilled", "order_returned"),
 	"Returned": ("order_fulfilled", "order_returned"),
 }
-FORWARD_STATUSES = ("Order Received", "Preparing for Shipment", "Partially Shipped", "Shipped", "Delivered")
+FORWARD_STATUSES = (
+	"Order Received",
+	"Preparing for Shipment",
+	"Partially Shipped",
+	"Shipped",
+	"Fulfilled",
+	"Delivered",
+)
 
 
 def update_so_status_from_related_doc(doc, method):
@@ -87,28 +96,31 @@ def queue_ecommerce_status_update(sales_order_name):
 def update_sales_order_ecommerce_status(sales_order_name):
 	# Locked first, before any other read: two recomputes then run one after the other, and the second
 	# sees what the first committed instead of writing back a status derived from older documents.
-	order = frappe.db.get_value(
-		"Sales Order",
-		sales_order_name,
-		["docstatus", "custom_ecommerce_status", "order_type", "modified"],
-		as_dict=True,
-		for_update=True,
-	)
-	if not order:
-		return
+	with latest_committed_reads():
+		order = frappe.db.get_value(
+			"Sales Order",
+			sales_order_name,
+			["docstatus", "custom_ecommerce_status", "order_type", "modified"],
+			as_dict=True,
+			for_update=True,
+		)
+		if not order:
+			return
 
-	if order.docstatus == 2:
-		new_status = "Cancelled"
-	elif order.docstatus == 0:
-		new_status = "Waiting for Approval"
-	else:
-		new_status = get_fulfilment_status(sales_order_name)
+		if order.docstatus == 2:
+			new_status = "Cancelled"
+		elif order.docstatus == 0:
+			new_status = "Waiting for Approval"
+		else:
+			new_status = get_fulfilment_status(sales_order_name)
 
-	# Writing an unchanged status would bump modified and fail the next save from an open form.
-	if new_status != order.custom_ecommerce_status:
-		frappe.db.set_value("Sales Order", sales_order_name, "custom_ecommerce_status", new_status)
-		if order.order_type == STORE_ORDER_TYPE:
-			fire_status_events(sales_order_name, new_status, order.modified)
+		# Writing an unchanged status would bump modified and fail the next save from an open form.
+		changed = new_status != order.custom_ecommerce_status
+		if changed:
+			frappe.db.set_value("Sales Order", sales_order_name, "custom_ecommerce_status", new_status)
+
+	if changed and order.order_type == STORE_ORDER_TYPE:
+		fire_status_events(sales_order_name, new_status, order.modified)
 
 	if new_status == "Delivered":
 		invoice_cod_order(sales_order_name)
@@ -151,20 +163,31 @@ def get_status_event_args(event: str, status: str, modified) -> dict:
 
 
 def get_fulfilment_status(sales_order_name) -> str:
+	from commera.gift_cards.checkout import are_order_gift_cards_fulfilled
+
 	lines = frappe.get_all(
 		"Sales Order Item",
 		filters={"parent": sales_order_name},
-		fields=["delivered_by_supplier", "qty", "delivered_qty"],
+		fields=["name", "delivered_by_supplier", "commera_is_gift_card", "qty", "delivered_qty"],
 	)
-	supplier_lines = [line for line in lines if line.delivered_by_supplier]
+	gift_card_lines = [line for line in lines if cint(line.get("commera_is_gift_card"))]
+	physical_lines = [line for line in lines if not cint(line.get("commera_is_gift_card"))]
+	if gift_card_lines and not physical_lines:
+		return (
+			"Fulfilled"
+			if are_order_gift_cards_fulfilled(sales_order_name, gift_card_lines)
+			else "Order Received"
+		)
+
+	supplier_lines = [line for line in physical_lines if line.delivered_by_supplier]
 	if not supplier_lines:
-		return get_store_status(sales_order_name, lines)
+		return get_store_status(sales_order_name, physical_lines)
 
 	supplier_status = get_supplier_status(sales_order_name, supplier_lines)
-	if len(supplier_lines) == len(lines):
+	if len(supplier_lines) == len(physical_lines):
 		return supplier_status
 	return get_earlier_status(
-		get_store_status(sales_order_name, lines, from_delivery_note=True), supplier_status
+		get_store_status(sales_order_name, physical_lines, from_delivery_note=True), supplier_status
 	)
 
 
@@ -186,12 +209,13 @@ def get_earlier_status(store_status: str, supplier_status: str) -> str:
 
 
 def get_lines_the_store_ships(lines) -> list:
-	"""Outstanding lines a Delivery Note can take. ERPNext's mapper leaves out drop-ship lines: the supplier
-	ships those against a Purchase Order."""
+	"""Outstanding lines a Delivery Note can take. Excludes drop-ship and digital gift card lines."""
 	return [
 		line
 		for line in lines
-		if not cint(line.delivered_by_supplier) and flt(line.delivered_qty) < flt(line.qty)
+		if not cint(line.delivered_by_supplier)
+		and not cint(line.get("commera_is_gift_card"))
+		and flt(line.delivered_qty) < flt(line.qty)
 	]
 
 
@@ -201,7 +225,11 @@ def get_store_status(sales_order_name, lines, from_delivery_note: bool | None = 
 	delivered_qty = sum(flt(line.qty) for line in submitted_lines if not line.is_return)
 	returned_qty = abs(sum(flt(line.qty) for line in submitted_lines if line.is_return))
 
-	ordered_qty = sum(flt(line.qty) for line in lines if not line.delivered_by_supplier)
+	ordered_qty = sum(
+		flt(line.qty)
+		for line in lines
+		if not cint(line.delivered_by_supplier) and not cint(line.get("commera_is_gift_card"))
+	)
 	if delivered_qty and returned_qty >= max(delivered_qty, ordered_qty):
 		return "Returned"
 	if returned_qty:

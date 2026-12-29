@@ -42,6 +42,8 @@ class RoutingTestCase(IntegrationTestCase):
 		self.addCleanup(setattr, frappe.local, "lang", frappe.local.lang)
 		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
 		self.addCleanup(setattr, frappe.local, "form_dict", frappe.local.form_dict)
+		self.addCleanup(setattr, frappe.local, "login_manager", getattr(frappe.local, "login_manager", None))
+		frappe.local.login_manager = frappe._dict(user="Guest")
 		self.addCleanup(frappe.set_user, frappe.session.user)
 		self.addCleanup(frappe.local.flags.pop, "home_page", None)
 		self.addCleanup(setattr, frappe.local, "no_cache", getattr(frappe.local, "no_cache", None))
@@ -383,8 +385,6 @@ class TestStorefrontApiAuthentication(RoutingTestCase):
 	def setUp(self):
 		super().setUp()
 		use_storefront_languages(self, "en", published=("en", "ar"), unpublished=("fr",))
-		self.addCleanup(setattr, frappe.local, "login_manager", getattr(frappe.local, "login_manager", None))
-		frappe.local.login_manager = frappe._dict(user="Guest")
 
 	def test_an_admin_with_an_api_key_may_ask_for_an_unpublished_language(self):
 		frappe.set_user("Administrator")

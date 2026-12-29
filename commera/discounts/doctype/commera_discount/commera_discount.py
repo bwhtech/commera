@@ -5,6 +5,7 @@ from frappe.model.document import Document
 from frappe.utils.data import cint, flt, getdate, today
 from frappe.utils.nestedset import get_descendants_of
 
+from commera.discounts.activity import get_discount_activities
 from commera.discounts.codes import add_code, normalize_code
 from commera.product_collections import get_mirrored_categories, get_product_categories
 
@@ -27,6 +28,9 @@ class DiscountCodeError(frappe.ValidationError):
 
 class CommeraDiscount(Document):
 	"""flags.code: the code a new Code discount is made with; its title defaults to it."""
+
+	def get_additional_activities(self) -> list[dict]:
+		return get_discount_activities(self)
 
 	def validate(self):
 		self.validate_code()
@@ -72,6 +76,15 @@ class CommeraDiscount(Document):
 			percentages.append(self.get_value)
 		if any(flt(percentage) > 100 for percentage in percentages):
 			frappe.throw(_("A percentage cannot be more than 100."))
+		if self.enabled and self.discount_type == "Amount Off Order" and self.tiered and not self.tiers:
+			frappe.throw(_("Add at least one spend tier, or turn spend tiers off."))
+		thresholds = [flt(tier.minimum_subtotal) for tier in self.tiers]
+		if (
+			self.discount_type == "Amount Off Order"
+			and self.tiered
+			and len(set(thresholds)) < len(thresholds)
+		):
+			frappe.throw(_("Each spend tier needs a different spend amount."))
 
 	def validate_targets(self):
 		roles = {target.role for target in self.targets}
@@ -93,13 +106,7 @@ class CommeraDiscount(Document):
 		return max(flt(self.budget) * self.get_company_exchange_rate() - flt(self.discount_given), 0)
 
 	def get_company_exchange_rate(self) -> float:
-		company = frappe.get_cached_doc("Commera Settings").get(
-			"company"
-		) or frappe.defaults.get_global_default("company")
-		company_currency = frappe.get_cached_value("Company", company, "default_currency")
-		if not self.currency or self.currency == company_currency:
-			return 1.0
-		return flt(get_exchange_rate(self.currency, company_currency, today(), "for_selling"))
+		return get_company_exchange_rate(self.currency)
 
 	@property
 	def status(self) -> str:
@@ -162,14 +169,16 @@ class CommeraDiscount(Document):
 
 	def get_unmet_minimum(self, cart) -> str | None:
 		minimum_subtotal = self.get_money(self.minimum_subtotal, cart)
-		if self.minimum_requirement == "Subtotal" and cart.subtotal < minimum_subtotal:
+		eligible_subtotal = cart.get_eligible_subtotal(self)
+		if self.minimum_requirement == "Subtotal" and eligible_subtotal < minimum_subtotal:
 			return _("Add {0} more to use {1}.").format(
 				frappe.format_value(
-					minimum_subtotal - cart.subtotal, {"fieldtype": "Currency"}, currency=cart.currency
+					minimum_subtotal - eligible_subtotal, {"fieldtype": "Currency"}, currency=cart.currency
 				),
 				self.title,
 			)
-		if self.minimum_requirement == "Quantity" and cart.quantity < cint(self.minimum_quantity):
+		eligible_quantity = cart.get_eligible_quantity(self)
+		if self.minimum_requirement == "Quantity" and eligible_quantity < cint(self.minimum_quantity):
 			return _("{0} needs at least {1} items.").format(self.title, cint(self.minimum_quantity))
 		return None
 
@@ -204,9 +213,24 @@ class CommeraDiscount(Document):
 			return False
 		if self.has_target_match(item, "Excluded"):
 			return False
+		if cart.is_gift_card(item):
+			return cart.allows_targeted_gift_card_discounts() and self.has_explicit_item_target(item, role)
 		if role == "Applies To" and self.applies_to == "All Products":
 			return True
 		return self.has_target_match(item, role)
+
+	def has_explicit_item_target(self, item, role: str) -> bool:
+		if self.discount_class != PRODUCT:
+			return False
+		if role == "Applies To" and self.applies_to == "All Products":
+			return False
+		variant_of = frappe.get_cached_value("Item", item.item_code, "variant_of")
+		return any(
+			target.role == role
+			and target.target_type == "Item"
+			and target.target in (item.item_code, variant_of)
+			for target in self.targets
+		)
 
 	def has_target_match(self, item, role: str) -> bool:
 		variant_of = frappe.get_cached_value("Item", item.item_code, "variant_of")
@@ -284,7 +308,8 @@ class CommeraDiscount(Document):
 		subtotal = sum(
 			flt(item.amount)
 			for item in cart.items
-			if not (self.exclude_sale_items and cart.is_on_sale(item.item_code))
+			if not cart.is_gift_card(item)
+			and not (self.exclude_sale_items and cart.is_on_sale(item.item_code))
 		)
 		value = self.get_tier_value(subtotal, cart) if self.tiered else flt(self.value)
 		if value is None:
@@ -346,3 +371,14 @@ def spread_amount(amount: float, amounts: dict[int, float]) -> dict[int, float]:
 
 def get_item_group_tree(item_group: str) -> set[str]:
 	return {item_group, *get_descendants_of("Item Group", item_group)}
+
+
+def get_company_exchange_rate(currency: str | None) -> float:
+	"""The rate from a discount's currency to the company's, which Discount given is kept in."""
+	company = frappe.get_cached_doc("Commera Settings").get("company") or frappe.defaults.get_global_default(
+		"company"
+	)
+	company_currency = frappe.get_cached_value("Company", company, "default_currency")
+	if not currency or currency == company_currency:
+		return 1.0
+	return flt(get_exchange_rate(currency, company_currency, today(), "for_selling"))
