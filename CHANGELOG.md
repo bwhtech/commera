@@ -1,3 +1,19 @@
+## v16.0.0-rc.7
+
+### What's Changed
+* fix(demo): add the gray color before creating demo products by @Rl0007 in https://github.com/bwhtech/commera/pull/1004
+* feat: show "From" on cards whose variants differ in price by @NagariaHussain in https://github.com/bwhtech/commera/pull/1005
+* fix: keep each gift card amount at its own price by @NagariaHussain in https://github.com/bwhtech/commera/pull/1006
+* docs(website): fill in the changelog through v16.0.0-rc.6 by @NagariaHussain in https://github.com/bwhtech/commera/pull/1007
+* fix(deps): move the dashboard yarn lock to a patched Vite by @NagariaHussain in https://github.com/bwhtech/commera/pull/1008
+* feat(website): add an illustrated index of Commera features by @NagariaHussain in https://github.com/bwhtech/commera/pull/1010
+* fix(website): prevent overlapping links in the mobile footer by @NagariaHussain in https://github.com/bwhtech/commera/pull/1012
+* feat(gift-cards): ask for the HSN code when creating a gift card product by @NagariaHussain in https://github.com/bwhtech/commera/pull/1013
+* fix(gift-cards): cover estimated tax, and keep used cards out of refunds by @NagariaHussain in https://github.com/bwhtech/commera/pull/1009
+
+
+**Full Changelog**: https://github.com/bwhtech/commera/compare/v16.0.0-rc.6...v16.0.0-rc.7
+
 ## v16.0.0-rc.6
 
 ### What's Changed
