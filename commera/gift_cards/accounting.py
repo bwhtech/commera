@@ -196,14 +196,15 @@ def ensure_gift_card_payment_mode(company: str, liability_account: str) -> str:
 
 
 def ensure_tax_exempt_item_template(company: str) -> str:
-	if nil_rated := india.get_nil_rated_template(company):
-		return nil_rated
-
 	existing = frappe.db.get_value(
 		"Item Tax Template",
 		{"company": company, "title": TAX_EXEMPT_TEMPLATE_TITLE, "disabled": 0},
 		"name",
 	)
+	if existing:
+		cover_new_tax_accounts(existing, company)
+	if nil_rated := india.get_nil_rated_template(company):
+		return nil_rated
 	if existing:
 		return existing
 
@@ -228,8 +229,28 @@ def ensure_tax_exempt_item_template(company: str) -> str:
 			"taxes": [{"tax_type": account, "tax_rate": 0} for account in tax_accounts],
 		}
 	)
+	set_zero_rate_treatment(template)
 	template.insert(ignore_permissions=True)
 	return template.name
+
+
+def cover_new_tax_accounts(template_name: str, company: str) -> None:
+	"""A tax account added after the template, such as GST turned on later, would otherwise tax gift cards."""
+	template = frappe.get_doc("Item Tax Template", template_name)
+	covered = {row.tax_type for row in template.taxes}
+	missing = [account for account in get_company_tax_accounts(company) if account not in covered]
+	if not missing:
+		return
+	for account in missing:
+		template.append("taxes", {"tax_type": account, "tax_rate": 0})
+	set_zero_rate_treatment(template)
+	template.save(ignore_permissions=True)
+
+
+def set_zero_rate_treatment(template) -> None:
+	"""India Compliance marks a new template taxable, and then refuses its 0% rate."""
+	if template.meta.has_field("gst_treatment"):
+		template.gst_treatment = "Nil-Rated"
 
 
 def get_company_tax_accounts(company: str) -> list[str]:

@@ -277,7 +277,7 @@ function mobileSubline(item) {
         :row-route="(item) => giftCardRoute(item.name)"
         :row-height="Math.max(ia.density, 56)"
         list-class="sm:min-w-[44rem] lg:min-w-[54rem]"
-        :search-placeholder="__('Search gift cards')"
+        :search-placeholder="__('Search last 4 characters')"
         :sort-choices="GIFT_CARD_SORT_CHOICES"
         empty-icon="lucide-gift"
         :empty-title="__('No gift cards yet')"

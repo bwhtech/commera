@@ -573,6 +573,56 @@ class TestGstCart(GstTestCase):
 
 		self.assertIsNone(cart.get_priced_cart()["estimated_tax"])
 
+	def test_a_gift_card_is_sold_without_gst_whatever_its_product_said_before(self):
+		from commera.catalog.products import update_product_doc
+		from commera.gift_cards.products import create_gift_card_product
+		from commera.patches import remove_tax_from_gift_card_products
+
+		settings = frappe.get_doc("Commera Gift Card Settings")
+		settings.enabled = 1
+		settings.save()
+		product = create_gift_card_product(
+			title=f"ZZ GST Card {frappe.generate_hash(length=6)}", denominations=[1000], publish=1
+		)
+		template, variant = product["item_template"], product["variants"][0]["item_code"]
+		exempt = frappe.db.get_value("Item Tax", {"parent": template}, "item_tax_template")
+		taxed = frappe.db.get_value("Item Tax Template", {"company": self.company, "gst_rate": 5}, "name")
+
+		for rate in (taxed, ""):
+			with self.subTest(rate=rate), self.assertRaisesRegex(frappe.ValidationError, "without tax"):
+				update_product_doc(template, tax_template=rate)
+		update_product_doc(template, tax_template=exempt)
+
+		frappe.db.set_value("Item Tax", {"parent": template}, "item_tax_template", taxed)
+		frappe.db.delete("Item Tax", {"parent": variant})
+		frappe.clear_document_cache("Item", template)
+		frappe.clear_document_cache("Item", variant)
+		remove_tax_from_gift_card_products.execute()
+		self.assertEqual(
+			frappe.get_all("Item Tax", {"parent": ["in", [template, variant]]}, pluck="item_tax_template"),
+			[exempt, exempt],
+		)
+
+		frappe.set_user(self.shopper)
+		cart.add_lines([{"item_code": variant, "qty": 1}])
+		self.assertIsNone(cart.get_priced_cart()["estimated_tax"])
+		summary = checkout.set_addresses(INDIAN_ADDRESS)["summary"]
+		self.assertIsNone(summary["tax_summary"]["added"])
+		self.assertEqual(summary["total"], 1000)
+
+	def test_gst_accounts_added_later_do_not_tax_gift_cards(self):
+		from commera.gift_cards import accounting
+
+		with patch.object(accounting.india, "get_nil_rated_template", return_value=None):
+			name = accounting.ensure_tax_exempt_item_template(self.company)
+			template = frappe.get_doc("Item Tax Template", name)
+			template.set("taxes", template.taxes[:1])
+			template.save()
+			self.assertEqual(accounting.ensure_tax_exempt_item_template(self.company), name)
+		covered = {row.tax_type: row.tax_rate for row in frappe.get_doc("Item Tax Template", name).taxes}
+		self.assertEqual(set(covered), set(accounting.get_company_tax_accounts(self.company)))
+		self.assertEqual(set(covered.values()), {0})
+
 	def test_an_inter_state_buyer_pays_igst(self):
 		self.fill_cart()
 
