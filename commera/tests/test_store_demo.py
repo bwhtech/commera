@@ -9,6 +9,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera import install_store_demo as demo
+from commera.data.product_taxonomy import EVERY_STORE_OPTIONS
+from commera.install_fashion_demo_data import FASHION_COLORS, FASHION_PRODUCTS
 
 COMPANY = "ZZ Demo Company"
 FREIGHT = "Freight and Forwarding Charges"
@@ -53,6 +55,14 @@ class TestDemoGuard(IntegrationTestCase):
 			):
 				with self.subTest(install=install), self.assertRaises(frappe.ValidationError):
 					install()
+
+
+class TestDemoColors(IntegrationTestCase):
+	def test_every_product_color_is_seeded(self):
+		seeded_colors = {*EVERY_STORE_OPTIONS["Color"], *(color for color, _abbreviation in FASHION_COLORS)}
+		product_colors = {variant["color"] for product in FASHION_PRODUCTS for variant in product["variants"]}
+
+		self.assertEqual(product_colors - seeded_colors, set())
 
 
 class TestCurrencyProfile(IntegrationTestCase):
