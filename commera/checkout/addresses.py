@@ -157,7 +157,11 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False, i
 			clear_address_taxes(quotation)
 			set_gst_details(quotation, pickup_warehouse=quotation.custom_store)
 		apply_market_taxes(quotation, get_document_market(quotation), switched=False)
-		# Saving fills the market exchange rate before ERPNext calculates pickup totals.
+		if needs_totals_refresh(quotation):
+			fill_missing_totals(quotation)
+		# A delivery cart keeps its shipping rule row, and its plugin fees were priced with shipping.
+		clear_pickup_charges(quotation)
+		apply_plugin_fees(quotation)
 		save_cart_quotation(quotation)
 		quotation.flags.commera_charges_fresh = True
 		record_checkout_activity(email=quotation.contact_email, quotation=quotation)
@@ -194,17 +198,12 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False, i
 
 	has_fee_hooks = bool(get_handlers("commera_hooks", "cart_fees"))
 	needs_pre_calc = bool(
-		quotation.is_new()
-		or not quotation.company_currency
-		or not quotation.conversion_rate
+		needs_totals_refresh(quotation)
 		or has_fee_hooks
 		or frappe.get_cached_value("Commera Settings", "Commera Settings", "shipping_rule")
 	)
 	if needs_pre_calc:
-		with system_user_session(), skip_auto_item_price():
-			quotation.flags.ignore_permissions = True
-			quotation.run_method("set_missing_values")
-			quotation.calculate_taxes_and_totals()
+		fill_missing_totals(quotation)
 	set_charges(quotation, recalculate=has_fee_hooks)
 	save_contact_details(quotation, address)
 	save_cart_quotation(quotation)
@@ -212,6 +211,17 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False, i
 	record_checkout_activity(email=quotation.contact_email, quotation=quotation)
 
 	return get_address_saved_response(quotation) if include_response else None
+
+
+def needs_totals_refresh(quotation) -> bool:
+	return bool(quotation.is_new() or not quotation.company_currency or not quotation.conversion_rate)
+
+
+def fill_missing_totals(quotation):
+	with system_user_session(), skip_auto_item_price():
+		quotation.flags.ignore_permissions = True
+		quotation.run_method("set_missing_values")
+		quotation.calculate_taxes_and_totals()
 
 
 def save_contact_details(quotation, address: dict):
@@ -252,10 +262,25 @@ def validate_guest_address_is_new(quotation, address: dict):
 		raise frappe.PermissionError
 
 
+def validate_checkout_addresses(quotation):
+	"""A delivery needs the party's own billing and shipping addresses, both still enabled."""
+	from commera.gift_cards.checkout import is_digital_only_doc
+
+	if quotation.custom_is_store_pickup or is_digital_only_doc(quotation):
+		return
+	for address in {quotation.customer_address, quotation.shipping_address_name}:
+		if not is_party_address(quotation.party_name, address) or not frappe.db.exists(
+			"Address", {"name": address, "disabled": 0}
+		):
+			frappe.throw(_("Enter your address first."))
+
+
 def validate_persisted_address_countries(quotation):
+	from commera.gift_cards.checkout import is_digital_only_doc
+
 	countries = AddressCountries.of(get_document_market(quotation))
 	fields = ["customer_address"]
-	if not quotation.custom_is_store_pickup:
+	if not quotation.custom_is_store_pickup and not is_digital_only_doc(quotation):
 		fields.append("shipping_address_name")
 	for field in fields:
 		if address := quotation.get(field):
@@ -340,7 +365,7 @@ def get_address_saved_response(quotation) -> dict:
 	summary = get_priced_checkout_summary(quotation)
 	return {
 		"message": _("Addresses updated successfully"),
-		"payment_methods": [] if summary["total"] == 0 else get_checkout_payment_methods(quotation),
+		"payment_methods": [] if summary["amount_due"] == 0 else get_checkout_payment_methods(quotation),
 		"checkout_summary": summary,
 	}
 
@@ -451,8 +476,13 @@ def validate_store_pickup(warehouse: str | None):
 
 
 def update_delivery_charges(quotation, *, persist: bool = True):
+	from commera.gift_cards.checkout import is_digital_only_doc
+
 	apply_market_taxes(quotation, get_document_market(quotation), switched=False)
-	if quotation.custom_is_store_pickup:
+	if is_digital_only_doc(quotation):
+		clear_delivery_option(quotation, recalculate=False)
+		set_charges(quotation)
+	elif quotation.custom_is_store_pickup:
 		# A cart saved as a pickup before the owner switched pickup off must not reach payment as one.
 		validate_store_pickup(quotation.custom_store)
 		clear_pickup_charges(quotation)
@@ -465,6 +495,9 @@ def update_delivery_charges(quotation, *, persist: bool = True):
 	else:
 		with system_user_session(), skip_auto_item_price():
 			refresh_code_discounts(quotation)
+			from commera.gift_cards.redemption import allocate_gift_cards_on_quotation
+
+			allocate_gift_cards_on_quotation(quotation)
 
 
 def validate_delivery_available(quotation):

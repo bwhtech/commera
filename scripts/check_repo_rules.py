@@ -280,7 +280,7 @@ IA_FETCH_RE = re.compile(
 )
 UTILS_APP_IMPORT_RE = re.compile(r"""from\s+['"][^'"]*(?:pages/|components/)""")
 BLOCKED_TRACKED_PATH_RE = re.compile(
-	r"^(?:docs/implementation/media/|docs/plans/|plans/|archives?/|.*[-_]plan\.md$|[^/]+\.(?:pdf|png|jpe?g|gif|mp4)$)"
+	r"^(?:docs/implementation/media/|docs/plans/|docs/research/|plans/|archives?/|mockups/|.*[-_]plan\.md$|[^/]+\.(?:pdf|png|jpe?g|gif|mp4)$)"
 )
 
 
@@ -368,7 +368,7 @@ def check_python_rules(root: Path) -> list[str]:
 			if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
 				decs = [ast.unparse(d) for d in node.decorator_list]
 				is_guest = any("whitelist" in d and "allow_guest=True" in d for d in decs)
-				has_rl = any("rate_limit" in d for d in decs)
+				has_rl = any("rate_limit(" in d for d in decs)
 				if is_guest and not has_rl:
 					guest_rl_counts[rel] += 1
 					guest_rl_lines.setdefault(rel, []).append(node.lineno)
@@ -914,8 +914,8 @@ def check_no_tracked_plans_or_pr_media(root: Path) -> list[str]:
 	for rel in paths:
 		if BLOCKED_TRACKED_PATH_RE.match(rel):
 			errors.append(
-				f"[no-tracked-plans-or-pr-media] {rel}: tracked plans, archives, PR screenshots, and root PDFs "
-				"are forbidden in git. Track work in GitHub issues and attach PR screenshots to the PR body."
+				f"[no-tracked-plans-or-pr-media] {rel}: tracked plans, archives, mockups, research notes, "
+				"PR screenshots, and root PDFs are forbidden in git. Track work in GitHub issues and attach PR screenshots to the PR body."
 			)
 	return errors
 

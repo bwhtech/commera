@@ -8,7 +8,13 @@ from frappe.utils.data import cint, cstr
 from pypika import Order
 
 from commera.checkout.addresses import add_customer_address, delete_shopper_address
-from commera.core import get_address_docs, get_party, get_recipient_name, is_shoppers_address
+from commera.core import (
+	get_address_docs,
+	get_party,
+	get_recipient_name,
+	is_shoppers_address,
+	retry_on_deadlock,
+)
 from commera.guest import is_guest
 from commera.order_access import (
 	FULL_ACCESS,
@@ -18,6 +24,7 @@ from commera.order_access import (
 	get_order_access,
 	get_shopper_order_condition,
 )
+from commera.orders.invoicing import read_order_invoices
 from commera.orders.refunds import cancel_shopper_order
 from commera.orders.return_window import get_next_return_by
 from commera.orders.returns import get_returned_items_map, read_return_windows, return_items
@@ -68,6 +75,7 @@ ADDRESS_FIELDS = (
 )
 MAX_ORDER_PAGE_SIZE = 50
 LIMITED_LINK_HIDDEN_FIELDS = ("shipping_address", "email", "phone", "payment_mode", "payment_receipt")
+LIMITED_LINK_HIDDEN_ATTRIBUTES = ("recipient_name", "recipient_email", "recipient_message")
 
 
 def get_shopper() -> str:
@@ -107,6 +115,7 @@ def list_addresses() -> list[CustomerAddress]:
 	return [get_address_result(address, party) for address in get_address_docs(party)] if party else []
 
 
+@retry_on_deadlock
 def save_address(address: dict) -> CustomerAddress:
 	"""Update the shopper's own address when `name` is set, else add one to their Customer."""
 	values = {fieldname: address.get(fieldname) for fieldname in ADDRESS_FIELDS if fieldname in address}
@@ -180,6 +189,7 @@ def get_order(name: str, key: str | None = None) -> ShopperOrderDetail:
 	order = without_staff_fields(read_order_results([name], (), include_tags=False)[cstr(name)])
 	if access == LIMITED_ACCESS:
 		order.update(dict.fromkeys(LIMITED_LINK_HIDDEN_FIELDS))
+		order["items"] = [without_gift_recipient(item) for item in order["items"]]
 	return {**order, "access": access}
 
 
@@ -220,12 +230,8 @@ def request_return(name: str, items: list[dict]) -> ReturnOptions:
 
 
 def get_invoice_url(name: str) -> str | None:
-	invoices = frappe.get_all(
-		"Sales Invoice Item",
-		filters={"sales_order": get_own_order(name), "docstatus": 1},
-		pluck="parent",
-		limit=1,
-	)
+	# Credit notes carry the order link too; only the newest Sales Invoice is the order's invoice.
+	invoices = read_order_invoices(get_own_order(name))
 	if not invoices:
 		return None
 	print_format = frappe.get_cached_value("Commera Settings", "Commera Settings", "print_format")
@@ -240,6 +246,16 @@ def get_order_tracking(name: str, key: str | None = None) -> OrderTracking:
 
 def send_order_link(order_number: str, email: str) -> str:
 	return email_order_link(order_number, email)
+
+
+def without_gift_recipient(item: dict) -> dict:
+	attributes = item.get("attributes") or {}
+	return {
+		**item,
+		"attributes": {
+			key: value for key, value in attributes.items() if key not in LIMITED_LINK_HIDDEN_ATTRIBUTES
+		},
+	}
 
 
 def without_staff_fields(order) -> ShopperOrder:

@@ -139,8 +139,8 @@ class TestProductPageCurrency(CartCurrencyTestCase):
 		self.assertIn("1,234.50", html)
 		self.assertIn('content="1234.50"', html)
 		self.assertIn('"priceCurrency": "' + self.currency + '"', html)
-		self.assertIn("price:`1234.5`", html)
-		self.assertIn("default_price:`1500.0`", html)
+		self.assertIn('price: "1234.5"', html)
+		self.assertIn('default_price: "1500.0"', html)
 
 	def test_compare_at_only_and_free_market_prices(self):
 		full = self.make_market_variant("PAGEFULL", market_compare_at=400)

@@ -9,7 +9,6 @@ import { stockCount, stockText, stockTone } from './stock'
 const props = defineProps({
   size: { type: Object, required: true },
   title: { type: String, required: true },
-  level: { type: Number, default: null },
   align: { type: String, default: 'end' },
   sentence: { type: Boolean, default: false },
 })
@@ -42,8 +41,8 @@ async function submitStock(quantity) {
     :align="align"
   >
     <template #value>
-      <span class="text-base" :class="stockTone(size.stock, level) || 'text-ink-gray-8'">
-        {{ sentence ? stockText(size.stock, level) : stockCount(size.stock) }}
+      <span class="text-base" :class="stockTone(size.stock, size.restock_level) || 'text-ink-gray-8'">
+        {{ sentence ? stockText(size.stock, size.restock_level) : stockCount(size.stock) }}
       </span>
     </template>
   </EditableValue>

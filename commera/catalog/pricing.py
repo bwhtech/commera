@@ -211,6 +211,9 @@ def upsert_item_prices(
 
 
 def check_compare_at_not_below_price(existing_price_by_key, new_rate_by_key, overwrite_existing=True):
+	from commera.gift_cards.products import validate_gift_card_price_updates
+
+	validate_gift_card_price_updates(existing_price_by_key, new_rate_by_key, overwrite_existing)
 	default_price_list, sale_price_list = get_selling_price_lists()
 	rate_by_key = {key: flt(row.price_list_rate) for key, row in existing_price_by_key.items()}
 	written_rate_by_key = {

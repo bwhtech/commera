@@ -10,6 +10,7 @@ const ROUTES = [
 	['/inventory/adjustments', 'Reason'],
 	['/pricing', 'Edit prices'],
 	['/discounts', 'Create discount'],
+	['/gift-cards', 'Issue gift card'],
 	['/customers', 'Newest customers'],
 	['/reviews', 'Unpublished'],
 	// The e2e bench has no Insights app: Commera draws two reports itself, and the others ask for it.
@@ -17,8 +18,8 @@ const ROUTES = [
 	['/analytics/storefront', 'Who reaches the store'],
 	['/analytics/inventory', 'This report needs Frappe Insights'],
 	['/analytics/customers', 'This report needs Frappe Insights'],
-	['/storefront/theme', 'Built with sections'],
-	['/storefront/menus', 'Create menu'],
+	['/storefront/theme', 'Current theme'],
+	['/storefront/menus', 'Menu settings'],
 	['/storefront/translations', 'Add language'],
 	['/storefront/pages', 'Create page'],
 	['/settings', 'Manage your settings'],

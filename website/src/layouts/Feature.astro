@@ -4,19 +4,20 @@ import FaqAccordion from '../components/FaqAccordion.astro';
 import Icon from '../components/Icon.astro';
 import Viewer from '../components/releases/Viewer.astro';
 import { LINKS } from '../data/landing';
-import { FEATURES, type FeaturePage } from '../data/features';
+import { PRODUCT_PAGES, type FeaturePage } from '../data/features';
 import { ogImagePath } from '../data/og';
 
 interface Props {
-	name: keyof typeof FEATURES;
+	name: keyof typeof PRODUCT_PAGES;
 	social?: string;
 	target?: string;
+	fitScreenshots?: boolean;
 }
 
 const { name, social, target = '#example' } = Astro.props;
-const feature: FeaturePage = FEATURES[name];
+const feature: FeaturePage = PRODUCT_PAGES[name];
 const [first, second, accent] = feature.headline;
-const socialSrc = social ?? ogImagePath(feature.href);
+const socialSrc = social ?? `${ogImagePath(feature.href)}?v=2`;
 ---
 
 <Layout
@@ -24,7 +25,7 @@ const socialSrc = social ?? ogImagePath(feature.href);
 	description={feature.intro}
 	markdownPath={feature.href.slice(0, -1) + '.md'}
 	closingCta={feature.closingCta}
-	socialImage={{ src: socialSrc, alt: first + ' ' + second + accent + ' ' + feature.art }}
+	socialImage={{ src: socialSrc, alt: first + ' ' + second + accent + ' ' + feature.og.alt }}
 >
 	<section class="hero wrap">
 		<div>
@@ -60,7 +61,7 @@ const socialSrc = social ?? ogImagePath(feature.href);
 			)}
 		</div>
 	</section>
-	<Viewer slot="dialogs" />
+	<Viewer slot="dialogs" fit={Astro.props.fitScreenshots} />
 </Layout>
 
 <script>

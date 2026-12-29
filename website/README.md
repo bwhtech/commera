@@ -32,7 +32,7 @@ npm run preview
 
 ### Social (OG) images
 
-Open Graph PNGs (`1200 × 630`) for feature pages and future landing pages are generated automatically during `npm run build` (and live in `npm run dev`) by `src/pages/og/[...slug].png.ts`, using the shared layout in `src/lib/og/`. Register new cards in `src/data/features.ts` (for feature pages) or `src/data/og.ts` (for industries, comparisons, and regions) and point `socialImage.src` to `ogImagePath(route)`.
+Open Graph PNGs (`1200 × 630`) for the homepage, changelog, and feature pages are generated automatically during `npm run build` (and live in `npm run dev`) by `src/pages/og/[...slug].png.ts`, using the shared layout in `src/lib/og/`. Keep the 2D illustrations in `src/assets/og/`. Register new cards in `src/data/features.ts` (for feature pages) or `src/data/og.ts` (for industries, comparisons, and regions) and point `socialImage.src` to `ogImagePath(route)`.
 
 ## Changelog
 

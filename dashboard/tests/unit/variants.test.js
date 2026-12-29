@@ -6,6 +6,7 @@ import {
   isSizesOnly,
   priceScopeHint,
   priceUpdatedMessage,
+  sharedRestockLevel,
   stockRows,
   totalStock,
 } from '../../src/data/variants.js'
@@ -53,4 +54,9 @@ test('stock rows name each variant without placeholder words', () => {
       ['SOCK-M', 'M', 0],
     ],
   )
+})
+
+test('sizes share a low-stock level only when every one has the same', () => {
+  assert.equal(sharedRestockLevel([{ restock_level: 8 }, { restock_level: 8 }]), 8)
+  assert.equal(sharedRestockLevel([{ restock_level: 8 }, { restock_level: 5 }]), null)
 })

@@ -16,7 +16,7 @@ import {
 } from '../data/categorySearch'
 import { storeExamples } from '../data/categoryExamples'
 import { useDialogDraft } from '../data/useDialogDraft'
-import { MAX_PRODUCT_OPTIONS, countVariants, emptyOptionRow, optionPayload, variantLimitError } from '../data/optionSizes'
+import { MAX_PRODUCT_OPTIONS, countVariants, emptyOptionRow, optionPayload, pickedColors, variantLimitError } from '../data/optionSizes'
 import {
   PLACEHOLDER_ATTRIBUTE,
   hasPrice,
@@ -91,7 +91,7 @@ function loadForm() {
   optionRows.value = optionRows.value
     .filter(isOptionRow)
     .slice(0, MAX_PRODUCT_OPTIONS)
-    .map((row) => ({ attribute: row.attribute, values: row.values, open: false, isNew: row.isNew === true }))
+    .map((row) => ({ attribute: row.attribute, values: row.values, colors: pickedColors(row), open: false, isNew: row.isNew === true }))
   if (!isDirty.value) category.value = ''
   matchTitle(title.value)
 }

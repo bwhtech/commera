@@ -26,7 +26,7 @@ export const STORIES = {
 		step: 'Ready to ship',
 		icon: 'tag',
 		title: 'Stick the labels.',
-		copy: 'Easily generate shipping labels, add tracking IDs, and you are sorted. You don\'t need yet other app to do it.',
+		copy: 'Easily generate shipping labels, add tracking IDs, and you are sorted. You don\'t need yet another app to do it.',
 		alt: `The printed UPS shipping label for package 2 of order #${ORDER_NUMBER}.`,
 		height: 2200,
 	},

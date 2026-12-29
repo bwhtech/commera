@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
 import { usePageQuery } from '../utils/pageWidth'
 import {
@@ -22,7 +22,7 @@ import StatusBadge from '../components/StatusBadge.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Thumb from '../components/Thumb.vue'
 import QuoteRail from '../components/quote/QuoteRail.vue'
-import { useAdminAction, useAdminRead } from '../data/api'
+import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { errorMessage } from '../data/errors'
 import {
   discountMoney,
@@ -36,6 +36,7 @@ import { orderRoute, quoteRoute } from '../ia/routes'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
 import { listRoute } from '../utils/useListQuery'
+import { useUnsavedGuard } from '../utils/useUnsavedGuard'
 
 const route = useRoute()
 const router = useRouter()
@@ -63,9 +64,6 @@ const previewSummary = ref(null)
 
 const declineOpen = ref(false)
 const declineReason = ref('')
-const leaveOpen = ref(false)
-const pendingDestination = ref(null)
-const allowLeaveOnce = ref(false)
 
 function serializeDraft() {
   return JSON.stringify({
@@ -191,51 +189,46 @@ function formatAttributes(attributes) {
   return entries.map(([key, value]) => `${key}: ${value}`).join(' · ')
 }
 
+// The read's data is readonly, so a write reloads the quote; a failed write has already toasted.
 async function saveDraft() {
-  const updated = await saveAction.submit(buildPayload())
-  quoteRequest.data = updated
+  if (!(await trySubmit(saveAction, buildPayload()))) return
+  await quoteRequest.reload()
   toast.success(__('Draft saved'))
 }
 
 async function sendQuote() {
-  const updated = await sendAction.submit(buildPayload())
-  quoteRequest.data = updated
+  if (!(await trySubmit(sendAction, buildPayload()))) return
+  await quoteRequest.reload()
   toast.success(__('Quote sent to buyer'))
 }
 
 async function reviseQuote() {
-  const revised = await reviseAction.submit({ quote: quote.value.name })
+  if (!(await trySubmit(reviseAction, { quote: quote.value.name }))) return
   toast.success(__('Draft revision created'))
-  router.push(quoteRoute(revised.name))
+  router.push(quoteRoute(reviseAction.data.name))
 }
 
 async function confirmDecline() {
   const wasRequested = isRequested.value
-  const updated = await declineAction.submit({
-    quote: quote.value.name,
-    reason: declineReason.value.trim() || undefined,
-  })
-  quoteRequest.data = updated
+  const reason = declineReason.value.trim() || undefined
+  if (!(await trySubmit(declineAction, { quote: quote.value.name, reason }))) return
   declineOpen.value = false
   declineReason.value = ''
+  await quoteRequest.reload()
   toast.success(wasRequested ? __('Quote request declined') : __('Quote withdrawn'))
 }
 
-onBeforeRouteLeave((to) => {
-  if (allowLeaveOnce.value || !isDirty.value) {
-    allowLeaveOnce.value = false
-    return true
-  }
-  pendingDestination.value = to.fullPath
-  leaveOpen.value = true
-  return false
-})
+const declineActions = computed(() => [
+  { label: __('Cancel'), variant: 'subtle', theme: 'gray', onClick: () => (declineOpen.value = false) },
+  { label: closeActionLabel.value, variant: 'solid', theme: 'red', loading: declineAction.loading, onClick: confirmDecline },
+])
 
-function confirmLeave() {
-  leaveOpen.value = false
-  allowLeaveOnce.value = true
-  if (pendingDestination.value) router.push(pendingDestination.value)
-}
+useUnsavedGuard({
+  dirty: isDirty,
+  title: __('Discard unsaved changes?'),
+  message: __('Your quote edits have not been saved yet.'),
+  confirmLabel: __('Discard'),
+})
 </script>
 
 <template>
@@ -289,7 +282,7 @@ function confirmLeave() {
           :label="__('View order')"
           variant="subtle"
           theme="gray"
-          icon-right="lucide-arrow-right"
+          icon-right="lucide-arrow-right rtl:-scale-x-100"
           @click="router.push(orderRoute(quote.sales_order))"
         />
         <Dropdown v-if="isMobile && mobileMoreActions.length" :options="mobileMoreActions" align="end">
@@ -357,7 +350,7 @@ function confirmLeave() {
             <template #actions>
               <Button
                 :label="__('View {0}', [quote.revision.previous_display_id])"
-                icon-right="lucide-arrow-right"
+                icon-right="lucide-arrow-right rtl:-scale-x-100"
                 variant="ghost"
                 theme="blue"
                 size="sm"
@@ -602,46 +595,18 @@ function confirmLeave() {
     </aside>
   </div>
 
-  <Dialog
-    v-model="declineOpen"
-    :options="{
-      title: closeActionLabel,
-      actions: [
-        { label: __('Cancel'), variant: 'subtle', theme: 'gray', onClick: () => (declineOpen = false) },
-        { label: closeActionLabel, variant: 'solid', theme: 'red', loading: declineAction.loading, onClick: confirmDecline },
-      ],
-    }"
-  >
-    <template #body-content>
-      <p class="mb-3 text-sm text-ink-gray-6">
-        {{
-          isRequested
-            ? __('Closing this request tells the buyer you will not send a quote.')
-            : __('Withdrawing this quote stops the buyer from checking out with these prices.')
-        }}
-      </p>
-      <Textarea
-        v-model="declineReason"
-        :rows="2"
-        :placeholder="__('Reason (optional)')"
-      />
-    </template>
-  </Dialog>
-
-  <Dialog
-    v-model="leaveOpen"
-    :options="{
-      title: __('Discard unsaved changes?'),
-      actions: [
-        { label: __('Keep editing'), variant: 'subtle', theme: 'gray', onClick: () => (leaveOpen = false) },
-        { label: __('Discard'), variant: 'solid', theme: 'red', onClick: confirmLeave },
-      ],
-    }"
-  >
-    <template #body-content>
-      <p class="text-sm text-ink-gray-6">
-        {{ __('Your quote edits have not been saved yet.') }}
-      </p>
-    </template>
+  <Dialog v-model:open="declineOpen" :title="closeActionLabel" :actions="declineActions">
+    <p class="mb-3 text-sm text-ink-gray-6">
+      {{
+        isRequested
+          ? __('Closing this request tells the buyer you will not send a quote.')
+          : __('Withdrawing this quote stops the buyer from checking out with these prices.')
+      }}
+    </p>
+    <Textarea
+      v-model="declineReason"
+      :rows="2"
+      :placeholder="__('Reason (optional)')"
+    />
   </Dialog>
 </template>

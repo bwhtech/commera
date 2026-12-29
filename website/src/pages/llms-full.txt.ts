@@ -10,6 +10,7 @@ export const GET: APIRoute = async ({ site }) => {
 	const sections = [
 		renderHomepageMarkdown(base).trim(),
 		...featureKeys.map((name) => renderFeature(name, base).trim()),
+		renderFeature('india', base).trim(),
 		renderComparisonMarkdown(base).trim(),
 		(await renderChangelogMarkdown(base)).trim(),
 	];

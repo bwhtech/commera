@@ -54,6 +54,12 @@ export function stockRows(variants) {
   return variants.flatMap((variant) =>
     variant.sizes
       .filter((size) => size.item_code)
-      .map((size) => ({ id: size.item_code, title: sizeTitle(variant, size), onHand: size.stock ?? 0 })),
+      .map((size) => ({ id: size.item_code, title: sizeTitle(variant, size), onHand: size.stock ?? 0, level: size.restock_level })),
   )
+}
+
+// The low-stock level these sizes share, or null when they differ.
+export function sharedRestockLevel(sizes) {
+  const levels = new Set(sizes.map((size) => size.restock_level))
+  return levels.size === 1 ? ([...levels][0] ?? null) : null
 }

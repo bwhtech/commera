@@ -21,16 +21,19 @@ const props = defineProps({
 const emit = defineEmits(['received'])
 
 const receiveOpen = ref(false)
+const tracksStock = computed(() => props.product.tracks_stock !== false)
 
 const size = computed(() => props.product.variants[0].sizes[0])
-const stockRows = computed(() => [{ id: size.value.item_code, title: props.product.title, onHand: size.value.stock ?? 0 }])
+const stockRows = computed(() => [
+  { id: size.value.item_code, title: props.product.title, onHand: size.value.stock ?? 0, level: size.value.restock_level },
+])
 
 // The page's Add stock (its header, Needs stock) opens this card's dialog.
-defineExpose({ openAddStock: () => (receiveOpen.value = true) })
+defineExpose({ openAddStock: () => tracksStock.value && (receiveOpen.value = true) })
 </script>
 
 <template>
-  <ProductSection id="product-pricing" :title="__('Price and stock')">
+  <ProductSection id="product-pricing" :title="tracksStock ? __('Price and stock') : __('Price')">
     <!-- Keyed on the draft's version: an Original price revealed with "+ Add original price" but left
          empty is local state, so Discard (which changes no value) would otherwise leave it showing. -->
     <PriceFields
@@ -43,13 +46,12 @@ defineExpose({ openAddStock: () => (receiveOpen.value = true) })
 
     <!-- -mx-4 px-4 runs the rule over ProductSection's px-4, edge to edge like the rules in the
          Photos, Options and Variants cards. -->
-    <div class="-mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-outline-gray-1 px-4 pt-4">
+    <div v-if="tracksStock" class="-mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-outline-gray-1 px-4 pt-4">
       <div>
         <EditableStock
           class="-ms-1.5"
           :size="size"
           :title="product.title"
-          :level="product.restock_level"
           align="start"
           sentence
           @saved="emit('received')"
@@ -61,6 +63,6 @@ defineExpose({ openAddStock: () => (receiveOpen.value = true) })
       <Button :label="__('Add stock')" icon-left="lucide-package-plus" @click="receiveOpen = true" />
     </div>
 
-    <ReceiveStockDialog v-model:open="receiveOpen" :rows="stockRows" :level="product.restock_level" @received="emit('received')" />
+    <ReceiveStockDialog v-if="tracksStock" v-model:open="receiveOpen" :rows="stockRows" @received="emit('received')" />
   </ProductSection>
 </template>

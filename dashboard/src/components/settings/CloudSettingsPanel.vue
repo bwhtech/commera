@@ -26,6 +26,9 @@ function watchOverlays() {
   overlayWatcher.observe(host, { attributes: true, attributeFilter: ['overlay-open'] })
 }
 
+// A panel closed while the runtime was still opening closes what that open left behind.
+let active = true
+
 onMounted(async () => {
   try {
     await openCloudSettings({
@@ -35,13 +38,19 @@ onMounted(async () => {
       theme: 'auto',
       onClose: props.onClose,
     })
+    if (!active) {
+      closeCloudSettings()
+      return
+    }
     watchOverlays()
   } catch (reason) {
+    if (!active) return
     error.value = reason instanceof Error ? reason.message : __('Could not open Frappe Cloud settings.')
   }
 })
 
 onUnmounted(() => {
+  active = false
   overlayWatcher?.disconnect()
   overlayOpen.value = false
   closeCloudSettings()

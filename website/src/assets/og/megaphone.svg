@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="460" viewBox="0 0 500 460">
+<title>New releases announced from an open parcel</title>
+<g fill="none" stroke="#452616" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M108 248L83 197H417L392 248Z" fill="#ffbc74" />
+<path d="M108 248H392V301H108Z" fill="#713f29" />
+<g transform="translate(117 147) rotate(-15) scale(0.88)" stroke-width="5.68">
+<path d="M46 39H96L116 147Q119 162 106 162H79Q67 162 64 148Z" fill="#fffdf7" />
+<rect x="88" y="74" width="26" height="34" rx="5" fill="#ff771e" />
+<rect x="-13" y="15" width="37" height="75" rx="13" fill="#ffbc74" />
+<rect x="0" y="0" width="124" height="104" rx="23" fill="#ff771e" />
+<path d="M26 40v26m17-26v26" fill="none" stroke="#fffdf7" stroke-width="6"/>
+<path d="M100 0Q181-4 249-60V164Q181 108 100 104Z" fill="#fffdf7" />
+<path d="M100 75Q183 80 245 126V158Q182 104 100 101Z" fill="#ffe3bf" stroke="none"/>
+<rect x="88" y="-4" width="25" height="112" rx="8" fill="#ffbc74" />
+<rect x="235" y="-68" width="37" height="240" rx="18" fill="#ff771e" />
+<path d="M272 16C315 16 315 88 272 88Z" fill="#ffbc74" />
+</g>
+<g transform="translate(415 112) rotate(-15) scale(0.83)" stroke-width="6.02">
+<path d="M0 0L45 0M-5-32L30-55M-5 32L30 55" fill="none" stroke="#ff771e" stroke-width="10"/>
+</g>
+<rect x="108" y="248" width="284" height="161" rx="4" fill="#ffbc74" />
+<path d="M162 249H210V405L186 394L162 405Z" fill="#ff771e" />
+<path d="M108 248H250L205 302H44ZM250 248H392L456 302H295Z" fill="#ffe3bf" />
+<rect x="258" y="326" width="105" height="56" rx="6" fill="#fffdf7" />
+<g transform="translate(271 339) rotate(0) scale(1.4)" stroke-width="3.57">
+<rect x="0" y="0" width="4" height="21" rx="0" fill="#452616" stroke="none"/>
+<rect x="6" y="0" width="2" height="21" rx="0" fill="#452616" stroke="none"/>
+<rect x="14" y="0" width="2" height="21" rx="0" fill="#452616" stroke="none"/>
+<rect x="18" y="0" width="5" height="21" rx="0" fill="#452616" stroke="none"/>
+<rect x="26" y="0" width="4" height="21" rx="0" fill="#452616" stroke="none"/>
+<rect x="34" y="0" width="3" height="21" rx="0" fill="#452616" stroke="none"/>
+<rect x="41" y="0" width="2" height="21" rx="0" fill="#452616" stroke="none"/>
+<rect x="46" y="0" width="5" height="21" rx="0" fill="#452616" stroke="none"/>
+<rect x="54" y="0" width="3" height="21" rx="0" fill="#452616" stroke="none"/>
+</g>
+<g transform="translate(77 114) rotate(0) scale(0.96875)" stroke-width="4.13">
+<path d="M0-32Q5-5 28 0Q5 5 0 32Q-5 5-28 0Q-5-5 0-32Z" fill="#ffca50" />
+</g>
+<g transform="translate(150 59) rotate(0) scale(0.59375)" stroke-width="6.74">
+<path d="M0-32Q5-5 28 0Q5 5 0 32Q-5 5-28 0Q-5-5 0-32Z" fill="#ff771e" />
+</g>
+<g transform="translate(453 202) rotate(0) scale(0.6875)" stroke-width="5.82">
+<path d="M0-32Q5-5 28 0Q5 5 0 32Q-5 5-28 0Q-5-5 0-32Z" fill="#ffca50" />
+</g>
+<path d="M74 409h352" fill="none" stroke="#452616" stroke-width="5"/>
+</g>
+</svg>

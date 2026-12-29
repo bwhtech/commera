@@ -30,7 +30,7 @@ const EMPTY_TABS = {
   to_ship: { title: __('Nothing to ship'), description: __('Orders waiting to be packed and sent show up here.') },
   unpaid: { title: __('No unpaid orders'), description: __('Orders waiting for their payment show up here.') },
   shipped: { title: __('Nothing on its way'), description: __('Orders that have left your store show up here.') },
-  closed: { title: __('No closed orders'), description: __('Delivered, returned and cancelled orders show up here.') },
+  closed: { title: __('No closed orders'), description: __('Delivered, returned, and cancelled orders show up here.') },
 }
 
 const FILTER_FIELDS = [

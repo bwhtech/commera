@@ -473,6 +473,7 @@ class TestPluginVisibility(PluginTestCase):
 		self.assertEqual(get_visible_plugins(STOCK_USER)["entries"], [])
 
 	def test_the_dashboard_boot_carries_no_server_paths(self):
+		frappe.db.delete("Commera Custom Plugin")
 		self.write_manifest(
 			[
 				page(condition=f"{FUNCTIONS}.show_page", requires="Stock Entry"),

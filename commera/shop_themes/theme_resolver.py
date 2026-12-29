@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import re
 from urllib.parse import quote
 
 import frappe
@@ -20,6 +21,7 @@ from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import 
 from commera.shop_themes.jinja_helpers import get_shop_theme_settings
 from commera.shop_themes.route_patterns import has_language_group
 from commera.shop_themes.storefront_header import render_storefront_header
+from commera.shop_themes.theme_records import find_record, get_record, is_record_path
 from commera.store_frame import get_shop_details
 
 # page_renderer runs before every built-in renderer: a segment missing here is a route hijack, not a 404.
@@ -55,6 +57,7 @@ DEFAULT_APP_NAME = "Commera"
 
 NOT_FOUND_TEMPLATE = "pages/404.html"
 LOGIN_TEMPLATE = "pages/account/login.html"
+TEMPLATE_SUFFIX_PATTERN = re.compile(r"^[a-z0-9_-]+$")
 
 
 _theme_file_cache: dict[tuple[tuple[str, ...], str], str | None] = {}
@@ -66,12 +69,17 @@ def _is_dev_reload() -> bool:
 
 
 def find_theme_file(theme_dirs, relative_path):
-	dev_reload = _is_dev_reload()
+	dev_reload = _is_dev_reload() or any(is_record_path(theme_dir) for theme_dir in theme_dirs)
 	cache_key = (tuple(theme_dirs), relative_path)
 	if not dev_reload and cache_key in _theme_file_cache:
 		return _theme_file_cache[cache_key]
 	found = None
 	for theme_dir in theme_dirs:
+		if is_record_path(theme_dir):
+			found = find_record(theme_dir, relative_path)
+			if found:
+				break
+			continue
 		candidate = os.path.join(theme_dir, relative_path)
 		if is_within_directory(theme_dir, candidate) and os.path.isfile(candidate):
 			found = candidate
@@ -219,10 +227,15 @@ class ThemePageRenderer:
 		except (frappe.PageDoesNotExistError, frappe.DoesNotExistError):
 			if not find_theme_file(self.theme_dirs, NOT_FOUND_TEMPLATE):
 				raise
-			return self.render_not_found()
-		html = self.render_with_theme_loader(context)
+			return self.render_not_found(extra_headers=context.get("response_headers"))
+		template_path = resolve_template_suffix_path(
+			self.theme_dirs,
+			self.template_path,
+			context.get("template_suffix") or (context.get("gift_card") or {}).get("template_suffix"),
+		)
+		html = self.render_with_theme_loader(context, template_path=template_path)
 		status = self.http_status_code or 200
-		headers = None
+		headers = dict(context.get("response_headers") or {}) or None
 		if (
 			status == 200
 			and not self.requires_auth
@@ -234,7 +247,7 @@ class ThemePageRenderer:
 			route_path = self.get_request_path()
 			if is_cacheable_ssr_request(route_path, allowed_query_params=ssr_query_params):
 				store_cached_ssr_response(route_path, html, allowed_query_params=ssr_query_params)
-				headers = {"X-Commera-Cache": "MISS"}
+				headers = {**(headers or {}), "X-Commera-Cache": "MISS"}
 		return build_response(self.path, html, status, headers)
 
 	def redirect_guest_to_login(self):
@@ -245,9 +258,10 @@ class ThemePageRenderer:
 		frappe.flags.redirect_location = f"{url('/account/login')}?redirect-to={return_path}"
 		raise frappe.Redirect(302)
 
-	def render_not_found(self):
+	def render_not_found(self, extra_headers=None):
 		html = self.get_not_found_html()
-		return build_response(self.path, html, 404, {"Cache-Control": "no-store"})
+		headers = {"Cache-Control": "no-store", **(extra_headers or {})}
+		return build_response(self.path, html, 404, headers)
 
 	def get_not_found_html(self):
 		frappe.clear_last_message()
@@ -256,10 +270,20 @@ class ThemePageRenderer:
 		run_page_controller(self.theme_dirs, self.template_path, context)
 		return self.render_with_theme_loader(context)
 
-	def render_with_theme_loader(self, context):
+	def render_with_theme_loader(self, context, template_path=None):
 		theme_env = get_theme_environment(get_jenv(), self.theme_dirs)
-		template = theme_env.get_template(f"theme://{self.template_path}")
+		template = theme_env.get_template(f"theme://{template_path or self.template_path}")
 		return template.render(context)
+
+
+def resolve_template_suffix_path(theme_dirs, template_path: str, suffix: str | None) -> str:
+	"""Resolve `<stem>.<suffix><ext>` inside `theme_dirs` when `suffix` matches `[a-z0-9_-]+`."""
+	clean_suffix = (suffix or "").strip().lower()
+	if not clean_suffix or not TEMPLATE_SUFFIX_PATTERN.fullmatch(clean_suffix):
+		return template_path
+	stem, ext = os.path.splitext(template_path)
+	candidate = f"{stem}.{clean_suffix}{ext}"
+	return candidate if find_theme_file(theme_dirs, candidate) else template_path
 
 
 def find_theme_page(request_path, language_code=None):
@@ -341,6 +365,8 @@ class ThemeFallbackLoader(BaseLoader):
 
 
 def read_template_source(full_path):
+	if is_record_path(full_path):
+		return get_record(full_path).content, full_path, lambda: True
 	dev_reload = _is_dev_reload()
 	cached = _template_source_cache.get(full_path)
 	if not dev_reload and cached is not None:

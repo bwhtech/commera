@@ -17,10 +17,8 @@ import { __ } from '../../data/translation'
 import { useIsMobile } from '../../utils/useIsMobile'
 
 const props = defineProps({
-  // { id: item code, title: what the seller calls it ("Black · M"), onHand }.
+  // { id: item code, title: what the seller calls it ("Black · M"), onHand, level: its low-stock level }.
   rows: { type: Array, required: true },
-  // The product's low-stock level, so a low count reads amber as on the rest of the page.
-  level: { type: Number, default: null },
 })
 
 const open = defineModel('open', { type: Boolean, required: true })
@@ -195,8 +193,8 @@ async function receive() {
           <p v-if="Number(drafts[row.id]?.qty) > 0" class="mt-0.5 text-sm text-ink-gray-6 tabular-nums">
             {{ __('{0} in stock → {1}', [row.onHand ?? 0, resultingStock(row)]) }}
           </p>
-          <p v-else class="mt-0.5 text-sm tabular-nums" :class="stockTone(row.onHand, level) || 'text-ink-gray-6'">
-            {{ stockText(row.onHand, level) }}
+          <p v-else class="mt-0.5 text-sm tabular-nums" :class="stockTone(row.onHand, row.level) || 'text-ink-gray-6'">
+            {{ stockText(row.onHand, row.level) }}
           </p>
         </div>
         <FormControl

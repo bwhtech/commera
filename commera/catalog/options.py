@@ -10,7 +10,7 @@ from frappe import _
 from frappe.utils import create_batch
 from frappe.utils.data import cstr, flt
 
-from commera.catalog.attributes import create_attribute_record
+from commera.catalog.attributes import create_attribute_record, save_missing_swatches
 from commera.catalog.pricing import (
 	add_pricing_comment,
 	apply_variant_prices,
@@ -130,10 +130,10 @@ def parse_options(options: list | str | None, variant_count: int | None = None) 
 				taken.add(value.casefold())
 		if not values:
 			frappe.throw(_("Pick at least one value for {0}").format(attribute))
-		parsed.append((attribute, values))
+		parsed.append((attribute, values, row.get("colors")))
 
 	if variant_count is None:
-		variant_count = math.prod(len(values) for _attribute, values in parsed)
+		variant_count = math.prod(len(values) for _attribute, values, _colors in parsed)
 	if parsed and variant_count > MAX_PRODUCT_VARIANTS:
 		frappe.throw(
 			_("These options make {0} variants. A product can have at most {1}.").format(
@@ -141,7 +141,13 @@ def parse_options(options: list | str | None, variant_count: int | None = None) 
 			)
 		)
 
-	return [(attribute, add_missing_attribute_values(attribute, values)) for attribute, values in parsed]
+	resolved = []
+	for attribute, values, colors in parsed:
+		canonical_values = add_missing_attribute_values(attribute, values)
+		if colors:
+			save_missing_swatches(attribute, canonical_values, colors)
+		resolved.append((attribute, canonical_values))
+	return resolved
 
 
 def get_option_axes(options: list, title_pages: bool) -> list:

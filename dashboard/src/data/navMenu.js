@@ -14,6 +14,8 @@ const settingsOpen = ref(false)
 const expandedKeys = ref([])
 const loaded = ref(false)
 const inspectorDirty = ref(false)
+// The label as typed, so the header names the entry the same way before and after a save.
+const draftLabel = ref('')
 const addingUnder = ref('')
 const addingOpen = ref(false)
 const savedTreeScrollTop = ref(0)
@@ -44,6 +46,7 @@ function findNode(name) {
 }
 
 const selected = computed(() => findNode(selectedName.value))
+const selectedLabel = computed(() => draftLabel.value.trim() || selected.value?.label || '')
 const ready = computed(() => loaded.value && !loadError.value && Boolean(menuName.value))
 const panelOpen = computed(() => Boolean(settingsOpen.value || selected.value))
 
@@ -202,6 +205,8 @@ export function useNavMenu() {
     selectedName,
     selected,
     inspectorDirty,
+    draftLabel,
+    selectedLabel,
     addingUnder,
     addingOpen,
     savedTreeScrollTop,

@@ -1,23 +1,85 @@
 ---
 import Icon from '../Icon.astro';
+
+interface Props { fit?: boolean }
+const { fit = false } = Astro.props;
 ---
 
-<dialog id="release-viewer" aria-label="Expanded screenshot">
+<dialog id="release-viewer" class:list={{ fit }} aria-label="Expanded screenshot">
 	<form method="dialog">
+		{fit && (
+			<>
+				<strong></strong>
+				<span class="pan-hint">Scroll to explore the screenshot</span>
+				<button class="zoom" type="button">
+					<Icon id="plus" size={16} />
+					<Icon id="minus" size={16} />
+					<span>Zoom in</span>
+				</button>
+			</>
+		)}
 		<button class="close" aria-label="Close screenshot"><Icon id="x" /></button>
 	</form>
+	{fit && (
+		<div class="guide">
+			<div class="map"><img alt="" /><span class="marker"></span></div>
+			<span>Tap the preview or drag the detail below</span>
+		</div>
+	)}
 	<div class="detail" tabindex="0" role="region" aria-label="Screenshot"><img alt="" /></div>
+	{fit && <p role="status" hidden></p>}
 </dialog>
 
 <script>
 	const viewer = document.querySelector<HTMLDialogElement>('#release-viewer')!;
 	const detail = viewer.querySelector<HTMLElement>('.detail')!;
-	const image = viewer.querySelector('img')!;
+	const image = detail.querySelector('img')!;
+	const overview = viewer.querySelector<HTMLImageElement>('.guide img');
+	const zoom = viewer.querySelector<HTMLButtonElement>('.zoom');
+	const title = viewer.querySelector('strong');
+	const status = viewer.querySelector<HTMLElement>('[role="status"]');
+	function setZoom(enlarged: boolean) {
+		if (!zoom) return;
+		viewer.classList.toggle('enlarged', enlarged);
+		zoom.querySelector('span')!.textContent = enlarged ? 'Fit to screen' : 'Zoom in';
+		detail.scrollTo(0, 0);
+	}
+	zoom?.addEventListener('click', () => setZoom(!viewer.classList.contains('enlarged')));
+	if (zoom && overview) {
+		const marker = viewer.querySelector<HTMLElement>('.marker')!;
+		function syncMarker() {
+			if (!overview?.clientWidth) return;
+			const scale = overview.clientWidth / image.clientWidth;
+			marker.style.width = detail.clientWidth * scale + 'px';
+			marker.style.height = Math.min(overview.clientHeight, detail.clientHeight * scale) + 'px';
+			marker.style.transform = `translate(${detail.scrollLeft * scale}px, ${detail.scrollTop * scale}px)`;
+		}
+		const observer = new ResizeObserver(syncMarker);
+		observer.observe(overview);
+		observer.observe(detail);
+		detail.addEventListener('scroll', syncMarker);
+
+		const magnify = (event: MouseEvent) => {
+			const target = event.currentTarget as HTMLImageElement;
+			const x = event.offsetX / target.clientWidth;
+			const y = event.offsetY / target.clientHeight;
+			setZoom(true);
+			detail.scrollTo(x * image.clientWidth - detail.clientWidth / 2, y * image.clientHeight - detail.clientHeight / 2);
+		};
+		overview.addEventListener('click', magnify);
+		image.addEventListener('click', event => viewer.classList.contains('enlarged') ? setZoom(false) : magnify(event));
+	}
 	const markReady = () => {
+		if (status) status.hidden = true;
 		detail.dataset.state = 'ready';
 	};
 	image.addEventListener('load', markReady);
-	image.addEventListener('error', markReady);
+	image.addEventListener('error', () => {
+		if (!status) return markReady();
+		detail.dataset.state = 'error';
+		status.textContent = 'Couldn’t load the screenshot. Close it and try again.';
+		status.hidden = false;
+	});
 	viewer.addEventListener('click', (event) => {
 		if (event.target === viewer) viewer.close();
 	});
@@ -42,8 +104,15 @@ import Icon from '../Icon.astro';
 				return;
 			}
 			const preview = link.querySelector('img')!;
-			const width = Number(preview.getAttribute('width'));
-			const height = Number(preview.getAttribute('height'));
+			const phone = link.querySelector<HTMLSourceElement>('.fs-preview source');
+			const usePhone = phone && matchMedia(phone.media).matches;
+			const src = usePhone ? new URL(phone.srcset, document.baseURI).href : link.href;
+			const size = usePhone ? phone : preview;
+			const width = Number(size.getAttribute('width'));
+			const height = Number(size.getAttribute('height'));
+			if (title) title.textContent = link.dataset.title || 'Screenshot';
+			if (overview) overview.src = src;
+			setZoom(Boolean(overview && !usePhone && matchMedia('(max-width: 600px) and (min-height: 600px)').matches));
 			image.alt = preview.alt;
 			image.width = width;
 			image.height = height;
@@ -51,10 +120,14 @@ import Icon from '../Icon.astro';
 			viewer.classList.toggle('portrait', height > width && link.dataset.screenshot !== 'compact');
 			viewer.classList.toggle('compact', link.dataset.screenshot === 'compact');
 			// Clear any previous bitmap so its aspect ratio cannot size the dialog while the new image loads.
-			if (image.getAttribute('src') !== link.href) {
+			if (image.getAttribute('src') !== src || detail.dataset.state === 'error') {
+				if (status) {
+					status.textContent = 'Loading screenshot…';
+					status.hidden = false;
+				}
 				detail.dataset.state = 'loading';
 				image.removeAttribute('src');
-				image.src = link.href;
+				image.src = src;
 				if (image.complete && image.naturalWidth) markReady();
 			}
 			viewer.showModal();
@@ -112,4 +185,83 @@ import Icon from '../Icon.astro';
 		background: var(--surface);
 		box-shadow: 0 1px 6px light-dark(#19191825, #00000080);
 	}
+	#release-viewer.fit form {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		padding: 4px 8px;
+		border-bottom: 1px solid var(--border);
+	}
+	#release-viewer.fit form button { position: static; min-width: 44px; height: 44px; }
+	#release-viewer.fit strong { margin-inline: 8px auto; font-size: 15px; }
+	#release-viewer.fit:not(.enlarged) .zoom :global(svg:last-of-type),
+	#release-viewer.enlarged .zoom :global(svg:first-of-type),
+	#release-viewer .pan-hint { display: none; }
+	@media (min-width: 720px) {
+		#release-viewer.enlarged:has([data-state="ready"]) .pan-hint {
+			display: block;
+			margin-right: 16px;
+			color: var(--quiet);
+			font-size: 14px;
+		}
+	}
+	#release-viewer.fit .zoom {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		margin-right: 6px;
+		padding-inline: 10px;
+		border-radius: var(--radius);
+		background: var(--control-edge);
+		font-size: 14px;
+		font-weight: 600;
+	}
+	#release-viewer.fit .guide { display: none; }
+	@media (max-width: 600px) and (min-height: 600px) {
+		#release-viewer.fit[open] { display: flex; flex-direction: column; }
+		#release-viewer.enlarged[open]:has([data-state="ready"]) { height: 90dvh; }
+		#release-viewer.enlarged:has([data-state="ready"]) .guide {
+			display: grid;
+			justify-items: center;
+			color: var(--quiet);
+			font-size: 14px;
+			padding: 10px 0;
+			gap: 6px;
+		}
+		#release-viewer .map {
+			position: relative;
+			max-width: 92%;
+			border-radius: 6px;
+			overflow: hidden;
+			box-shadow: var(--shadow-pill);
+		}
+		#release-viewer .marker {
+			position: absolute;
+			inset: 0 auto auto 0;
+			border: 2px solid var(--accent);
+			background: #ff721c12;
+			box-shadow: 0 0 0 500px #19191824;
+			pointer-events: none;
+		}
+		#release-viewer.enlarged .guide img {
+			width: auto;
+			max-width: 100%;
+			height: auto;
+			max-height: 26dvh;
+			min-width: 0;
+			cursor: crosshair;
+		}
+		#release-viewer.enlarged .detail { flex: 1; min-height: 0; padding: 0; border-top: 1px solid var(--border); }
+	}
+	#release-viewer.fit .detail {
+		max-height: calc(89dvh - 54px);
+		overscroll-behavior: contain;
+		background: white;
+	}
+	#release-viewer.fit:not(.enlarged) .detail { padding-block: 12px; }
+	#release-viewer.fit img { min-width: 0; max-height: calc(89dvh - 78px); object-fit: contain; cursor: zoom-in; }
+	#release-viewer.enlarged img { width: max(1150px, 135%); max-width: none; max-height: none; cursor: zoom-out; }
+	#release-viewer.enlarged.portrait .detail img { width: auto; }
+	#release-viewer.fit [role="status"] { position: absolute; inset: 50% 12px auto; margin: 0; text-align: center; color: #595858; }
+	#release-viewer.fit .detail[data-state="error"] img { visibility: hidden; }
 </style>

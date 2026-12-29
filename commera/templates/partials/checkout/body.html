@@ -16,10 +16,11 @@
             // 'idle', 'paying', then 'leaving' while the payment or order page loads.
             payment_status: 'idle',
             address_loading: false,
+            removing_gift_card: null,
             payment_gateway_loading:false,
             delivery_option: 'home_delivery',
             charge_summary: {{ checkout_summary | tojson }},
-            checkout_total: parseFloat('{{checkout_summary.total or 0}}'),
+            checkout_total: {{ (checkout_summary.amount_due if checkout_summary.amount_due is defined else (checkout_summary.total or 0)) | tojson }},
             is_free_delivery: {{ (checkout_summary.get("free_delivery_above") is not none and not checkout_summary.get("free_delivery_shortfall")) | tojson }},
             delivery_charge: parseFloat('{{delivery_charge or 0}}'),
 
@@ -66,13 +67,25 @@
                 } catch (error) {}
             },
             get no_payment_due() {
-                return this.charge_summary.total === 0;
+                return (this.charge_summary.amount_due ?? this.charge_summary.total) === 0;
             },
             calculate_checkout_total() {
                 const summary = !this.no_payment_due && this.payment_mode === COD_PAYMENT_MODE
                     ? this.charge_summary.cash_on_delivery
                     : this.charge_summary;
-                this.checkout_total = summary.total;
+                this.checkout_total = summary.amount_due ?? summary.total;
+            },
+            async remove_gift_card(gift_card_id) {
+                if (this.removing_gift_card || this.payment_status !== 'idle') return;
+                this.removing_gift_card = gift_card_id;
+                try {
+                    await window.commera.cart.remove_gift_card(gift_card_id);
+                    // The server draws the totals, so the page reloads to show them without the card.
+                    window.location.reload();
+                } catch (error) {
+                    this.removing_gift_card = null;
+                    toast(error.message, { type: "danger" });
+                }
             },
             async apply_shipping_rule() {
                 let data;
@@ -122,6 +135,12 @@
 
                     
     })
+    // 7 to 15 digits (E.164), with an optional leading + and spaces, hyphens, dots, or parentheses.
+    function is_valid_phone(value) {
+        const digits = String(value || '').replace(/\D/g, '');
+        return /^\+?[\d\s().-]+$/.test(String(value || '').trim()) && digits.length >= 7 && digits.length <= 15;
+    }
+
     function fill_empty_fields(form, prefill) {
         for (const [field, value] of Object.entries(prefill)) {
             const input = form.elements[`billing_${field}`];
@@ -183,7 +202,7 @@
                 state.errors.push('Please select a valid country in billing address.');
             }
 
-            if (!data.billing_phone_number || !/^(\+?\d{1,3}[-.\s]?)?(\(?\d{3}\)?[-.\s]?)?\d{3}[-.\s]?\d{3,4}$/.test(data.billing_phone_number)) {
+            if (!data.billing_phone_number || !is_valid_phone(data.billing_phone_number)) {
                 state.errors.push('Please enter a valid billing phone number.');
             }
         }
@@ -199,7 +218,7 @@
                     state.errors.push('Please select a valid country in shipping address.');
                 }
 
-                if (!data.shipping_phone_number || !/^(\+?\d{1,3}[-.\s]?)?(\(?\d{3}\)?[-.\s]?)?\d{3}[-.\s]?\d{3,4}$/.test(data.shipping_phone_number)) {
+                if (!data.shipping_phone_number || !is_valid_phone(data.shipping_phone_number)) {
                     state.errors.push('Please enter a valid shipping phone number.');
                 }
             }

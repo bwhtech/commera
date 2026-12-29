@@ -564,7 +564,7 @@ function guard({ hostDir, compiler, pluginFiles, pageEntries }) {
 			for (const chunk of Object.values(bundle)) {
 				if (chunk.type !== 'chunk') continue;
 				for (const [specifier, names] of Object.entries(
-					chunk.importedBindings,
+					chunk.importedBindings ?? importedBindings(this.parse(chunk.code)),
 				)) {
 					const callsV1 = (name) =>
 						specifier === 'frappe-ui' && FRAPPE_V1.has(name);
@@ -597,6 +597,28 @@ function guard({ hostDir, compiler, pluginFiles, pageEntries }) {
 	};
 }
 
+// Rolldown (Vite 8) has no `chunk.importedBindings`, so read the same map off the chunk's own imports.
+function importedBindings(program) {
+	const bindings = {};
+	const add = (source, name) => {
+		bindings[source] ??= [];
+		if (!bindings[source].includes(name)) bindings[source].push(name);
+	};
+	const nameOf = (node) => node.name ?? node.value;
+	for (const node of program.body) {
+		if (!node.source) continue;
+		const source = node.source.value;
+		bindings[source] ??= [];
+		if (node.type === 'ExportAllDeclaration') add(source, '*');
+		for (const specifier of node.specifiers ?? []) {
+			if (specifier.type === 'ImportDefaultSpecifier') add(source, 'default');
+			else if (specifier.type === 'ImportNamespaceSpecifier') add(source, '*');
+			else add(source, nameOf(specifier.imported ?? specifier.local));
+		}
+	}
+	return bindings;
+}
+
 export function findPluginConfig(sourceDir) {
 	return (
 		CONFIG_FILES.map((name) => join(sourceDir, name)).find((path) =>
@@ -608,7 +630,53 @@ export function findPluginConfig(sourceDir) {
 // Bundles the config for Node so the build can read its static fields. Only @commera/plugin-kit may be imported by name:
 // `run` gets everything else from its context, and the dashboard's shared modules do not exist outside the browser.
 async function evaluateConfig(file, appRoot) {
-	const esbuild = requireFromApp(appRoot)('esbuild');
+	const code = await bundleConfig(file, appRoot);
+	const module = await import(
+		`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
+	);
+	return module.default;
+}
+
+function bareImportError(source) {
+	return `${CONFIG_FILES[0]} may import only definePlugin from @commera/plugin-kit, not '${source}'; run() gets openSettings, navigate, openUrl and toast in its context`;
+}
+
+// Vite 8 bundles with Rolldown and ships no esbuild; Vite 5 to 7 ship esbuild and no Rolldown.
+async function bundleConfig(file, appRoot) {
+	const rolldown = await importOptional(appRoot, 'rolldown');
+	if (rolldown) return bundleWithRolldown(rolldown, file);
+	return bundleWithEsbuild(requireFromApp(appRoot)('esbuild'), file);
+}
+
+async function bundleWithRolldown({ rolldown }, file) {
+	const problems = [];
+	const bundle = await rolldown({
+		input: file,
+		platform: 'neutral',
+		logLevel: 'silent',
+		plugins: [
+			{
+				name: 'commera-plugin-config',
+				resolveId(source) {
+					if (source === '@commera/plugin-kit') return KIT_ENTRY;
+					if (!/^[^./]/.test(source)) return null;
+					problems.push(bareImportError(source));
+					return { id: source, external: true };
+				},
+			},
+		],
+	});
+	// Rolldown resolves only when it generates, so the problems are known after this.
+	try {
+		const { output } = await bundle.generate({ format: 'esm' });
+		if (problems.length) throw new Error(problems.join('; '));
+		return output[0].code;
+	} finally {
+		await bundle.close();
+	}
+}
+
+async function bundleWithEsbuild(esbuild, file) {
 	const result = await esbuild.build({
 		entryPoints: [file],
 		bundle: true,
@@ -624,21 +692,13 @@ async function evaluateConfig(file, appRoot) {
 						path: KIT_ENTRY,
 					}));
 					build.onResolve({ filter: /^[^./]/ }, (args) => ({
-						errors: [
-							{
-								text: `${CONFIG_FILES[0]} may import only definePlugin from @commera/plugin-kit, not '${args.path}'; run() gets openSettings, navigate, openUrl and toast in its context`,
-							},
-						],
+						errors: [{ text: bareImportError(args.path) }],
 					}));
 				},
 			},
 		],
 	});
-	const code = result.outputFiles[0].text;
-	const module = await import(
-		`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
-	);
-	return module.default;
+	return result.outputFiles[0].text;
 }
 
 export async function readPluginConfig(sourceDir, { app, appRoot, icons }) {
@@ -792,6 +852,22 @@ function requireFromApp(appRoot) {
 	return createRequire(join(appRoot, 'package.json'));
 }
 
+// A package the app may lack: Rolldown sits beside Vite 8, or inside Vite's own node_modules.
+async function importOptional(appRoot, name) {
+	try {
+		return await importFromApp(appRoot, name);
+	} catch {
+		try {
+			const viteDir = dirname(
+				requireFromApp(appRoot).resolve('vite/package.json'),
+			);
+			return await importFromApp(viteDir, name);
+		} catch {
+			return null;
+		}
+	}
+}
+
 // A `link:`ed kit resolves its own imports from apps/commera, where nothing is installed, so this resolves from the app.
 // It imports the ESM entry because plugin-vue's CJS build requires Vite's deprecated CJS API.
 async function importFromApp(appRoot, name) {
@@ -903,7 +979,8 @@ export default async function commeraPlugin({
 					},
 					rollupOptions: {
 						external: SHARED,
-						output: { chunkFileNames: 'chunks/[name]-[hash].js' },
+						// Vite 8 keeps whitespace in ES libraries, and Rolldown then writes each module's path as a comment.
+						output: { chunkFileNames: 'chunks/[name]-[hash].js', minify: true },
 					},
 				},
 			}),

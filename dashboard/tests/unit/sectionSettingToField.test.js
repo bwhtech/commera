@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { sectionSettingToField } from '../../src/utils/sectionSettingToField.js'
+import { isSettingUsed, sectionSettingToField } from '../../src/utils/sectionSettingToField.js'
 
 const EXPECTED_FIELDTYPES = {
   text: 'Data',
@@ -37,4 +37,17 @@ test('select options get readable labels', () => {
 
 test('an unknown type is refused', () => {
   assert.throws(() => sectionSettingToField({ id: 'video', type: 'video' }), /Unknown section setting type/)
+})
+
+test('a product or collection field shows only for the source that reads it', () => {
+  const visibleFor = (source) =>
+    [{ type: 'text' }, { type: 'collection' }, { type: 'products' }]
+      .filter((setting) => isSettingUsed(setting, source))
+      .map((setting) => setting.type)
+
+  assert.deepEqual(visibleFor('newest'), ['text'])
+  assert.deepEqual(visibleFor('on_sale'), ['text'])
+  assert.deepEqual(visibleFor('collection'), ['text', 'collection'])
+  assert.deepEqual(visibleFor('hand_picked'), ['text', 'products'])
+  assert.deepEqual(visibleFor(undefined), ['text', 'collection', 'products'])
 })

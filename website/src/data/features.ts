@@ -1,9 +1,9 @@
+import { INDIA } from './india';
 import { LINKS } from './landing';
 import { INTRO as FULFILMENT_INTRO, QUESTIONS as FULFILMENT_QUESTIONS } from './fulfilment';
 import { INTRO as AI_INTRO, QUESTIONS as AI_QUESTIONS } from './ai-agents';
 import { INTRO as ACCOUNTING_INTRO, QUESTIONS as ACCOUNTING_QUESTIONS } from './accounting';
 import { INTRO as INVENTORY_INTRO, QUESTIONS as INVENTORY_QUESTIONS } from './inventory';
-import type { OgArtSpec } from './og';
 
 export interface FeatureClosingCta {
 	heading?: string;
@@ -13,7 +13,9 @@ export interface FeatureClosingCta {
 
 export interface FeatureOgMeta {
 	subtitle: readonly string[];
-	art?: OgArtSpec;
+	illustration: string;
+	illustrationLeft?: number;
+	alt: string;
 }
 
 export interface FeaturePage {
@@ -43,16 +45,8 @@ export const FEATURES = {
 		art: 'An orange Commera delivery truck with three parcels ready to go.',
 		og: {
 			subtitle: ['Multiple shipments per order,', 'labels, tracking, and notifications.'],
-			art: {
-				layers: [
-					'fulfilment/motion/chassis-1280.webp',
-					'fulfilment/motion/body-1280.webp',
-					'fulfilment/motion/parcels-1280.webp',
-				],
-				width: 614,
-				left: 576,
-				top: 72,
-			},
+			illustration: 'truck.svg',
+			alt: 'An orange Commera delivery truck on the move.',
 		},
 		faq: 'FAQs',
 		questions: FULFILMENT_QUESTIONS,
@@ -67,18 +61,10 @@ export const FEATURES = {
 		intro: AI_INTRO,
 		art: 'Flow smiles beside a green approval key and two orange sparkles.',
 		og: {
-			subtitle: ['Inbuilt AI assistant, MCP server', 'and WebMCP storefront support.'],
-			art: {
-				layers: [
-					'ai-agents/motion/flow-1280.webp',
-					'ai-agents/motion/done-1280.webp',
-					'ai-agents/motion/key-1280.webp',
-					'ai-agents/motion/glints-1280.webp',
-				],
-				width: 632,
-				left: 610,
-				top: 56,
-			},
+			subtitle: ['Inbuilt AI assistant, MCP server,', 'and WebMCP storefront support.'],
+			illustration: 'flow.svg',
+			illustrationLeft: 675,
+			alt: 'Flow smiles beside a green approval button and three sparkles.',
 		},
 		secondaryCta: 'See the magic',
 		closingCta: {
@@ -99,12 +85,8 @@ export const FEATURES = {
 		art: 'An orange Commera calculator printing an itemised receipt beside gold coins.',
 		og: {
 			subtitle: ['Automatic double-entry ERPNext ledger,', 'financial reports, global tax, and India GST.'],
-			art: {
-				layers: ['accounting/calculator-1280.webp'],
-				width: 590,
-				left: 604,
-				top: 68,
-			},
+			illustration: 'calculator.svg',
+			alt: 'An orange calculator with a receipt and gold coins.',
 		},
 		secondaryCta: 'See the ledger',
 		closingCta: {
@@ -114,6 +96,7 @@ export const FEATURES = {
 		},
 		faq: 'FAQs',
 		questions: ACCOUNTING_QUESTIONS,
+		more: ['Explore ecommerce for India', LINKS.india],
 	},
 	inventory: {
 		href: LINKS.inventory,
@@ -125,12 +108,8 @@ export const FEATURES = {
 		art: 'A cream and orange Commera inventory rack with an open stock bin, a barcode reader, and a physical stock counter.',
 		og: {
 			subtitle: ['Variant stock, multi-warehouse control,', 'ERPNext Stock Ledger, and restock alerts.'],
-			art: {
-				layers: ['inventory/rack-1280.webp'],
-				width: 572,
-				left: 626,
-				top: 72,
-			},
+			illustration: 'shelves.svg',
+			alt: 'Warehouse shelves hold labelled cartons and an orange stock bin.',
 		},
 		secondaryCta: 'See the stock ledger',
 		closingCta: {
@@ -141,4 +120,33 @@ export const FEATURES = {
 		faq: 'FAQs',
 		questions: INVENTORY_QUESTIONS,
 	},
+	customisations: {
+		href: LINKS.customisations,
+		label: 'Customisations',
+		icon: 'layers',
+		title: 'Customisations Pro Max',
+		headline: ['Customisations', 'Pro ', 'Max'],
+		intro: 'Make Commera fit the way you sell. Tell your AI agent what you need, or use the visual builders to create your own themes, pages, and apps.',
+		art: 'A toolbox shaped like a miniature shop, with a striped awning, a pencil, a ruler, a spanner, and a paintbrush.',
+		og: {
+			subtitle: ['Make Commera fit the way you sell.', 'Build visually or with your AI agent.'],
+			illustration: 'toolbox.svg',
+			alt: 'A shop doubles as a toolbox, with a pencil, a ruler, a spanner, and a paintbrush above its striped awning.',
+		},
+		secondaryCta: 'See examples',
+		closingCta: {
+			heading: 'What would you build for your store?',
+			text: 'Tell your AI agent about a task your team still does by hand. Ask it to build a plugin that takes care of it.',
+		},
+		faq: 'FAQs',
+		questions: [
+			['Do I need to write code?', 'No. Connect your own AI agent and describe the theme, app, or plugin you want. You can also build pages and apps visually, preview your changes, and publish when you’re ready.'],
+			['Can I build without an AI agent?', 'Yes. Use the theme editor to change your storefront, the theme builder to design new pages, and Studio to build apps for your team.'],
+			['Can I keep my current theme?', 'Yes. Edit the existing theme, or work on a new one and preview it before you switch.'],
+			['Can a plugin store its own data?', 'Yes. A repair shop could keep a service history for each item. A florist could save delivery instructions and a preferred drop-off time for each order.'],
+		],
+		more: ['Read the plugin guide', LINKS.pluginGuide],
+	},
 } as const satisfies Record<string, FeaturePage>;
+
+export const PRODUCT_PAGES = { ...FEATURES, india: INDIA } as const satisfies Record<string, FeaturePage>;

@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr
 
+from commera.automation.compat import flow_written_by_commera
 from commera.automation.reference_flows import (
 	EVENT_MATCHED_CONDITION,
 	find_abandoned_checkout_flow_name,
@@ -25,6 +26,7 @@ AUTOMATION_DOCTYPES = (
 	"Product Review",
 	"OOS Notify Subscription",
 	"Commera Discount",
+	"Commera Gift Card",
 	"Commera Cart",
 	"Commera Collection",
 	"Style Attribute Variant",
@@ -57,6 +59,7 @@ FLOW_LIST_FIELDS = (
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_automations(
 	tab: str = "all",
 	search: str | None = None,
@@ -102,7 +105,8 @@ def set_automation_enabled(name: str, enabled: bool | int) -> dict:
 	flow.enabled = target
 	if target:
 		flow.disabled_reason = None
-	flow.save()
+	with flow_written_by_commera():
+		flow.save()
 	return enrich_flow_rows([flow.as_dict()])[0]
 
 
@@ -121,6 +125,7 @@ def delete_automation(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_automation_runs(
 	automation: str,
 	start: int = 0,
@@ -165,6 +170,7 @@ def get_automation_runs(
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_automation_templates() -> dict:
 	frappe.has_permission(FLOW_DOCTYPE, ptype="read", throw=True)
 	return {"templates": list_automation_templates()}

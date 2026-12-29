@@ -17,6 +17,7 @@ SETTINGS_DOCTYPE = "Commera Settings"
 
 
 @frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 def get_recovery_settings() -> dict:
 	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
 	return get_abandoned_checkout_flow_config()
@@ -42,6 +43,7 @@ def save_recovery_settings(
 
 
 @frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 def get_abandoned_checkouts(
 	status: str | None = None,
 	search: str | None = None,
@@ -91,7 +93,15 @@ def get_abandoned_checkouts(
 		row.pop("recovery_token", None)
 	return {
 		"items": rows,
-		"total": frappe.db.count(ABANDONED_CHECKOUT_DOCTYPE, filters=filters),
+		# Same filters, search, and permissions as the page, so the pager matches what it lists.
+		"total": cint(
+			frappe.get_list(
+				ABANDONED_CHECKOUT_DOCTYPE,
+				filters=filters,
+				or_filters=or_filters,
+				fields=[{"COUNT": "*", "as": "count"}],
+			)[0].count
+		),
 	}
 
 

@@ -19,6 +19,7 @@ REVIEW_FILTER_FIELDS = ("rating", "verified_purchase", "creation")
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_reviews(
 	tab: str = "unpublished",
 	search: str | None = None,
@@ -172,6 +173,7 @@ def build_review_detail(name: str) -> dict:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_review(name: str):
 	"""One review's detail screen: the review, its product, its shopper, any existing
 	reply, and the order link — all read off the stored record, never recomputed."""
@@ -179,7 +181,7 @@ def get_review(name: str):
 	return build_review_detail(name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def set_published(name: str, published: bool | int):
 	"""The moderation write. Product Review's own on_update already recomputes the
 	variant's average_rating/review_count when is_published flips — nothing to redo here."""
@@ -192,7 +194,7 @@ def set_published(name: str, published: bool | int):
 	return build_review_detail(name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_reply(name: str, reply: str):
 	"""Stamps the reply and who/when. get_reviews (S1-6) already returns seller_reply
 	unconditionally, so the reply is live on the storefront the moment this saves."""

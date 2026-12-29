@@ -23,12 +23,12 @@
 </style>
 
 <div class=" mx-auto py-8 " x-data='{ 
-    product: {{ product_variant.as_json() }}, 
-    selected_variant: `{% if size_selected %}{{ json.dumps(selected_item) }}{% endif %}`,
-    price:`{{selected_price}}`,
-    default_price:`{{default_price}}`,
-    brand:`{{product.brand}}`,
-    sizes: {{ json.dumps(available_sizes) }},
+    product: {{ json.loads(product_variant.as_json()) | tojson }},
+    selected_variant: {{ (json.dumps(selected_item) if size_selected else "") | tojson }},
+    price: {{ selected_price | string | tojson }},
+    default_price: {{ default_price | string | tojson }},
+    brand: {{ (product.brand or "") | tojson }},
+    sizes: {{ available_sizes | tojson }},
     size_chart: {% if size_chart %}JSON.parse({{ size_chart|tojson }}){% else %}[]{% endif %},
     qty: 1,
     max_qty: {{ (none if selected_item['stock_detail']['unlimited'] else selected_item['stock_detail']['stock_qty']|round|int) | tojson }},
@@ -57,7 +57,7 @@
 
                 <a href="{{ url('/products?brands=' ~ (product.brand | urlencode)) | e }}"
                     class="mb-2 text-xl font-bold md:mb-0 md:text-3xl ">
-                    <bdi>{{ _(product.brand|title) }}</bdi>
+                    <bdi>{{ _(product.brand|title) | e }}</bdi>
                 </a>
                 <h2 class="mb-3.5 text-base md:mb-6 md:text-xl ">
                     <bdi>{{ product_title|title|e }}</bdi>
@@ -119,16 +119,15 @@
                             {{_('left in stock')}} 
                         </p>
                     {% endif %}
-                    <div class="mt-2 flex flex-wrap gap-3" x-data="{selected_btn:'{{selected_size}}'}">
+                    <div class="mt-2 flex flex-wrap gap-3" x-data="{ selected_btn: {{ selected_size | tojson | forceescape }} }">
                         {% for size in available_sizes %}
                             <button
                                 class="cursor-pointer text-md rounded-md bg-gray-100 px-4 py-2 font-medium text-gray-700 hover:bg-gray-200 disabled:hover:bg-gray-100 disabled:pointer-events-none"
                                 :class="{
-                                    'outline outline-accent bg-white text-accent hover:bg-white': selected_btn==='{{size.size}}'&& '{{size.stock_detail.in_stock}}' === '1' && '{{size_selected}}' !== 'None',
+                                    'outline outline-accent bg-white text-accent hover:bg-white': selected_btn === {{ size.size | tojson | forceescape }} && '{{size.stock_detail.in_stock}}' === '1' && '{{size_selected}}' !== 'None',
                                     'opacity-50 out-of-stock': '{{size.stock_detail.in_stock}}' !== '1'
-                                }"  @click="update_size('{{ size.size }}');
-                                selected_variant={{size}}">
-                                <bdi>{{ size.size }}</bdi>
+                                }"  @click="update_size({{ size.size | tojson | forceescape }})">
+                                <bdi>{{ size.size | e }}</bdi>
                             </button>
                         {% endfor %}
                     </div>
@@ -138,7 +137,7 @@
                 <div x-data="{ notify_status: 'idle' }">
                     <button type="button" class="mt-6 flex items-center text-xs font-medium md:mt-7 w-fit cursor-pointer disabled:opacity-75"
                         x-show="notify_status !== 'subscribed'" :disabled="notify_status !== 'idle'"
-                        @click="notify_user_product('{{selected_item.name}}', $data)">
+                        @click="notify_user_product({{ selected_item.name | tojson | forceescape }}, $data)">
                         {{ _("Out of stock?") }}
                         {{ icon('notification',classes='h-4 w-4 ms-1') }}
                     </button>
@@ -212,11 +211,11 @@
 
                             <div class="flex flex-col items-start">
                                 <a href="{{ url('/products/' ~ color.route) | e }}">
-                                    <img src="{{color.image or " /assets/commera/images/1.jpg"}}" alt=""
+                                    <img src="{{ (color.image or "/assets/commera/images/1.jpg") | e }}" alt=""
                                         class="w-18 h-25 object-cover rounded-lg">
                                 </a>
                                 <p class="text-xs font-medium  text-center mt-1 truncate max-w-15">
-                                    <bdi>{{_(color.attribute_value|title) or ''}}</bdi>
+                                    <bdi>{{ (_(color.attribute_value|title) or '') | e }}</bdi>
                                 </p>
                             </div>
                             {% endfor %}
@@ -257,15 +256,14 @@
                                     <ul>
                                         <li>
 
-                                            <span class="text-base font-medium  "><bdi>{{_(selected_item.style_code) or ''}}</bdi></span>, <span
-                                                class="text-base font-medium  "><bdi>{{_(product_variant.attribute_value|title)}}</bdi></span>
+                                            <span class="text-base font-medium  "><bdi>{{ (_(selected_item.style_code) or '') | e }}</bdi></span>, <span
+                                                class="text-base font-medium  "><bdi>{{ _(product_variant.attribute_value|title) | e }}</bdi></span>
                                         </li>
                                           <li>
-                                            <span class="text-base font-medium  "><bdi>{{_(product_variant.attribute_name|title
-                                                or '')}}</bdi></span>
+                                            <span class="text-base font-medium  "><bdi>{{ _(product_variant.attribute_name|title or '') | e }}</bdi></span>
                                         </li>
                                         <li>
-                                            <span class="text-base font-medium  "><bdi>{{_(selected_item.material|title) or ''}}</bdi></span>
+                                            <span class="text-base font-medium  "><bdi>{{ (_(selected_item.material|title) or '') | e }}</bdi></span>
                                         </li>
 
                                     </ul>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="460" viewBox="0 0 500 460">
+<title>Flow with the approval key</title>
+<g fill="none" stroke="#452616" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<g transform="translate(62 78) rotate(0) scale(0.99)" stroke-width="5.05">
+<path d="M12 0H190A110 110 0 0 1 300 110V190A110 110 0 0 1 190 300H110A110 110 0 0 1 0 190V86L29 52L0 14Z" fill="#fffdf7" />
+<path d="M12 12H188A100 100 0 0 1 288 112V188A100 100 0 0 1 188 288H112A100 100 0 0 1 12 188V91" fill="none" stroke="#452616" stroke-width="29"/>
+<path d="M78 157Q100 119 122 157M175 157Q197 119 219 157" fill="none" stroke="#452616" stroke-width="18"/>
+</g>
+<g transform="translate(298 315) rotate(-8) scale(1.1)" stroke-width="4.55">
+<rect x="0" y="0" width="131" height="110" rx="24" fill="#a7d575" />
+<g transform="translate(29 31) rotate(0) scale(1.22)" stroke-width="4.1">
+<path d="M0 19L19 38L59 0" fill="none" stroke="#fffdf7" stroke-width="12"/>
+</g>
+</g>
+<g transform="translate(417 122) rotate(0) scale(1.40625)" stroke-width="2.84">
+<path d="M0-32Q5-5 28 0Q5 5 0 32Q-5 5-28 0Q-5-5 0-32Z" fill="#ff771e" />
+</g>
+<g transform="translate(369 60) rotate(0) scale(0.65625)" stroke-width="6.1">
+<path d="M0-32Q5-5 28 0Q5 5 0 32Q-5 5-28 0Q-5-5 0-32Z" fill="#ffca50" />
+</g>
+<g transform="translate(85 377) rotate(0) scale(0.625)" stroke-width="6.4">
+<path d="M0-32Q5-5 28 0Q5 5 0 32Q-5 5-28 0Q-5-5 0-32Z" fill="#ffca50" />
+</g>
+</g>
+</svg>

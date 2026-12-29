@@ -6,7 +6,12 @@ import { expect, realProblems, test } from '../lib/fixtures';
 
 const ADMIN_API = 'commera.api.admin.';
 
-type MenuNode = { name: string; label: string; children: MenuNode[] };
+type MenuNode = {
+	name: string;
+	label: string;
+	visible: number;
+	children: MenuNode[];
+};
 type MenuRow = { name: string; title: string; menu_type: string };
 
 function exactText(label: string) {
@@ -117,12 +122,107 @@ test.describe('storefront', () => {
 		expect(editorProblems(problems)).toEqual([]);
 	});
 
+	test('keeps the list beside the open menu', async ({ page, problems }) => {
+		const header = await createMenu('Header');
+		const footer = await createMenu('Footer');
+		await page.goto('/commera/storefront/menus');
+		await expect(page, 'no menu opened by default').toHaveURL(
+			/\/storefront\/menus\/[^/]+$/,
+		);
+
+		const list = page.getByRole('navigation', { name: 'Menus' });
+		for (const menu of [header, footer]) {
+			const link = list.locator(`a[href$="/storefront/menus/${menu}"]`);
+			await link.click();
+			await expect(page).toHaveURL(new RegExp(`/storefront/menus/${menu}$`));
+			await expect(link).toHaveAttribute('aria-current', 'page');
+		}
+		expect(editorProblems(problems)).toEqual([]);
+	});
+
+	test('goes back to the list where the menu fills the page', async ({
+		page,
+	}) => {
+		const menu = await createMenu('Header');
+		await page.setViewportSize({ width: 800, height: 1000 });
+		await openMenu(page, menu);
+		await page.getByRole('main').getByRole('link', { name: 'Menus' }).click();
+		await expect(page).toHaveURL(/\/storefront\/menus$/);
+		await expect(
+			page.locator(`a[href$="/storefront/menus/${menu}"]`),
+		).toBeVisible();
+	});
+
+	test('hides an entry from its details at once', async ({
+		page,
+		problems,
+	}) => {
+		const menu = await createMenu('Header');
+		const entry = e2eName('Nav');
+		await api.post(`${ADMIN_API}menus.add_node`, { menu, display_name: entry });
+		await openMenu(page, menu);
+		await byText(page, '[data-entry-name]', entry).click();
+		await page.getByRole('switch', { name: 'Show in menu' }).click();
+		await expect
+			.poll(async () =>
+				Boolean(
+					(await getMenu(menu)).find((row) => row.label === entry)?.visible,
+				),
+			)
+			.toBe(false);
+		await expect(page.getByRole('img', { name: 'Hidden' })).toBeVisible();
+		expect(editorProblems(problems)).toEqual([]);
+	});
+
+	test('shows the hidden parent from a nested entry with the keyboard', async ({
+		page,
+		problems,
+	}) => {
+		const menu = await createMenu('Header');
+		const parent = e2eName('Nav');
+		const child = e2eName('Nav Child');
+		await api.post(`${ADMIN_API}menus.add_node`, {
+			menu,
+			display_name: parent,
+		});
+		const parentName = (await getMenu(menu)).find(
+			(row) => row.label === parent,
+		)?.name;
+		await api.post(`${ADMIN_API}menus.add_node`, {
+			menu,
+			parent: parentName,
+			display_name: child,
+		});
+		await api.post(`${ADMIN_API}menus.set_visibility`, {
+			name: parentName,
+			visible: 0,
+		});
+
+		await openMenu(page, menu);
+		await page.locator('[data-entry-name]').filter({ hasText: child }).click();
+		await page.getByRole('button', { name: `Show "${parent}"` }).press('Enter');
+		await expect(page.getByText(`Hidden because "${parent}"`)).toBeHidden();
+		await expect(
+			page.getByRole('switch', { name: 'Show in menu' }),
+			'focus was lost with the button',
+		).toBeFocused();
+		expect(
+			(await getMenu(menu)).find((row) => row.label === parent)?.visible,
+		).toBeTruthy();
+		expect(editorProblems(problems)).toEqual([]);
+	});
+
 	test('adds and deletes a navigation section', async ({ page, problems }) => {
 		const menu = await createMenu('Header');
 		const entry = e2eName('Nav');
 		await openMenu(page, menu);
 
 		await byText(page, 'button', 'Add section').click();
+		await page.locator('[role="dialog"] input').first().press('Enter');
+		await expect(
+			page.getByRole('dialog', { name: 'Add section' }),
+			'Enter on an empty form gave no reason',
+		).toContainText('Enter a label to add this entry.');
 		await typeIntoDialog(page, entry);
 		await confirmDialog(page, 'Add');
 
@@ -251,7 +351,11 @@ test.describe('storefront', () => {
 		await page.getByRole('button', { name: 'Menu settings' }).click();
 		await byText(page, 'aside button', 'Delete').click();
 		await confirmDialog(page, 'Delete menu');
-		await expect(page).toHaveURL(/\/storefront\/menus$/);
+		await expect(
+			page.locator(`a[href$="/storefront/menus/${menu}"]`),
+			'the deleted menu is still listed',
+		).toHaveCount(0);
+		await expect(page).not.toHaveURL(new RegExp(`/storefront/menus/${menu}$`));
 
 		expect(
 			(await api.get<MenuRow[]>(`${ADMIN_API}menus.get_menus`)).some(

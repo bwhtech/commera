@@ -14,7 +14,7 @@ import LayoutSettingsPanel from '../../components/storefront/LayoutSettingsPanel
 import PreviewEntryPicker from '../../components/storefront/PreviewEntryPicker.vue'
 import ThemeSettingsPanel from '../../components/storefront/ThemeSettingsPanel.vue'
 import PreviewOptions from '../../components/storefront/PreviewOptions.vue'
-import { SECTION_GROUPS, createLayoutEditor, pageLabel, saveThemeThumbnail } from '../../data/themeLayout'
+import { SECTION_GROUPS, createLayoutEditor, inPageOrder, pageLabel, saveThemeThumbnail } from '../../data/themeLayout'
 import { errorMessage } from '../../data/errors'
 import { isStorefrontPublished } from '../../data/storefront'
 import { __ } from '../../data/translation'
@@ -31,14 +31,25 @@ const PANELS = [
 const route = useRoute()
 
 const editor = createLayoutEditor(String(route.params.theme))
-const { state, hasUnsavedChanges, hasUnpublishedChanges, busy, saveIfChanged, switchPage } = editor
+const { state, hasUnsavedChanges, hasUnpublishedChanges, isSwitchingPage, busy, saveIfChanged, switchPage } = editor
 
 const pickingGroup = ref(null)
 
-const isWide = usePageQuery('(min-width: 1024px)')
+const isWide = usePageQuery('(min-width: 1200px)')
+// Three buttons leave no room for the theme's name on a phone, so Discard moves to the page picker's row.
+const isPhone = usePageQuery('(max-width: 639px)')
 const panel = ref('tree')
 
 const [DefineTreePanel, TreePanel] = createReusableTemplate()
+const [DefineSaveState, SaveState] = createReusableTemplate()
+const [DefineStoreState, StoreState] = createReusableTemplate()
+
+// Bar widths of a typical page: a group heading, then its sections.
+const SKELETON_GROUPS = [
+  ['w-20', 'w-32', 'w-16'],
+  ['w-20', 'w-44', 'w-32', 'w-28', 'w-40'],
+  ['w-20', 'w-24', 'w-16'],
+]
 
 const treePanel = ref(null)
 const treeWidth = useLocalStorage('commera-theme-editor-panels', 288)
@@ -48,28 +59,40 @@ const pendingAction = ref(null)
 
 const themeSettingsOpen = ref(false)
 const themeSettingsDirty = ref(false)
-const themeSettingsMounted = ref(false)
 let selectionBeforeThemeSettings = null
 
 const hasSettings = computed(() => Boolean(state.selection) || themeSettingsOpen.value)
 const panels = computed(() => PANELS.filter((option) => option.value !== 'settings' || hasSettings.value))
 
-watch(themeSettingsOpen, (open) => {
-  if (!open) themeSettingsMounted.value = false
-})
-
 watch(hasSettings, (shown) => {
   if (!shown && panel.value === 'settings') panel.value = 'tree'
 })
 
+// Focuses the first shown match, trying the selectors in the order given.
+const focusSoon = (...selectors) =>
+  nextTick(() =>
+    selectors
+      .flatMap((selector) => [...document.querySelectorAll(selector)])
+      .find((element) => element.checkVisibility())
+      ?.focus(),
+  )
+
+const isFocusIn = (selector) => Boolean(document.activeElement?.closest(selector))
 
 function showSettingsSlot() {
-  if (!isWide.value) panel.value = 'settings'
-  else if (!maximised.value) settingsOpen.value = true
+  if (isWide.value) {
+    if (!maximised.value) settingsOpen.value = true
+    return
+  }
+  panel.value = 'settings'
+  focusSoon('[data-settings-panel] h2')
 }
 
 function closeThemeSettings(then) {
+  const returnsFocus = !then && isFocusIn('[data-theme-settings-panel]')
   themeSettingsOpen.value = false
+  // After the change above: nextTick waits only for an update that is already queued.
+  if (returnsFocus) focusSoon('[data-theme-settings-toggle]')
   if (then) then()
   else if (selectionBeforeThemeSettings) editor.select(selectionBeforeThemeSettings, { scroll: false })
   selectionBeforeThemeSettings = null
@@ -93,8 +116,10 @@ function toggleThemeSettings() {
   if (themeSettingsOpen.value) return leaveThemeSettings()
   selectionBeforeThemeSettings = state.selection
   editor.select(null)
-  if (!isWide.value) panel.value = 'settings'
-  else themeSettingsMounted.value = true
+  if (!isWide.value) {
+    panel.value = 'settings'
+    focusSoon('[data-theme-settings-panel] h2')
+  }
   themeSettingsOpen.value = true
 }
 
@@ -123,8 +148,17 @@ async function toggleMaximise() {
 
 watch(
   () => state.selection,
-  (selection) => {
-    if (!selection) return
+  (selection, previous) => {
+    if (!selection) {
+      // Closing or removing a section takes the focused button with it: go back to the section's row.
+      if (previous?.section && isFocusIn('[data-settings-panel]')) {
+        focusSoon(
+          `li:has(> [data-slot="row"] [data-tree-node="section:${previous.group}:${previous.section}"])`,
+          '[data-section-tree] li[tabindex="0"]',
+        )
+      }
+      return
+    }
     if (themeSettingsOpen.value && themeSettingsDirty.value) {
       editor.select(null)
       leaveThemeSettings(() => editor.select(selection))
@@ -142,7 +176,7 @@ onMounted(() => {
 })
 
 const pageOptions = computed(() =>
-  state.pages
+  inPageOrder(state.pages)
     .filter((page) => !SECTION_GROUPS.includes(page))
     .map((page) => ({
       label: pageLabel(page),
@@ -150,6 +184,15 @@ const pageOptions = computed(() =>
       onClick: () => switchPage(page),
     })),
 )
+
+// The picked section goes to the group the list was opened for, so another page closes the list.
+watch(() => state.requestedPage, () => (pickingGroup.value = null))
+
+function closePicker() {
+  const group = pickingGroup.value
+  pickingGroup.value = null
+  focusSoon(`[data-add-section="${group}"]`)
+}
 
 function pickSection(type) {
   editor.addSection(pickingGroup.value, type)
@@ -209,7 +252,9 @@ function discard() {
 }
 
 const actions = computed(() => [
-  ...(hasChanges.value ? [{ key: 'Discard', label: __('Discard'), variant: 'subtle', onClick: discard }] : []),
+  ...(hasChanges.value && !isPhone.value
+    ? [{ key: 'Discard', label: __('Discard'), variant: 'subtle', onClick: discard }]
+    : []),
   { key: 'Save', label: __('Save draft'), variant: hasUnsavedChanges.value ? 'solid' : 'subtle', onClick: save },
   {
     key: 'Publish',
@@ -220,9 +265,10 @@ const actions = computed(() => [
 ])
 
 // Layout drafts auto-save on leave; theme settings ask first, and a failed layout save asks too.
+// Another theme counts as leaving; a page or preview change in the query does not.
 useUnsavedGuard({
   dirty: () => hasUnsavedChanges.value || themeSettingsDirty.value,
-  guardUpdate: false,
+  skipUpdate: (to, from) => to.params.theme === from.params.theme,
   onLeave: async () => {
     if (
       themeSettingsDirty.value &&
@@ -244,44 +290,72 @@ useUnsavedGuard({
 
 async function retryLoad() {
   if (busy.value) return
-  await editor.load()
+  await editor.load(state.requestedPage)
 }
 </script>
 
 <template>
-  <div class="relative flex h-screen flex-col bg-surface-base" data-theme-layout-editor>
-    <header
-      class="flex shrink-0 flex-wrap items-center gap-2 border-b border-outline-gray-2 px-3 py-2"
-      :class="{ 'me-80': themeSettingsOpen && isWide }"
-    >
+  <div class="theme-editor flex h-dvh flex-col bg-surface-base" data-theme-layout-editor>
+    <DefineSaveState>
+      <template v-if="state.loaded && !state.loadError">
+        <Badge v-if="hasUnsavedChanges" :label="isPhone ? __('Unsaved') : __('Unsaved changes')" theme="amber" variant="subtle" />
+        <Badge v-else-if="hasUnpublishedChanges" :label="__('Draft saved')" theme="amber" variant="subtle" />
+        <Badge v-else :label="state.live && isStorefrontPublished ? __('Published') : __('Saved')" theme="gray" variant="subtle" />
+      </template>
+    </DefineSaveState>
+
+    <DefineStoreState>
+      <template v-if="state.loaded && !state.loadError">
+        <Badge v-if="!isStorefrontPublished" :label="__('Store private')" theme="gray" variant="subtle" />
+        <Badge v-if="!state.live" :label="__('Not live')" theme="gray" variant="subtle" />
+      </template>
+    </DefineStoreState>
+
+    <header class="touch-bar flex shrink-0 flex-wrap items-center gap-2 border-b border-outline-gray-2 px-3 py-2">
       <!-- Split header space on basis-0 so late-arriving status badges truncate the title instead of shifting the picker. -->
       <div class="flex min-w-0 flex-1 basis-0 items-center gap-2">
-        <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
-        <template v-if="state.loaded && !state.loadError">
-          <Badge v-if="hasUnsavedChanges" :label="__('Editing')" theme="orange" variant="subtle" />
-          <Badge v-else-if="hasUnpublishedChanges" :label="__('Draft saved')" theme="orange" variant="subtle" />
-          <Badge v-else :label="state.live && isStorefrontPublished ? __('Published') : __('Saved')" theme="gray" variant="subtle" />
-          <Badge v-if="!isStorefrontPublished" :label="__('Store private')" theme="gray" variant="subtle" />
-          <Badge v-if="!state.live" :label="__('Not live')" theme="gray" variant="subtle" />
+        <template v-if="isWide">
+          <Breadcrumbs class="min-w-0" :items="breadcrumbs" />
+          <SaveState />
+          <StoreState />
+        </template>
+        <template v-else>
+          <Button
+            variant="ghost"
+            icon="lucide-arrow-left rtl:-scale-x-100"
+            :aria-label="__('Back to themes')"
+            :route="{ name: 'StorefrontTheme' }"
+          />
+          <h1 class="min-w-0 truncate text-base font-medium text-ink-gray-9 sm:text-lg-medium">{{ state.theme }}</h1>
         </template>
       </div>
 
-      <div class="order-last flex w-full flex-wrap items-center gap-2 lg:order-none lg:mx-auto lg:w-auto">
+      <div class="order-last flex w-full min-w-0 items-center gap-2 lg:order-none lg:mx-auto lg:w-auto">
         <!-- Shut while a load or save runs: a second pick would race the first one's save. -->
-        <Dropdown :options="pageOptions" :disabled="busy">
+        <Dropdown :options="pageOptions" :disabled="busy || !state.pages.length">
           <Button
             icon-left="lucide-file"
             icon-right="lucide-chevron-down"
-            :label="pageLabel(state.page)"
-            :disabled="busy"
+            :label="pageLabel(state.loadError ? state.requestedPage : state.page)"
+            :disabled="busy || !state.pages.length"
           />
         </Dropdown>
-        <PreviewEntryPicker v-if="state.loaded && state.hasPreviewEntries" :editor="editor" />
+        <PreviewEntryPicker v-if="state.loaded && !state.loadError && state.hasPreviewEntries" :editor="editor" />
+        <div v-if="!isWide" class="ms-auto flex shrink-0 items-center gap-2">
+          <StoreState />
+          <Button
+            v-if="isPhone && hasChanges && !state.loadError"
+            icon="lucide-undo-2"
+            :label="__('Discard')"
+            :disabled="busy"
+            @click="discard"
+          />
+        </div>
       </div>
 
-      <div class="ms-auto flex items-center gap-2 lg:ms-0 lg:flex-1 lg:basis-0 lg:justify-end">
+      <div class="ms-auto flex items-center justify-end gap-2 lg:ms-0 lg:flex-1 lg:basis-0">
         <Button
-          v-for="action in actions"
+          v-for="action in state.loadError ? [] : actions"
           :key="action.key"
           :variant="action.variant"
           :label="action.label"
@@ -296,30 +370,43 @@ async function retryLoad() {
       v-if="state.loadError"
       class="mt-16"
       icon="lucide-triangle-alert"
-      :title="__('Could not open this theme')"
+      :title="__('Could not load {0}', [pageLabel(state.requestedPage)])"
       :description="errorMessage(state.loadError)"
     >
-      <Button :label="__('Try again')" :loading="busy" @click="retryLoad" />
+      <Button class="touch-target" :label="__('Try again')" :loading="busy" @click="retryLoad" />
     </EmptyState>
 
     <template v-else>
-      <div v-if="!isWide" class="flex shrink-0 items-center gap-2 border-b border-outline-gray-2 px-3 py-2">
+      <div v-if="!isWide" class="touch-bar flex shrink-0 items-center gap-2 border-b border-outline-gray-2 px-3 py-2">
         <TabButtons v-model="panel" class="min-w-0 flex-1" :options="panels" :aria-label="__('Panel')" />
-        <PreviewOptions :state="state" :devices="false" />
+        <SaveState />
+        <PreviewOptions v-if="panel === 'preview'" :state="state" />
       </div>
 
       <DefineTreePanel>
-        <div v-if="!state.loaded" class="flex flex-col gap-2 p-2" aria-hidden="true">
-          <Skeleton v-for="row in 8" :key="row" class="h-6 w-full rounded-4" />
+        <!-- Same rows, gaps and label column as the tree it stands in for. -->
+        <div v-if="!state.loaded" class="flex flex-col gap-3" role="status" :aria-label="__('Loading sections')">
+          <div v-for="(widths, group) in SKELETON_GROUPS" :key="group">
+            <div v-for="(width, row) in widths" :key="row" class="flex h-8 items-center ps-8 [@media(pointer:coarse)]:h-11">
+              <Skeleton class="rounded-4" :class="[width, row ? 'h-3.5' : 'h-3']" />
+            </div>
+          </div>
         </div>
         <LayoutSectionPicker
           v-else-if="pickingGroup"
           :schemas="state.schemas"
           :group="pickingGroup"
           @pick="pickSection"
-          @back="pickingGroup = null"
+          @back="closePicker"
         />
-        <LayoutSectionTree v-else :editor="editor" @add-section="pickingGroup = $event" />
+        <LayoutSectionTree
+          v-else
+          class="transition-opacity duration-150"
+          :class="{ 'opacity-60 delay-150': isSwitchingPage }"
+          :inert="isSwitchingPage"
+          :editor="editor"
+          @add-section="pickingGroup = $event"
+        />
       </DefineTreePanel>
 
       <div v-if="isWide" class="flex min-h-0 flex-1">
@@ -348,6 +435,7 @@ async function retryLoad() {
                 icon-left="lucide-settings"
                 :label="__('Theme settings')"
                 :aria-pressed="themeSettingsOpen"
+                :disabled="!state.loaded"
                 data-theme-settings-toggle
                 @click="toggleThemeSettings"
               />
@@ -364,24 +452,31 @@ async function retryLoad() {
         <aside
           v-show="settingsOpen && hasSettings"
           id="theme-editor-settings"
-          class="w-80 shrink-0 border-s border-outline-gray-2"
+          class="panel-enter w-80 shrink-0 border-s border-outline-gray-2"
           data-editor-panel="settings"
         >
-          <LayoutSettingsPanel v-if="state.loaded && state.selection" :editor="editor" />
+          <ThemeSettingsPanel
+            v-if="themeSettingsOpen"
+            :editor="editor"
+            @close="leaveThemeSettings()"
+            @dirty="themeSettingsDirty = $event"
+          />
+          <LayoutSettingsPanel v-else-if="state.loaded && state.selection" :editor="editor" :inert="isSwitchingPage" />
         </aside>
       </div>
 
       <div v-else class="flex min-h-0 flex-1">
-        <aside v-show="panel === 'tree'" class="flex w-full min-w-0 flex-col">
+        <aside v-show="panel === 'tree'" class="mx-auto flex w-full min-w-0 max-w-xl flex-col">
           <div class="min-h-0 flex-1 overflow-y-auto p-2">
             <TreePanel />
           </div>
-          <div class="shrink-0 border-t border-outline-gray-2 p-2">
+          <div class="touch-bar shrink-0 border-t border-outline-gray-2 p-2">
             <Button
               class="w-full !justify-start"
               variant="ghost"
               icon-left="lucide-settings"
               :label="__('Theme settings')"
+              :disabled="!state.loaded"
               data-theme-settings-toggle
               @click="toggleThemeSettings"
             />
@@ -394,7 +489,7 @@ async function retryLoad() {
           </div>
         </main>
 
-        <aside v-show="panel === 'settings'" class="w-full min-w-0">
+        <aside v-show="panel === 'settings'" class="mx-auto w-full min-w-0 max-w-xl">
           <template v-if="state.loaded">
             <ThemeSettingsPanel
               v-if="themeSettingsOpen"
@@ -402,34 +497,39 @@ async function retryLoad() {
               @close="leaveThemeSettings()"
               @dirty="themeSettingsDirty = $event"
             />
-            <LayoutSettingsPanel v-else :editor="editor" />
+            <LayoutSettingsPanel v-else :editor="editor" :inert="isSwitchingPage" />
           </template>
         </aside>
       </div>
     </template>
-
-    <aside
-      v-if="isWide && state.loaded && themeSettingsMounted"
-      class="absolute inset-y-0 end-0 z-20 overflow-hidden border-s border-outline-gray-2 bg-surface-base"
-      :class="themeSettingsOpen ? 'panel-enter w-80' : 'w-0'"
-    >
-      <ThemeSettingsPanel
-        class="absolute inset-y-0 end-0 w-80"
-        :editor="editor"
-        @close="leaveThemeSettings()"
-        @dirty="themeSettingsDirty = $event"
-      />
-    </aside>
   </div>
 </template>
 
 <style scoped>
+@media (pointer: coarse) {
+  .theme-editor :deep(.touch-bar button) {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .theme-editor :deep([data-slot='tab-button']) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .theme-editor :deep([data-editor-field] :is(input, button:not([role='switch']))) {
+    min-height: 40px;
+  }
+  /* Menus open in the body, outside this page's element. */
+  :global(body:has(.theme-editor) [role='menuitem']) {
+    min-height: 40px;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .panel-enter {
-    animation: reveal-panel 180ms cubic-bezier(0.2, 0, 0, 1);
+    animation: reveal-panel 150ms cubic-bezier(0.2, 0, 0, 1);
   }
   @keyframes reveal-panel {
-    from { opacity: 0; transform: translateY(6px); }
+    from { opacity: 0; }
   }
 }
 </style>

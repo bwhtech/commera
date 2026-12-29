@@ -52,7 +52,7 @@ from commera.catalog.publish import get_publish_blockers
 from commera.catalog.variant_jobs import get_variant_job_status as read_variant_job_status
 from commera.catalog.variant_jobs import retry_variant_job_run
 from commera.category_tree import get_choices
-from commera.core import run_once_per_request_key, stock_receipt_payload
+from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
 from commera.data.product_taxonomy import (
 	find_category,
 	get_category_options,
@@ -148,6 +148,7 @@ def get_default_category() -> str | None:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_category_choices(search_text: str | None = None, parent: str | None = None):
 	frappe.has_permission("Item Group", ptype="read", throw=True)
 	return get_choices(cstr(search_text).strip(), cstr(parent).strip())
@@ -166,6 +167,7 @@ def get_collections(search_text: str | None = None):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def list_collections(
 	search: str | None = None,
 	start: int = 0,
@@ -180,6 +182,7 @@ def list_collections(
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_collection_detail(
 	collection: str, search: str | None = None, start: int = 0, page_length: int = COLLECTION_PAGE_LENGTH
 ):
@@ -217,6 +220,7 @@ def remove_products_from_collection(item_templates: list | str, collection: str)
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_attribute_values(attribute: str):
 	"""The colours and sizes this store already uses, so the create form suggests instead of retypes."""
 	frappe.has_permission("Item Attribute", doc=attribute, ptype="read", throw=True)
@@ -224,6 +228,7 @@ def get_attribute_values(attribute: str):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_attributes():
 	"""The Attributes screen: every Item Attribute with its values, swatches and a live usage count."""
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
@@ -285,6 +290,7 @@ def get_taxonomy_option_names():
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def search_product_categories(query: str, limit: int = 20, excluded_verticals: str | list | None = None):
 	frappe.has_permission("Item Attribute", ptype="read", throw=True)
 	return search_categories(
@@ -328,6 +334,7 @@ def save_product_options(
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_variant_job_status(job_id: str):
 	return read_variant_job_status(job_id)
 
@@ -370,10 +377,10 @@ def delete_product(item_template: str | int):
 
 
 @frappe.whitelist(methods=["POST"])
-def set_restock_level(item_template: str | int, level: int | str):
-	"""The stock level this product reads as low at, written to Item.safety_stock on every size."""
+def set_restock_level(item_template: str | int, level: int | str, item_codes: list | str | None = None):
+	"""The stock level a product reads as low at: on every size, or only on `item_codes`."""
 	frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
-	return set_product_restock_level(item_template, level)
+	return set_product_restock_level(item_template, level, frappe.parse_json(item_codes))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -503,6 +510,7 @@ def save_all_variant_values(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def receive_product_stock(
 	style_attribute_variant: str,
 	received_quantities: dict | str,

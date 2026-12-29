@@ -32,7 +32,7 @@ COMMON_KEYS = """\
 
 CARD_FIELDS = (
 	"title, url, image, hover_image, vendor, color, price, compare_at_price (empty unless on sale), "
-	"is_on_sale, is_available, is_sold_out, rating, review_count"
+	"is_on_sale, is_available, is_sold_out, is_gift_card, rating, review_count"
 )
 
 PAGE_KEYS = {
@@ -50,10 +50,11 @@ PAGE_KEYS = {
 - sort_options: each {{label, url, is_active}}.
 - pagination: page, last_page, has_pages (more than one), has_previous, previous_url, has_next, next_url, pages[{{number, url, is_current}}].""",
 	PRODUCT_DETAIL: f"""\
-- product: title, vendor, description_html, url, price, is_available, is_sold_out, image, images[{{url, thumbnail}}],
-  color, color_label, colors[{{name, url, is_selected, is_available, swatch_color}}] (each colour is its own
-  product page: link to it), has_sizes, sizes[{{name, variant_id, price, is_available}}], default_variant_id,
-  collection {{title, url}}, rating, review_count.
+- product: title, vendor, description_html, url, price, is_available, is_sold_out, is_gift_card, image,
+  images[{{url, thumbnail}}], color, color_label, colors[{{name, url, is_selected, is_available,
+  swatch_color}}] (each colour is its own product page: link to it), has_sizes,
+  sizes[{{name, variant_id, price, is_available}}], default_variant_id, collection {{title, url}}, rating,
+  review_count.
 - related_products: cards: {CARD_FIELDS}.""",
 }
 
@@ -72,6 +73,13 @@ The page already loads Commera's storefront script: add no script for these. Mar
   chosen size, or that variant when the product has no sizes. A buy-now button binds data-commera-buy-now the
   same way, and adds then goes to checkout.
 - [data-commera-cart-message]: an empty text element near the button that shows "Added to cart" or an error.
+- Gift card products: show a denomination picker by repeating commera.product.sizes with [data-commera-size]
+  (the same variant buttons represent gift card denominations), and wrap a collapsible recipient form in
+  if(commera.product.is_gift_card). Mark its inputs with data-commera-gift-recipient-send-to-recipient
+  (checkbox toggle; optional data-commera-gift-recipient-fields wrapper auto-hides when unchecked),
+  data-commera-gift-recipient-recipient-email, data-commera-gift-recipient-recipient-name,
+  data-commera-gift-recipient-recipient-message, and data-commera-gift-recipient-send-on. The script validates
+  the inputs, adds timezone_offset, and passes them inside cart line attributes on add to cart or buy now.
 - Search: a form with action bound to commera.shop.search_url, method get, and a text input named "search"."""
 
 CART_DRAWER = """A cart drawer (when the user asks for one, or a design calls for it) is yours to design and script. The cart
@@ -112,8 +120,8 @@ Rules:
   attribute, never set it as textContent from a script.
 - Never change this page's route, head HTML or the site's home page, and never edit global settings: Commera
   serves this page at its storefront route.
-- Design tokens are shared by the whole site. Prefix every token you create with "{prefix}-", and change no
-  token without that prefix.
+- Design tokens are shared by the whole site. Prefix every token you create (including gift card design
+  tokens, such as "{prefix}-gift-card-...") with "{prefix}-", and change no token without that prefix.
 - Cart, checkout and account are Commera's own pages; link to them, never build them. A cart drawer is
   not a cart page: it is fine to build."""
 

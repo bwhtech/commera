@@ -158,7 +158,9 @@ class TestThemePageChecks(ProductDetailPriceTestCase):
 				PAGE_KEYS[HOME]["collections"][0],
 			),
 			"filters": (
-				listing.get_filters({"colors": [{"value": "Red", "count": 1}]}),
+				listing.get_filters(
+					{"options": [{"name": "Color", "values": [{"value": "Red", "count": 1}]}]}
+				),
 				PAGE_KEYS[PRODUCT_LISTING]["filters"],
 			),
 			"active_filters": (listing.get_active_filters(), PAGE_KEYS[PRODUCT_LISTING]["active_filters"]),

@@ -8,21 +8,40 @@ from frappe.utils import flt
 class StoreShippingRule:
 	def apply(self, doc):
 		"""Same calculation as ERPNext ShippingRule.apply without loading full Address docs twice."""
+		from commera.gift_cards.checkout import (
+			get_shippable_base_net_total,
+			get_shippable_net_weight,
+			has_gift_card_items,
+			is_digital_only_doc,
+		)
+
+		if is_digital_only_doc(doc):
+			return
+
 		if self.countries:
 			self.validate_countries(doc)
 
 		shipping_amount = 0.0
 		if self.calculate_based_on == "Net Total":
-			shipping_amount = self.get_shipping_amount_from_rules(self.get_net_total(doc))
+			net_total = (
+				get_shippable_base_net_total(doc) if has_gift_card_items(doc) else self.get_net_total(doc)
+			)
+			shipping_amount = self.get_shipping_amount_from_rules(net_total)
 		elif self.calculate_based_on == "Net Weight":
-			shipping_amount = self.get_shipping_amount_from_rules(doc.total_net_weight)
+			weight = get_shippable_net_weight(doc) if has_gift_card_items(doc) else doc.total_net_weight
+			shipping_amount = self.get_shipping_amount_from_rules(weight)
 		elif self.calculate_based_on == "Fixed":
 			shipping_amount = self.shipping_amount
 
 		if doc.currency != doc.company_currency:
-			shipping_amount = flt(shipping_amount / doc.conversion_rate, 2)
+			shipping_amount = flt(shipping_amount / (flt(doc.conversion_rate) or 1.0), 2)
 
 		self.add_shipping_rule_to_tax_table(doc, shipping_amount)
+
+	def get_net_total(self, doc):
+		# ERPNext 16 has no such method: its apply() reads the document's net total.
+		get_net_total = getattr(super(), "get_net_total", None)
+		return get_net_total(doc) if get_net_total else doc.base_net_total
 
 	def validate_countries(self, doc):
 		if not self.countries:

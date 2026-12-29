@@ -62,13 +62,18 @@ export function toServerConditions(wire, collections = []) {
 export function productException(product, tab = 'all') {
   if (product.disabled) return tab === 'archived' ? null : { label: __('Archived'), theme: 'gray' }
   if (!product.published_count) return tab === 'unpublished' ? null : { label: __('Not published'), theme: 'gray' }
-  if (product.stock_status === 'out') return { label: __('Out of stock'), theme: 'red' }
+  if (product.tracks_stock !== false && product.stock_status === 'out') {
+    return { label: __('Out of stock'), theme: 'red' }
+  }
   return null
 }
 
 // The figure is red only when nothing can sell and amber when some variants are out or low. The line
 // under it is red when a variant is sold out, since that size is turning shoppers away.
 export function stockSummary(product) {
+  if (product.tracks_stock === false || product.stock == null) {
+    return { text: __('Not tracked'), tone: 'text-ink-gray-5', note: '', noteTone: '' }
+  }
   const text = __('{0} in stock', [product.stock])
   if (product.stock_status === 'out') {
     return { text, tone: product.published_count ? STOCK_TONES.out : 'text-ink-gray-6', note: '', noteTone: '' }

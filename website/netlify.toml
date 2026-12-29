@@ -51,6 +51,22 @@
 
 [[edge_functions]]
   function = "markdown-negotiation"
+  path = "/features/customisations"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/customisations/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/india"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/india/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
   path = "/vs-shopify"
 
 [[edge_functions]]
@@ -124,6 +140,30 @@
     Vary = "Accept"
 
 [[headers]]
+  for = "/features/customisations"
+  [headers.values]
+    Link = "</features/customisations.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/customisations/"
+  [headers.values]
+    Link = "</features/customisations.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/india"
+  [headers.values]
+    Link = "</india.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/india/"
+  [headers.values]
+    Link = "</india.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
   for = "/vs-shopify"
   [headers.values]
     Link = "</vs-shopify.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
@@ -165,3 +205,14 @@
   to = "/changelog/:splat"
   status = 301
   force = true
+
+# Keep previously shared image URLs working.
+[[redirects]]
+  from = "/assets/commera-social.png"
+  to = "/og/home.png"
+  status = 301
+
+[[redirects]]
+  from = "/assets/releases/social.png"
+  to = "/og/changelog.png"
+  status = 301

@@ -25,6 +25,7 @@ import { useResourceList } from '../data/useResourceList'
 import { ia } from '../ia/store'
 import { askConfirm } from '../utils/confirmDialog'
 import { useCreateQuery } from '../utils/useCreateQuery'
+import { createWriteQueue } from '../utils/sequence'
 
 const router = useRouter()
 
@@ -131,14 +132,20 @@ function openRuns(item) {
   runsOpen.value = true
 }
 
+// Switches on different rows share one request, so their writes wait their turn.
+const queueWrite = createWriteQueue()
+
 async function toggleEnabled(item, nextEnabled) {
   if (toggling[item.name]) return
   toggling[item.name] = true
-  const updated = await automationActions.call('set_automation_enabled', {
-    name: item.name,
-    enabled: nextEnabled ? 1 : 0,
-  })
-  toggling[item.name] = false
+  let updated
+  try {
+    updated = await queueWrite(() =>
+      automationActions.call('set_automation_enabled', { name: item.name, enabled: nextEnabled ? 1 : 0 }),
+    )
+  } finally {
+    toggling[item.name] = false
+  }
   if (!updated) return
   toast.success(nextEnabled ? __('"{0}" enabled', [item.title]) : __('"{0}" disabled', [item.title]))
   list.reload()

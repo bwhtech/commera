@@ -18,7 +18,7 @@ __all__ = [
 
 
 # Guest checkout: refuses any caller without a guest cart cookie, and is rate limited.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=100, seconds=60 * 60)
 def get_shipping_options() -> dict:
 	"""Delivery options for the cart's address, plus the checkout summary so a re-quote shows its total.
@@ -42,7 +42,7 @@ def set_delivery_option(delivery_option: str | None = None) -> dict:
 
 
 # Guests read tracking only with the order's private link key; validate_document_access compares it.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=120, seconds=60 * 60)
 def get_order_tracking(sales_order: str, key: str | None = None) -> dict:
 	"""Customer-facing tracking for one of their own orders, or one whose private link they hold."""

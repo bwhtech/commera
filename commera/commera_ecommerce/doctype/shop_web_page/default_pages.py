@@ -1,6 +1,7 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 
 import frappe
+from frappe.query_builder.functions import Lower
 from frappe.utils.data import escape_html
 
 from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import DOCTYPE
@@ -59,13 +60,16 @@ DEFAULT_PAGES = {
 
 
 def add_default_pages():
-	existing = frappe.get_all(
-		DOCTYPE,
-		or_filters={
-			"route": ["in", list(DEFAULT_PAGES)],
-			"name": ["in", [title for title, _body in DEFAULT_PAGES.values()]],
-		},
-		fields=["name", "route"],
+	page_table = frappe.qb.DocType(DOCTYPE)
+	routes = list(DEFAULT_PAGES)
+	if frappe.db.db_type == "postgres":
+		titles = [title.lower() for title, _body in DEFAULT_PAGES.values()]
+		matches = Lower(page_table.route).isin(routes) | Lower(page_table.name).isin(titles)
+	else:
+		titles = [title for title, _body in DEFAULT_PAGES.values()]
+		matches = page_table.route.isin(routes) | page_table.name.isin(titles)
+	existing = (
+		frappe.qb.from_(page_table).select(page_table.name, page_table.route).where(matches).run(as_dict=True)
 	)
 	taken = {row.route.lower() for row in existing if row.route} | {row.name.lower() for row in existing}
 	store_name = escape_html(frappe.db.get_single_value("Commera Settings", "store_name") or "[Store name]")

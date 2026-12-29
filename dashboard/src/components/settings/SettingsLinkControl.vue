@@ -20,10 +20,12 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
+// Defer fetching until the combobox opens so hidden settings panels never fire background reads.
 const search = useLinkSearch(
   props.optionsPath,
   () => ({ doctype: props.field.options }),
   () => props.modelValue,
+  { immediate: false },
 )
 
 // A search returns only what matches the query, so the stored value is merged in or it vanishes

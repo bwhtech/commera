@@ -5,22 +5,27 @@
 {% from "components/macros/product_card.html" import product_card with context %}
 {% set facets = listing.facets %}
 {% set from_handle = "" if query else (subcollection or collection or {}).handle %}
-{% set facet_filters = [("sizes", _("Size"), facets.sizes), ("colors", _("Colour"), facets.colors), ("brands", _("Brand"), facets.brands)] %}
+{% set facet_filters = [] %}
+{% for option in facets.options %}{% set _added = facet_filters.append(("option." ~ option.name, _(option.name), option["values"], selected.options.get(option.name, []))) %}{% endfor %}
+{% set _added = facet_filters.append(("brands", _("Brand"), facets.brands, selected.brands)) %}
 
 {{ price_notice(get_b2b_context(), "mt-3") }}
 <form id="listing-filters" action="{{ (listing_path or url('/products')) | e }}" x-data="listing_filters" @submit.prevent="apply()" @change="apply()">
-	{% if query %}<input type="hidden" name="search" value="{{ query }}">{% endif %}
+	{% if query %}<input type="hidden" name="search" value="{{ query | e }}">{% endif %}
 	{% if collection %}<input type="hidden" name="category" value="{{ collection.handle }}">{% endif %}
+	{% for key in ("sizes", "colors") if selected[key] %}<input type="hidden" name="{{ key }}" value="{{ selected[key] | join(",") | e }}">{% endfor %}
 	{% if section.settings.show_filters %}
 	<div class="relative mt-6 border-b border-outline-gray-2 pb-6" @click.outside="open = ''" @keydown.escape="close()">
 	<div class="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
-		{% for key, label, values in facet_filters if values %}
+		{% for key, label, values, selected_values in facet_filters if values %}
 		<div class="sm:relative">
-			<button type="button" @click="toggle('{{ key }}')" data-filter="{{ key }}" :aria-expanded="open === '{{ key }}'" class="pill">{{ label }}<span :class="open === '{{ key }}' && 'rotate-180'" class="transition-transform duration-200">{{ icon("down", "size-4") }}</span></button>
-			<div x-cloak x-show="open === '{{ key }}'" {{ popover() }} class="absolute inset-x-0 top-full z-20 -mt-4 max-h-80 sm:inset-x-auto sm:start-0 sm:mt-2 sm:w-64 overflow-y-auto popover p-1.5">
+			<button type="button" @click="toggle($el.dataset.filter)" data-filter="{{ key | e }}" :aria-expanded="open === $el.dataset.filter" class="pill"><bdi>{{ label | e }}</bdi><span :class="open === $el.closest('button').dataset.filter && 'rotate-180'" class="transition-transform duration-200">{{ icon("down", "size-4") }}</span></button>
+			<div x-cloak data-panel="{{ key | e }}" x-show="open === $el.dataset.panel" {{ popover() }} class="absolute inset-x-0 top-full z-20 -mt-4 max-h-80 sm:inset-x-auto sm:start-0 sm:mt-2 sm:w-64 overflow-y-auto popover p-1.5">
 				{% for facet in values %}
-				<label class="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-md text-ink-gray-8 hover:bg-surface-gray-3">
-					<input type="checkbox" name="{{ key }}" value="{{ facet.value }}" {{ "checked" if facet.value in selected[key] }} class="size-4 shrink-0">
+				{% set is_selected = facet.value in selected_values %}
+				{% set is_empty = not facet.count and not is_selected %}
+				<label class="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-md {{ "cursor-not-allowed opacity-45" if is_empty else "text-ink-gray-8 hover:bg-surface-gray-3" }}">
+					<input type="checkbox" name="{{ key | e }}" value="{{ facet.value | e }}" {{ "checked" if is_selected }} {{ "disabled" if is_empty }} class="size-4 shrink-0">
 					<span class="min-w-0 flex-1 [overflow-wrap:anywhere]"><bdi>{{ facet.value }}</bdi></span>
 					<span class="tabular shrink-0 text-base text-ink-gray-6">{{ facet.count }}</span>
 				</label>

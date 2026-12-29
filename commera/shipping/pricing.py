@@ -4,6 +4,7 @@ from frappe import _
 from frappe.utils.caching import redis_cache
 from frappe.utils.data import cint, cstr, flt
 
+from commera.shipping.coverage import ships_to
 from commera.shipping.providers import is_offline_provider
 from commera.shipping.rates import get_live_quotes, get_open_rate_profiles, get_rate_details, get_rate_request
 
@@ -65,7 +66,7 @@ def quote_services(
 	rates_by_provider = get_live_quotes(providers, request)
 	quotes = [(service, pick_quote(service, rates_by_provider)) for service in services]
 
-	rule = get_shipping_rule(shipping_rule)
+	rule = get_shipping_rule(shipping_rule, destination.get("country"))
 	bands_by_service = get_rule_bands(rule)
 	band_value = get_band_value(rule, cart)
 	rows = [
@@ -170,14 +171,17 @@ def price_service(service: dict, quote: dict | None, cart: dict, band=None):
 	return UNPRICEABLE
 
 
-def get_shipping_rule(shipping_rule: str | None):
+def get_shipping_rule(shipping_rule: str | None, country: str | None = None):
+	"""The enabled rule, unless it lists countries and `country` is not one of them."""
 	if not shipping_rule:
 		return None
 	try:
 		rule = frappe.get_cached_doc("Shipping Rule", shipping_rule)
 	except frappe.DoesNotExistError:
 		return None
-	return None if rule.disabled else rule
+	if rule.disabled or (country and not ships_to(rule.name, country)):
+		return None
+	return rule
 
 
 def get_rule_bands(rule) -> dict[str, list]:
@@ -195,10 +199,13 @@ def get_band_value(rule, cart: dict) -> float:
 
 
 def get_covering_band(bands: list | None, value: float):
-	for band in bands or []:
-		if flt(band.from_value) <= value and (not band.to_value or value <= flt(band.to_value)):
-			return band
-	return None
+	# On a shared boundary, the band that starts there wins: 80 in "0 to 80" and "80 and up" is free.
+	covering = [
+		band
+		for band in bands or []
+		if flt(band.from_value) <= value and (not flt(band.to_value) or value <= flt(band.to_value))
+	]
+	return max(covering, key=lambda band: flt(band.from_value), default=None)
 
 
 def get_conversion_rate(cart: dict) -> float:
@@ -240,6 +247,7 @@ def get_charge_amount(
 	cart: dict,
 	quoted_amount: float | None = None,
 	shipping_rule: str | None = None,
+	country: str | None = None,
 ) -> float:
 	if quoted_amount is not None:
 		return flt(quoted_amount, 2)
@@ -250,7 +258,7 @@ def get_charge_amount(
 			_("Delivery option {0} no longer exists, and no quoted amount was stored for it.").format(title)
 		)
 
-	rule = get_shipping_rule(shipping_rule)
+	rule = get_shipping_rule(shipping_rule, country)
 	band = get_covering_band(get_rule_bands(rule).get(service["name"]), get_band_value(rule, cart))
 	priced = price_service(service, None, cart, band)
 	if priced is UNPRICEABLE:

@@ -28,6 +28,7 @@
 	--font-*: initial;
 	--font-sans: "Commera Currency Signs", var(--theme-font, InterVar), "Inter Variable", Inter, sans-serif;
 	--font-heading: "Commera Currency Signs", var(--theme-heading-font, var(--theme-font, InterVar)), "Inter Variable", Inter, sans-serif;
+	--font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 	--font-weight-normal: 420;
 	--font-weight-medium: 500;
 	--font-weight-semibold: 600;
@@ -521,6 +522,13 @@
 		border-color: var(--outline-gray-9);
 		box-shadow: 0 0 0 1px var(--outline-gray-9);
 	}
+	&[aria-invalid="true"] {
+		border-color: var(--outline-red-6);
+		&:focus {
+			border-color: var(--outline-red-6);
+			box-shadow: 0 0 0 1px var(--outline-red-6);
+		}
+	}
 	&:is(select) {
 		appearance: none;
 		padding-inline-end: 2.5rem;
@@ -557,6 +565,14 @@
 
 @utility tabular {
 	font-variant-numeric: tabular-nums;
+}
+
+@utility fade-in {
+	opacity: 1;
+	transition: opacity 150ms var(--ease-out);
+	@starting-style {
+		opacity: 0;
+	}
 }
 
 /* A dir="auto" box that truncates sits on the page's start side. Physical margins, as logical ones follow

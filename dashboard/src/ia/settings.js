@@ -1,6 +1,6 @@
 import { watch } from 'vue'
 import { settings as settingsState } from './settingsRoute'
-import { isMcpSettingsAvailable } from '../data/boot'
+import { canBuildCustomPlugins, isAdmin, isMcpSettingsAvailable } from '../data/boot'
 import { isCloudBillingAvailable } from '../data/cloudBilling'
 import { isCloudDomainsAvailable } from '../data/cloudDomains'
 import { __ } from '../data/translation'
@@ -18,8 +18,14 @@ export function onSettingsClose(reset) {
   )
 }
 
-// Single source of truth for AppSettingsDialog sidebar nav, router validation, and SearchPalette.
-export const SETTINGS_TABS = [
+const ALL_TABS = [
+  {
+    value: 'profile',
+    group: 'account',
+    label: __('Profile'),
+    icon: 'lucide-circle-user-round',
+    keywords: ['profile', 'account', 'my name', 'photo', 'avatar', 'password', 'change password'],
+  },
   {
     value: 'general',
     group: 'store',
@@ -58,6 +64,13 @@ export const SETTINGS_TABS = [
     label: __('Emails'),
     icon: 'lucide-mail',
     keywords: ['email', 'emails', 'notification', 'template', 'order confirmation', 'cancellation', 'back in stock', 'sign-in code', 'test email', 'abandoned checkout', 'recovery'],
+  },
+  {
+    value: 'users',
+    group: 'store',
+    label: __('Users'),
+    icon: 'lucide-users',
+    keywords: ['user', 'users', 'team', 'staff', 'member', 'invite', 'invitation', 'access'],
   },
   {
     value: 'payments',
@@ -102,6 +115,13 @@ export const SETTINGS_TABS = [
     keywords: ['b2b', 'wholesale', 'business', 'trade', 'po number', 'purchase order', 'price list', 'approval'],
   },
   {
+    value: 'gift-cards',
+    group: 'selling',
+    label: __('Gift cards'),
+    icon: 'lucide-gift',
+    keywords: ['gift card', 'gift cards', 'voucher', 'liability', 'expiry', 'expiration', 'balance checker', 'breakage', 'store credit'],
+  },
+  {
     value: 'analytics',
     group: 'connections',
     label: __('Analytics & pixels'),
@@ -113,7 +133,7 @@ export const SETTINGS_TABS = [
     group: 'connections',
     label: __('Plugins'),
     icon: 'lucide-blocks',
-    keywords: ['plugins', 'apps', 'installed', 'deliveries', 'failed', 'retry'],
+    keywords: ['plugins', 'apps', 'installed', 'deliveries', 'failed', 'retry', ...(canBuildCustomPlugins ? ['custom plugin', 'studio'] : [])],
   },
   {
     value: 'webhooks',
@@ -156,7 +176,12 @@ export const SETTINGS_TABS = [
   },
 ]
 
+// Single source of truth for AppSettingsDialog sidebar nav, router validation, and SearchPalette.
+const LIMITED_TABS = canBuildCustomPlugins ? ['profile', 'plugins'] : ['profile']
+export const SETTINGS_TABS = isAdmin ? ALL_TABS : ALL_TABS.filter((tab) => LIMITED_TABS.includes(tab.value))
+
 export const SETTINGS_NAV_GROUPS = [
+  { id: 'account', label: __('Account') },
   { id: 'store', label: __('Store') },
   { id: 'selling', label: __('Selling') },
   { id: 'connections', label: __('Connections') },

@@ -18,8 +18,8 @@ def is_linked() -> bool:
 	)
 
 
-def call_cloud(method: str, data: dict | None = None) -> dict:
-	"""Call a Commera Cloud service method with this site's key. A refused key queues a new link."""
+def call_cloud(path: str, data: dict | None = None) -> dict:
+	"""Post to a Commera Cloud API path with this site's key. A refused key queues a new link."""
 	settings = frappe.get_single("Commera Cloud Settings")
 	site_key = settings.site_key_value
 	if settings.disabled or not settings.server_url or not site_key:
@@ -30,7 +30,7 @@ def call_cloud(method: str, data: dict | None = None) -> dict:
 		frappe.throw(_("This site's hostname changed since it linked to Commera Cloud."))
 
 	response = requests.post(
-		f"{settings.server_url}/api/method/{method}",
+		f"{settings.server_url}{path}",
 		json=data or {},
 		headers={SITE_KEY_HEADER: site_key},
 		timeout=TIMEOUT_SECONDS,
@@ -41,7 +41,7 @@ def call_cloud(method: str, data: dict | None = None) -> dict:
 	if not response.ok:
 		frappe.log_error(
 			title="Commera Cloud API Error",
-			message=f"{method}: {response.status_code} {response.text}",
+			message=f"{path}: {response.status_code} {response.text}",
 		)
 	response.raise_for_status()
-	return response.json()["message"]
+	return response.json()

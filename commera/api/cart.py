@@ -52,7 +52,9 @@ def validate_cart_stock(items: list | str):
 
 # Guests change size on the cart before signing in; this reads catalogue sizes, price and stock,
 # which are already public.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(  # nosemgrep: guest-whitelisted-method
+	allow_guest=True, methods=["GET", "POST"], rate_limit=None
+)
 def update_variant(product_name: str, size: str | None = None, variant: str | None = None):
 	# Guests can call this: an unpublished variant's sizes and prices stay hidden, as on the product page.
 	if not frappe.db.exists("Style Attribute Variant", {"name": product_name, "is_published": 1}):

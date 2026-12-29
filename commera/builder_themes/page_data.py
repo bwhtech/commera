@@ -65,7 +65,10 @@ def get_page_seo(page_type: str, form: dict) -> dict:
 	"""Title, description and noindex for the page's head, unescaped: the store's, the listing's or the product's."""
 	store = _get_cached_shop()
 	if page_type == PRODUCT_DETAIL:
-		seo = _get_cached_product(form.get("route") or get_sample_handle())["seo"]
+		product = _get_cached_product(form.get("route") or get_sample_handle())
+		if not product:
+			raise frappe.PageDoesNotExistError
+		seo = product["seo"]
 		title = seo["title"] if seo["custom_title"] else f"{seo['title']} · {store['name']}"
 		return {"title": title, "description": seo["description"], "noindex": seo["noindex"]}
 	if page_type == PRODUCT_LISTING:
@@ -177,6 +180,7 @@ def get_product_shape(product: dict) -> dict:
 		"price": money(product["price"], currency),
 		"is_available": product["available"],
 		"is_sold_out": not product["available"],
+		"is_gift_card": bool(product.get("is_gift_card")),
 		"image": images[0]["url"] if images else "",
 		"images": images,
 		"color": product["color"] or "",

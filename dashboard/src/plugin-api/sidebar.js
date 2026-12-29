@@ -1,5 +1,6 @@
 import { toast } from 'frappe-ui'
 import { appLocation, openPluginSettings } from '../ia/plugins'
+import { __ } from '../data/translation'
 
 // A sidebar action is an item in the plugin's commera/plugin.config.ts. The build ships that file as one module;
 // a click imports it, finds the item by name and calls its run() with what a row can do.
@@ -20,6 +21,6 @@ export async function runSidebarAction(entry) {
     })
   } catch (error) {
     console.error(`[commera plugin ${entry.key}]`, error)
-    toast.error(`${label} couldn't run`)
+    toast.error(__("{0} couldn't run", [label]))
   }
 }
