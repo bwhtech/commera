@@ -1,30 +1,44 @@
 <script setup>
-import { Button, SettingsBody } from 'frappe-ui'
+import { computed, watch } from 'vue'
+import { Avatar, Button, SettingsBody, Skeleton } from 'frappe-ui'
 import latestRelease from 'virtual:latest-release'
 import AppVersion from './AppVersion.vue'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
+import EmptyState from '../EmptyState.vue'
 import commeraLogo from '../../assets/commera.svg'
+import { useAdminRead } from '../../data/api'
 import { bootValue } from '../../data/boot'
+import { errorMessage } from '../../data/errors'
 import { monthYear } from '../../data/format'
 import { __ } from '../../data/translation'
 
-const commeraVersion = bootValue('app_version', '')
-const platforms = [
-  { name: 'ERPNext', version: bootValue('erpnext_version', ''), logo: '/assets/erpnext/images/erpnext-logo.svg' },
-  { name: 'Frappe Framework', version: bootValue('frappe_version', ''), logo: '/assets/frappe/images/frappe-framework-logo.svg' },
-]
-const versionsText = [{ name: 'Commera', version: commeraVersion }, ...platforms]
-  .map(({ name, version }) => `${name} ${version}`)
-  .join('\n')
+const props = defineProps({
+  active: { type: Boolean, default: false },
+})
 
-const links = [
+const commeraVersion = bootValue('app_version', '')
+const installedApps = useAdminRead('settings.get_installed_apps', { immediate: false, quiet: true })
+
+watch(
+  () => props.active,
+  (isActive) => isActive && !installedApps.isFinished && installedApps.reload(),
+  { immediate: true },
+)
+
+const versionsText = computed(() =>
+  [{ title: 'Commera', version: commeraVersion }, ...(installedApps.data ?? [])]
+    .map(({ title, version }) => `${title} ${version}`)
+    .join('\n'),
+)
+
+const links = computed(() => [
   { label: __('Documentation'), icon: 'lucide-book-open', url: 'https://docs.bwh.tech/commera' },
   {
     label: __('Report an issue'),
     icon: 'lucide-message-circle',
-    url: `https://github.com/bwhtech/commera/issues/new?body=${encodeURIComponent(`\n\n${versionsText}`)}`,
+    url: `https://github.com/bwhtech/commera/issues/new?body=${encodeURIComponent(`\n\n${versionsText.value}`)}`,
   },
-]
+])
 </script>
 
 <template>
@@ -75,14 +89,30 @@ const links = [
       </div>
     </section>
 
-    <h3 class="mb-1 mt-7 text-sm font-medium text-ink-gray-5">{{ __('Runs on') }}</h3>
-    <ul class="divide-y divide-outline-gray-1">
-      <li v-for="platform in platforms" :key="platform.name" class="flex h-14 items-center gap-3">
-        <img :src="platform.logo" alt="" class="size-8 shrink-0" />
-        <span class="min-w-0 flex-1 text-base font-medium text-ink-gray-8">{{ platform.name }}</span>
-        <AppVersion :name="platform.name" :version="platform.version" icon-first />
+    <h3 class="mb-1 mt-7 text-sm font-medium text-ink-gray-5">{{ __('Installed apps') }}</h3>
+    <EmptyState
+      v-if="installedApps.error && !installedApps.data"
+      compact
+      icon="lucide-triangle-alert"
+      :title="__('Installed apps could not be loaded')"
+      :description="errorMessage(installedApps.error)"
+    >
+      <Button :label="__('Try again')" :loading="installedApps.loading" @click="installedApps.reload()" />
+    </EmptyState>
+    <ul v-else-if="installedApps.data" v-scroll-fade class="divide-y divide-outline-gray-1 sm:max-h-[15.75rem] sm:overflow-y-auto">
+      <li v-for="app in installedApps.data" :key="app.name" class="flex h-14 items-center gap-3 pe-1.5">
+        <Avatar shape="square" size="xl" :image="app.logo" :label="app.title" aria-hidden="true" />
+        <span class="min-w-0 flex-1 truncate text-base font-medium text-ink-gray-8">{{ app.title }}</span>
+        <AppVersion :name="app.title" :version="app.version" icon-first />
       </li>
     </ul>
+    <div v-else class="divide-y divide-outline-gray-1" aria-hidden="true">
+      <div v-for="row in 2" :key="row" class="flex h-14 items-center gap-3">
+        <Skeleton class="size-8 rounded-5" />
+        <Skeleton class="h-4 w-28 rounded-4" />
+        <Skeleton class="ms-auto h-4 w-16 rounded-4" />
+      </div>
+    </div>
 
     <div class="mt-5 grid gap-3 pb-1 sm:grid-cols-2">
       <a

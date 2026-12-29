@@ -250,7 +250,7 @@ watch(
         </SettingsPanel>
 
         <SettingsPanel value="about" class="min-w-0">
-          <AboutSettings />
+          <AboutSettings :active="settings.open && settings.tab === 'about'" />
         </SettingsPanel>
       </SettingsContent>
     </SettingsDialog>
