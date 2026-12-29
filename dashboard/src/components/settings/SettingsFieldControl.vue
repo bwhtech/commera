@@ -1,11 +1,11 @@
 <script setup>
 /**
- * One docfield, as the control its fieldtype asks for. Every settings screen that renders fields
- * it did not hardcode reaches this through SettingsFieldRows, so a provider's API key, an
- * analytics pixel id and an advanced setting all behave the same way.
+ * One docfield, as the control its fieldtype asks for. Settings screens that render fields they
+ * did not hardcode reach this through SettingsFieldRows.
  */
 import { computed, ref } from 'vue'
 import { Button, Select, Switch, Textarea, TextInput, toast, useFileUpload } from 'frappe-ui'
+import Thumb from '../Thumb.vue'
 import SettingsCollectionControl from './SettingsCollectionControl.vue'
 import SettingsLinkControl from './SettingsLinkControl.vue'
 import SettingsProductsControl from './SettingsProductsControl.vue'
@@ -24,9 +24,8 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
 })
 
-// `update:modelValue` is every edit, including each keystroke; `change` is the value settled —
-// a switch flipped, a file uploaded, a box left. A screen that saves on its own listens to the
-// second one, so a half-typed key is never written.
+// `update:modelValue` is every edit, including each keystroke; `change` is the value settled. A
+// screen that saves on its own listens to `change`, so a half-typed key is never written.
 const emit = defineEmits(['update:modelValue', 'change'])
 
 function commit(value) {
@@ -63,6 +62,10 @@ function selectOptions(field) {
     .filter(Boolean)
     .map((value) => ({ label: field.option_labels?.[value] ?? value, value }))
 }
+
+// An image inside the theme is stored as its path there, so its screen passes the address it is served at.
+const thumbnail = computed(() => props.field.image_url ?? (/^(\/|https?:)/.test(text.value) ? text.value : null))
+const fileName = computed(() => text.value.split('/').pop())
 
 async function uploadFile(event) {
   const [file] = [...(event.target.files ?? [])]
@@ -155,9 +158,10 @@ async function uploadFile(event) {
       :accept="field.fieldtype === 'Attach Image' ? 'image/*' : undefined"
       @change="uploadFile"
     />
-    <p v-if="text" class="min-w-0 flex-1 truncate text-base text-ink-gray-7">{{ text }}</p>
+    <Thumb v-if="text && field.fieldtype === 'Attach Image'" :image="thumbnail" />
+    <p v-if="text" class="min-w-0 flex-1 truncate text-base text-ink-gray-7" :title="text">{{ fileName }}</p>
     <p v-else class="min-w-0 flex-1 text-base text-ink-gray-5">{{ __('Nothing uploaded') }}</p>
-    <Button :loading="isUploading" :disabled="disabled" :label="__('Upload')" @click="fileInput.click()" />
+    <Button :loading="isUploading" :disabled="disabled" :label="text ? __('Replace') : __('Upload')" @click="fileInput.click()" />
     <Button
       v-if="text"
       icon="lucide-x"

@@ -25,7 +25,7 @@ from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_varian
 from commera.commera_ecommerce.doctype.commera_event.commera_event import CommeraEvent
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.orders.invoicing import create_payment_entry
-from commera.orders.refunds import make_refund_payment_entry
+from commera.orders.refunds import refund_order
 from commera.orders.status import update_sales_order_ecommerce_status
 from commera.plugin_events import (
 	PLUGINS_USER,
@@ -313,7 +313,7 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		on_payment_request_update(self.payment_request)
 		sales_order = self.submitted_sales_orders()[0]
 
-		store_refund = make_refund_payment_entry(sales_order, 50)
+		store_refund = refund_order(sales_order, 50)["payment_entry"]
 		desk_refund = self.create_refund_payment_entry(30)
 		on_payment_entry_submit(desk_refund)
 
@@ -788,6 +788,36 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 			add_plugin_user()
 
 		self.assertFalse(frappe.db.exists("User", PLUGINS_USER))
+
+	def test_creating_the_plugin_user_attaches_desk_roles_in_a_single_insert(self):
+		from frappe.core.doctype.user.user import User
+
+		frappe.delete_doc("User", PLUGINS_USER, ignore_permissions=True, force=True)
+		orig_on_update = User.on_update
+		calls = []
+
+		def spy_on_update(doc):
+			calls.append(doc.name)
+			return orig_on_update(doc)
+
+		with patch.object(User, "on_update", spy_on_update):
+			add_plugin_user()
+			add_plugin_user()
+
+		self.assertEqual(calls, [PLUGINS_USER])
+		self.assertEqual(frappe.db.get_value("User", PLUGINS_USER, "user_type"), "System User")
+		self.assertIn("Accounts Manager", frappe.get_roles(PLUGINS_USER))
+		self.assertNotIn("Customer", frappe.get_roles(PLUGINS_USER))
+
+	def test_add_plugin_user_backfills_missing_desk_roles_for_an_existing_user(self):
+		add_plugin_user()
+		user = frappe.get_doc("User", PLUGINS_USER)
+		user.remove_roles("Accounts Manager")
+		self.assertNotIn("Accounts Manager", frappe.get_roles(PLUGINS_USER))
+
+		add_plugin_user()
+
+		self.assertIn("Accounts Manager", frappe.get_roles(PLUGINS_USER))
 
 	def test_old_item_events_are_cleared_but_order_events_and_unsent_ones_are_kept(self):
 		old_product_update = self.add_event("product_updated", "Done", days_old=15)

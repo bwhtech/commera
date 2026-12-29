@@ -45,6 +45,9 @@ test('get_checkout returns the checkout with every choice to make', async () => 
 	const { structuredContent } = await call_tool('get_checkout', {});
 	assert.deepEqual(structuredContent, {
 		checkout: delivery_state,
+		applied_gift_cards: [],
+		gift_card_total: 0,
+		amount_due: null,
 		shipping_options: [{ id: 'std' }],
 		shipping_options_reason: null,
 		pickup_locations: [{ id: 'Store - CO' }],
@@ -486,6 +489,237 @@ test('a zero balance still requires buyer approval and never asks for a payment 
 		payment_method: 'M-Pesa',
 		payment_phone: '123',
 	});
+	assert.equal(
+		calls.some((call) => call.method === 'list_payment_methods'),
+		false,
+	);
+	assert.deepEqual(calls.at(-1).body, {
+		payment_method: '',
+		expected_total: 0,
+		expected_version: 'v1',
+	});
+	assert.deepEqual(browser.assigned, ['/confirmation']);
+});
+
+test('get_checkout exposes gift card totals, skips shipping on digital-only, and skips methods when covered by gift cards', async () => {
+	const applied_card = {
+		gift_card: 'GC-2026-00001',
+		masked_code: '•••• •••• •••• 3V2N',
+		last_characters: '3V2N',
+		amount: 100,
+		balance: 100,
+		remaining_balance: 0,
+		currency: 'USD',
+	};
+	const covered_state = {
+		...delivery_state,
+		digital_only: true,
+		contains_gift_card: true,
+		applied_gift_cards: [applied_card],
+		gift_card_total: 100,
+		amount_due: 0,
+		summary: {
+			total: 100,
+			applied_gift_cards: [applied_card],
+			gift_card_total: 100,
+			amount_due: 0,
+		},
+	};
+	const calls = add_fake_fetch({
+		get: { body: { data: covered_state } },
+		...option_lists,
+	});
+	const { structuredContent } = await call_tool('get_checkout', {});
+	assert.deepEqual(structuredContent.applied_gift_cards, [applied_card]);
+	assert.equal(structuredContent.gift_card_total, 100);
+	assert.equal(structuredContent.amount_due, 0);
+	assert.equal(structuredContent.shipping_options_reason, 'digital_only');
+	assert.deepEqual(structuredContent.pickup_locations, []);
+	assert.deepEqual(structuredContent.payment_methods, []);
+	assert.ok(!calls.some((call) => call.method === 'list_shipping_options'));
+	assert.ok(!calls.some((call) => call.method === 'list_pickup_locations'));
+	assert.ok(!calls.some((call) => call.method === 'list_payment_methods'));
+});
+
+test('apply_gift_card and remove_gift_card on checkout refresh checkout state and announce updates', async () => {
+	const applied_card = {
+		gift_card: 'GC-2026-00001',
+		masked_code: '•••• •••• •••• 3V2N',
+		last_characters: '3V2N',
+		amount: 300,
+		balance: 300,
+		remaining_balance: 0,
+		currency: 'USD',
+	};
+	const state_with_gc = {
+		...reviewed_state,
+		applied_gift_cards: [applied_card],
+		gift_card_total: 300,
+		amount_due: 1000,
+		summary: {
+			total: 1300,
+			applied_gift_cards: [applied_card],
+			gift_card_total: 300,
+			amount_due: 1000,
+		},
+	};
+	const calls = add_fake_fetch({
+		apply_code: {
+			body: {
+				data: {
+					applied_gift_cards: [applied_card],
+					gift_card_total: 300,
+					amount_due: 1000,
+				},
+			},
+		},
+		get: { body: { data: state_with_gc } },
+		...option_lists,
+	});
+	const applied = await call_tool('apply_gift_card', {
+		code: '7K9P-M4XQ-R8WT-3V2N',
+	});
+	assert.deepEqual(calls[0].body, {
+		code: '7K9P-M4XQ-R8WT-3V2N',
+		kind: 'gift_card',
+	});
+	assert.equal(applied.structuredContent.gift_card_total, 300);
+	assert.equal(applied.structuredContent.amount_due, 1000);
+	assert.deepEqual(applied.structuredContent.applied_gift_cards, [
+		applied_card,
+	]);
+	assert.deepEqual(checkout_events, [state_with_gc]);
+
+	const state_without_gc = {
+		...reviewed_state,
+		applied_gift_cards: [],
+		gift_card_total: 0,
+		amount_due: 1300,
+		summary: {
+			total: 1300,
+			applied_gift_cards: [],
+			gift_card_total: 0,
+			amount_due: 1300,
+		},
+	};
+	const remove_calls = add_fake_fetch({
+		remove_gift_card: {
+			body: {
+				data: { applied_gift_cards: [], gift_card_total: 0, amount_due: 1300 },
+			},
+		},
+		get: { body: { data: state_without_gc } },
+		...option_lists,
+	});
+	const removed = await call_tool('remove_gift_card', {
+		gift_card_id: 'GC-2026-00001',
+	});
+	assert.deepEqual(remove_calls[0].body, { gift_card_id: 'GC-2026-00001' });
+	assert.equal(removed.structuredContent.gift_card_total, 0);
+	assert.equal(removed.structuredContent.amount_due, 1300);
+	assert.deepEqual(checkout_events.at(-1), state_without_gc);
+});
+
+test('complete_checkout with partial gift card shows gift card tender and pays remaining amount due', async () => {
+	const stripe = { id: 'Stripe', title: 'Stripe', is_cash_on_delivery: false };
+	const split_state = {
+		...reviewed_state,
+		applied_gift_cards: [
+			{
+				gift_card: 'GC-2026-00001',
+				masked_code: '•••• •••• •••• 3V2N',
+				last_characters: '3V2N',
+				amount: 300,
+				balance: 300,
+				remaining_balance: 0,
+				currency: 'USD',
+			},
+		],
+		gift_card_total: 300,
+		amount_due: 1000,
+		summary: {
+			total: 1300,
+			applied_gift_cards: [
+				{
+					gift_card: 'GC-2026-00001',
+					masked_code: '•••• •••• •••• 3V2N',
+					last_characters: '3V2N',
+					amount: 300,
+					balance: 300,
+					remaining_balance: 0,
+					currency: 'USD',
+				},
+			],
+			gift_card_total: 300,
+			amount_due: 1000,
+		},
+	};
+	const questions = [];
+	globalThis.confirm = (question) => questions.push(question) && true;
+	const calls = add_fake_fetch({
+		get: { body: { data: split_state } },
+		list_payment_methods: { body: { data: [stripe] } },
+		start_payment: {
+			body: { data: { redirect_url: '/pay/split', reference_id: 'QUOT-1' } },
+		},
+	});
+	await call_tool('complete_checkout', { payment_method: 'Stripe' });
+	assert.match(questions[0], /Gift card: \u2066\$300\.00\u2069/);
+	assert.match(questions[0], /Payment: \u2068Stripe\u2069/);
+	assert.match(questions[0], /Amount due: \u2066\$1,000\.00\u2069/);
+	assert.deepEqual(calls.at(-1).body, {
+		payment_method: 'Stripe',
+		expected_total: 1000,
+		expected_version: 'v1',
+	});
+	assert.deepEqual(browser.assigned, ['/pay/split']);
+});
+
+test('complete_checkout fully covered by gift card skips payment methods and pays zero due', async () => {
+	const full_gc_state = {
+		...reviewed_state,
+		applied_gift_cards: [
+			{
+				gift_card: 'GC-2026-00001',
+				masked_code: '•••• •••• •••• 3V2N',
+				last_characters: '3V2N',
+				amount: 1300,
+				balance: 1500,
+				remaining_balance: 200,
+				currency: 'USD',
+			},
+		],
+		gift_card_total: 1300,
+		amount_due: 0,
+		summary: {
+			total: 1300,
+			applied_gift_cards: [
+				{
+					gift_card: 'GC-2026-00001',
+					masked_code: '•••• •••• •••• 3V2N',
+					last_characters: '3V2N',
+					amount: 1300,
+					balance: 1500,
+					remaining_balance: 200,
+					currency: 'USD',
+				},
+			],
+			gift_card_total: 1300,
+			amount_due: 0,
+		},
+	};
+	const questions = [];
+	globalThis.confirm = (question) => questions.push(question) && true;
+	const calls = add_fake_fetch({
+		get: { body: { data: full_gc_state } },
+		start_payment: {
+			body: { data: { redirect_url: '/confirmation', reference_id: 'QUOT-1' } },
+		},
+	});
+	await call_tool('complete_checkout', {});
+	assert.match(questions[0], /Gift card: \u2066\$1,300\.00\u2069/);
+	assert.match(questions[0], /Paid by gift card\./);
+	assert.match(questions[0], /Amount due: \u2066\$0\.00\u2069/);
 	assert.equal(
 		calls.some((call) => call.method === 'list_payment_methods'),
 		false,

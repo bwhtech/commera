@@ -42,9 +42,14 @@ export const LINKS = {
 	fulfilment: '/features/order-fulfilment/',
 	aiAgents: '/features/ai-agents/',
 	accounting: '/features/accounting/',
+	india: '/india/',
 	inventory: '/features/inventory-management/',
+	customisations: '/features/customisations/',
+	framework: 'https://frappe.io/framework',
 	privacy: '/privacy/',
 	terms: '/terms/',
+	report: '/report/',
+	reportApi: 'https://uat.commera.app/api/method/commera_report',
 } as const;
 
 /** The business that operates Commera Cloud, as named on the legal pages. */

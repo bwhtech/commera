@@ -573,22 +573,33 @@ class OriginalPaymentEntry(Term):
 			.where(payment.amended_from > "")
 		)
 		root = (
-			frappe.qb.with_(seed.union_all(parents), chain.get_table_name())
+			frappe.qb.with_(seed.union_all(parents), chain.get_table_name(), recursive=True)
 			.from_(chain)
 			.select(chain.name)
 			.join(payment)
 			.on(chain.name == payment.name)
 			.where(NullIf(payment.amended_from, "").isnull())
 		)
-		# Visit parents by primary key, starting from the small set produced by each iteration.
-		query = root.get_sql().replace("WITH ", "WITH RECURSIVE ", 1)
-		query = query.replace("FROM `refund_amendments` JOIN ", "FROM `refund_amendments` STRAIGHT_JOIN ")
+		query = root.get_sql()
+		if frappe.db.db_type == "mariadb":
+			# Visit parents by primary key, starting from the small set produced by each iteration.
+			query = query.replace("FROM `refund_amendments` JOIN ", "FROM `refund_amendments` STRAIGHT_JOIN ")
 		payout = self.payout.name.get_sql(**{**kwargs, "with_namespace": True})
 		amended_from = self.payout.amended_from.get_sql(**{**kwargs, "with_namespace": True})
-		return f"IF(NULLIF({amended_from},'') IS NULL,{payout},COALESCE(({query} AND `payout`={payout}),{payout}))"
+		payout_col = chain.payout.get_sql(quote_char=kwargs.get("quote_char"))
+		return (
+			f"CASE WHEN NULLIF({amended_from},'') IS NULL THEN {payout} "
+			f"ELSE COALESCE(({query} AND {payout_col}={payout}),{payout}) END"
+		)
 
 
 def legacy_has_payout(request, original):
+	if frappe.db.db_type == "postgres":
+		return NullIf(request.refund_payment_entries, "").notnull() & (
+			Function(
+				"ARRAY_POSITION", Function("STRING_TO_ARRAY", request.refund_payment_entries, ","), original
+			).notnull()
+		)
 	return NullIf(request.refund_payment_entries, "").notnull() & (
 		Function(
 			"FIND_IN_SET",
@@ -644,6 +655,21 @@ def is_mirrored_payout(request, profile, payout):
 	return (Coalesce(mirrored, manual) == 1) | legacy
 
 
+def lock_receipt_groups(receipts):
+	"""Lock Receive Payment Entries in name order before summing receipt groups."""
+	group = frappe.qb.DocType("Payment Entry").as_("group_receipt")
+	(
+		frappe.qb.from_(group)
+		.select(group.name)
+		.where(group.docstatus == 1)
+		.where(group.payment_type == "Receive")
+		.where(refund_receipt_groups(group, receipts))
+		.orderby(group.name)
+		.for_update()
+		.run()
+	)
+
+
 def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 	if not receipts:
 		return {}
@@ -662,7 +688,10 @@ def read_refund_entries(receipts, *, for_update=False, permitted_payments=None):
 	owner = frappe.qb.DocType("Sales Order").as_("refund_order")
 	group_total = build_receipt_group_total(payout)
 	if for_update:
-		group_total = group_total.for_update()
+		lock_receipt_groups(receipts)
+		# Keep the MariaDB locking subquery so InnoDB sums the latest committed Receive rows.
+		if frappe.db.db_type != "postgres":
+			group_total = group_total.for_update()
 	query = (
 		frappe.qb.from_(payout)
 		.select(

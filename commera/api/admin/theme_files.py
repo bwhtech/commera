@@ -9,8 +9,15 @@ import frappe
 from frappe import _
 
 from commera.api.admin.theme_layout import get_editable_theme_context
+from commera.sdk.catalog import list_collections
 from commera.shop_themes.chrome_preview import preview_language
-from commera.shop_themes.sections import SECTION_GROUPS, get_page_layout, get_pages, get_section_schema
+from commera.shop_themes.sections import (
+	SECTION_GROUPS,
+	get_page_layout,
+	get_pages,
+	get_section_schema,
+	validate_layout,
+)
 from commera.shop_themes.theme_css import OUTPUT_CSS
 from commera.shop_themes.theme_records import CODE_PATH, get_asset_url, get_records
 from commera.shop_themes.theme_resolver import find_theme_file, read_template_source
@@ -57,6 +64,7 @@ def check_theme(theme: str):
 	return {
 		"pages": pages,
 		"sections_without_schema": find_sections_without_schema(theme_context),
+		"missing_collections": find_missing_collections(theme_context),
 		"css_built": bool(get_asset_url(theme, OUTPUT_CSS)),
 		"classes_without_css": find_classes_without_css(theme),
 		"files_without_entry": find_files_without_entry(theme),
@@ -97,6 +105,7 @@ def check_page(theme_context, page):
 	frappe.local.theme_section_failures = failures = []
 	try:
 		render_layout_page(page_template, sample_form, theme, layouts={})
+		validate_layout(theme_context, get_page_layout(theme_context, page), page)
 	except Exception as error:
 		failures.append({"section": None, "error": f"{type(error).__name__}: {error}"})
 	finally:
@@ -114,6 +123,28 @@ def find_sections_without_schema(theme_context):
 			if not get_section_schema(theme_dirs, section["type"])
 		}
 	)
+
+
+def find_missing_collections(theme_context):
+	handles = {collection["handle"] for collection in list_collections(menu_only=False)}
+	return sorted(
+		{
+			entry["settings"][setting["id"]]
+			for page in get_pages(theme_context["dirs"])
+			for section in get_page_layout(theme_context, page)["sections"]
+			for entry, schema in get_entries_with_schema(theme_context["dirs"], section)
+			for setting in schema.get("settings") or []
+			if setting["type"] == "collection" and (entry.get("settings") or {}).get(setting["id"])
+		}
+		- handles
+	)
+
+
+def get_entries_with_schema(theme_dirs, section):
+	schema = get_section_schema(theme_dirs, section["type"]) or {}
+	yield section, schema
+	for block in section.get("blocks") or []:
+		yield block, (schema.get("blocks") or {}).get(block["type"]) or {}
 
 
 def find_classes_without_css(theme):

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
-import { Button, useColorScheme } from 'frappe-ui'
+import { Button, Skeleton, useColorScheme } from 'frappe-ui'
 import { SECTION_GROUPS } from '../../data/themeLayout'
 import { __ } from '../../data/translation'
 
@@ -201,9 +201,21 @@ watch(resolvedColorScheme, () => highlight(false))
       @load="onFrameLoad(index)"
     />
     <div
-      v-if="rendering"
+      v-if="visibleIndex === null && !failed"
+      class="absolute inset-0 flex flex-col gap-10 overflow-hidden bg-surface-base p-10"
+      role="status"
+      :aria-label="__('Loading preview')"
+    >
+      <Skeleton class="h-10 w-full shrink-0 rounded-5" />
+      <Skeleton class="h-1/2 w-full shrink-0 rounded-5" />
+      <div class="grid shrink-0 grid-cols-2 gap-6">
+        <Skeleton v-for="tile in 2" :key="tile" class="h-80 rounded-5" />
+      </div>
+    </div>
+    <div
+      v-if="rendering && visibleIndex !== null"
       data-preview-rendering
-      class="absolute inset-0 bg-black-overlay-100 backdrop-blur-[1px]"
+      class="absolute inset-0 bg-black-overlay-100"
       role="progressbar"
       :aria-label="__('Updating preview')"
     >

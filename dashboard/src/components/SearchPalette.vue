@@ -290,7 +290,7 @@ function onSelect(value) {
       <EmptyState v-bind="noMatchState" />
     </CommandPaletteEmpty>
 
-    <CommandPaletteFooter>
+    <CommandPaletteFooter class="max-md:hidden">
       <span class="flex items-center gap-1.5 text-sm text-ink-gray-5">
         <KeyboardShortcut combo="ArrowUp" /><KeyboardShortcut combo="ArrowDown" /> {{ __('Navigate') }}
       </span>

@@ -13,6 +13,7 @@ from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context,
 from commera.shop_themes.preview_entries import PREVIEW_ENTRY_PAGES, list_entries, resolve_entry
 from commera.shop_themes.section_text import is_overlay, without_source_hashes
 from commera.shop_themes.sections import (
+	get_image_url,
 	get_pages,
 	get_section_schema,
 	get_theme_json,
@@ -49,6 +50,33 @@ def get_section_schemas(theme_dirs):
 		if schema:
 			schemas.append({**schema, "type": section_type})
 	return sorted(schemas, key=lambda schema: (schema.get("category") or "", schema.get("name") or ""))
+
+
+def get_theme_image_urls(theme_context, schemas, layouts):
+	"""Where each image inside the theme is served, by its path in the theme."""
+	schema_by_type = {schema["type"]: schema for schema in schemas}
+	paths = set()
+	for schema in schemas:
+		for owner_schema in (schema, *(schema.get("blocks") or {}).values()):
+			paths.update(setting.get("default") for setting in get_image_settings(owner_schema))
+	for layout in [layout for layout in layouts if layout]:
+		for section in layout.get("sections") or []:
+			schema = schema_by_type.get(section.get("type")) or {}
+			paths.update(get_images(section, schema))
+			for block in section.get("blocks") or []:
+				paths.update(get_images(block, (schema.get("blocks") or {}).get(block.get("type")) or {}))
+
+	theme_paths = [path for path in paths if isinstance(path, str) and not path.startswith(("/", "http"))]
+	return {path: url for path in theme_paths if (url := get_image_url(theme_context, path))}
+
+
+def get_image_settings(schema):
+	return [setting for setting in schema.get("settings") or [] if setting.get("type") == "image"]
+
+
+def get_images(owner, schema):
+	settings = owner.get("settings") or {}
+	return [settings.get(setting["id"]) for setting in get_image_settings(schema)]
 
 
 def get_theme_layout_name(theme, page):
@@ -142,16 +170,20 @@ def check_revision(theme_context, page, rows, revision):
 def get_editor(theme: str, page: str = "index"):
 	theme_context = get_editable_theme_context(theme)
 	validate_page(theme_context, page)
+	schemas = get_section_schemas(theme_context["dirs"])
+	layout_state = build_layout_state(theme_context, page)
+	layouts = [layout_state[key] for key in ("draft_layout", "published_layout", "default_layout")]
 
 	return {
 		"theme": theme,
 		"theme_type": theme_context["theme_type"],
 		"live": theme == resolve_active_theme(),
 		"pages": get_pages(theme_context["dirs"]),
-		"section_schemas": get_section_schemas(theme_context["dirs"]),
+		"section_schemas": schemas,
+		"image_urls": get_theme_image_urls(theme_context, schemas, layouts),
 		"settings": build_theme_settings(theme),
 		"has_preview_entries": page in PREVIEW_ENTRY_PAGES,
-		**build_layout_state(theme_context, page),
+		**layout_state,
 	}
 
 

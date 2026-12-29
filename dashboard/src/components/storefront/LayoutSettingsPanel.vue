@@ -1,10 +1,10 @@
 <script setup>
 import { computed } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
-import { Button } from 'frappe-ui'
+import { Button, FormLabel, ScrollArea } from 'frappe-ui'
 import SettingsFieldControl from '../settings/SettingsFieldControl.vue'
-import { sectionSettingToField } from '../../utils/sectionSettingToField'
-import { isTranslatable, maxProducts } from '../../data/themeLayout'
+import { isSettingUsed, sectionSettingToField } from '../../utils/sectionSettingToField'
+import { blockLabel, isTranslatable, maxProducts } from '../../data/themeLayout'
 import { language, languageDirection } from '../../data/boot'
 import { __ } from '../../data/translation'
 
@@ -19,13 +19,17 @@ const { removeSection, removeBlock } = props.editor
 const fields = computed(() => {
   const current = selected.value
   if (!current?.schema) return []
-  return (current.schema.settings ?? []).map((setting) => {
+  const settings = current.schema.settings ?? []
+  const sourceSetting = settings.find((setting) => setting.id === 'source')
+  const source = sourceSetting && settingValue(current.owner, sourceSetting)
+  return settings.filter((setting) => isSettingUsed(setting, source)).map((setting) => {
     const field = sectionSettingToField(setting)
     if (setting.type === 'products') {
       field.max_products = maxProducts(current.sectionSchema)
       field.description = __('Pick up to {0}.', [field.max_products])
     }
     field.placeholder = settingPlaceholder(current.owner, setting)
+    if (setting.type === 'image') field.image_url = state.imageUrls[settingValue(current.owner, setting)]
     return { setting, field }
   })
 })
@@ -36,6 +40,11 @@ const BLOCK_LIST = new Intl.ListFormat([language, 'en'], { type: 'disjunction' }
 const blockNames = computed(() =>
   BLOCK_LIST.format(Object.entries(selected.value?.schema?.blocks ?? {}).map(([type, blockSchema]) => blockSchema.name ?? type)),
 )
+
+const title = computed(() => {
+  const { kind, section, block, sectionSchema, schema } = selected.value
+  return kind === 'block' ? blockLabel(section, block, sectionSchema) : schema.name
+})
 
 function back() {
   const current = selected.value
@@ -65,25 +74,33 @@ function settle(setting, value) {
 
 <template>
   <div v-if="selected" class="flex h-full flex-col" data-settings-panel>
-    <div class="border-b border-outline-gray-2 px-4 py-3">
+    <div class="touch-bar shrink-0 border-b border-outline-gray-2 px-4 py-3">
       <div class="flex items-center gap-1">
         <Button
+          v-if="selected.kind === 'block'"
           variant="ghost"
           icon="lucide-arrow-left rtl:-scale-x-100"
-          :aria-label="selected.kind === 'block' ? __('Back to {0}', [selected.sectionSchema.name]) : __('Back')"
+          :aria-label="__('Back to {0}', [selected.sectionSchema.name])"
           @click="back"
         />
-        <h2 class="min-w-0 flex-1 truncate text-lg-semibold text-ink-gray-9">{{ selected.schema.name }}</h2>
+        <h2 tabindex="-1" class="min-w-0 flex-1 truncate outline-none text-lg-semibold text-ink-gray-9">{{ title }}</h2>
         <Button
-          v-if="selected.kind === 'section'"
+          v-if="selected.kind === 'section' && !selected.locked"
           variant="ghost"
           :icon="selected.section.hidden ? 'lucide-eye-off' : 'lucide-eye'"
           :aria-label="selected.section.hidden ? __('Show section') : __('Hide section')"
           @click="toggleHidden(selected.group, selected.section.id)"
         />
-        <Button variant="ghost" icon="lucide-trash-2" :aria-label="selected.kind === 'block' ? __('Remove block') : __('Remove section')" @click="remove" />
+        <Button
+          v-if="selected.kind === 'block' || !selected.locked"
+          variant="ghost"
+          icon="lucide-trash-2"
+          :aria-label="selected.kind === 'block' ? __('Remove block') : __('Remove section')"
+          @click="remove"
+        />
+        <Button v-if="selected.kind === 'section'" variant="ghost" icon="lucide-x" :aria-label="__('Close')" @click="back" />
       </div>
-      <p v-if="selected.kind === 'block'" class="mt-1 text-sm text-ink-gray-5">
+      <p v-if="selected.kind === 'block'" class="mt-1 ps-8 text-sm text-ink-gray-5 [@media(pointer:coarse)]:ps-11">
         {{ __('In {0}', [selected.sectionSchema.name]) }}
       </p>
       <p v-else-if="selected.section.hidden" class="mt-1 text-sm text-ink-gray-5">
@@ -91,22 +108,22 @@ function settle(setting, value) {
       </p>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+    <ScrollArea class="min-h-0 flex-1" viewport-class="p-4">
       <p v-if="!fields.length && blockNames" class="text-p-sm text-ink-gray-5">
-        {{ __('This section has no settings of its own. Add a {0} with the + on its row in the list.', [blockNames]) }}
+        {{ __('This section has no settings of its own. Add a {0} to it in the list.', [blockNames]) }}
       </p>
       <p v-else-if="!fields.length" class="text-p-sm text-ink-gray-5">
-        {{
-          selected.kind === 'block'
-            ? __('This block has no settings. Drag it in the list to move it.')
-            : __('This section has no settings. Drag it in the list to move it.')
-        }}
+        {{ selected.kind === 'block' ? __('This block has no settings.') : __('This section has no settings.') }}
       </p>
       <div class="flex flex-col gap-4">
-        <div v-for="{ setting, field } in fields" :key="`${state.language}:${field.fieldname}`">
-          <label class="mb-1.5 block text-base text-ink-gray-6" :for="`setting-${field.fieldname}`">
-            {{ field.label }}
-          </label>
+        <div
+          v-for="{ setting, field } in fields"
+          :key="`${state.language}:${field.fieldname}`"
+          class="flex gap-1.5"
+          data-editor-field
+          :class="field.fieldtype === 'Check' ? 'flex-wrap items-center justify-between' : 'flex-col'"
+        >
+          <FormLabel :id="`setting-${field.fieldname}`" :label="field.label" />
           <SettingsFieldControl
             :id="`setting-${field.fieldname}`"
             :model-value="settingValue(selected.owner, setting)"
@@ -116,10 +133,10 @@ function settle(setting, value) {
             @update:model-value="update(setting, $event)"
             @change="settle(setting, $event)"
           />
-          <p v-if="field.description" class="mt-1 text-sm text-ink-gray-5">{{ field.description }}</p>
+          <p v-if="field.description" class="w-full text-p-sm text-ink-gray-5">{{ field.description }}</p>
         </div>
       </div>
-    </div>
+    </ScrollArea>
   </div>
 
   <div v-else class="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">

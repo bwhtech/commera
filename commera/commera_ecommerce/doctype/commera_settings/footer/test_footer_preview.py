@@ -68,8 +68,12 @@ class TestFooterEditor(IntegrationTestCase):
 
 	def test_add_duplicate_title_rejected(self):
 		add_footer_section("Help")
-		with self.assertRaises(frappe.DuplicateEntryError):
-			add_footer_section("Help")
+		frappe.db.savepoint("duplicate_footer_section")
+		try:
+			with self.assertRaises(frappe.DuplicateEntryError):
+				add_footer_section("Help")
+		finally:
+			frappe.db.rollback(save_point="duplicate_footer_section")
 
 	def test_rename_footer_section_updates_mapping(self):
 		add_footer_section("Help")
@@ -235,6 +239,14 @@ class TestFooterEditor(IntegrationTestCase):
 		):
 			with self.assertRaises(frappe.ValidationError, msg=repr(value)):
 				add_footer_link("Help", "Evil", value)
+
+	def test_add_footer_link_accepts_a_fragment(self):
+		add_footer_section("Help")
+		for value in ("#", "#faq"):
+			add_footer_link("Help", f"Anchor {value}", value)
+
+		section = frappe.get_doc("Footer Section Config", "Help")
+		self.assertEqual([row.link_url for row in section.footer_links], ["#", "#faq"])
 
 	def test_update_footer_link_rejects_unsafe_url(self):
 		add_footer_section("Help")

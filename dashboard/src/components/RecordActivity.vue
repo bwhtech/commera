@@ -129,6 +129,9 @@ function asLog(activity) {
   return { ...activity, type: 'log', data: { name: activity.key, text: detail ? `${label} · ${detail}` : label } }
 }
 
+// A page that writes the record itself asks for the new rows.
+defineExpose({ reload })
+
 const draft = ref('')
 const composer = ref(null)
 const posting = ref(false)
@@ -183,7 +186,7 @@ async function postComment({ body }) {
         </p>
         <Button :label="__('Try again')" @click="reload" />
       </div>
-      <ActivityTimeline :activities="rows" :loading="loading" :paginate="paginate">
+      <ActivityTimeline v-if="!failed || rows.length" :activities="rows" :loading="loading" :paginate="paginate">
         <template #item-comment="{ activity }">
           <RecordCommentItem :comment="activity" :user="user" @changed="reload" />
         </template>
@@ -208,7 +211,7 @@ async function postComment({ body }) {
           <LogItem :activity="asLog(activity)" />
         </template>
         <template #empty>
-          <p v-if="!failed" class="py-2 text-base text-ink-gray-5">{{ emptyLabel }}</p>
+          <p class="py-2 text-base text-ink-gray-5">{{ emptyLabel }}</p>
         </template>
       </ActivityTimeline>
     </div>

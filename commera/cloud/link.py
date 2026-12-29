@@ -8,22 +8,19 @@ from frappe.integrations.frappe_providers.cloud_settings import PilotClient, is_
 from frappe.utils import get_sites, get_url, now_datetime
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-DEFAULT_SERVER_URL = "https://cloud.commera.app"
-# Set this in the site config to link to another Commera Cloud, or to "" to link to none.
-SERVER_URL_CONFIG_KEY = "commera_cloud_url"
+from commera.cloud.urls import CLOUD_URL_CONFIG_KEY, LINK_PATH, get_cloud_url
+
 # Frappe Cloud writes the team to common_site_config.json on every server it creates.
 FRAPPE_CLOUD_TEAM_CONFIG_KEY = "fc_team"
 ATTEMPTED_CACHE_KEY = "commera_cloud_link_attempted"
 ATTEMPT_INTERVAL_SECONDS = 60 * 60
-EXCHANGE_PATH = "/v1/auth/frappe-cloud/exchange"
 
 
 def get_server_url() -> str:
 	"""The Commera Cloud this site links to, or "" for none."""
-	configured_url = frappe.conf.get(SERVER_URL_CONFIG_KEY)
-	if configured_url is None and is_frappe_cloud_server():
-		return DEFAULT_SERVER_URL
-	return (configured_url or "").rstrip("/")
+	if frappe.conf.get(CLOUD_URL_CONFIG_KEY) is None and not is_frappe_cloud_server():
+		return ""
+	return get_cloud_url()
 
 
 def is_frappe_cloud_server() -> bool:
@@ -138,7 +135,7 @@ def exchange_identity_token(server_url: str, site_name: str) -> dict:
 		client.site_path("central/central.api.pilot.get_team_identity_token"), {"audience": server_url}
 	)
 	response = requests.post(
-		f"{server_url}{EXCHANGE_PATH}",
+		f"{server_url}{LINK_PATH}",
 		json={
 			"token": identity["token"],
 			"site_name": get_registration_site_name(identity["token"], site_name),

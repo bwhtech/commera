@@ -1,0 +1,61 @@
+---
+import { LEGAL, LINKS } from '../data/landing';
+import Layout from '../layouts/Layout.astro';
+import '../styles/info-page.css';
+---
+
+<Layout
+	title="Report content or a user | Commera"
+	description="Report abusive or illegal content, or a user, in the Commera mobile app."
+	canonicalPath={LINKS.report}
+	showClosingCta={false}
+>
+	<div class="info wrap report">
+		<div class="info-intro">
+			<h1>
+				Send a <span>report<svg viewBox="0 0 295 22" width="295" height="22" preserveAspectRatio="none" aria-hidden="true">
+					<path fill="#ff771e" d="M2 17C48 2 179-4 275 7Q300 12 291 15C198 9 89 13 6 22Q-2 23 2 17" />
+				</svg></span>
+			</h1>
+			<p class="info-lead">
+				Tell us about abusive or illegal content, or a user, in the Commera mobile app. We send your report to the owner of the store, who can delete the content or block the user.
+			</p>
+		</div>
+
+		<p id="sent" role="status">Thank you. We got your report.</p>
+
+		<form name="report" method="POST" action={LINKS.reportApi}>
+			<p hidden><label>Leave this empty <input name="website" /></label></p>
+			<label>Store address <input name="store" required maxlength="200" placeholder="yourstore.com" autocapitalize="none" /></label>
+			<label>
+				What are you reporting?
+				<select name="type">
+					<option>A comment or note</option>
+					<option>A user</option>
+					<option>A customer review</option>
+					<option>Something else</option>
+				</select>
+			</label>
+			<label>Who wrote it, or which user? <input name="user" required maxlength="200" /></label>
+			<label>What happened, and where is it? <textarea name="details" required maxlength="5000" rows="5" placeholder="For example: a comment on order 1048"></textarea></label>
+			<label>Your email, if you want a reply <input type="email" name="email" autocomplete="email" /></label>
+			<button class="button primary" type="submit">Send report</button>
+			<p class="note">
+				You can also email <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>. Read the <a href={`${LINKS.terms}#mobile-app`}>rules for the app</a> and <a href={`${LINKS.privacy}#mobile-app`}>how we use your report</a>.
+			</p>
+		</form>
+	</div>
+</Layout>
+
+<style>
+	.report { padding-bottom: 76px; }
+	form { display: grid; gap: 22px; max-width: 560px; }
+	label { display: grid; gap: 8px; font-size: 16px; font-weight: 580; color: var(--ink); }
+	input, select, textarea { width: 100%; padding: 12px 14px; font: inherit; font-weight: 400; color: var(--ink); background-color: var(--surface); border: 1px solid var(--control-edge); border-radius: var(--radius); }
+	:is(input, textarea):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+	.button { justify-self: start; }
+	.note { font-size: 15px; line-height: 24px; }
+	.note a { text-decoration: underline; }
+	#sent { scroll-margin-top: 50vh; margin-bottom: 28px; font-weight: 640; color: var(--ink); }
+	#sent:not(:target), #sent:target + form { display: none; }
+</style>

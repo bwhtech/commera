@@ -94,11 +94,9 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
     </div>
 
     <!-- Both shells share these dialogs. Settings and search fetch on mount and must wait for onboarding. -->
+    <AppSettingsDialog v-if="!onboardingOpen" />
     <template v-if="isAdmin">
-      <template v-if="!onboardingOpen">
-        <AppSettingsDialog />
-        <SearchPalette />
-      </template>
+      <SearchPalette v-if="!onboardingOpen" />
       <ImportDialog />
       <AddProductDialog v-if="canAddProducts" />
     </template>

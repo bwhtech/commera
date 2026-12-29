@@ -1,4 +1,6 @@
-import { FEATURES } from '../../data/features';
+import { MARKDOWN_STORIES as CUSTOMISATION_STORIES } from '../../data/customisations';
+import { MARKDOWN_STORIES as INDIA_STORIES } from '../../data/india';
+import { FEATURES, PRODUCT_PAGES } from '../../data/features';
 import { MARKDOWN_STORIES as AI_STORIES } from '../../data/ai-agents';
 import { MARKDOWN_STORIES as ACCOUNTING_STORIES } from '../../data/accounting';
 import { MARKDOWN_STORIES as INVENTORY_STORIES } from '../../data/inventory';
@@ -12,15 +14,17 @@ interface FeatureStoryMarkdown {
 	alt?: string;
 }
 
-const stories: Record<keyof typeof FEATURES, FeatureStoryMarkdown[]> = {
+const stories: Record<keyof typeof PRODUCT_PAGES, FeatureStoryMarkdown[]> = {
 	fulfilment: Object.entries(STORIES).map(([name, story]) => ({ ...story, path: ORDER_IMAGES + name })),
 	aiAgents: AI_STORIES,
 	accounting: ACCOUNTING_STORIES,
 	inventory: INVENTORY_STORIES,
+	customisations: CUSTOMISATION_STORIES,
+	india: INDIA_STORIES,
 };
 
-export function renderFeature(name: keyof typeof FEATURES, site: URL): string {
-	const { label, headline, intro, faq, questions, more, closingCta } = FEATURES[name];
+export function renderFeature(name: keyof typeof PRODUCT_PAGES, site: URL): string {
+	const { label, headline, intro, faq, questions, more, closingCta } = PRODUCT_PAGES[name];
 	const secondaryCta = closingCta?.secondaryLabel ?? 'Book a setup call';
 	return [
 		`# ${label} with Commera`,
@@ -33,7 +37,7 @@ export function renderFeature(name: keyof typeof FEATURES, site: URL): string {
 		),
 		`## ${faq}`,
 		...questions.map(([question, answer]) => `### ${question}\n\n${answer}`),
-		...(more ? [`[${more[0]}](${new URL(more[1], new URL(FEATURES[name].href, site))})`] : []),
+		...(more ? [`[${more[0]}](${new URL(more[1], new URL(PRODUCT_PAGES[name].href, site))})`] : []),
 		`[Start your store](${LINKS.signup}) · [${secondaryCta}](${LINKS.onboarding})`,
 	].join('\n\n') + '\n';
 }

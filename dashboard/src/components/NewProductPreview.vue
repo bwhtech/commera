@@ -10,6 +10,7 @@ import { direction } from '../data/boot'
 import { storeExamples } from '../data/categoryExamples'
 import { symbolFor } from '../data/format'
 import { pageChoiceCount, pageChoices, previewPages } from '../data/newProductPages'
+import { pickedColors } from '../data/optionSizes'
 import { PLACEHOLDER_ATTRIBUTE, hasPrice, newProductPageOption } from '../data/product'
 import ProductPlaceholder from './ProductPlaceholder.vue'
 import SwatchDot from './SwatchDot.vue'
@@ -57,12 +58,12 @@ watch(
   { immediate: true },
 )
 const swatches = computed(() => {
-  if (loadedValues.value?.attribute !== pageOption.value.attribute) return {}
-  return Object.fromEntries(
-    loadedValues.value.values
-      .filter((entry) => entry.color || entry.image)
-      .map((entry) => [entry.value, { color: entry.color, image: entry.image }]),
-  )
+  const picked = Object.entries(pickedColors(pageOption.value)).map(([value, color]) => [value, { color }])
+  if (loadedValues.value?.attribute !== pageOption.value.attribute) return Object.fromEntries(picked)
+  const saved = loadedValues.value.values
+    .filter((entry) => entry.color || entry.image)
+    .map((entry) => [entry.value, { color: entry.color, image: entry.image }])
+  return Object.fromEntries([...picked, ...saved])
 })
 const hasSwatches = computed(() => shownPages.value.some((page) => swatches.value[page.value]))
 

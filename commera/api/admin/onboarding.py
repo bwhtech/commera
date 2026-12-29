@@ -6,6 +6,7 @@ from frappe.utils.data import cint, cstr
 
 from commera import onboarding, telemetry
 from commera.api.admin.settings import read_branding_fields, write_branding_fields
+from commera.core import retry_on_deadlock
 from commera.taxes.regional import india
 from commera.utils import get_store_company
 from commera.webshop_migration import get_webshop_store_defaults
@@ -70,6 +71,7 @@ def is_existing_store() -> bool:
 
 
 @frappe.whitelist(methods=["GET"])
+@retry_on_deadlock
 def get_onboarding(time_zone: str | None = None):
 	"""Everything the onboarding screens prefill, defaulted from what Frappe Cloud stored at signup."""
 	frappe.only_for(ONBOARDING_ROLE)
@@ -174,6 +176,7 @@ def validate_store_setup(store_name, country, currency, time_zone, chart_of_acco
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def start_store_setup(
 	store_name: str,
 	country: str,
@@ -245,6 +248,7 @@ def save_store_basics(store_name: str, store_category: str | None):
 
 
 @frappe.whitelist(methods=["GET"])
+@retry_on_deadlock
 def get_setup_status():
 	frappe.only_for(ONBOARDING_ROLE)
 	status = onboarding.get_setup_status()

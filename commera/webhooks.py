@@ -28,7 +28,7 @@ FAILURE_LIMIT = 10
 FAILURE_WINDOW_HOURS = 24
 ALLOW_LOCAL_URLS_CONFIG = "commera_webhooks_allow_local_urls"
 REPLAYED_FIELDS = ("webhook", "event", "event_id", "reference_doctype", "reference_name", "is_test")
-EVENT_GROUP_ORDER = ("Orders", "Catalogue", "Storefront content")
+EVENT_GROUP_ORDER = ("Orders", "Catalogue", "Storefront content", "Gift cards")
 EVENT_METADATA: dict[str, tuple[str, str, str]] = {
 	"order_placed": ("Orders", "Order placed", "A shopper completes checkout"),
 	"order_paid": ("Orders", "Order paid", "Payment is captured, including cash on delivery"),
@@ -55,6 +55,41 @@ EVENT_METADATA: dict[str, tuple[str, str, str]] = {
 		"Storefront content",
 		"Menu updated",
 		"The menu, footer or store settings change",
+	),
+	"gift_card_issued": (
+		"Gift cards",
+		"Gift card issued",
+		"A gift card is issued or activated for use",
+	),
+	"gift_card_updated": (
+		"Gift cards",
+		"Gift card updated",
+		"A gift card's expiry, customer, recipient, note, or freeze status changes",
+	),
+	"gift_card_redeemed": (
+		"Gift cards",
+		"Gift card redeemed",
+		"A gift card balance is redeemed toward an order",
+	),
+	"gift_card_credited": (
+		"Gift cards",
+		"Gift card credited",
+		"Funds are added to a gift card by refund or manual adjustment",
+	),
+	"gift_card_debited": (
+		"Gift cards",
+		"Gift card debited",
+		"Funds are deducted from a gift card by manual adjustment",
+	),
+	"gift_card_disabled": (
+		"Gift cards",
+		"Gift card disabled",
+		"A gift card is permanently disabled",
+	),
+	"gift_card_expired": (
+		"Gift cards",
+		"Gift card expired",
+		"A gift card expires after its expiry date",
 	),
 }
 EVENTS = WEBHOOK_EVENTS

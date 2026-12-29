@@ -18,8 +18,15 @@ def normalize_code(code: str | None) -> str:
 	return cstr(code).strip().upper()
 
 
-def get_code_discount(code: str) -> str | None:
+def get_code_owner(code: str) -> str | None:
+	"""The discount a code belongs to, even a retired one that past orders still name."""
 	return frappe.get_cached_value("Commera Discount Code", normalize_code(code), "discount")
+
+
+def get_code_discount(code: str) -> str | None:
+	"""The discount a shopper gets by entering this code now."""
+	found = frappe.get_cached_value("Commera Discount Code", normalize_code(code), ["discount", "retired"])
+	return found[0] if found and not found[1] else None
 
 
 def add_code(discount: str, code: str, is_generated: bool = False) -> str:

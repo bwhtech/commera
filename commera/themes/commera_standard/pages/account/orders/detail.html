@@ -46,6 +46,9 @@
 					{% endif %}
 					<span x-cloak x-show='pending_items.includes({{ line.item_code | tojson }})' class="inline-flex h-6 items-center gap-1.5 rounded-full bg-surface-amber-2 px-2.5 text-xs font-medium text-ink-amber-9"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ _("Return requested") }}</span>
 				</div>
+				{% if line.recipient_summary %}
+				<p class="mt-1 text-sm text-ink-gray-6 [overflow-wrap:anywhere]"><bdi>{{ line.recipient_summary | e }}</bdi></p>
+				{% endif %}
 			</div>
 			<p class="tabular shrink-0 whitespace-nowrap text-md font-medium text-ink-gray-9"><bdi>{{ commera.format.money_html(line.amount, order.currency) }}</bdi></p>
 		</div>
@@ -390,6 +393,21 @@
 			</section>
 			{% endfor %}
 
+			{# Digital gift cards group #}
+			{% if v.digital_items %}
+			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
+				<div class="border-b border-outline-gray-2 bg-surface-gray-1 px-5 py-4 dark:bg-surface-gray-2/70 sm:px-6">
+					<h3 class="text-md font-medium text-ink-gray-9">{{ _("Digital gift cards") }}</h3>
+					<p class="mt-1 text-sm text-ink-gray-6">{{ _("Delivered by email · {0}").format(v.digital_count_label) }}</p>
+				</div>
+				<ul class="divide-y divide-outline-gray-2">
+					{% for line in v.digital_items %}
+					{{ item_row(line) }}
+					{% endfor %}
+				</ul>
+			</section>
+			{% endif %}
+
 			{# Unfulfilled / Awaiting Shipment Group #}
 			{% if v.unfulfilled_items %}
 			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
@@ -485,6 +503,22 @@
 					<p class="mt-0.5 text-xs text-ink-gray-6">{{ _("{0} paid · {1} remaining").format("<bdi class='tabular font-medium text-ink-gray-9'>" ~ commera.format.money_html(v.payment_summary.paid_amount, order.currency) ~ "</bdi>", "<bdi class='tabular font-medium text-ink-gray-9'>" ~ commera.format.money_html([v.total_amount - v.payment_summary.paid_amount, 0] | max, order.currency) ~ "</bdi>") }}</p>
 					{% else %}
 					<p class="mt-2 text-sm font-medium text-ink-amber-9">{{ v.payment_summary.label | e }}</p>
+					{% endif %}
+					{% if v.payment_breakdown and v.payment_breakdown.has_gift_cards %}
+					<dl class="tabular mt-3 flex flex-col gap-1.5 border-t border-outline-gray-2 pt-3 text-xs text-ink-gray-7">
+						{% for card in v.payment_breakdown.gift_cards %}
+						<div class="flex items-center justify-between gap-2">
+							<dt class="min-w-0 [overflow-wrap:anywhere]">{{ _("Gift card") }} (<bdi dir="ltr" class="font-mono">{{ card.masked_code | e }}</bdi>)</dt>
+							<dd class="shrink-0 whitespace-nowrap font-medium text-ink-green-8"><bdi>{{ commera.format.money_html(card.amount, order.currency) }}</bdi></dd>
+						</div>
+						{% endfor %}
+						{% for gw in v.payment_breakdown.gateway_payments %}
+						<div class="flex items-center justify-between gap-2">
+							<dt class="min-w-0 [overflow-wrap:anywhere]"><bdi>{{ gw.label | e }}</bdi></dt>
+							<dd class="shrink-0 whitespace-nowrap font-medium text-ink-gray-9"><bdi>{{ commera.format.money_html(gw.amount, order.currency) }}</bdi></dd>
+						</div>
+						{% endfor %}
+					</dl>
 					{% endif %}
 					{% if v.payment_summary.receipt or v.payment_summary.paid_from %}
 					<dl class="mt-2 flex flex-col text-xs text-ink-gray-6">

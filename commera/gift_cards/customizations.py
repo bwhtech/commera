@@ -1,0 +1,87 @@
+CUSTOM_FIELDS = {
+	"Item": [
+		{
+			"fieldname": "commera_is_gift_card",
+			"fieldtype": "Check",
+			"label": "Is Gift Card",
+			"insert_after": "custom_is_sample_product",
+			"default": "0",
+			"search_index": 1,
+		},
+		{
+			"fieldname": "commera_gift_card_expiry_days",
+			"fieldtype": "Int",
+			"label": "Gift Card Expiry Days",
+			"insert_after": "commera_is_gift_card",
+			"non_negative": 1,
+			"depends_on": "eval:doc.commera_is_gift_card",
+			"description": "Overrides store default gift card expiry for cards purchased from this item.",
+		},
+		{
+			"fieldname": "commera_gift_card_template_suffix",
+			"fieldtype": "Data",
+			"label": "Gift Card Template Suffix",
+			"insert_after": "commera_gift_card_expiry_days",
+			"depends_on": "eval:doc.commera_is_gift_card",
+			"description": "Optional storefront template suffix for gift cards issued from this item.",
+		},
+	],
+	("Quotation", "Sales Order"): [
+		{
+			"fieldname": "commera_gift_card_allocations",
+			"fieldtype": "Long Text",
+			"label": "Gift Card Allocations",
+			"insert_after": "custom_discount_allocations",
+			"description": "JSON list of applied gift cards and their allocated amounts.",
+			"hidden": 1,
+			"no_copy": 1,
+			"print_hide": 1,
+			"read_only": 1,
+		},
+		{
+			"fieldname": "commera_gift_card_amount",
+			"fieldtype": "Currency",
+			"label": "Gift Card Amount",
+			"insert_after": "commera_gift_card_allocations",
+			"options": "currency",
+			"default": "0",
+			"no_copy": 1,
+			"print_hide": 1,
+			"read_only": 1,
+		},
+		{
+			"fieldname": "commera_contains_gift_card",
+			"fieldtype": "Check",
+			"label": "Contains Gift Card",
+			"insert_after": "commera_gift_card_amount",
+			"default": "0",
+			"no_copy": 1,
+			"print_hide": 1,
+			"read_only": 1,
+		},
+		{
+			"fieldname": "commera_digital_only",
+			"fieldtype": "Check",
+			"label": "Digital Only",
+			"insert_after": "commera_contains_gift_card",
+			"default": "0",
+			"no_copy": 1,
+			"print_hide": 1,
+			"read_only": 1,
+		},
+	],
+	("Quotation Item", "Sales Invoice Item", "Sales Order Item"): [
+		{
+			"fieldname": "commera_is_gift_card",
+			"fieldtype": "Check",
+			"label": "Is Gift Card",
+			"insert_after": "custom_line_attributes",
+			"default": "0",
+			"fetch_from": "item_code.commera_is_gift_card",
+			"print_hide": 1,
+			"read_only": 1,
+		}
+	],
+}
+
+PROPERTY_SETTERS = []

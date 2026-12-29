@@ -7,11 +7,14 @@ import frappe
 from frappe import _
 from frappe.contacts.doctype.address.address import get_address_display, get_default_address
 from frappe.integrations.utils import make_get_request
-from frappe.utils.data import cint, cstr, flt, getdate
+from frappe.rate_limiter import rate_limit
+from frappe.utils.data import cint, cstr, flt, getdate, today
+from frappe.utils.password import check_password
 
 from commera.b2b.settings import B2B_SETTINGS_FIELDS
 from commera.data.product_taxonomy import CATEGORY_OPTIONS
 from commera.install_store_demo import can_install_demo
+from commera.onboarding import has_password, needs_password_setup
 from commera.roles import has_app_permission
 from commera.store_options import add_store_options
 from commera.utils import (
@@ -177,6 +180,7 @@ def validate_store_details(values):
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_store_settings():
 	"""Branding and contact details - the fields a store owner touches most."""
 	return read_settings_fields(STORE_DETAIL_SETTINGS_FIELDS) | read_branding_fields()
@@ -199,6 +203,7 @@ def get_tab_fields(tab: str) -> tuple[str, ...]:
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_tab_settings(tab: str):
 	return read_settings_fields(get_tab_fields(tab))
 
@@ -366,8 +371,13 @@ def get_company_profile():
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_locations():
 	"""Every active warehouse, and whether shoppers can collect an order from it."""
+	return read_locations()
+
+
+def read_locations():
 	settings = read_settings_fields(("ecommerce_warehouse", "store_pickup_enabled"))
 
 	warehouses = frappe.get_list(
@@ -418,7 +428,7 @@ def format_pickup_address(address) -> dict | None:
 @frappe.whitelist(methods=["POST"])
 def save_store_pickup(enabled: int):
 	write_settings_fields(("store_pickup_enabled",), {"store_pickup_enabled": enabled})
-	return get_locations()
+	return read_locations()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -426,7 +436,7 @@ def save_warehouse_pickup(warehouse: str, allow_pickup: int):
 	warehouse_doc = frappe.get_doc("Warehouse", warehouse)
 	warehouse_doc.custom_store_pickup = cint(allow_pickup)
 	warehouse_doc.save()
-	return get_locations()
+	return read_locations()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -453,7 +463,7 @@ def save_pickup_address(warehouse: str, values: dict | str):
 		address.insert(set_name=get_untranslated_address_name(address))
 	else:
 		address.save()
-	return get_locations()
+	return read_locations()
 
 
 @frappe.whitelist()
@@ -512,6 +522,7 @@ def get_profile():
 		"first_name": user.first_name,
 		"last_name": user.last_name,
 		"user_image": user.user_image,
+		"password_action": get_password_action(user.name),
 	}
 
 
@@ -529,6 +540,42 @@ def save_profile(first_name: str | None = None, last_name: str | None = None, us
 	user.save(ignore_permissions=True)
 
 	return get_profile()
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=600, user_based=True)
+def change_password(new_password: str, current_password: str | None = None):
+	check_profile_access()
+	user = frappe.get_doc("User", frappe.session.user)
+	action = get_password_action(user.name)
+	if not action:
+		frappe.throw(_("You do not log in to this store with a password."))
+	if not new_password:
+		frappe.throw(_("Choose a password."))
+	if action == "change":
+		check_current_password(user.name, current_password)
+		if new_password == current_password:
+			frappe.throw(_("Choose a password you are not using now."))
+
+	user.new_password = new_password
+	user.logout_all_sessions = 1
+	user.last_password_reset_date = today()
+	user.save(ignore_permissions=True)
+
+
+def check_current_password(user_name: str, current_password: str | None):
+	try:
+		check_password(user_name, current_password or "", delete_tracker_cache=False)
+	except frappe.AuthenticationError:
+		frappe.throw(_("Your current password is not right."))
+
+
+def get_password_action(user_name: str) -> str | None:
+	if frappe.get_system_settings("disable_user_pass_login"):
+		return None
+	if has_password(user_name):
+		return "change"
+	return "set" if needs_password_setup(user_name) else None
 
 
 def check_profile_access():

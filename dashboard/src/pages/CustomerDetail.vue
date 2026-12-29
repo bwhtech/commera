@@ -26,7 +26,8 @@ import { erpnextLink } from '../data/erpnext'
 import { emailCustomer } from '../data/recordEmail'
 import { errorMessage } from '../data/errors'
 import { count, discountMoney, longDate, money, moneyIn, shortDate } from '../data/format'
-import { orderRoute, productRoute } from '../ia/routes'
+import { activeCustomerBalanceByCurrency, compactMaskedCode, giftCardStatusKey } from '../data/giftCards'
+import { giftCardRoute, orderRoute, productRoute } from '../ia/routes'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
@@ -43,6 +44,22 @@ const theirOrders = computed(() => customer.value?.recent_orders ?? [])
 const topProducts = computed(() => customer.value?.top_products ?? [])
 const discountUses = computed(() => customer.value?.discount_uses ?? [])
 const hasOrders = computed(() => Boolean(customer.value?.orders))
+
+const customerGiftCardsRequest = useAdminRead('gift_cards.get_gift_cards', {
+  params: () => ({ customer: route.params.id, page_length: 10 }),
+  refetch: true,
+  quiet: true,
+})
+const customerGiftCards = computed(() => customerGiftCardsRequest.data?.gift_cards ?? [])
+const customerGiftCardsTotal = computed(() => customerGiftCardsRequest.data?.total ?? 0)
+const activeGiftCardBalanceText = computed(() => {
+  const serverBalances = customerGiftCardsRequest.data?.customer_active_balances
+  const balances = Array.isArray(serverBalances)
+    ? serverBalances
+    : activeCustomerBalanceByCurrency(customerGiftCards.value)
+  if (!balances.length) return ''
+  return balances.map(({ currency, amount }) => moneyIn(amount, currency)).join(' + ')
+})
 // Set once per customer from the profile payload, so the card never jumps on load or after approval.
 const wholesaleOnTop = ref(false)
 watch(
@@ -345,6 +362,52 @@ const unitCount = (value) => (value === 1 ? __('1 unit') : __('{0} units', [coun
                 :part="hasNoteOnTop ? 'details' : 'all'"
                 stacked
                 @note-saved="onNoteSaved"
+              />
+            </section>
+
+            <section v-if="customerGiftCards.length">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Gift cards') }}</h2>
+                <span v-if="activeGiftCardBalanceText" class="text-sm tabular-nums text-ink-gray-6">
+                  {{ __('{0} active balance', [activeGiftCardBalanceText]) }}
+                </span>
+              </div>
+              <ul class="mt-2 divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1">
+                <li v-for="card in customerGiftCards" :key="card.name">
+                  <router-link
+                    :to="giftCardRoute(card.name)"
+                    class="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-4 px-4 py-2.5 hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-base font-medium tabular-nums text-ink-gray-9" dir="ltr">
+                        {{ compactMaskedCode(card) }}
+                      </p>
+                      <p class="mt-0.5 truncate text-sm tabular-nums text-ink-gray-6">
+                        {{ card.name }}<template v-if="card.expires_on"> · {{ __('Expires {0}', [shortDate(card.expires_on)]) }}</template>
+                      </p>
+                    </div>
+                    <StatusBadge :status="giftCardStatusKey(card.status)" />
+                    <div class="shrink-0 text-end">
+                      <p class="text-base font-medium tabular-nums text-ink-gray-9">
+                        {{ moneyIn(card.balance, card.currency) }}
+                      </p>
+                      <p
+                        v-if="Number(card.balance) !== Number(card.initial_value)"
+                        class="text-xs tabular-nums text-ink-gray-5"
+                      >
+                        {{ __('of {0}', [moneyIn(card.initial_value, card.currency)]) }}
+                      </p>
+                    </div>
+                    <span class="lucide-chevron-right size-4 shrink-0 text-ink-gray-4 rtl:-scale-x-100" aria-hidden="true" />
+                  </router-link>
+                </li>
+              </ul>
+              <Button
+                v-if="customerGiftCardsTotal > customerGiftCards.length"
+                class="mt-2"
+                variant="ghost"
+                :label="__('View all gift cards')"
+                :route="{ path: '/gift-cards', query: { search: customer.name } }"
               />
             </section>
 

@@ -13,14 +13,19 @@ from commera.swatches import COLOUR_ATTRIBUTE
 from commera.tests import test_erpnext_import
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
-COMMON_COLUMNS = "name varchar(140) primary key, creation datetime(6), modified datetime(6)"
+
+def common_columns() -> str:
+	ts_type = "timestamp(6)" if frappe.db.db_type == "postgres" else "datetime(6)"
+	return f"name varchar(140) primary key, creation {ts_type}, modified {ts_type}"
+
+
 CHILD_COLUMNS = "parent varchar(140), parenttype varchar(140)"
 WEBSHOP_TABLES = {
 	"Website Item": "item_code varchar(140), variant_of varchar(140), web_item_name varchar(140), route text, slideshow varchar(140), "
-	"website_image text, web_long_description longtext, website_warehouse varchar(140), published int",
-	"Item Review": "item varchar(140), user varchar(140), rating decimal(3,2), review_title varchar(140), "
+	"website_image text, web_long_description text, website_warehouse varchar(140), published int",
+	"Item Review": "item varchar(140), `user` varchar(140), rating decimal(3,2), review_title varchar(140), "
 	"comment text",
-	"Wishlist": "user varchar(140)",
+	"Wishlist": "`user` varchar(140)",
 	"Wishlist Item": f"{CHILD_COLUMNS}, item_code varchar(140)",
 	"Website Offer": f"{CHILD_COLUMNS}, offer_title varchar(140)",
 }
@@ -39,24 +44,30 @@ class TestWebshopMigration(ProductOnboardingTestCase):
 			doctype for doctype in WEBSHOP_TABLES if not frappe.db.table_exists(doctype, cached=False)
 		]
 		for doctype in cls.created_tables:
-			frappe.db.sql_ddl(f"create table `tab{doctype}` ({COMMON_COLUMNS}, {WEBSHOP_TABLES[doctype]})")
+			frappe.db.sql_ddl(f"create table `tab{doctype}` ({common_columns()}, {WEBSHOP_TABLES[doctype]})")
 		cls.added_category_columns = not frappe.db.has_column("Item Group", "route")
 		if cls.added_category_columns:
-			frappe.db.sql_ddl("alter table `tabItem Group` add route varchar(140), add show_in_website int")
+			frappe.db.sql_ddl(
+				"alter table `tabItem Group` add column route varchar(140), add column show_in_website int"
+			)
+		if frappe.db.db_type == "postgres":
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		cls.clear_schema_cache()
 
 	@classmethod
 	def clear_schema_cache(cls):
-		frappe.client_cache.delete_value("db_tables")
-		frappe.client_cache.delete_value("table_columns::tabItem Group")
+		frappe.client_cache.delete_keys("db_tables*")
+		frappe.client_cache.delete_keys("table_columns::tabItem Group")
 
 	@classmethod
 	def tearDownClass(cls):
 		frappe.db.rollback()
 		if cls.added_category_columns:
-			frappe.db.sql_ddl("alter table `tabItem Group` drop route, drop show_in_website")
+			frappe.db.sql_ddl("alter table `tabItem Group` drop column route, drop column show_in_website")
 		for doctype in cls.created_tables:
 			frappe.db.sql_ddl(f"drop table `tab{doctype}`")
+		if frappe.db.db_type == "postgres":
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		cls.clear_schema_cache()
 		super().tearDownClass()
 

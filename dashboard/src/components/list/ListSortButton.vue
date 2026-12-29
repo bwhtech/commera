@@ -24,6 +24,6 @@ const options = computed(() =>
 
 <template>
   <Dropdown :options="options" align="end">
-    <ResponsiveButton icon="lucide-arrow-down-up" :label="current?.label ?? __('Sort')" :tooltip="__('Sort')" />
+    <ResponsiveButton class="touch-target" icon="lucide-arrow-down-up" :label="current?.label ?? __('Sort')" :tooltip="__('Sort')" />
   </Dropdown>
 </template>

@@ -22,6 +22,7 @@ def get_card(card: dict) -> dict:
 		"is_available": card["available"],
 		# Builder shows a block only when a key is true, so the opposite needs its own key
 		"is_sold_out": not card["available"],
+		"is_gift_card": bool(card.get("is_gift_card")),
 		"rating": card["rating"]["average"],
 		"review_count": card["rating"]["count"],
 	}

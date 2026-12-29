@@ -16,7 +16,7 @@ from frappe.utils.caching import request_cache
 from frappe.utils.data import strip_html
 from pypika import Order, Table
 from pypika.analytics import Count as WindowCount
-from pypika.terms import ExistsCriterion, Field, ValueWrapper
+from pypika.terms import ExistsCriterion, Field, Star, ValueWrapper
 
 from commera.core import get_address_docs, get_party
 from commera.guest import is_guest, is_guest_checkout_enabled
@@ -199,11 +199,12 @@ def get_product_list_qb_with_total(
 			discount_expr.as_("discount_percent"),
 		)
 	if include_total:
-		query = query.select(WindowCount("*").over().as_("_commera_total_count"))
+		query = query.select(WindowCount(Star()).over().as_("_commera_total_count"))
 	if sort_by == "price_low":
-		query = query.orderby(card.effective_price, order=Order.asc)
+		# Put unpriced rows last on both MariaDB and Postgres.
+		query = query.orderby(card.effective_price.isnull()).orderby(card.effective_price, order=Order.asc)
 	elif sort_by == "price_high":
-		query = query.orderby(card.effective_price, order=Order.desc)
+		query = query.orderby(card.effective_price.isnull()).orderby(card.effective_price, order=Order.desc)
 	elif sort_by == "name":
 		query = query.orderby(style_attribute_variant.display_name, order=Order.asc)
 	elif sort_by == "new_arrival":
@@ -536,8 +537,15 @@ def get_delivery_configuration():
 
 def get_free_delivery(doc) -> dict:
 	"""Judged as ERPNext's Shipping Rule judges it: on base_net_total, which is after every discount."""
+	from commera.gift_cards.checkout import (
+		get_shippable_base_net_total,
+		has_gift_card_items,
+		is_digital_only_doc,
+	)
 	from commera.shipping.pricing import get_enabled_services
 
+	if is_digital_only_doc(doc):
+		return {"free_delivery_above": None, "free_delivery_shortfall": 0}
 	settings = frappe.get_cached_doc("Commera Settings")
 	rule = frappe.get_cached_doc("Shipping Rule", settings.shipping_rule) if settings.shipping_rule else None
 	if not rule or rule.disabled or rule.calculate_based_on != "Net Total":
@@ -554,7 +562,10 @@ def get_free_delivery(doc) -> dict:
 	if not free_band:
 		return {"free_delivery_above": None, "free_delivery_shortfall": 0}
 	conversion_rate = flt(doc.get("conversion_rate")) or 1
-	shortfall = max(flt(free_band.from_value) - flt(doc.get("base_net_total")), 0)
+	eligible_net_total = (
+		get_shippable_base_net_total(doc) if has_gift_card_items(doc) else flt(doc.get("base_net_total"))
+	)
+	shortfall = max(flt(free_band.from_value) - eligible_net_total, 0)
 	return {
 		"free_delivery_above": flt(flt(free_band.from_value) / conversion_rate, 2),
 		"free_delivery_shortfall": flt(shortfall / conversion_rate, 2),
@@ -844,6 +855,7 @@ def get_available_stocks(item_codes, warehouse):
 				item_doctype.name.as_("item_code"),
 				item_doctype.is_stock_item,
 				item_doctype.delivered_by_supplier,
+				item_doctype.commera_is_gift_card,
 				bin_doctype.actual_qty,
 				bin_doctype.reserved_qty,
 			)
@@ -865,7 +877,14 @@ def get_available_stocks(item_codes, warehouse):
 		if factor := sales_unit_factors.get(item_code):
 			# The cart counts sales units, so only whole ones in stock can be sold: 5 Nos make no Box of 12.
 			actual_qty = floor(flt(actual_qty / factor, 6))
-		unlimited = bool(row and (cint(row.delivered_by_supplier) or not cint(row.is_stock_item)))
+		unlimited = bool(
+			row
+			and (
+				cint(row.delivered_by_supplier)
+				or not cint(row.is_stock_item)
+				or cint(row.commera_is_gift_card)
+			)
+		)
 		stock_by_item_code[item_code] = {
 			"stock_qty": actual_qty,
 			"in_stock": int(unlimited or actual_qty > 0),

@@ -176,9 +176,28 @@ def save_swatch(attribute: str, value: str, color: str | None = None, image: str
 	swatch.attribute_value = value
 	swatch.color = color
 	swatch.image = image
-	swatch.save()
+	swatch.save(ignore_permissions=True)
 
 	return {"value": value, "color": swatch.color, "image": swatch.image}
+
+
+def save_missing_swatches(attribute: str, values: list, colors: dict) -> None:
+	if not isinstance(colors, dict):
+		frappe.throw(_("Options could not be read"))
+
+	color_by_key = {cstr(value).strip().casefold(): color for value, color in colors.items()}
+	swatches = get_swatch_map(attribute)
+	missing = {
+		value: color_by_key[value.casefold()]
+		for value in values
+		if value not in swatches and color_by_key.get(value.casefold())
+	}
+	if not missing:
+		return
+
+	frappe.has_permission("Item Attribute", doc=attribute, ptype="write", throw=True)
+	for value, color in missing.items():
+		save_swatch(attribute, value, color)
 
 
 def rename_attribute_value_record(attribute: str, value: str, new_value: str) -> dict:

@@ -14,6 +14,7 @@ from commera.b2b.quotes import (
 	send_admin_quote,
 )
 from commera.b2b.settings import is_b2b_enabled, validate_wholesale_list
+from commera.core import retry_on_deadlock
 
 
 def check_access(customer: str, permission: str):
@@ -49,6 +50,7 @@ def get_customer_b2b(customer: str):
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def save_customer_b2b(customer: str, b2b_status: str | None = None, price_list: str | None = None):
 	check_access(customer, "write")
 	doc = frappe.get_doc("Customer", customer, for_update=True)
@@ -102,6 +104,7 @@ def get_quote(quote: str):
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def save_quote_pricing(
 	quote: str,
 	items: list[dict] | str | None = None,
@@ -123,6 +126,7 @@ def save_quote_pricing(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def send_quote(
 	quote: str,
 	items: list[dict] | str | None = None,
@@ -142,12 +146,14 @@ def send_quote(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def revise_quote(quote: str):
 	check_quote_access(quote=quote, permission="write")
 	return revise_admin_quote(quote)
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def decline_quote(quote: str, reason: str | None = None):
 	check_quote_access(quote=quote, permission="write")
 	doc = frappe.get_doc("Quotation", quote)

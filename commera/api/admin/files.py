@@ -16,6 +16,7 @@ PERSON_DOCTYPES = ("User", "Contact", "Customer", "Employee", "Job Applicant", "
 
 
 @frappe.whitelist()
+@frappe.read_only()
 def get_image_files(search: str | None = None, start: int = 0, page_length: int = PAGE_LENGTH) -> dict:
 	"""The public images already on the site, newest first, for a product photo to reuse."""
 	frappe.has_permission("Style Attribute Variant", ptype="write", throw=True)
