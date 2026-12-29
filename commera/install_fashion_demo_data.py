@@ -26,6 +26,7 @@ CAR_PART_CATEGORIES = ("Engine Parts", "Brake System", "Interior Accessories")
 BRAND = "Commera"
 
 FASHION_COLORS = (
+	("Gray", "GRY"),
 	("Pink", "PNK"),
 	("Purple", "PUR"),
 	("Blush", "BLS"),
