@@ -167,11 +167,14 @@ function typeahead() {
 
 		product_url,
 
-		money(product) {
+		money(product, from_template = '{0}') {
 			// A product the market does not sell has no price.
-			return product.price === null
-				? ''
-				: commera.format.money(product.price, product.currency);
+			if (product.price === null) return '';
+			const amount = commera.format.money(product.price, product.currency);
+			// A function, as "$" in a price is special in a replacement string.
+			return product.price_varies
+				? from_template.replace('{0}', () => amount)
+				: amount;
 		},
 	};
 }

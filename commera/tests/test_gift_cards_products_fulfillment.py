@@ -122,6 +122,7 @@ class TestGiftCardProductsAndCatalog(IntegrationTestCase):
 		self.assertEqual(len(cards), 1)
 		self.assert_shape(cards[0], ProductCard)
 		self.assertTrue(cards[0]["is_gift_card"])
+		self.assertTrue(cards[0]["price_varies"])
 
 		catalog_items = catalog.get_items(variant_codes)
 		self.assert_shape(catalog_items[variant_codes[0]], CatalogItem)

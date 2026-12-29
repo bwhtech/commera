@@ -441,6 +441,8 @@ class ProductCard(TypedDict):
 	# The request market's currency. `price` is None where the market has no price: not for sale.
 	currency: str
 	price: float | None
+	# `price` is the lowest of several: show it as "From".
+	price_varies: bool
 	compare_at_price: float | None
 	# The sales UOM a price buys one of, when it is not the stock UOM and every size shares it.
 	unit: str | None

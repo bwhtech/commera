@@ -8,9 +8,10 @@
 {%- if product.price is none -%}
 <span class="text-ink-gray-6">{{ _("Unavailable") }}</span>
 {%- else -%}
+{%- set amount = commera.format.money_html(product.price, product.currency) -%}
 {%- set on_sale = product.compare_at_price and product.compare_at_price > product.price -%}
 <span class="tabular inline-flex flex-wrap items-baseline gap-x-2">
-	<span class="{{ 'font-semibold' if on_sale else 'font-medium' }} text-ink-gray-9">{% if on_sale %}<span class="sr-only">{{ _("Sale price") }}</span>{% endif %}{{ commera.format.money_html(product.price, product.currency) }}</span>
+	<span class="{{ 'font-semibold' if on_sale else 'font-medium' }} text-ink-gray-9">{% if on_sale %}<span class="sr-only">{{ _("Sale price") }}</span>{% endif %}{{ _("From {0}").format(amount) if product.price_varies else amount }}</span>
 	{%- if product.unit %}
 	<span class="text-base text-ink-gray-6">{{ _("per {0}").format(_(product.unit)) }}</span>
 	{%- endif %}
