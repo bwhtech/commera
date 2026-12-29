@@ -19,6 +19,7 @@ Each page listed below also answers \`Accept: text/markdown\` with a Markdown ve
 - [Work with AI agents](${page('/features/ai-agents.md')}): Prioritise shipments, plan reorders, build collections in bulk, schedule promotions, and check sales from chat.
 - [Accounting and tax](${page('/features/accounting.md')}): Automatic double-entry ERPNext ledger, Profit & Loss, Balance Sheet, Trial Balance, global tax rules, and India GST compliance.
 - [Inventory management](${page('/features/inventory-management.md')}): Live variant stock, Committed vs. Available counts, multi-warehouse pickup, ERPNext Stock Ledger, Stock Balance, Projected Qty, Stock Ageing, and back-in-stock alerts.
+- [Sell to businesses](${page('/features/sell-to-businesses.md')}): Business accounts, customer price lists, quotes, and purchase order numbers.
 - [Customisations](${page('/features/customisations.md')}): Edit themes, build dashboard apps in Studio, automate everyday tasks, and connect other systems with plugins.
 - [Ecommerce for India](${page('/india.md')}): GST setup, tax invoices, e-Invoicing, GSTR-1, purchase reconciliation, GSTR-3B, UPI, cash on delivery, and Shiprocket.
 - [Commera vs Shopify](${page('/vs-shopify.md')}): Monthly costs in India and the US, ownership, payment gateway fees, a feature-by-feature table, and migration questions.

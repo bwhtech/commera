@@ -1,0 +1,182 @@
+---
+import Feature from '../../layouts/Feature.astro';
+import Icon from '../../components/Icon.astro';
+import { PRICING, STEPS } from '../../data/business';
+---
+
+<Feature name="business" fitScreenshots>
+	<section id="example">
+		<div class="wrap section pair">
+			<div>
+				<h2 data-copy-field="Pricing heading">{PRICING.title}</h2>
+				<p data-copy-field="Pricing description">{PRICING.copy}</p>
+			</div>
+			<div class="product">
+				<fieldset>
+					<legend>View the price as</legend>
+					<label>
+						<input type="radio" name="buyer" value="retail" aria-describedby="retail-price" />
+						Retail customer
+					</label>
+					<label>
+						<input type="radio" name="buyer" value="business" aria-describedby="business-price" checked />
+						Business buyer
+					</label>
+				</fieldset>
+				<div class="bag">
+					<div>
+						<h3>House Blend</h3>
+						<p>Whole beans · 1 kg</p>
+					</div>
+					<output aria-live="polite">
+						<span id="retail-price">₹1,250</span>
+						<span id="business-price">₹1,000</span>
+					</output>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	{STEPS.map(({ label, title, copy, path, alt, desktop, phone, wide }, index) => (
+		<section class:list={['wrap section step', wide ? 'overview' : 'pair', { reverse: !wide && index % 2 === 0 }]}>
+			<div class="text">
+				<div class="label"><span>0{index + 1}</span> {label}</div>
+				<h2 data-copy-field={label + ' heading'}>{title}</h2>
+				<p data-copy-field={label + ' description'}>{copy}</p>
+			</div>
+			<a class="screen" href={path + '.webp'} data-screenshot={wide ? 'wide' : 'compact'} data-title={label} aria-label={'Expand screenshot. ' + alt}>
+				<picture class="fs-preview">
+					<source {...phone} media={wide ? '(max-width: 800px)' : '(max-width: 620px)'} srcset={path + '-phone.webp'} />
+					<img {...desktop} src={path + '.webp'} alt={alt} loading="lazy" decoding="async" />
+				</picture>
+				<span><Icon id="expand" size={16} /></span>
+			</a>
+		</section>
+	))}
+</Feature>
+
+<style>
+	#example { background: var(--wash); }
+	.pair, .overview {
+		max-width: 1120px;
+		padding-block: clamp(58px, 6vw, 90px);
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: 38% 56%;
+		gap: 6%;
+		align-items: center;
+	}
+	h2 { font-size: clamp(34px, 3.5vw, 49px); text-wrap: balance; margin-bottom: 18px; }
+	.label {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-bottom: 14px;
+		font-size: 15px;
+		font-weight: 600;
+		color: var(--quiet);
+	}
+	.label span { color: light-dark(#b44905, #ffa26b); font-variant-numeric: tabular-nums; }
+	.step + .step { border-top: 1px solid var(--border); }
+	.step.reverse { grid-template-columns: 56% 38%; }
+	.step.reverse .text { order: 1; }
+	.overview .text { text-align: center; margin-bottom: 36px; }
+	.overview .label { justify-content: center; }
+	.overview p { max-width: 60ch; margin-inline: auto; text-wrap: balance; }
+	.overview .screen { padding: 4%; }
+	.product {
+		background: var(--surface);
+		box-shadow: var(--shadow-float);
+		border-radius: 22px;
+		padding: 12px;
+		border: 1px solid var(--float-edge);
+		width: min(100%, 480px);
+		justify-self: center;
+	}
+	fieldset {
+		display: flex;
+		border: none;
+		padding: 4px;
+		margin: 0;
+		border-radius: 13px;
+		background: light-dark(#f5f4f2, #1b1a18);
+	}
+	legend, input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+	label {
+		flex: 1;
+		text-align: center;
+		cursor: pointer;
+		font-weight: 550;
+		font-size: 15px;
+		padding: 10px 0;
+		border-radius: 10px;
+		color: var(--quiet);
+	}
+	label:has(:checked) { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pill); }
+	label:has(:focus-visible) { outline: 3px solid var(--focus); }
+	.bag {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 30px clamp(8px, 3vw, 20px) 20px;
+	}
+	h3, output { font-size: clamp(20px, 2.05vw, 29px); font-weight: 650; line-height: 1.15; letter-spacing: -.045em; }
+	.bag p { margin-top: 5px; font-size: 15px; line-height: 1.4; }
+	output { font-variant-numeric: tabular-nums; }
+	.product:has([value="business"]:checked) #retail-price,
+	.product:has([value="retail"]:checked) #business-price { display: none; }
+	.screen {
+		display: grid;
+		position: relative;
+		align-items: center;
+		padding: 7% 4%;
+		background: var(--wash);
+		border: 1px solid var(--rule);
+		border-radius: 20px;
+		cursor: zoom-in;
+	}
+	.screen img { width: 100%; border-radius: 13px; box-shadow: var(--shadow-float); }
+	.screen span {
+		position: absolute;
+		right: 8px;
+		bottom: 8px;
+		border-radius: 50%;
+		background: var(--surface);
+		width: 32px;
+		height: 32px;
+		display: grid;
+		place-items: center;
+		box-shadow: var(--shadow-pill);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.screen:hover span, label:not(:has(:checked)):hover { color: light-dark(#b44905, #ffa26b); }
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		output span { display: block; animation: price .2s var(--ease-out); }
+		@keyframes price { from { opacity: 0; transform: translateY(5px); } }
+	}
+	@media (max-width: 1010px) {
+		.pair, .step.reverse { grid-template-columns: 1fr; gap: 28px; max-width: 660px; }
+		.step.reverse .text { order: 0; }
+	}
+	@media (max-width: 830px) {
+		h2 { font-size: clamp(31px, 6vw, 40px); margin-bottom: 14px; }
+		.label { margin-bottom: 10px; }
+		h3, output { font-size: clamp(20px, 5.4vw, 28px); }
+	}
+	@media (max-width: 800px) {
+		.overview { max-width: 660px; }
+		.overview .text { text-align: start; margin-bottom: 28px; }
+		.overview .label { justify-content: start; }
+		.overview p { margin-inline: 0; text-wrap: wrap; }
+		.overview .screen { max-width: 500px; margin-inline: auto; padding-bottom: 10%; }
+	}
+	@media (max-width: 540px) {
+		.screen, .overview .screen { padding: 7% 3% 38px; border-radius: 16px; }
+		.product { padding: 8px; border-radius: 17px; }
+		.bag p, label { font-size: 14px; }
+		.screen span { width: 28px; height: 28px; }
+	}
+</style>

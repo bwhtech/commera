@@ -1,3 +1,4 @@
+import { INTRO as BUSINESS_INTRO, QUESTIONS as BUSINESS_QUESTIONS } from './business';
 import { INDIA } from './india';
 import { LINKS } from './landing';
 import { INTRO as FULFILMENT_INTRO, QUESTIONS as FULFILMENT_QUESTIONS } from './fulfilment';
@@ -25,7 +26,7 @@ export interface FeaturePage {
 	title: string;
 	headline: readonly [string, string, string];
 	intro: string;
-	art: string;
+	art?: string;
 	og: FeatureOgMeta;
 	secondaryCta?: string;
 	closingCta?: FeatureClosingCta;
@@ -119,6 +120,26 @@ export const FEATURES = {
 		},
 		faq: 'FAQs',
 		questions: INVENTORY_QUESTIONS,
+	},
+	business: {
+		href: LINKS.business,
+		label: 'Sell to businesses',
+		icon: 'store',
+		title: 'Sell to businesses with B2B accounts, pricing, and quotes',
+		headline: ['Sell to businesses', 'from the same ', 'store.'],
+		intro: BUSINESS_INTRO,
+		og: {
+			subtitle: ['Business accounts, custom prices,', 'and quotes for larger orders.'],
+			illustration: 'cafe.svg',
+			alt: 'A café with a fresh delivery of coffee.',
+		},
+		closingCta: {
+			heading: 'Ready to sell to businesses?',
+			text: 'Open your store, set your business prices, and invite your first buyer to apply.',
+		},
+		faq: 'FAQs',
+		questions: BUSINESS_QUESTIONS,
+		more: ['Explore order fulfilment', LINKS.fulfilment],
 	},
 	customisations: {
 		href: LINKS.customisations,

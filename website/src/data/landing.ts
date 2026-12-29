@@ -45,6 +45,7 @@ export const LINKS = {
 	accounting: '/features/accounting/',
 	india: '/india/',
 	inventory: '/features/inventory-management/',
+	business: '/features/sell-to-businesses/',
 	customisations: '/features/customisations/',
 	framework: 'https://frappe.io/framework',
 	privacy: '/privacy/',
