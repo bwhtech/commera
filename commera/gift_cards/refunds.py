@@ -267,7 +267,7 @@ def get_used_gift_cards_refusal(context: dict) -> str | None:
 	messages = (
 		_get_used_card_message(card, has_debit=cstr(card.name) in used_cards) for card in context["cards"]
 	)
-	return next(filter(None, messages), None)
+	return next((message for message in messages if message), None)
 
 
 def resolve_and_lock_purchased_gift_cards_for_refund(
