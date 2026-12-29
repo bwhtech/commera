@@ -6,6 +6,7 @@ import frappeui from 'frappe-ui/vite'
 import frameworkUI from '@framework/ui/vite'
 import Components from 'unplugin-vue-components/vite'
 import IconsResolver from 'unplugin-icons/resolver'
+import { latestRelease } from './latestRelease.js'
 import { PLUGIN_HOST_DIR } from './pluginApps.js'
 import { pluginDevServer } from './pluginDevServer.js'
 
@@ -105,6 +106,7 @@ export default defineConfig({
     vue(),
     sharedRuntime(),
     pluginDevServer(),
+    latestRelease(),
   ],
   build: {
     rollupOptions: {
