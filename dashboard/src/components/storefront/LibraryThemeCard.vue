@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import { Badge, Button, Dropdown } from 'frappe-ui'
 import ThemeCard from './ThemeCard.vue'
 import { __ } from '../../data/translation'
@@ -8,15 +9,29 @@ const props = defineProps({
   theme: { type: Object, required: true },
   activating: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
+  highlighted: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['activate', 'delete'])
 
-const { isBuilder, isClassic, summary, editorRoute, thumbnail } = useThemeSummary(() => props.theme)
+const { isClassic, summary, editorRoute, builderUrl, thumbnail } = useThemeSummary(() => props.theme)
 
-const actions = [
-  { label: __('Delete'), icon: 'lucide-trash-2', theme: 'red', onClick: () => emit('delete', props.theme) },
-]
+const actions = computed(() =>
+  [
+    editorRoute.value && { label: __('Customize'), icon: 'lucide-pencil', route: editorRoute.value },
+    builderUrl.value && {
+      label: __('Edit in Builder'),
+      icon: 'lucide-external-link',
+      onClick: () => window.open(builderUrl.value, '_blank', 'noopener'),
+    },
+    props.theme.can_delete && {
+      label: __('Delete'),
+      icon: 'lucide-trash-2',
+      theme: 'red',
+      onClick: () => emit('delete', props.theme),
+    },
+  ].filter(Boolean),
+)
 </script>
 
 <template>
@@ -25,12 +40,15 @@ const actions = [
     :image="thumbnail"
     :description="summary"
     :muted="isClassic"
+    :highlighted="highlighted"
+    :to="editorRoute"
+    :href="builderUrl"
   >
     <template v-if="isClassic" #badge>
       <Badge :label="__('Classic')" theme="gray" variant="subtle" />
     </template>
     <template #actions>
-      <Dropdown v-if="theme.can_delete" :options="actions" align="end">
+      <Dropdown v-if="actions.length" :options="actions" align="end">
         <Button
           class="relative after:absolute after:-inset-1.5"
           size="md"
@@ -40,25 +58,6 @@ const actions = [
           :disabled="disabled"
         />
       </Dropdown>
-      <Button
-        v-if="editorRoute"
-        class="relative after:absolute after:-inset-1.5"
-        size="md"
-        variant="ghost"
-        icon="lucide-pencil"
-        :label="__('Customize {0}', [theme.theme_name])"
-        :tooltip="__('Customize')"
-        :route="editorRoute"
-      />
-      <Button
-        v-else-if="isBuilder && theme.builder_editor_url"
-        size="md"
-        variant="ghost"
-        icon="lucide-external-link"
-        :label="__('Edit in Builder')"
-        :tooltip="__('Edit in Builder')"
-        :href="theme.builder_editor_url"
-      />
       <Button
         class="relative after:absolute after:-inset-1.5"
         size="md"

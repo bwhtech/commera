@@ -20,6 +20,7 @@ const loadMenu = async (boot) => {
     api: 'export const useMethodAction = () => ({})',
     appearancePicker: 'export const openAppearancePicker = () => {}',
     languagePicker: 'export const openLanguagePicker = () => {}',
+    storefront: 'export const openStorefront = () => {}',
   })
   return useAccountMenu().map((item) => item.label)
 }

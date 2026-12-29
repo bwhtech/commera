@@ -2,20 +2,23 @@
 import { Button } from 'frappe-ui'
 import ThemeCard from './ThemeCard.vue'
 import { __ } from '../../data/translation'
+import { useThemeSummary } from '../../utils/useThemeSummary'
 
-defineProps({
+const props = defineProps({
   theme: { type: Object, required: true },
   installing: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
 })
 
 defineEmits(['install'])
+
+const { thumbnail } = useThemeSummary(() => props.theme)
 </script>
 
 <template>
   <ThemeCard
     :name="theme.theme_name"
-    :image="theme.thumbnail"
+    :image="thumbnail"
     :description="theme.description"
     :to="{ name: 'StorefrontStoreTheme', params: { name: theme.name } }"
   >

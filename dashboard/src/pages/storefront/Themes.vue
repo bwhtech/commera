@@ -1,11 +1,13 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useLocalStorage } from '@vueuse/core'
 import { Button, Skeleton } from 'frappe-ui'
 import AppPageHeader from '../../components/AppPageHeader.vue'
 import PageBody from '../../components/PageBody.vue'
 import EmptyState from '../../components/EmptyState.vue'
 import CurrentTheme from '../../components/storefront/CurrentTheme.vue'
 import LibraryThemeCard from '../../components/storefront/LibraryThemeCard.vue'
+import ThemeCardSkeleton from '../../components/storefront/ThemeCardSkeleton.vue'
 import StoreThemeCard from '../../components/storefront/StoreThemeCard.vue'
 import NewBuilderThemeDialog from '../../components/storefront/NewBuilderThemeDialog.vue'
 import { useTheme } from '../../data/theme'
@@ -32,6 +34,7 @@ const {
 } = useTheme()
 
 const DEFAULT_THEME = 'Shop Default Theme'
+const HIGHLIGHT_MS = 1500
 
 onMounted(async () => {
   loadStore()
@@ -45,10 +48,15 @@ async function scrollTo(selector) {
   document.querySelector(selector)?.scrollIntoView({ block: 'nearest' })
 }
 
+const highlightedName = ref(null)
+
 async function showInstalled() {
-  if (!installedName.value) return
-  await scrollTo(`[data-library-theme="${CSS.escape(installedName.value)}"]`)
+  const name = installedName.value
+  if (!name) return
   installedName.value = null
+  highlightedName.value = name
+  await scrollTo(`[data-library-theme="${CSS.escape(name)}"]`)
+  setTimeout(() => (highlightedName.value = null), HIGHLIGHT_MS)
 }
 watch(installedName, showInstalled)
 
@@ -63,6 +71,10 @@ watch(
 const libraryThemes = computed(() =>
   themes.value.filter((theme) => !theme.live && !theme.is_base && theme.name !== DEFAULT_THEME),
 )
+const libraryCount = useLocalStorage('commera:theme-library-count', 0)
+watch(libraryThemes, (themesInLibrary) => {
+  if (themes.value.length) libraryCount.value = themesInLibrary.length
+})
 // Waits for the library above it, so the cards do not jump down when that arrives.
 const showStoreSkeleton = computed(
   () => !themes.value.length || (storeLoading.value && !storeThemes.value.length),
@@ -89,15 +101,21 @@ const showStore = computed(
 
   <PageBody width="wide">
     <div v-if="loading && !themes.length" aria-busy="true">
-      <h2 class="text-base-semibold text-ink-gray-8">{{ __('Current theme') }}</h2>
-      <div class="mt-3 overflow-hidden rounded-5 border border-outline-gray-2 sm:grid sm:grid-cols-2 sm:items-center sm:gap-x-4 lg:grid-cols-3">
+      <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Current theme') }}</h2>
+      <div class="mt-3 overflow-hidden rounded-5 border border-outline-gray-2 sm:grid sm:grid-cols-2 sm:gap-x-4 lg:grid-cols-3">
         <Skeleton class="aspect-video w-full rounded-none lg:col-span-2" />
-        <div class="p-4 sm:ps-0">
+        <div class="p-4 sm:self-center sm:py-5 sm:ps-0">
           <Skeleton class="h-6 w-48 max-w-full rounded-4" />
           <Skeleton class="mt-2 h-4 w-56 max-w-full rounded-4" />
           <Skeleton class="mt-4 h-8 w-full rounded-4 sm:w-24" />
         </div>
       </div>
+      <template v-if="libraryCount">
+        <h2 class="mt-10 text-lg-semibold text-ink-gray-8">{{ __('Theme library') }}</h2>
+        <div class="mt-3 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+          <ThemeCardSkeleton v-for="index in libraryCount" :key="index" menu />
+        </div>
+      </template>
     </div>
 
     <EmptyState
@@ -118,12 +136,12 @@ const showStore = computed(
 
     <template v-else>
       <section v-if="liveTheme" class="scroll-mt-6" data-live-theme>
-        <h2 class="text-base-semibold text-ink-gray-8">{{ __('Current theme') }}</h2>
+        <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Current theme') }}</h2>
         <CurrentTheme class="mt-3" :theme="liveTheme" />
       </section>
 
       <section v-if="libraryThemes.length" class="mt-10">
-        <h2 class="text-base-semibold text-ink-gray-8">{{ __('Theme library') }}</h2>
+        <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Theme library') }}</h2>
         <div class="mt-3 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
           <LibraryThemeCard
             v-for="theme in libraryThemes"
@@ -132,6 +150,7 @@ const showStore = computed(
             :theme="theme"
             :activating="activatingName === theme.name"
             :disabled="Boolean(activatingName)"
+            :highlighted="highlightedName === theme.name"
             :data-library-theme="theme.name"
             @activate="confirmSwitch"
             @delete="confirmDelete"
@@ -141,7 +160,7 @@ const showStore = computed(
     </template>
 
     <section v-if="showStore" class="mt-10" :aria-busy="showStoreSkeleton" data-store-themes>
-      <h2 class="text-base-semibold text-ink-gray-8">{{ __('More themes') }}</h2>
+      <h2 class="text-lg-semibold text-ink-gray-8">{{ __('More themes') }}</h2>
       <div class="mt-3 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
         <EmptyState
           v-if="storeError && !storeLoading"
@@ -155,14 +174,7 @@ const showStore = computed(
           </template>
         </EmptyState>
         <template v-else-if="showStoreSkeleton">
-          <div v-for="index in 2" :key="index" aria-hidden="true">
-            <Skeleton class="aspect-video w-full rounded-4 border border-outline-gray-2" />
-            <div class="mt-2 flex h-8 items-center justify-between gap-3">
-              <Skeleton class="h-4 w-28 rounded-4" />
-              <Skeleton class="h-8 w-16 rounded-4" />
-            </div>
-            <Skeleton class="mt-1 h-3.5 w-48 max-w-full rounded-4" />
-          </div>
+          <ThemeCardSkeleton v-for="index in 3" :key="index" />
         </template>
         <template v-else>
           <StoreThemeCard
