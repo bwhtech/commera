@@ -6,12 +6,9 @@ import frappe
 from frappe.permissions import add_permission, update_permission_property
 from frappe.utils import add_days, flt, nowdate
 
-from commera.api.admin.catalog import (
-	save_category,
-	save_product,
-	save_product_published,
-	set_swatch,
-)
+from commera.catalog.attributes import save_swatch
+from commera.catalog.collections import save_category
+from commera.catalog.products import save_product, save_product_published
 from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 	FOOTER,
 	HEADER,
@@ -252,7 +249,7 @@ def ensure_attributes_and_swatches():
 	_sync_attribute_values(COLOUR_ATTRIBUTE, [(name, meta[0]) for name, meta in COLOR_SWATCHES.items()])
 	_sync_attribute_values(SIZE_ATTRIBUTE, list(ALL_SIZES))
 	for color_name, (_abbr, hex_color) in COLOR_SWATCHES.items():
-		set_swatch(COLOUR_ATTRIBUTE, color_name, color=hex_color)
+		save_swatch(COLOUR_ATTRIBUTE, color_name, color=hex_color)
 
 
 def _sync_attribute_values(attribute: str, pairs: list[tuple[str, str]]):

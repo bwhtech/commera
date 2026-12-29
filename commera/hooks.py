@@ -250,6 +250,7 @@ doc_events = {
 	},
 	"Company": {
 		"on_update": "commera.storefront_cache.bump_shop",
+		"on_trash": "commera.demo.guards.guard_protected_company",
 	},
 	"System Settings": {
 		"on_update": "commera.storefront_cache.bump_shop",
@@ -258,9 +259,6 @@ doc_events = {
 		"before_validate": "commera.demo.guards.guard_protected_user",
 		"before_save": "commera.demo.guards.guard_protected_user",
 		"on_trash": "commera.demo.guards.guard_protected_user",
-	},
-	"Company": {
-		"on_trash": "commera.demo.guards.guard_protected_company",
 	},
 	"Email Account": {
 		"before_save": "commera.demo.guards.guard_email_account",

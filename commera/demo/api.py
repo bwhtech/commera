@@ -7,8 +7,8 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, cstr
 
-from commera.api.admin.theme import activate_theme, get_builder_editor_url
 from commera.b2b.settings import get_wholesale_customer, is_b2b_enabled
+from commera.builder_themes.pages import HOME, get_editor_url, get_theme_pages
 from commera.core import system_user_session
 from commera.demo import (
 	DEMO_BUYER_GSTIN_MH,
@@ -70,13 +70,18 @@ def _get_tax_mode() -> tuple[str, str]:
 	return "gst_exclusive", "Store Tax · Enabled"
 
 
+def _builder_url(theme: str) -> str | None:
+	home = get_theme_pages(theme).get(HOME)
+	return get_editor_url(home) if home else None
+
+
 def _get_available_themes(active_theme: str) -> list[dict]:
 	existing = set(frappe.get_all("Shop Theme", pluck="name"))
 	items = []
 	for meta in DEMO_THEMES_META:
 		if meta["name"] not in existing:
 			continue
-		builder_url = get_builder_editor_url(meta["name"]) if meta["is_builder"] else None
+		builder_url = _builder_url(meta["name"]) if meta["is_builder"] else None
 		items.append(
 			{
 				**meta,
@@ -116,8 +121,10 @@ def _ensure_company_gst_address(company: str) -> str | None:
 def _refresh_visitor_cart():
 	"""Recompute any open draft cart quotation so tax/wholesale changes appear immediately."""
 	try:
-		from commera.api.payments import get_document_market, save_cart_quotation, set_gst_details
+		from commera.cart_prices import get_document_market
 		from commera.cart_taxes import apply_market_taxes, clear_address_taxes
+		from commera.checkout.addresses import set_gst_details
+		from commera.checkout_state import save_cart_quotation
 		from commera.sdk.cart import get_open_cart_quotation
 
 		quotation = get_open_cart_quotation()
@@ -239,11 +246,14 @@ def set_demo_theme(theme: str, persist_site: int | bool = 0) -> dict:
 		httponly=False,
 	)
 	if cint(persist_site) and frappe.session.user in (DEMO_MERCHANT_USER, "Administrator"):
-		activate_theme(theme)
+		frappe.has_permission("Shop Theme Settings", ptype="write", throw=True)
+		settings = frappe.get_doc("Shop Theme Settings")
+		settings.active_theme = theme
+		settings.save()
 
 	return {
 		"active_theme": theme,
-		"builder_url": get_builder_editor_url(theme),
+		"builder_url": _builder_url(theme),
 	}
 
 
