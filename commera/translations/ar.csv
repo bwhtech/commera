@@ -4311,7 +4311,6 @@ Sessions appear once shoppers browse the storefront.,تظهر الجلسات ع�
 Publish theme changes?,هل تريد نشر تغييرات القالب؟
 Shoppers will see the new layout immediately.,سيرى المتسوقون التصميم الجديد فورًا.
 The layout will update. Your store will stay private.,سيتم تحديث التصميم. سيظل متجرك خاصًا.
-Publish theme,نشر القالب
 Theme updated. Store still private.,تم تحديث القالب. لا يزال المتجر خاصًا.
 Save draft,حفظ المسودة
 Editing,قيد التحرير
@@ -6380,8 +6379,9 @@ Live menus cannot be deleted.,لا يمكن حذف القوائم المعروض
 Pick in Theme,اختر في السمة
 "Hidden because ""{0}"" is hidden.","مخفي لأن ""{0}"" مخفي."
 "Show ""{0}""","إظهار ""{0}"""
-All your saved changes are published. Your store will stay private.,ستُنشر كل تغييراتك المحفوظة. وسيبقى متجرك خاصًا.
-"Shoppers see {0} straight away, with all your saved changes. {1} moves to the theme library.",يرى المتسوقون {0} فورًا مع كل تغييراتك المحفوظة. وينتقل {1} إلى مكتبة القوالب.
-"Shoppers see {0} straight away, with all your saved changes.",يرى المتسوقون {0} فورًا مع كل تغييراتك المحفوظة.
 Previewing {0}. Shoppers still see {1}.,تتم معاينة {0}. ما زال المتسوقون يرون {1}.
 Exit preview,إنهاء المعاينة
+You have unsaved changes,لديك تغييرات غير محفوظة
+Do you want to publish them too?,هل تريد نشرها أيضًا؟
+Do you want to save and publish them?,هل تريد حفظها ونشرها؟
+Publish without them,النشر بدونها

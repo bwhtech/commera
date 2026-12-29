@@ -32,7 +32,7 @@ const PANELS = [
 const route = useRoute()
 
 const editor = createLayoutEditor(String(route.params.theme))
-const { state, hasUnsavedChanges, hasUnpublishedChanges, isSwitchingPage, busy, saveIfChanged, switchPage } = editor
+const { state, hasUnsavedChanges, hasUnpublishedChanges, hasDraftToPublish, isSwitchingPage, busy, saveIfChanged, switchPage } = editor
 
 const pickingGroup = ref(null)
 
@@ -60,6 +60,7 @@ const pendingAction = ref(null)
 
 const themeSettingsOpen = ref(false)
 const themeSettingsDirty = ref(false)
+const themeSettingsPanel = ref(null)
 let selectionBeforeThemeSettings = null
 
 const hasSettings = computed(() => Boolean(state.selection) || themeSettingsOpen.value)
@@ -216,42 +217,62 @@ async function save() {
   if (await track('Save', () => editor.save())) toast.success(__('Draft saved'))
 }
 
+const publishEffect = computed(() => {
+  if (!isStorefrontPublished.value) return __('The layout will update. Your store will stay private.')
+  if (state.live) return __('Shoppers will see the new layout immediately.')
+  if (!state.liveTheme) return __('Shoppers see {0} straight away.', [state.theme])
+  return __('Shoppers see {0} straight away. {1} moves to the theme library and keeps all its changes.', [state.theme, state.liveTheme])
+})
+
 function publish() {
-  if (!hasChanges.value) return toast.info(__('Already published'))
+  if (hasUnsavedChanges.value || themeSettingsDirty.value) return askAboutUnsavedChanges()
+  if (state.live && !hasChanges.value) return toast.info(__('Already published'))
   dialog.confirm({
-    title: __('Publish theme changes?'),
-    message: isStorefrontPublished.value
-      ? __('Shoppers will see the new layout immediately.')
-      : __('The layout will update. Your store will stay private.'),
-    confirmLabel: __('Publish theme'),
-    onConfirm: publishConfirmed,
-  })
-}
-
-async function publishConfirmed() {
-  if (!(await track('Publish', () => editor.publish()))) return
-  toast.success(isStorefrontPublished.value ? __('Published to your store') : __('Theme updated. Store still private.'))
-  saveThemeThumbnail(state.theme).catch((error) => console.error('Theme thumbnail was not saved', error))
-}
-
-function makeLive() {
-  dialog.confirm({
-    title: __('Publish {0}?', [state.theme]),
-    message: !isStorefrontPublished.value
-      ? __('All your saved changes are published. Your store will stay private.')
-      : state.liveTheme
-        ? __('Shoppers see {0} straight away, with all your saved changes. {1} moves to the theme library.', [state.theme, state.liveTheme])
-        : __('Shoppers see {0} straight away, with all your saved changes.', [state.theme]),
+    title: state.live ? __('Publish theme changes?') : __('Publish {0}?', [state.theme]),
+    message: publishEffect.value,
     confirmLabel: __('Publish'),
-    onConfirm: makeLiveConfirmed,
+    onConfirm: () => publishConfirmed(),
   })
 }
 
-async function makeLiveConfirmed() {
-  if (!(await track('MakeLive', () => editor.makeLive()))) return
-  toast.success(__('{0} is now the live theme', [state.theme]), {
-    action: { label: __('View on store'), onClick: viewLiveTheme },
+function askAboutUnsavedChanges() {
+  const canLeaveOut = !state.live || hasDraftToPublish.value
+  const question = canLeaveOut
+    ? __('Do you want to publish them too?')
+    : __('Do you want to save and publish them?')
+  dialog.confirm({
+    title: __('You have unsaved changes'),
+    message: `${question} ${publishEffect.value}`,
+    actions: [
+      ...(isPhone.value && canLeaveOut ? [] : [{ label: __('Cancel'), variant: 'outline' }]),
+      ...(canLeaveOut
+        ? [
+            {
+              label: __('Publish without them'),
+              variant: 'outline',
+              onClick: () => publishConfirmed({ includeUnsaved: false }),
+            },
+          ]
+        : []),
+      { label: __('Save and publish'), variant: 'solid', onClick: () => publishConfirmed() },
+    ],
   })
+}
+
+async function publishConfirmed({ includeUnsaved = true } = {}) {
+  const wasLive = state.live
+  const published = await track('Publish', async () => {
+    if (includeUnsaved && themeSettingsDirty.value && !(await themeSettingsPanel.value.save())) return false
+    return wasLive ? editor.publish({ includeUnsaved }) : editor.makeLive({ includeUnsaved })
+  })
+  if (!published) return
+  if (wasLive) {
+    toast.success(isStorefrontPublished.value ? __('Published to your store') : __('Theme updated. Store still private.'))
+  } else {
+    toast.success(__('{0} is now the live theme', [state.theme]), {
+      action: { label: __('View on store'), onClick: viewLiveTheme },
+    })
+  }
   saveThemeThumbnail(state.theme).catch((error) => console.error('Theme thumbnail was not saved', error))
 }
 
@@ -277,14 +298,13 @@ const actions = computed(() => [
     ? [{ key: 'Discard', label: __('Discard'), variant: 'subtle', onClick: discard }]
     : []),
   { key: 'Save', label: __('Save draft'), variant: state.live && hasUnsavedChanges.value ? 'solid' : 'subtle', onClick: save },
-  state.live
-    ? {
-        key: 'Publish',
-        label: __('Publish'),
-        variant: !hasUnsavedChanges.value && hasUnpublishedChanges.value ? 'solid' : 'subtle',
-        onClick: publish,
-      }
-    : { key: 'MakeLive', label: __('Publish'), variant: 'solid', disabled: !state.loaded, onClick: makeLive },
+  {
+    key: 'Publish',
+    label: __('Publish'),
+    variant: !state.live || (!hasUnsavedChanges.value && hasUnpublishedChanges.value) ? 'solid' : 'subtle',
+    disabled: !state.loaded,
+    onClick: publish,
+  },
 ])
 
 // Layout drafts auto-save on leave; theme settings ask first, and a failed layout save asks too.
@@ -489,6 +509,7 @@ async function retryLoad() {
         >
           <ThemeSettingsPanel
             v-if="themeSettingsOpen"
+            ref="themeSettingsPanel"
             :editor="editor"
             @close="leaveThemeSettings()"
             @dirty="themeSettingsDirty = $event"
@@ -525,6 +546,7 @@ async function retryLoad() {
           <template v-if="state.loaded">
             <ThemeSettingsPanel
               v-if="themeSettingsOpen"
+              ref="themeSettingsPanel"
               :editor="editor"
               @close="leaveThemeSettings()"
               @dirty="themeSettingsDirty = $event"
