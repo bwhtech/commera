@@ -17,6 +17,7 @@ let code = compiled.content.replaceAll('from "vue"', `from '${vueUrl}'`).replace
 code = code.replace(/import .* from '([^']+)'/g, (line, path) => {
   if (path.endsWith('.vue')) return line.replace(path, stubUrl)
   if (path === 'frappe-ui') return `import Stub from '${stubUrl}'; const Button = Stub, Skeleton = Stub`
+  if (path === '@vueuse/core') return 'const useLocalStorage = (key, initial) => ({ value: initial })'
   if (path.endsWith('/theme')) return 'const useTheme = () => globalThis.themeLibraryTest'
   if (path.endsWith('/storePreview')) return 'const captureMissingThumbnails = () => {}'
   if (path.endsWith('/errors')) return 'const errorMessage = String'

@@ -48,9 +48,6 @@ async function create() {
     <template #default>
       <form :id="formId" class="space-y-3" @submit.prevent="create">
         <FormControl v-model="themeName" :label="__('Theme name')" required :placeholder="__('Autumn drop')" />
-        <p class="text-p-sm text-ink-gray-5">
-          {{ __('It opens in Frappe Builder, where you can describe the design to the AI assistant.') }}
-        </p>
         <ErrorMessage v-if="failure" :message="failure" />
       </form>
     </template>
@@ -62,7 +59,7 @@ async function create() {
         :form="formId"
         variant="solid"
         theme="gray"
-        :label="__('Create theme')"
+        :label="__('Create in Builder')"
         :loading="creating"
       />
     </template>

@@ -35,7 +35,7 @@ function shareRequest(read) {
 }
 
 const load = shareRequest(async () => {
-  const { data, error } = await attempt('get_editor_data')
+  const { data, error } = await attempt('get_editor_data', {}, { quiet: true })
   loadError.value = error
   if (!data) return
   themes.value = data.themes ?? []

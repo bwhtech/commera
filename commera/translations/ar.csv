@@ -1476,7 +1476,6 @@ Desktop and mobile,سطح المكتب والجوال
 More preview options,مزيد من خيارات المعاينة
 Device,الجهاز
 Preview language,لغة المعاينة
-Customize {0},تخصيص {0}
 Classic,كلاسيكي
 Switch theme,تغيير القالب
 Theme settings,إعدادات القالب
@@ -2295,8 +2294,7 @@ Pick countries and languages to see the URLs.,اختر البلدان واللغ
 New theme,قالب جديد
 Theme name,اسم القالب
 Autumn drop,تشكيلة الخريف
-"It opens in Frappe Builder, where you can describe the design to the AI assistant.",يفتح في Frappe Builder، حيث يمكنك وصف التصميم لمساعد الذكاء الاصطناعي.
-Create theme,إنشاء قالب
+Create in Builder,إنشاء في Builder
 Built with Frappe Builder · {0},أُنشئ باستخدام Frappe Builder · {0}
 Edit in Builder,تحرير في Builder
 {0} is open to shoppers,{0} متاحة للمتسوقين

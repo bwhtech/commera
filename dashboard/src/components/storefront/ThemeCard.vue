@@ -9,6 +9,7 @@ defineProps({
   to: { type: Object, default: null },
   href: { type: String, default: null },
   muted: { type: Boolean, default: false },
+  highlighted: { type: Boolean, default: false },
 })
 </script>
 
@@ -16,13 +17,14 @@ defineProps({
   <article class="group relative">
     <Thumb
       :image="image"
+      pulse
       size="aspect-video w-full"
-      class="border border-outline-gray-2 object-top transition-colors duration-150"
-      :class="{ 'opacity-50': muted, 'can-hover:group-hover:border-outline-gray-4': to || href }"
+      class="border border-outline-gray-2 object-top ring-offset-2 ring-offset-surface-base transition-[border-color,box-shadow] duration-300 ease-out-strong motion-reduce:transition-none"
+      :class="{ 'opacity-50': muted, 'ring-2 ring-outline-gray-5': highlighted, 'can-hover:group-hover:border-outline-gray-4': to || href }"
     />
     <div class="mt-2 flex min-h-8 items-center gap-3">
       <div class="flex min-w-0 flex-1 items-center gap-2">
-        <h3 class="min-w-0 truncate text-base-medium" :class="muted ? 'text-ink-gray-5' : 'text-ink-gray-9'">
+        <h3 class="line-clamp-2 min-w-0 pb-0.5 text-base-medium leading-snug [overflow-wrap:anywhere]" :title="name" :class="muted ? 'text-ink-gray-5' : 'text-ink-gray-9'">
           <ThemeLink :to="to" :href="href" class="after:rounded-4 focus-visible:after:ring-offset-2">{{ name }}</ThemeLink>
         </h3>
         <slot name="badge" />
@@ -31,6 +33,6 @@ defineProps({
         <slot name="actions" />
       </div>
     </div>
-    <p v-if="description" class="mt-0.5 line-clamp-2 text-p-sm text-ink-gray-5">{{ description }}</p>
+    <p v-if="description" class="mt-0.5 line-clamp-2 text-p-sm text-balance text-ink-gray-5">{{ description }}</p>
   </article>
 </template>
