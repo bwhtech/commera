@@ -1,7 +1,8 @@
 import frappe
 
 OAUTH_APP_NAME = "Commera Mobile"
-REDIRECT_URI = "commera.setup.mobile://oauth"
+# The URL scheme built into the phone app, not a Python path.
+REDIRECT_URI = "commera.mobile://oauth"
 OAUTH_CLIENT_FIELDS = {
 	"app_name": OAUTH_APP_NAME,
 	"scopes": "all openid",

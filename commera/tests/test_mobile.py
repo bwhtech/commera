@@ -2,7 +2,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.mobile import get_client_id
-from commera.setup.mobile import OAUTH_APP_NAME, REDIRECT_URI, ensure_oauth_client
+from commera.setup.mobile import OAUTH_APP_NAME, ensure_oauth_client
 
 
 class TestMobileOAuthClient(IntegrationTestCase):
@@ -22,7 +22,7 @@ class TestMobileOAuthClient(IntegrationTestCase):
 		frappe.set_user("Administrator")
 
 		client = frappe.get_doc("OAuth Client", client_id)
-		self.assertEqual(client.redirect_uris, REDIRECT_URI)
+		self.assertEqual(client.redirect_uris, "commera.mobile://oauth")
 		self.assertEqual(client.token_endpoint_auth_method, "None")
 
 	def test_repairs_a_client_an_admin_changed(self):
