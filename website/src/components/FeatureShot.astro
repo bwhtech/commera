@@ -9,6 +9,7 @@ interface Props {
 	sizes: string;
 	label?: string;
 	mobileHeight?: number;
+	mobilePreviewSrcset?: string;
 }
 
 const { path, previewPath, alt, height, sizes, label, mobileHeight } = Astro.props;
@@ -44,7 +45,7 @@ const mobilePreview = previewPath + '-mobile.webp';
 	<a class="shot phone" data-screenshot="phone" data-title={label} href={path + '-mobile.webp'} aria-label={'Expand screenshot. ' + alt}>
 		<img
 			src={mobilePreview}
-			srcset={path + '-mobile.webp 2x'}
+			srcset={Astro.props.mobilePreviewSrcset}
 			width="828" height={mobileHeight} alt={alt}
 			loading="lazy" decoding="async"
 		/>
