@@ -130,8 +130,8 @@ export const FEATURES = {
 		intro: BUSINESS_INTRO,
 		og: {
 			subtitle: ['Business accounts, custom prices,', 'and quotes for larger orders.'],
-			illustration: 'cafe.svg',
-			alt: 'A café with a fresh delivery of coffee.',
+			illustration: 'retail-and-bulk.svg',
+			alt: 'An orange shopping bag beside a pallet of shipping cartons.',
 		},
 		closingCta: {
 			heading: 'Ready to sell to businesses?',
