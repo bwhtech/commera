@@ -18,7 +18,7 @@ from commera.localization import (
 	get_translatable_resource,
 	register,
 )
-from commera.roles import COMMERA_ADMIN, COMMERA_USER, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, COMMERA_USER, add_commera_roles
 from commera.tests.test_admin_theme_layout import publish
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_market_translation import set_up_market_translations

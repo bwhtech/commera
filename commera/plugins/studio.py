@@ -7,7 +7,7 @@ from frappe.utils import add_to_date
 from frappe.utils.background_jobs import is_job_enqueued
 from frappe.website.path_resolver import PathResolver
 
-from commera.storefront_access import has_theme_page
+from commera.storefront.access import has_theme_page
 
 # ASCII punctuation and spaces only, so a title in another script keeps its letters.
 SLUG_SEPARATORS = re.compile(r"[\s!-/:-@\[-`{-~]+")

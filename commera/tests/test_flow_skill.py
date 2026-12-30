@@ -16,8 +16,8 @@ from commera.api.admin.gift_cards import bulk_issue_gift_cards, issue_gift_card
 from commera.api.admin.orders import ORDER_TABS
 from commera.api.admin.theme_files import check_theme
 from commera.gift_cards.bulk import CSV_CACHE_PREFIX, JOB_CACHE_PREFIX
-from commera.migrate import COMMERA_FLOW_SKILLS, enable_commera_flow_skill
 from commera.plugins.custom import get_custom_plugins, has_studio_islands
+from commera.setup.migrate import COMMERA_FLOW_SKILLS, enable_commera_flow_skill
 from commera.shop_themes.theme_css import can_build_css
 from commera.tests.test_admin_orders import ITEM_GROUP, make_test_sales_order
 from commera.www import commera as dashboard

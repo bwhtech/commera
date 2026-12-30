@@ -7,10 +7,10 @@ from frappe.core.doctype.user_invitation.user_invitation import INVITATION_EXPIR
 from frappe.model.document import Document
 from frappe.utils import add_days, get_fullname, get_url, now, sha256_hash
 
-from commera.branding import BUNDLED_EMAIL_LOGO
+from commera.emails.notifications import EMAIL_WRAPPER, get_brand_context
 from commera.localization import Language
 from commera.localization.formatter import Formatter
-from commera.notifications import EMAIL_WRAPPER, get_brand_context
+from commera.storefront.branding import BUNDLED_EMAIL_LOGO
 
 JOIN_PAGE = "/commera/join"
 

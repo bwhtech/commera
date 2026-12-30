@@ -23,7 +23,8 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_pa
 from commera.orders.invoicing import create_payment_entry, create_sales_invoice
 from commera.orders.packages import log_fulfilment_event
 from commera.orders.refunds import cancel_failed_refund_entries, get_order_payments
-from commera.roles import COMMERA_ADMIN
+from commera.orders.totals import get_rounded_or_grand_total
+from commera.platform.roles import COMMERA_ADMIN
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_admin_fulfilment import (
 	SPLIT_OF_31,
@@ -34,7 +35,6 @@ from commera.tests.test_admin_fulfilment import (
 from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
 from commera.tests.test_order_access import make_staff_user
 from commera.tests.test_server_cart import commit_on_other_connection
-from commera.utils import get_rounded_or_grand_total
 
 try:
 	from erpnext.selling.doctype.sales_order.mapper import make_delivery_note

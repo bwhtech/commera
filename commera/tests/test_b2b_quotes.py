@@ -12,16 +12,17 @@ from commera.api.admin import orders as admin_orders
 from commera.api.storefront import checkout as checkout_api
 from commera.api.storefront import wholesale as b2b_api
 from commera.b2b.quotes import effective_quote_status
-from commera.cart_stock import MAX_CART_LINES
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.payments import resolve_checkout_payment
+from commera.checkout.stock import MAX_CART_LINES
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 )
-from commera.compat import get_company_account
-from commera.core import COD_PAYMENT_MODE, get_party
+from commera.customers.party import get_party
 from commera.doc_events.payment_request import on_payment_request_update
+from commera.platform.compat import get_company_account
 from commera.sdk import cart as cart_sdk
 from commera.tests import test_cart_checkout, test_market_taxes
 from commera.tests.test_admin_orders import ensure_fiscal_year

@@ -6,14 +6,14 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, flt, today
 
-from commera.base_prices import (
+from commera.catalog.base_prices import (
 	can_use_direct_item_price,
 	has_non_stock_sales_uom,
 	has_template_item_prices,
 	public_rates_query,
 )
-from commera.card_prices import size_prices_query
-from commera.cart_prices import fetch_batched_line_prices, get_line_price
+from commera.catalog.card_prices import size_prices_query
+from commera.checkout.prices import fetch_batched_line_prices, get_line_price
 from commera.discounts.preview import get_preview_quotation
 from commera.localization import pin_localization, resolve
 from commera.localization.market_prices import MarketPrices
@@ -112,9 +112,9 @@ class TestPricingPathParity(IntegrationTestCase):
 		self._make_price(priced, self.sale_pl, 75)
 		self._make_price(priced, self.compare_pl, 100)
 
-		with patch("commera.base_prices.can_use_direct_item_price", return_value=True):
+		with patch("commera.catalog.base_prices.can_use_direct_item_price", return_value=True):
 			direct = public_rates_query([self.sale_pl, self.compare_pl], [priced, unpriced]).run(as_dict=True)
-		with patch("commera.base_prices.can_use_direct_item_price", return_value=False):
+		with patch("commera.catalog.base_prices.can_use_direct_item_price", return_value=False):
 			ranked = public_rates_query([self.sale_pl, self.compare_pl], [priced, unpriced]).run(as_dict=True)
 
 		def key(rows):
@@ -146,9 +146,9 @@ class TestPricingPathParity(IntegrationTestCase):
 			}
 		).insert(ignore_permissions=True)
 
-		with patch("commera.card_prices.can_use_direct_item_price", return_value=True):
+		with patch("commera.catalog.card_prices.can_use_direct_item_price", return_value=True):
 			direct = size_prices_query(self.sale_pl, self.compare_pl, [variant.name]).run(as_dict=True)
-		with patch("commera.card_prices.can_use_direct_item_price", return_value=False):
+		with patch("commera.catalog.card_prices.can_use_direct_item_price", return_value=False):
 			ranked = size_prices_query(self.sale_pl, self.compare_pl, [variant.name]).run(as_dict=True)
 
 		def norm(rows):
@@ -398,7 +398,7 @@ class TestPricingPathParity(IntegrationTestCase):
 						for row in frappe.get_doc("Sales Taxes and Charges Template", tpl_name).taxes:
 							q.append("taxes", row.as_dict())
 
-				with patch("commera.cart_prices.apply_market_taxes", side_effect=_apply_tax):
+				with patch("commera.checkout.prices.apply_market_taxes", side_effect=_apply_tax):
 					with patch("commera.discounts.preview.can_fast_price_preview", return_value=True):
 						fast_q = get_preview_quotation([{"item_code": item_code, "qty": 2}])
 					with patch("commera.discounts.preview.can_fast_price_preview", return_value=False):

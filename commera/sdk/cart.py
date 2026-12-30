@@ -4,21 +4,23 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt
 
-from commera.cart_charges import get_priced_checkout_summary, reprice_shipping_discount
-from commera.cart_prices import describe_items, validate_available
-from commera.cart_stock import MAX_CART_LINES
-from commera.checkout_hooks import apply_plugin_fees
-from commera.checkout_state import checkout_write_lock, save_cart_quotation
+from commera.catalog.stock import get_available_stocks, get_quantity_available
+from commera.checkout.charges import get_priced_checkout_summary, reprice_shipping_discount
+from commera.checkout.guest import get_guest_cart_name, is_guest
+from commera.checkout.plugin_hooks import apply_plugin_fees
+from commera.checkout.prices import describe_items, validate_available
+from commera.checkout.quotation import get_cart_quotation, get_open_cart_quotation_meta
+from commera.checkout.state import checkout_write_lock, save_cart_quotation
+from commera.checkout.stock import MAX_CART_LINES
 from commera.commera.doctype.commera_cart.commera_cart import CommeraCart, get_session_cart
-from commera.core import get_cart_quotation
 from commera.discounts.allocations import get_allocations
-from commera.guest import get_guest_cart_name, is_guest
+from commera.events.plugin_events import get_listed_items, get_plugin_fieldnames, validate_plugin_fieldnames
+from commera.gift_cards.redemption import apply_code as apply_cart_code
+from commera.gift_cards.redemption import remove_gift_card as remove_cart_gift_card
 from commera.localization import get_localization
 from commera.localization.market_prices import MarketPrices
-from commera.plugin_events import get_listed_items, get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import AppliedCodeCart, Cart, CheckoutSummary, NewCartLine, PricedCart
-from commera.utils import get_available_stocks, get_quantity_available
 
 __all__ = [
 	"add_discount_code",
@@ -89,8 +91,6 @@ def set_cart_fields(values: dict) -> CheckoutSummary:
 
 
 def get_open_cart_quotation():
-	from commera.core import get_open_cart_quotation_meta
-
 	if is_guest():
 		cart_name = get_guest_cart_name()
 		return frappe.get_doc("Quotation", cart_name) if cart_name else None
@@ -223,8 +223,6 @@ def remove_discount_code(code: str) -> PricedCart:
 
 def apply_code(code: str, *, kind: str = "auto") -> AppliedCodeCart:
 	"""Apply a discount code or gift card code to the session cart."""
-	from commera.gift_cards.redemption import apply_code as apply_cart_code
-
 	with locked_open_checkout() as quotation:
 		cart = get_existing_cart()
 		outcome = apply_cart_code(cart, cstr(code).strip(), kind=kind)
@@ -232,8 +230,6 @@ def apply_code(code: str, *, kind: str = "auto") -> AppliedCodeCart:
 
 
 def remove_gift_card(gift_card_id: str) -> PricedCart:
-	from commera.gift_cards.redemption import remove_gift_card as remove_cart_gift_card
-
 	with locked_open_checkout() as quotation:
 		cart = get_existing_cart()
 		remove_cart_gift_card(cart, cstr(gift_card_id).strip())

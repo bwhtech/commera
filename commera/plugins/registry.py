@@ -6,7 +6,7 @@ import re
 import frappe
 from frappe.utils.data import cstr
 
-from commera.plugin_events import is_supported_app
+from commera.events.plugin_events import is_supported_app
 from commera.plugins.places import ICONS, NAME_PATTERN, PLACES, RECORD_DOCTYPES, RECORDLESS_PLACES
 from commera.sdk import API_VERSION
 

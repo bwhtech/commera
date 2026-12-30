@@ -9,8 +9,8 @@ from werkzeug.wrappers import Request
 from commera.api.cart import get_detail_for_cart_items, update_variant
 from commera.api.payments import generate_quotation_for_cart
 from commera.api.server_cart import get_server_cart, sync_server_cart
+from commera.checkout.guest import GUEST_CART_COOKIE
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
-from commera.guest import GUEST_CART_COOKIE
 from commera.localization.cart_currency import CartCurrency
 from commera.localization.formatter import get_html_currency_symbol
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context

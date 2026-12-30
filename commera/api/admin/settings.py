@@ -12,18 +12,13 @@ from frappe.utils.data import cint, cstr, flt, getdate, today
 from frappe.utils.password import check_password
 
 from commera.b2b.settings import B2B_SETTINGS_FIELDS
+from commera.catalog.store_options import add_store_options
+from commera.customers.addresses import format_addresses, get_address_lines, get_untranslated_address_name
 from commera.data.product_taxonomy import CATEGORY_OPTIONS
-from commera.install_store_demo import can_install_demo
-from commera.onboarding import has_password, needs_password_setup
-from commera.roles import has_app_permission
-from commera.store_options import add_store_options
-from commera.utils import (
-	PICKUP_ADDRESS_FIELDS,
-	format_addresses,
-	get_address_lines,
-	get_pickup_addresses,
-	get_untranslated_address_name,
-)
+from commera.platform.roles import has_app_permission
+from commera.setup.demo.store import can_install_demo
+from commera.setup.onboarding import has_password, needs_password_setup
+from commera.shipping.pickup import PICKUP_ADDRESS_FIELDS, get_pickup_addresses
 
 SETTINGS_DOCTYPE = "Commera Settings"
 BRANDING_DOCTYPE = "Website Settings"
@@ -172,7 +167,7 @@ def write_branding_fields(values):
 
 
 def validate_store_details(values):
-	"""Guard store_name: commera.seo falls back to the literal "Store", silently rebranding every <title>."""
+	"""Guard store_name: commera.discovery.seo falls back to the literal "Store", silently rebranding every <title>."""
 	if "store_name" in values and not cstr(values["store_name"]).strip():
 		frappe.throw(frappe._("Store Name is required"), frappe.MandatoryError)
 	if "store_category" in values and values["store_category"] not in STORE_CATEGORIES:

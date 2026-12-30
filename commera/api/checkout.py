@@ -11,15 +11,16 @@ from commera.abandoned_checkout.recovery import (
 	verify_unsubscribe_token,
 )
 from commera.abandoned_checkout.tracker import record_checkout_activity
-from commera.cart_charges import clear_delivery_option, set_charges
-from commera.checkout_state import (
+from commera.checkout.charges import clear_delivery_option, set_charges
+from commera.checkout.guest import is_guest
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.state import (
 	cart_write_lock,
 	get_current_cart_payment_requests,
 	get_open_gateway_payment_request,
 	save_cart_quotation,
 )
-from commera.core import get_cart_quotation, get_user_email
-from commera.guest import is_guest
+from commera.customers.party import get_user_email
 from commera.localization import url
 from commera.localization.cart_currency import get_cart_delivery_configuration
 

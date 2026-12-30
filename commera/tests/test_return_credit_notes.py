@@ -4,8 +4,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.compat import make_delivery_note, make_sales_invoice
 from commera.doc_events.delivery_note import save_credit_note
+from commera.platform.compat import make_delivery_note, make_sales_invoice
 from commera.sdk import STORE_ORDER_TYPE
 from commera.tests.test_admin_orders import (
 	ITEM_RATE,
@@ -154,7 +154,7 @@ class TestReturnCreditNotes(IntegrationTestCase):
 	def test_a_stale_invoice_mapping_cannot_credit_an_already_credited_unit(self):
 		from unittest.mock import patch
 
-		from commera.compat import make_sales_return
+		from commera.platform.compat import make_sales_return
 
 		order = make_order()
 		bill = invoice(order)

@@ -15,23 +15,8 @@ from frappe.translate import print_language
 from frappe.utils import validate_email_address
 from frappe.utils.data import cint, cstr, flt, fmt_money
 
-from commera import telemetry
 from commera.abandoned_checkout.tracker import mark_checkout_recovered
 from commera.analytics.events import log_purchase, set_attribution_fields
-from commera.cart_charges import (
-	copy_delivery_option_to_order,
-	get_charge_amount,
-	is_delivery_unavailable,
-	reprice_shipping_discount,
-)
-from commera.cart_prices import (
-	describe_items,
-	get_document_market,
-	get_market_handle,
-	is_priced_in,
-	validate_available,
-)
-from commera.cart_stock import validate_stock_available
 from commera.checkout.addresses import (
 	is_party_address,
 	set_cod_charges,
@@ -39,8 +24,30 @@ from commera.checkout.addresses import (
 	validate_checkout_addresses,
 	validate_persisted_address_countries,
 )
-from commera.checkout_hooks import filter_payment_methods, get_cart_refusal
-from commera.checkout_state import (
+from commera.checkout.charges import (
+	copy_delivery_option_to_order,
+	get_charge_amount,
+	is_delivery_unavailable,
+	reprice_shipping_discount,
+)
+from commera.checkout.cod import COD_PAYMENT_MODE, is_cod
+from commera.checkout.guest import is_guest, is_guest_cart
+from commera.checkout.invoice_currency import get_invoice_currency_error
+from commera.checkout.item_price_guard import skip_auto_item_price
+from commera.checkout.paid_checkout import (
+	keep_accepted_addresses,
+	keep_accepted_checkout,
+	note_checkout_changes,
+)
+from commera.checkout.plugin_hooks import filter_payment_methods, get_cart_refusal
+from commera.checkout.prices import (
+	describe_items,
+	get_document_market,
+	get_market_handle,
+	is_priced_in,
+	validate_available,
+)
+from commera.checkout.state import (
 	COD_TOTAL_TTL_SECONDS,
 	CheckoutPriceChangedError,
 	checkout_payment_start_lock,
@@ -63,6 +70,7 @@ from commera.checkout_state import (
 	validate_cod_total,
 	validate_reviewed_checkout,
 )
+from commera.checkout.stock import validate_stock_available
 from commera.commera.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_session_cart,
@@ -75,15 +83,10 @@ from commera.commera_payment_gateways.connectors import (
 	resolve_payment_mode,
 )
 from commera.commera_payment_gateways.shopper_payment import get_checkout_payment
-from commera.compat import _make_sales_order
-from commera.core import (
-	COD_PAYMENT_MODE,
-	get_user_email,
-	is_cod,
-	system_user_session,
-)
+from commera.customers.party import get_user_email
 from commera.discounts.selection import get_discount_codes, get_unusable_code_reason
 from commera.discounts.usage import check_discount_capacity
+from commera.events.plugin_events import fire_event
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.checkout import has_gift_card_items
 from commera.gift_cards.recipient import validate_gift_card_line_attributes
@@ -97,14 +100,12 @@ from commera.gift_cards.redemption import (
 	refresh_quotation_gift_cards,
 	reserve_for_gateway,
 )
-from commera.guest import is_guest, is_guest_cart
-from commera.invoice_currency import get_invoice_currency_error
-from commera.item_price_guard import skip_auto_item_price
 from commera.localization.market_prices import MarketPrices
-from commera.order_access import get_order_link, set_order_access_key
+from commera.orders.access import get_order_link, set_order_access_key
 from commera.orders.invoicing import create_sales_invoice, get_rounding_account
-from commera.paid_checkout import keep_accepted_addresses, keep_accepted_checkout, note_checkout_changes
-from commera.plugin_events import fire_event
+from commera.platform import telemetry
+from commera.platform.compat import _make_sales_order
+from commera.platform.session import system_user_session
 from commera.sdk.format import isolate_left_to_right
 from commera.taxes.business import validate_checkout_gstin
 

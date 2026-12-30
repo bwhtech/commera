@@ -39,8 +39,8 @@ from commera.analytics.queries import (
 from commera.api.admin.settings import coerce_field_value
 from commera.catalog.pricing import get_default_rates, get_item_templates_by_item_code
 from commera.discounts.allocations import get_allocations
-from commera.roles import COMMERA_ADMIN
-from commera.store_config import get_store_currency
+from commera.platform.roles import COMMERA_ADMIN
+from commera.platform.store_config import get_store_currency
 
 ANALYTICS_SETTINGS_DOCTYPE = "Analytics Settings"
 
@@ -585,7 +585,7 @@ def read_default_rates_map(item_codes: list[str]) -> dict[str, float]:
 	"""Default selling price list rates for inventory valuation, using a fast tuple query when prices are direct."""
 	if not item_codes:
 		return {}
-	from commera.base_prices import can_use_direct_item_price, is_public_price, is_valid_on
+	from commera.catalog.base_prices import can_use_direct_item_price, is_public_price, is_valid_on
 	from commera.catalog.pricing import get_selling_price_lists
 
 	if can_use_direct_item_price():

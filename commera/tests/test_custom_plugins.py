@@ -14,12 +14,12 @@ from frappe.studio.files import write_db_file
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date
 
+from commera.platform.roles import COMMERA_ADMIN, COMMERA_USER, add_commera_roles
 from commera.plugins.custom import (
 	PluginState,
 	get_custom_plugins,
 	has_studio_islands,
 )
-from commera.roles import COMMERA_ADMIN, COMMERA_USER, add_commera_roles
 from commera.www import commera as dashboard
 
 COMMERA_ADMIN_USER = "custom-plugins-admin@example.com"

@@ -1,10 +1,10 @@
 import frappe
 
-from commera import seo
 from commera.commera.doctype.shop_web_page.shop_web_page import (
 	get_page_by_route,
 	get_translated_page,
 )
+from commera.discovery import seo
 from commera.localization import get_request_path
 
 # An unpublished page renders for its editors only, so this response is user-specific.

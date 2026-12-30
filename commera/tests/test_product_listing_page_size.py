@@ -1,17 +1,17 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
-# Tests for the storefront listing controller (commera/utils.py and commera/www/products/list.py):
+# Tests for the storefront listing controller (commera/catalog/grid.py and commera/www/products/list.py):
 # page size, and the ?category= a shopper can type. Real-DB, auto-rolled-back.
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from commera.catalog.collection_products import add_category_collection
 from commera.commera.doctype.commera_menu.commera_menu import create_entry
-from commera.product_collections import add_category_collection
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
 from commera.shop_themes.render import render_themed_template
 from commera.shop_themes.theme_resolver import ThemePageRenderer
+from commera.storefront.paging import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
 from commera.tests import make_test_configurator, pick_test_menu
-from commera.utils import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
 from commera.www.products import list as products_list
 
 FIXTURE_COUNT = 15

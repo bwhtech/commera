@@ -3,8 +3,8 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr
 
-from commera.cart_charges import get_priced_checkout_summary
-from commera.cart_stock import validate_items_listed
+from commera.checkout.charges import get_priced_checkout_summary
+from commera.checkout.stock import validate_items_listed
 from commera.commera.doctype.commera_cart.commera_cart import (
 	MAX_CART_LINES,
 	CommeraCart,

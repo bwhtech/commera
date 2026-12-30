@@ -3,7 +3,7 @@ from frappe import _
 from frappe.utils.data import cstr
 
 from commera.abandoned_checkout.tracker import record_checkout_activity
-from commera.cart_charges import (
+from commera.checkout.charges import (
 	add_cod_charge,
 	clear_delivery_option,
 	clear_pickup_charges,
@@ -13,46 +13,41 @@ from commera.cart_charges import (
 	reprice_selected_option,
 	set_charges,
 )
-from commera.cart_prices import get_document_market
-from commera.cart_taxes import apply_market_taxes, clear_address_taxes
-from commera.checkout_hooks import apply_plugin_fees
-from commera.checkout_state import (
+from commera.checkout.cod import get_charge_account_head
+from commera.checkout.guest import (
+	get_guest_cart_name,
+	set_guest_cart_cookie,
+	validate_guest_checkout_enabled,
+)
+from commera.checkout.item_price_guard import skip_auto_item_price
+from commera.checkout.plugin_hooks import apply_plugin_fees
+from commera.checkout.prices import get_document_market
+from commera.checkout.quotation import new_cart_quotation
+from commera.checkout.state import (
 	fix_payment_schedule_dates,
 	get_checkout_cart,
 	get_quotation_for_cart,
 	save_cart_quotation,
 	validate_cart_is_not_in_checkout,
 )
-from commera.core import (
+from commera.checkout.taxes import apply_market_taxes, clear_address_taxes
+from commera.customers.addresses import (
 	ADDRESS_TYPES,
-	create_party,
 	get_checkout_address_title,
-	get_customer_contact,
-	get_user_by_email,
+	get_untranslated_address_name,
 	is_shoppers_address,
-	new_cart_quotation,
-	system_user_session,
 )
+from commera.customers.party import create_party, get_customer_contact, get_user_by_email
+from commera.customers.sign_in import get_placeholder_first_name, validate_single_email, validate_user_names
 from commera.discounts.pricing import refresh_code_discounts
-from commera.guest import (
-	get_guest_cart_name,
-	set_guest_cart_cookie,
-	validate_guest_checkout_enabled,
-)
-from commera.item_price_guard import skip_auto_item_price
+from commera.events.plugin_events import get_handlers, get_plugin_fieldnames
 from commera.localization.address_countries import AddressCountries
 from commera.localization.address_states import normalize_phone, normalize_state
-from commera.plugin_events import get_handlers, get_plugin_fieldnames
-from commera.shopper_auth import get_placeholder_first_name, validate_single_email, validate_user_names
+from commera.localization.digits import to_ascii_digits
+from commera.platform.session import system_user_session
+from commera.shipping.pickup import get_pickup_addresses, get_pickup_warehouses
 from commera.taxes.business import set_billing_identity
 from commera.taxes.regional import india
-from commera.utils import (
-	get_charge_account_head,
-	get_pickup_addresses,
-	get_pickup_warehouses,
-	get_untranslated_address_name,
-	to_ascii_digits,
-)
 
 ADDRESS_KINDS = ("billing_address", "shipping_address")
 

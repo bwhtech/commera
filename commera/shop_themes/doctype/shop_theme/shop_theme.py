@@ -11,7 +11,7 @@ from frappe.model.document import Document
 from frappe.modules.utils import export_module_json
 
 from commera.builder_themes.pages import is_builder_installed
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
 from commera.shop_themes.theme_records import clear_records_cache, get_record_dir, has_records
 
 # frappe.scrub() does not strip path separators, so it is not a sanitiser.

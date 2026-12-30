@@ -4,16 +4,17 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.storefront import products as products_api
+from commera.catalog.grid import get_product_list_qb
 from commera.localization import formatter as formatter_module
 from commera.localization import pin_localization, resolve
 from commera.localization.formatter import Formatter, get_html_currency_symbol
 from commera.localization.languages import Language
+from commera.platform.store_config import CURRENCY_SIGNS
 from commera.sdk import cart as cart_sdk
 from commera.sdk import catalog
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_markets import UAE, make_market, use_markets
 from commera.tests.test_product_details import ProductDetailPriceTestCase
-from commera.utils import CURRENCY_SIGNS, get_product_list_qb
 
 MARKET_CURRENCY = "AED"
 
@@ -243,7 +244,10 @@ class TestMarketProductListing(MarketPriceTestCase):
 			for route in (priced, unpriced)
 		}
 
-		with self.in_market(), patch("commera.utils.get_product_list_with_total", self.list_only(names)):
+		with (
+			self.in_market(),
+			patch("commera.sdk.catalog.get_product_list_with_total", self.list_only(names)),
+		):
 			page = catalog.list_products()
 
 		cards = {card["handle"]: card for card in page["products"]}
@@ -311,7 +315,7 @@ class TestMarketStorefrontApi(MarketPriceTestCase):
 		name = frappe.db.get_value("Style Attribute Variant", {"route": route})
 
 		self.send(_country="AE")
-		with patch("commera.utils.get_product_list_with_total", self.list_only([name])):
+		with patch("commera.sdk.catalog.get_product_list_with_total", self.list_only([name])):
 			page = products_api.get_products()
 
 		self.assertEqual(

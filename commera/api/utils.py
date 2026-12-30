@@ -4,9 +4,10 @@ import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
 
+from commera.catalog.stock import get_available_stocks
+from commera.orders.access import validate_document_access
 from commera.sdk.back_in_stock import notify_when_in_stock
 from commera.search.typeahead import get_typeahead
-from commera.utils import get_available_stocks, validate_document_access
 
 
 def auth_required(func):

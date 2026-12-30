@@ -3,7 +3,7 @@ from frappe import _
 from frappe.utils.data import cstr, flt
 
 from commera.api.storefront import rate_limited_guest_api
-from commera.core import retry_on_deadlock
+from commera.platform.db import retry_on_deadlock
 from commera.sdk import checkout
 from commera.sdk.types import (
 	CheckoutResult,
@@ -17,9 +17,9 @@ from commera.sdk.types import (
 
 @rate_limited_guest_api("GET", limit=1200, seconds=60 * 60)
 def get() -> CheckoutState | None:
-	from commera.core import get_open_cart_quotation_meta
-	from commera.plugin_events import get_handlers
-	from commera.storefront_cache import cached_checkout_response, is_cache_enabled
+	from commera.checkout.quotation import get_open_cart_quotation_meta
+	from commera.events.plugin_events import get_handlers
+	from commera.storefront.cache import cached_checkout_response, is_cache_enabled
 
 	if not is_cache_enabled() or get_handlers("commera_hooks", "cart_fees"):
 		return checkout.get()
@@ -72,7 +72,7 @@ def get_address(address: dict | str) -> dict | str:
 
 @rate_limited_guest_api("GET", limit=300, seconds=60 * 60)
 def list_pickup_locations() -> list[PickupLocation]:
-	from commera.storefront_cache import cached_guest_api
+	from commera.storefront.cache import cached_guest_api
 
 	return cached_guest_api(
 		"checkout.list_pickup_locations",
@@ -106,8 +106,8 @@ def set_shipping_option(option_id: str | None = None) -> CheckoutState:
 
 @rate_limited_guest_api("GET", limit=1200, seconds=60 * 60)
 def list_payment_methods() -> list[PaymentMethod]:
-	from commera.guest import get_guest_cart_key, is_guest
-	from commera.storefront_cache import cached_guest_api
+	from commera.checkout.guest import get_guest_cart_key, is_guest
+	from commera.storefront.cache import cached_guest_api
 
 	if is_guest() and not get_guest_cart_key():
 		return cached_guest_api(

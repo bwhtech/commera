@@ -6,8 +6,9 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cstr
 
-from commera.core import get_user_by_email, send_otp
-from commera.shopper_auth import (
+from commera.customers.one_time_codes import send_otp
+from commera.customers.party import get_user_by_email
+from commera.customers.sign_in import (
 	CHECKOUT,
 	LOGIN,
 	SIGNUP,

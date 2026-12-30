@@ -14,7 +14,7 @@ from commera.b2b.quotes import (
 	send_admin_quote,
 )
 from commera.b2b.settings import is_b2b_enabled, validate_wholesale_list
-from commera.core import retry_on_deadlock
+from commera.platform.db import retry_on_deadlock
 
 
 def check_access(customer: str, permission: str):

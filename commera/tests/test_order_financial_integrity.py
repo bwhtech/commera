@@ -5,9 +5,9 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 from frappe.utils.data import flt
 
-from commera.compat import make_delivery_note, make_sales_invoice, make_sales_return
 from commera.orders.refunds import cancel_shopper_order
 from commera.orders.returns import make_return_note, return_items
+from commera.platform.compat import make_delivery_note, make_sales_invoice, make_sales_return
 from commera.sdk.account import get_invoice_url
 from commera.tests.test_admin_orders import ITEM_RATE, make_shipping_rule, make_test_sales_order
 from commera.tests.test_discount_codes import CAP_RATE, SHIRT_RATE, DiscountCodeTestCase

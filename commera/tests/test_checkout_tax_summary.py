@@ -9,10 +9,10 @@ from frappe.utils.data import flt
 
 from commera.api.admin.orders import confirm_order
 from commera.api.payments import generate_quotation_for_cart
-from commera.billing import get_billing_identity
-from commera.cart_charges import get_charge_lines, get_charge_summary
-from commera.order_confirmation import on_sales_order_submit, run_handler
-from commera.tax_summary import summarize_taxes
+from commera.checkout.charges import get_charge_lines, get_charge_summary
+from commera.orders.confirmation import on_sales_order_submit, run_handler
+from commera.taxes.billing import get_billing_identity
+from commera.taxes.summary import summarize_taxes
 from commera.tests import test_market_orders
 from commera.tests.test_cod_invoicing import make_cod_order
 from commera.tests.test_market_taxes import MarketTaxTestCase
@@ -112,7 +112,7 @@ class TestBillingIdentity(IntegrationTestCase):
 		self.assertEqual(get_billing_identity(frappe._dict(customer_name="Asha"))["tax_id"], None)
 
 
-@patch("commera.order_confirmation.get_handlers", return_value=[HANDLER])
+@patch("commera.orders.confirmation.get_handlers", return_value=[HANDLER])
 class TestPaidOrderConfirmation(test_market_orders.TestPaidMarketOrders):
 	"""A paid order is confirmed at placement, once, and its handlers wait for the commit."""
 
@@ -147,7 +147,7 @@ for _name in [name for name in vars(test_market_orders.TestPaidMarketOrders) if 
 	setattr(TestPaidOrderConfirmation, _name, None)
 
 
-@patch("commera.order_confirmation.get_handlers", return_value=[HANDLER])
+@patch("commera.orders.confirmation.get_handlers", return_value=[HANDLER])
 class TestCodOrderConfirmation(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
@@ -166,7 +166,7 @@ class TestCodOrderConfirmation(IntegrationTestCase):
 		self.assertEqual(get_pending_confirmations(), [])
 
 	def test_a_failing_handler_is_logged_and_does_not_raise(self, _get_hooks):
-		with patch("commera.order_confirmation.frappe.log_error") as log_error:
+		with patch("commera.orders.confirmation.frappe.log_error") as log_error:
 			run_handler("commera.tests.test_checkout_tax_summary.missing_handler", "SO-X")
 
 		log_error.assert_called_once()

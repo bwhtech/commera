@@ -4,7 +4,7 @@ import frappe
 
 from commera.api.payments import generate_quotation_for_cart
 from commera.checkout.payments import drop_refused_codes
-from commera.checkout_state import CheckoutPriceChangedError
+from commera.checkout.state import CheckoutPriceChangedError
 from commera.discounts.doctype.commera_discount.commera_discount import DiscountCodeError
 from commera.sdk import cart as cart_sdk
 from commera.sdk import orders as orders_sdk

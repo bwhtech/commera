@@ -4,23 +4,23 @@ from frappe.query_builder import Order
 from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr
 
-from commera.order_access import get_shopper_order_condition
-from commera.orders.queries import is_webshop_order
-from commera.reviews import (
+from commera.catalog.reviews import (
 	MAX_PAGE_LENGTH,
 	PAGE_LENGTH,
 	get_own_review,
 	get_rating_histogram,
 	get_rating_summary,
 )
-from commera.reviews import get_reviews as _get_reviews
+from commera.catalog.reviews import get_reviews as _get_reviews
+from commera.orders.access import get_shopper_order_condition
+from commera.orders.queries import is_webshop_order
 
 MAX_COMMENT_LENGTH = 2000
 MAX_REVIEW_TITLE_LENGTH = 140
 
 
 def find_qualifying_purchase(variant: str) -> dict | None:
-	"""Keyed on the shopper's orders, never Customer — core.py:105 mints a new Customer whenever the
+	"""Keyed on the shopper's orders, never Customer — customers/party.py mints a new Customer whenever the
 	Contact/Portal-User lookup misses, so a customer-keyed query under-reports."""
 	sales_order = frappe.qb.DocType("Sales Order")
 	sales_order_item = frappe.qb.DocType("Sales Order Item")

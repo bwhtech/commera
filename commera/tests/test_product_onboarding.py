@@ -26,21 +26,21 @@ from commera.api.admin.inventory import set_stock as set_stock_counts
 from commera.api.admin.orders import get_overview
 from commera.api.utils import get_stock_for_items
 from commera.api.variant_pricing import set_variant_prices
-from commera.card_prices import get_card_price
-from commera.catalog.pricing import get_size_prices
-from commera.catalog.publish import get_publish_blockers
-from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import (
-	set_variants_published,
-)
-from commera.product_options import (
+from commera.catalog.card_prices import get_card_price
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
 )
-from commera.roles import COMMERA_ADMIN
+from commera.catalog.pricing import get_size_prices
+from commera.catalog.publish import get_publish_blockers
+from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import (
+	set_variants_published,
+)
+from commera.platform.roles import COMMERA_ADMIN
 from commera.search.price_sync import PENDING_PRICES_FLAG
-from commera.storefront_cache import is_domain_dirty
+from commera.storefront.cache import is_domain_dirty
 
 # "L" is deliberately unused by the variant under test, leaving a second leaf SKU available.
 ATTRIBUTE_VALUES = ["S", "M", "L"]

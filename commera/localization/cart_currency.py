@@ -16,7 +16,7 @@ from commera.localization.formatter import (
 	is_symbol_on_right,
 )
 from commera.localization.market_prices import MarketPrices
-from commera.utils import get_store_currency
+from commera.platform.store_config import get_store_currency
 
 
 @dataclass(frozen=True)
@@ -75,7 +75,7 @@ def get_cart_currency(quotation=None) -> CartCurrency:
 def get_cart_delivery_configuration(quotation=None) -> tuple[float, float]:
 	from erpnext.setup.utils import get_exchange_rate
 
-	from commera.utils import get_delivery_configuration
+	from commera.checkout.delivery_settings import get_delivery_configuration
 
 	charge, threshold = get_delivery_configuration()
 	currency = CartCurrency.of(quotation).code

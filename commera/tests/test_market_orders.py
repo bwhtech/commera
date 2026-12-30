@@ -5,15 +5,15 @@ import frappe
 from erpnext.stock import get_item_details
 from frappe.utils.data import add_days, today
 
-from commera import item_price_guard
 from commera.api.payments import confirm_payment, generate_quotation_for_cart
-from commera.cart_charges import get_charge_amount
-from commera.checkout_state import CheckoutPriceChangedError
-from commera.compat import _make_sales_order, make_delivery_note, make_sales_invoice
-from commera.core import COD_PAYMENT_MODE
+from commera.checkout import item_price_guard
+from commera.checkout.charges import get_charge_amount
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.item_price_guard import install_guard, skip_auto_item_price
+from commera.checkout.state import CheckoutPriceChangedError
 from commera.doc_events.payment_request import on_payment_request_update
-from commera.item_price_guard import install_guard, skip_auto_item_price
 from commera.localization.markets import delete_cached_rows
+from commera.platform.compat import _make_sales_order, make_delivery_note, make_sales_invoice
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout as checkout_sdk
 from commera.tests.test_admin_orders import ensure_fiscal_year
@@ -26,7 +26,7 @@ try:
 except ImportError:
 	from erpnext.selling.doctype.quotation.quotation import make_sales_invoice as make_quotation_invoice
 
-GUARD_HOOK = "commera.item_price_guard.install_guard"
+GUARD_HOOK = "commera.checkout.item_price_guard.install_guard"
 GATEWAY = "ZZ Market Gateway"
 
 

@@ -12,16 +12,17 @@ from commera.abandoned_checkout.tracker import (
 	find_recent_order_for_checkout,
 	set_checkout_recovered,
 )
-from commera.cart_stock import get_cart_prices
+from commera.catalog.images import get_item_images
+from commera.catalog.stock import get_available_stocks
+from commera.checkout.guest import is_guest
+from commera.checkout.stock import get_cart_prices
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.discounts.doctype.commera_discount.commera_discount import DiscountCodeError
-from commera.guest import is_guest
 from commera.localization import StorefrontLanguages, url
 from commera.localization.market_prices import MarketPrices
 from commera.localization.markets import StorefrontMarkets
-from commera.order_access import get_order_email_origin
+from commera.orders.access import get_order_email_origin
 from commera.sdk.lines import LineProducts
-from commera.utils import get_available_stocks, get_item_images
 
 ABANDONED_RECOVERY_EMAIL_GROUP = "Abandoned Checkout Recovery"
 NEWSLETTER_EMAIL_GROUP = "Newsletter"

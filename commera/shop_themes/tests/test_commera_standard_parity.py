@@ -4,11 +4,11 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera import storefront_plugins
 from commera.shop_themes.doctype.shop_theme.shop_theme import render_theme_context
 from commera.shop_themes.orders_view import _get_pickup_store
 from commera.shop_themes.tests import test_commera_standard_catalog
 from commera.shop_themes.theme_resolver import load_page_controller
+from commera.storefront import plugins as storefront_plugins
 
 DETAIL_TEMPLATE = "pages/account/orders/detail.html"
 
@@ -176,7 +176,7 @@ class IntegrationTestCommeraStandardParity(IntegrationTestCase):
 			],
 		}
 		with (
-			patch("commera.order_access.get_order_access", return_value="owner"),
+			patch("commera.orders.access.get_order_access", return_value="owner"),
 			patch("commera.sdk.account.get_order", return_value=owned_order),
 		):
 			status, html = self.render(

@@ -9,14 +9,15 @@ from commera.api.payments import (
 	initiate_checkout_with_mode,
 	update_quotation_address,
 )
-from commera.cart_charges import get_checkout_summary
-from commera.cart_taxes import set_tax_template
-from commera.checkout_state import (
+from commera.checkout.charges import get_checkout_summary
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.state import (
 	CheckoutPriceChangedError,
 	get_cod_total_key,
 	save_cart_quotation,
 )
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation
+from commera.checkout.taxes import set_tax_template
 from commera.tests import test_cart_checkout, test_market_taxes
 from commera.tests.test_checkout_hooks import GIFT_WRAP, GIFT_WRAP_FEE
 from commera.tests.test_market_taxes import GATEWAY
@@ -104,7 +105,7 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 				state = checkout_api.get()
 			if delivery:
 				with patch(
-					"commera.cart_charges.get_delivery_options",
+					"commera.checkout.charges.get_delivery_options",
 					return_value=[{"title": "Express", "amount": delivery}],
 				):
 					state = checkout_api.set_shipping_option("Express")
@@ -316,7 +317,7 @@ class TestLegacyMarketTaxCheckout(test_market_taxes.MarketTaxTestCase):
 
 	def assert_legacy_checkout(self, colliding=False, absent=False, template_copies=1):
 		from commera.api.shipping import set_delivery_option
-		from commera.cart_taxes import TEMPLATE_DOCTYPE
+		from commera.checkout.taxes import TEMPLATE_DOCTYPE
 
 		rule = frappe.get_doc(
 			{
@@ -372,7 +373,7 @@ class TestLegacyMarketTaxCheckout(test_market_taxes.MarketTaxTestCase):
 				reloaded = frappe.get_doc("Quotation", rebuilt.name)
 				self.assertTrue(all(not row.get("commera_cart_charge") for row in reloaded.taxes))
 		with patch(
-			"commera.cart_charges.get_delivery_options",
+			"commera.checkout.charges.get_delivery_options",
 			return_value=[{"title": "Legacy express", "amount": 40}],
 		):
 			for _ in range(2):
@@ -385,7 +386,7 @@ class TestLegacyMarketTaxCheckout(test_market_taxes.MarketTaxTestCase):
 				for row in quotation.taxes:
 					row.set("commera_cart_charge", None)
 				save_cart_quotation(quotation)
-		from commera.cart_charges import add_cod_charge
+		from commera.checkout.charges import add_cod_charge
 
 		quotation = get_cart_quotation()
 		self.set_single("Commera Settings", "charge_account_head", self.account)

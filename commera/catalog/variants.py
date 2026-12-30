@@ -7,15 +7,15 @@ from frappe.utils import create_batch
 from frappe.utils.data import cstr, flt
 from frappe.utils.nestedset import get_root_of
 
-from commera.data.product_taxonomy import CATEGORY_PREFIX
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	OPTION_ROW_FIELDS,
 	OPTION_VALUES_FIELD,
 	VARIANT_OPTION_VALUE,
 	get_product_name,
 	get_size_label,
 )
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
+from commera.data.product_taxonomy import CATEGORY_PREFIX
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 
 STORE_COLLECTIONS = "Store Collections"
 
@@ -23,7 +23,7 @@ STORE_COLLECTIONS = "Store Collections"
 def get_category(category: str) -> str:
 	category = cstr(category).strip()
 	if category.startswith(CATEGORY_PREFIX):
-		from commera.category_tree import add_taxonomy_item_groups
+		from commera.catalog.category_tree import add_taxonomy_item_groups
 
 		return add_taxonomy_item_groups(category.removeprefix(CATEGORY_PREFIX))
 	if not frappe.db.exists("Item Group", category):

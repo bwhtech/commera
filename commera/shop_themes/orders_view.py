@@ -13,7 +13,7 @@ from commera.gift_cards.checkout import is_digital_only_doc
 from commera.gift_cards.presentation import format_recipient_summary, get_order_payment_breakdown
 from commera.localization import url as localized_url
 from commera.localization.formatter import Formatter
-from commera.order_access import OWNER_ACCESS, get_shopper_order_condition
+from commera.orders.access import OWNER_ACCESS, get_shopper_order_condition
 from commera.orders.cancellation import can_cancel_order
 from commera.orders.packages import (
 	get_delivered_at,
@@ -32,8 +32,8 @@ from commera.orders.return_window import get_next_return_by, get_return_coverage
 from commera.orders.returns import read_return_windows
 from commera.sdk import account as shopper_account
 from commera.sdk.orders import read_order_results
+from commera.shipping.pickup import get_directions_url, get_pickup_addresses
 from commera.shipping.tracking import read_delivered_scans
-from commera.utils import get_directions_url, get_pickup_addresses
 
 # By what one date can say about the units left to return: see get_return_coverage.
 RETURN_SUMMARIES = {

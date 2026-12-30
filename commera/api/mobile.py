@@ -1,8 +1,8 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from commera.mobile import get_oauth_client_name
-from commera.storefront_access import get_store_name
+from commera.setup.mobile import get_oauth_client_name
+from commera.storefront.access import get_store_name
 
 
 # nosemgrep: guest-whitelisted-method

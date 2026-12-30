@@ -85,7 +85,7 @@ def get_primary_label(claimed: set[str]) -> str:
 
 
 def get_store_country() -> str | None:
-	from commera.utils import get_store_company
+	from commera.platform.store_config import get_store_company
 
 	company = get_store_company()
 	return company and frappe.get_cached_value("Company", company, "country")

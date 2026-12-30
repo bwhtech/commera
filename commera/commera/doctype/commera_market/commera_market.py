@@ -317,7 +317,7 @@ def get_price_list_currency(price_list: str | None) -> str | None:
 
 
 def refresh_market_surfaces():
-	from commera.migrate import setup_robots_txt
+	from commera.setup.migrate import setup_robots_txt
 
 	clear_market_cache()
 	# Cached guest pages carry the old hreflang tags.

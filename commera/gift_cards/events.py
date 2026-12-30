@@ -37,7 +37,7 @@ def fire_gift_card_event(
 ) -> None:
 	"""Emit a strictly masked gift card lifecycle event onto Commera's event bus."""
 	from commera.automation.events import COMMERA_EVENT_BRIDGE
-	from commera.plugin_events import fire_event, get_handlers
+	from commera.events.plugin_events import fire_event, get_handlers
 
 	if event not in COMMERA_EVENT_BRIDGE and not get_handlers("commera_events", event):
 		return

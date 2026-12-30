@@ -3,14 +3,14 @@
 
 import frappe
 
-from commera import telemetry
 from commera.commera.doctype.commera_settings.editor_input import (
 	parse_list,
 	require_safe_url,
 	require_value,
 )
 from commera.localization.content import move_translations
-from commera.shop_pages import PAGE_DOCTYPE, get_page_url
+from commera.platform import telemetry
+from commera.storefront.shop_pages import PAGE_DOCTYPE, get_page_url
 
 # Storefront pages come from hooks.website_route_rules, not Web Page docs, so the picker cannot see them.
 # Routes needing a query param or a cart (checkout, confirmation, order detail) are deliberately absent.

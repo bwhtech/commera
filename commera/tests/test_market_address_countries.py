@@ -4,19 +4,20 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.payments import confirm_payment, generate_quotation_for_cart
-from commera.cart_prices import MARKET_FIELD
-from commera.core import COD_PAYMENT_MODE
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.prices import MARKET_FIELD
+from commera.customers.addresses import get_country_list
 from commera.localization import pin_localization, resolve
 from commera.localization.address_countries import (
 	AddressCountries,
 	AddressCountryError,
 	get_market_switches,
 )
+from commera.platform.store_config import get_store_currency
 from commera.sdk import account, checkout, shop
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_market_cart import MarketCartTestCase
 from commera.tests.test_markets import UAE, make_market, use_markets
-from commera.utils import get_country_list, get_store_currency
 from commera.www.cart.checkout import get_context
 
 GULF = {UAE, "Saudi Arabia"}

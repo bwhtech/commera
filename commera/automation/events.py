@@ -18,7 +18,7 @@ GIFT_CARD_CORRELATION_OPTIONS = [
 	{"label": "Customer", "value": "{{ doc.customer }}"},
 ]
 
-# Maps Commera Event bus names (commera/plugin_events.py) to automation_engine event names.
+# Maps Commera Event bus names (commera/events/plugin_events.py) to automation_engine event names.
 # Note: commera.order_placed belongs to Commera Abandoned Checkout; Sales Order uses store_order_placed.
 COMMERA_EVENT_BRIDGE: dict[str, str] = {
 	"order_placed": "commera.store_order_placed",

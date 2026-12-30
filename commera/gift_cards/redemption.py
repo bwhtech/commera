@@ -15,10 +15,9 @@ from bwh_payments_core.currency import get_minor_unit_exponent
 from frappe import _
 from frappe.utils.data import add_to_date, cint, cstr, flt, get_datetime, now_datetime
 
-from commera.cart_charges import get_charge_amount
-from commera.checkout_state import CheckoutPriceChangedError
+from commera.checkout.charges import get_charge_amount
+from commera.checkout.state import CheckoutPriceChangedError
 from commera.commera_payment_gateways.late_payments import alert_store_owners
-from commera.core import latest_committed_reads, system_user_session
 from commera.discounts.codes import get_code_discount, normalize_code
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE
@@ -27,6 +26,8 @@ from commera.gift_cards.codes import find_gift_card_by_code, mask_gift_card_code
 from commera.gift_cards.ledger import get_currency_precision
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
 from commera.gift_cards.settings import is_gift_cards_enabled
+from commera.platform.db import latest_committed_reads
+from commera.platform.session import system_user_session
 
 T = TypeVar("T")
 
@@ -268,7 +269,7 @@ def refresh_quotation_gift_cards(quotation, *, persist: bool = True) -> list[dic
 		or flt(quotation.get("commera_gift_card_amount"), precision) != previous_amount
 	)
 	if changed and persist and not quotation.is_new():
-		from commera.checkout_state import save_cart_quotation
+		from commera.checkout.state import save_cart_quotation
 
 		save_cart_quotation(quotation)
 		_prune_session_cart_gift_cards(dropped)

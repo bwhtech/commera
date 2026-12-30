@@ -7,7 +7,7 @@ from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
-from commera.swatches import COLOUR_ATTRIBUTE
+from commera.catalog.swatches import COLOUR_ATTRIBUTE
 
 TAXONOMY_FILE = Path(__file__).with_name("shopify_taxonomy.json")
 TAXONOMY_RELEASE = "v2026-11"

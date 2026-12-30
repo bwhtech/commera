@@ -8,7 +8,7 @@ import frappe
 
 from commera.commera.doctype.commera_settings.editor_input import require_safe_url
 from commera.localization import url
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 
 ITEM_GROUP_LINK_DOCTYPE = "Commera Collection Item Group"
 TARGET_LINK_TYPES = ("Collection", "Product", "Page")
@@ -35,7 +35,7 @@ def clear_unused_link_targets(doc):
 
 
 def clear_menu_tree_cache(*_args, **_kwargs):
-	from commera.storefront_cache import bump_catalog_and_shop
+	from commera.storefront.cache import bump_catalog_and_shop
 
 	if hasattr(frappe.local, "commera_storefront_menu"):
 		delattr(frappe.local, "commera_storefront_menu")
@@ -161,7 +161,7 @@ def get_listing_href(root_slug, handles):
 
 
 def get_node_href(node, root_slug):
-	from commera.product_collections import get_subcategory_handles
+	from commera.catalog.collection_products import get_subcategory_handles
 
 	if node["link_type"] == "URL":
 		return url(node["url"]) or None

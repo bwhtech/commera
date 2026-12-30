@@ -11,6 +11,21 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 - Dashboard build (required before browser/e2e verification): `npm --prefix dashboard run build`
 - Missing Arabic translations: `bench commera check-translations` (`commera/translations/ar.csv`)
 
+## Python packages (`commera/`)
+
+Only `hooks.py` and `commands.py` sit at the root. Put every other module in the package of its domain:
+
+- `catalog/`: products, options, collections, categories, prices, stock, photos, reviews, and the product grid.
+- `checkout/`: the cart quotation, its charges, taxes, stock checks, addresses, and payments.
+- `orders/`, `taxes/`, `discounts/`, `gift_cards/`, `shipping/`, and `b2b/`: what their names say.
+- `customers/`: the shopper's Customer, addresses, and sign-in.
+- `storefront/`: private-store access, the page cache, navigation data, URLs, and paging.
+- `discovery/`: SEO tags, sitemap, product feed, and `llms.txt`.
+- `events/` and `emails/`: the event outbox with its webhooks and push, and customer emails.
+- `importers/`: products from ERPNext items and from Webshop.
+- `setup/`: install, migrate, onboarding, and the demo store (`setup/demo/`).
+- `platform/`: helpers with no domain, such as roles, store config, transactions, and version shims.
+
 ## Domain pointers (read only when touching that area)
 
 - **Domain terms**: `GLOSSARY.md`. Use its words in code, UI text, and docs.
@@ -36,6 +51,6 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 - **Why a custom plugin is a record, not discovery**: a `Commera Custom Plugin` links to one Studio app. Listing every Studio app published as an island would leave no place for the icon, access, and hidden pages, and would show apps not meant for the dashboard.
 - **Why custom plugins are a second source, not a manifest**: `commera/plugins/registry.py` reads the `manifest.json` an app's build writes. A Studio app made on the site has neither a Frappe app nor a manifest, so `commera/plugins/custom.py` adds entries of the same shape in the boot. They are read on each boot, because Studio publishes without telling Commera.
 - **Payment gateways (`bwh_payments_core`)**: Connectors live in external repo `bwhtech/bwh_payments_core`, must be released to PyPI and pinned in `pyproject.toml`. Never install legacy `bwh_payments` alongside Commera (duplicate DocTypes), and never rename a gateway `label` after live use.
-- **Demo site rebuild order**: Run `bench --site <site> migrate` *before* `commera.install_store_demo.install_store_demo` (`Shop Theme` records sync on migrate, not `install-app`). `MandatoryError: [Item Group, ...]: custom_displayname` during ERPNext setup wizard is expected noise.
+- **Demo site rebuild order**: Run `bench --site <site> migrate` *before* `commera.setup.demo.store.install_store_demo` (`Shop Theme` records sync on migrate, not `install-app`). `MandatoryError: [Item Group, ...]: custom_displayname` during ERPNext setup wizard is expected noise.
 - **Meta analytics `/stats` external boundary**: Meta Graph `/stats` requires the pixel linked to an ad account assigned to the token's system user; dataset-only assignment reads the pixel node but never `/stats`.
 - **Frappe Builder themes**: Requires `frappe/builder` develop (`builder_page_data`, `builder_agent_context`, `builder_agent_tools`); release 1.40.x ignores `builder_agent_tools`, so Bob refuses to build theme pages. Design tokens in Builder are site-wide, so prefix them with the theme slug.

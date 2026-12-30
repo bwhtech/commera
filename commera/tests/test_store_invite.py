@@ -12,7 +12,7 @@ from frappe.utils.password import check_password
 
 from commera.api import store_invite
 from commera.api.admin import users as users_api
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 from commera.www import commera_join
 
 PASSWORD = "Terracotta-Lamp-47"

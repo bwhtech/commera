@@ -6935,3 +6935,23 @@ Ask a site admin to install or update the Insights app. Your dashboards then sho
 Save page,حفظ الصفحة
 Save translation,حفظ الترجمة
 Import / Export,استيراد / تصدير
+Set a Charge Account Head in Commera Settings before adding charges to a cart.,حدّد حساب الرسوم في إعدادات Commera قبل إضافة رسوم إلى السلة.
+"A cart token is 32 to 128 letters, digits, hyphens or underscores.",يتكوّن رمز السلة من 32 إلى 128 حرفًا أو رقمًا أو شرطة أو شرطة سفلية.
+"Cannot invoice a Shopping Cart Quotation directly. Create a Sales Order first, then create the Sales Invoice from that Sales Order.",لا يمكن إصدار فاتورة لعرض سعر سلة التسوق مباشرةً. أنشئ أمر بيع أولًا، ثم أنشئ فاتورة المبيعات منه.
+Shipping Rule {0} could not be checked,تعذّر التحقق من قاعدة الشحن {0}
+Shipping Rule {0} was deleted,حُذفت قاعدة الشحن {0}
+Shipping Rule {0} was not applied again without the shipping address,لم تُطبَّق قاعدة الشحن {0} مجددًا لعدم وجود عنوان الشحن
+Shipping Rule {0} no longer covers {1},لم تعد قاعدة الشحن {0} تشمل {1}
+Shipping Rule {0} now charges a different amount,أصبح مبلغ قاعدة الشحن {0} مختلفًا
+Address {0} was edited,عُدّل العنوان {0}
+the {0} market no longer ships to {1},لم يعد السوق {0} يشحن إلى {1}
+Address {0} is no longer linked to {1},لم يعد العنوان {0} مرتبطًا بـ {1}
+Address {0} was deleted,حُذف العنوان {0}
+Placed as paid with the accepted addresses and totals. Check delivery: {0}.,سُجّل الطلب مدفوعًا بالعناوين والمبالغ التي قُبلت. تحقق من التوصيل: {0}.
+{0} sells in multiples of {1} in this market.,يُباع {0} بمضاعفات {1} في هذا السوق.
+Not Available,غير متاح
+Taxes for {0} cannot be calculated: its tax template {1} is disabled or belongs to another company.,لا يمكن حساب ضرائب {0}: قالب الضريبة {1} معطّل أو يخص شركة أخرى.
+Taxes Not Available,الضرائب غير متاحة
+We're getting the store ready. Check back soon.,نجهّز المتجر الآن. عُد إلينا قريبًا.
+{0} adds nothing to the storefront.,لا يضيف {0} شيئًا إلى المتجر.
+Could not load product detail for this variant.,تعذّر تحميل تفاصيل هذا المنتج.

@@ -5,7 +5,6 @@ from erpnext.controllers.item_variant import create_variant
 from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from frappe.core.doctype.user_permission.test_user_permission import create_user
 
-from commera import erpnext_import
 from commera.api.admin.catalog import (
 	create_product,
 	get_product,
@@ -18,18 +17,19 @@ from commera.api.admin.erpnext_import import (
 	publish_imported_products,
 	start_erpnext_import,
 )
-from commera.catalog.options import add_missing_attribute_values
-from commera.commera.doctype.commera_settings.commera_settings import create_configurator_log
-from commera.product_collections import COLLECTION_PRODUCT, add_category_collection
-from commera.product_options import (
+from commera.catalog.collection_products import COLLECTION_PRODUCT, add_category_collection
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
 	ensure_attribute_exists,
 )
-from commera.roles import COMMERA_ADMIN
+from commera.catalog.options import add_missing_attribute_values
+from commera.catalog.swatches import COLOUR_ATTRIBUTE
+from commera.commera.doctype.commera_settings.commera_settings import create_configurator_log
+from commera.importers import erpnext_items as erpnext_import
+from commera.platform.roles import COMMERA_ADMIN
 from commera.sdk.lines import LineProducts
-from commera.swatches import COLOUR_ATTRIBUTE
 from commera.tests.test_admin_orders import COMPANY, CURRENCY
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 from commera.www.cart.checkout import get_checkout_items

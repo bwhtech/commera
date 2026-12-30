@@ -8,14 +8,15 @@ from frappe.model.naming import append_number_if_name_exists
 from frappe.utils.data import cstr, flt
 from frappe.website.utils import cleanup_page_name
 
+from commera.catalog.option_rules import MAX_PRODUCT_OPTIONS
 from commera.catalog.pricing import (
 	get_base_price_rows_by_key,
 	get_selling_price_lists,
 	upsert_item_prices,
 )
-from commera.core import run_once_per_request_key, stock_receipt_payload
+from commera.catalog.stock import stock_receipt_payload
 from commera.gift_cards.products import check_price_is_editable
-from commera.product_options import MAX_PRODUCT_OPTIONS
+from commera.platform.request_keys import run_once_per_request_key
 
 
 class StyleAttributeVariant(Document):

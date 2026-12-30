@@ -1,7 +1,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from commera.order_access import email_order_link
+from commera.orders.access import email_order_link
 
 
 # Guest lookup: the answer never says whether the order exists, and the link only goes to the order's own email.

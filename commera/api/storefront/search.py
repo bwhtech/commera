@@ -3,7 +3,7 @@ from frappe.utils.data import cint
 from commera.api.storefront import rate_limited_guest_api
 from commera.sdk import catalog
 from commera.sdk.types import ProductCard, Typeahead
-from commera.storefront_cache import CATALOG_READ_DOMAINS, cached_guest_api
+from commera.storefront.cache import CATALOG_READ_DOMAINS, cached_guest_api
 
 
 @rate_limited_guest_api("GET", limit=600, seconds=60)

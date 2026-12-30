@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 
-from commera.seo import apply_title_template, default_seo
+from commera.discovery.seo import apply_title_template, default_seo
 from commera.shop_themes.orders_view import build_order_detail_view
 
 no_cache = True

@@ -12,8 +12,9 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import flt, get_files_path
 from markupsafe import escape
 
-from commera import branding, seo
+from commera.discovery import seo
 from commera.og import generator
+from commera.storefront import branding
 
 CARD_FONTS = (
 	"/assets/commera/fonts/OpenSans/OpenSans-Regular.ttf",
@@ -152,7 +153,7 @@ class TestCardPage(IntegrationTestCase):
 
 		with (
 			patch.object(generator, "get_preview_from_html", return_value=b"jpg") as preview,
-			patch("commera.product_detail.get_product_detail", return_value=detail_with_image(photo)),
+			patch("commera.catalog.product_page.get_product_detail", return_value=detail_with_image(photo)),
 		):
 			doc = frappe.get_doc("Style Attribute Variant", variant.name)
 			generator.render_card_for_doc("Style Attribute Variant", doc)
@@ -213,7 +214,7 @@ class TestPriceParity(IntegrationTestCase):
 			self.skipTest("No published Style Attribute Variant available to test price parity.")
 
 	def test_card_price_matches_product_detail_source(self):
-		from commera.product_detail import get_product_detail
+		from commera.catalog.product_page import get_product_detail
 
 		variant_doc = frappe.get_doc("Style Attribute Variant", self.variant.name)
 		detail = get_product_detail(self.variant.route)

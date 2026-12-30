@@ -9,7 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr, flt
 
-from commera.cart_charges import get_charge_amount
+from commera.checkout.charges import get_charge_amount
 from commera.gift_cards.codes import mask_gift_card_code
 from commera.gift_cards.recipient import is_truthy_flag
 from commera.gift_cards.redemption import get_doc_precision, get_gift_card_allocations
@@ -126,12 +126,12 @@ def format_recipient_summary(raw_attributes: dict | str | None) -> str:
 
 def build_gift_card_page_context(context):
 	"""Populate shared context and private security headers for all /gift-cards/<token> routes."""
-	from commera import seo
-	from commera.branding import get_configured_brand_assets
+	from commera.discovery import seo
+	from commera.emails.notifications import is_customer_email_enabled
 	from commera.gift_cards.emails import EMAIL_RECEIVED
-	from commera.notifications import is_customer_email_enabled
 	from commera.sdk import gift_cards as gift_cards_sdk
-	from commera.store_frame import get_shop_details
+	from commera.storefront.branding import get_configured_brand_assets
+	from commera.storefront.frame import get_shop_details
 
 	context.no_cache = 1
 	# Set private security headers before lookup so 404 responses also never leak tokens.

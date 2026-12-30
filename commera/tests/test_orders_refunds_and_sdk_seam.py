@@ -97,12 +97,13 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 		self.assertEqual(upward, [], f"commera/orders/refunds.py imports upward modules: {upward}")
 
 	def test_shipping_tracking_order_access_and_shopper_auth_contracts(self):
-		from commera import order_access, shopper_auth
+		from commera.customers import sign_in as shopper_auth
+		from commera.orders import access as order_access
 		from commera.shipping import tracking
 
 		self.assertTrue(hasattr(tracking, "read_order_tracking"))
 		for symbol in ("email_order_link", "send_order_link_email"):
-			self.assertTrue(hasattr(order_access, symbol), f"commera.order_access missing {symbol}")
+			self.assertTrue(hasattr(order_access, symbol), f"commera.orders.access missing {symbol}")
 		for symbol in (
 			"MAX_OTP_ATTEMPTS",
 			"verify_otp",
@@ -114,12 +115,12 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 			"validate_user_names",
 			"get_placeholder_first_name",
 		):
-			self.assertTrue(hasattr(shopper_auth, symbol), f"commera.shopper_auth missing {symbol}")
+			self.assertTrue(hasattr(shopper_auth, symbol), f"commera.customers.sign_in missing {symbol}")
 
 		for rel_path in (
 			Path("shipping") / "tracking.py",
-			Path("order_access.py"),
-			Path("shopper_auth.py"),
+			Path("orders") / "access.py",
+			Path("customers") / "sign_in.py",
 		):
 			full_path = APP_ROOT / rel_path
 			self.assertEqual(_find_whitelisted_functions(full_path), [], f"{rel_path} has @whitelist")
@@ -212,13 +213,13 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 		self.assertEqual(tracking["events"], [])
 
 	def test_email_order_link_rotates_key_and_sends_for_matching_email(self):
-		from commera.order_access import email_order_link
+		from commera.orders.access import email_order_link
 
 		sales_order = make_test_sales_order()
 		contact_email = f"zz-link-{frappe.generate_hash(length=8)}@example.com"
 		sales_order.db_set({"contact_email": contact_email, "custom_order_access_key": "old-key"})
 
-		with patch("commera.notifications.send_order_email") as send_email:
+		with patch("commera.emails.notifications.send_order_email") as send_email:
 			message = email_order_link(sales_order.name, "wrong@example.com")
 			send_email.assert_not_called()
 			self.assertEqual(

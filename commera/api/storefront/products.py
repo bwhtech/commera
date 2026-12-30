@@ -6,7 +6,7 @@ from frappe.utils.data import cint, cstr, flt
 from commera.api.storefront import rate_limited_guest_api
 from commera.sdk import back_in_stock, catalog
 from commera.sdk.types import Product, ProductPage
-from commera.storefront_cache import (
+from commera.storefront.cache import (
 	ALLOWED_CACHED_PAGE_SIZES,
 	CATALOG_READ_DOMAINS,
 	MAX_CACHED_PAGE,

@@ -13,7 +13,7 @@ from commera.api.admin.catalog import (
 	rename_attribute_value,
 	set_swatch,
 )
-from commera.swatches import (
+from commera.catalog.swatches import (
 	CACHE_KEY,
 	COLOUR_ATTRIBUTE,
 	DEFAULT_SWATCHES,

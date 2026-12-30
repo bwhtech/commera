@@ -21,9 +21,9 @@ from commera.api.admin.imports import (
 	publish_imported_products,
 	run_import,
 )
+from commera.catalog.option_rules import get_default_stock_uom
 from commera.catalog.pricing import get_selling_rates
-from commera.product_options import get_default_stock_uom
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
 
 SIZE_ATTRIBUTE = "Size"
 

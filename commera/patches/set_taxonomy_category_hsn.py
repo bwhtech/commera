@@ -1,6 +1,6 @@
 import frappe
 
-from commera.category_tree import get_item_group_index
+from commera.catalog.category_tree import get_item_group_index
 from commera.data.product_taxonomy import get_taxonomy
 
 

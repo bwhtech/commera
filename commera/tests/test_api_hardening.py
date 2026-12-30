@@ -13,8 +13,8 @@ from frappe.utils import set_request
 from commera.api import orders, reviews, users, utils
 from commera.api.admin import reviews as admin_reviews
 from commera.orders.refunds import cancel_shopper_order
-from commera.roles import COMMERA_ADMIN
-from commera.storefront_access import block_private_storefront_api
+from commera.platform.roles import COMMERA_ADMIN
+from commera.storefront.access import block_private_storefront_api
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_reviews import ReviewsTestCase
@@ -138,7 +138,7 @@ class TestPrivateStorefrontApiGate(IntegrationTestCase):
 
 	def test_the_gate_runs_as_an_auth_hook(self):
 		self.assertIn(
-			"commera.storefront_access.block_private_storefront_api", frappe.get_hooks("auth_hooks")
+			"commera.storefront.access.block_private_storefront_api", frappe.get_hooks("auth_hooks")
 		)
 
 

@@ -4,13 +4,13 @@ from pathlib import Path
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.core import get_cart_quotation
+from commera.checkout.quotation import get_cart_quotation
+from commera.platform.store_config import get_store_company
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout
 from commera.tests import test_cart_checkout, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_sdk_checkout import BILLING_ADDRESS
-from commera.utils import get_store_company
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -81,7 +81,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 		self.list_item(self.item)
 
 	def test_cart_charges_seam_exports_and_prices_quotation_and_order(self):
-		from commera.cart_charges import (
+		from commera.checkout.charges import (
 			CART_CHARGE_FIELD,
 			add_cod_charge,
 			get_cart_charge_kind,
@@ -94,7 +94,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 			keep_shipping_rule_last,
 			read_order_taxes,
 		)
-		from commera.core import COD_PAYMENT_MODE
+		from commera.checkout.cod import COD_PAYMENT_MODE
 
 		frappe.set_user(self.shopper)
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
@@ -129,11 +129,11 @@ class TestCartChargesSeam(IntegrationTestCase):
 
 	def test_domain_modules_have_zero_imports_from_api_shipping(self):
 		callers = (
-			"commera/cart_taxes.py",
-			"commera/checkout_hooks.py",
-			"commera/paid_checkout.py",
-			"commera/print_views.py",
-			"commera/notifications.py",
+			"commera/checkout/taxes.py",
+			"commera/checkout/plugin_hooks.py",
+			"commera/checkout/paid_checkout.py",
+			"commera/orders/print_views.py",
+			"commera/emails/notifications.py",
 			"commera/commera/doctype/commera_cart/commera_cart.py",
 			"commera/api/payments.py",
 			"commera/api/server_cart.py",
@@ -147,7 +147,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 				self.assertNotIn("commera.api.shipping", imported_modules(rel_path))
 
 	def test_cart_stock_seam_checks_limits_prices_and_shortfalls(self):
-		from commera.cart_stock import (
+		from commera.checkout.stock import (
 			MAX_CART_LINES,
 			get_cart_item_codes,
 			get_cart_price,
@@ -178,7 +178,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 			validate_stock_available(too_many)
 
 	def test_checkout_state_seam_locks_refreshes_and_versions_checkout(self):
-		from commera.checkout_state import (
+		from commera.checkout.state import (
 			CheckoutPriceChangedError,
 			cart_needs_refresh,
 			checkout_write_lock,
@@ -219,7 +219,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 
 		self.assertNotIn("commera.www.cart.checkout", imported_modules("commera/sdk/checkout.py"))
 
-		for rel_path in ("commera/sdk/cart.py", "commera/api/checkout.py", "commera/cart_charges.py"):
+		for rel_path in ("commera/sdk/cart.py", "commera/api/checkout.py", "commera/checkout/charges.py"):
 			with self.subTest(module=rel_path, forbidden="commera.api.payments"):
 				self.assertNotIn("commera.api.payments", imported_modules(rel_path))
 
@@ -263,16 +263,19 @@ class TestCartChargesSeam(IntegrationTestCase):
 
 		self.assertEqual(connectors.get_available_payment_modes(), before)
 
-	def test_payments_cleanup_and_core_direct_imports(self):
+	def test_payments_cleanup_and_direct_imports(self):
 		from commera.api import payments
 
 		self.assertFalse(hasattr(payments, "update_quotation_payment_terms_due_date"))
 
-		for rel_path in ("commera/sdk/__init__.py", "commera/migrate.py", "commera/notifications.py"):
+		for rel_path in (
+			"commera/sdk/__init__.py",
+			"commera/setup/migrate.py",
+			"commera/emails/notifications.py",
+		):
 			with self.subTest(module=rel_path):
 				modules = imported_modules(rel_path)
 				self.assertNotIn("commera.api.payments", modules)
-				self.assertIn("commera.core", modules)
 
 	def test_set_gst_details_does_not_redundantly_call_set_charges(self):
 		from unittest.mock import patch

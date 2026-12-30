@@ -5,13 +5,13 @@ from functools import cached_property
 import frappe
 from frappe import _
 
-from commera.localization import get_localization
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	get_variant_title,
 	names_option,
 )
+from commera.localization import get_localization
 from commera.sdk.catalog import get_option_color, translate_products, translate_term
 from commera.sdk.types import CartLineProduct
 from commera.search.record_builder import images_for_variants
@@ -65,7 +65,7 @@ class LineProducts:
 		"""The published product, size and image that sell each item."""
 		if not self.item_codes:
 			return {}
-		from commera.storefront_cache import get_or_compute
+		from commera.storefront.cache import get_or_compute
 
 		def _build():
 			published = {code: product for code, product in self.products.items() if product.is_published}
@@ -94,7 +94,7 @@ class LineProducts:
 		if not self.item_codes:
 			return {}
 		if self._size_rows is None:
-			from commera.storefront_cache import get_or_compute
+			from commera.storefront.cache import get_or_compute
 
 			def _load_plain():
 				sizes = frappe.get_all(

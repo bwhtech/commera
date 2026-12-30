@@ -13,7 +13,7 @@ from frappe.query_builder.functions import Abs, Count, Sum
 from frappe.utils.data import add_days, cint, cstr, flt, now_datetime
 
 from commera.gift_cards.codes import mask_gift_card_code
-from commera.store_config import get_store_company, get_store_currency
+from commera.platform.store_config import get_store_company, get_store_currency
 
 GIFT_CARD_DOCTYPE = "Commera Gift Card"
 TRANSACTION_DOCTYPE = "Commera Gift Card Transaction"

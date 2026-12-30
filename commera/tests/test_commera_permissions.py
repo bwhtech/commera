@@ -11,7 +11,7 @@ from frappe.tests import IntegrationTestCase
 from commera.api.admin.settings import get_link_options
 from commera.api.utils import FORM_SETTINGS_FIELDS, get_form_settings
 from commera.patches import drop_all_read_from_commera_settings, drop_commera_custom_docperms
-from commera.roles import ADMIN_PERMISSIONS, COMMERA_ADMIN, add_commera_roles
+from commera.platform.roles import ADMIN_PERMISSIONS, COMMERA_ADMIN, add_commera_roles
 
 COMMERA_ADMIN_USER = "permissions-commera-admin@example.com"
 WEBSITE_MANAGER = "permissions-website-manager@example.com"

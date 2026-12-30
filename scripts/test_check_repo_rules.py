@@ -139,7 +139,7 @@ class TestCheckRepoRules(unittest.TestCase):
 		)
 		for source, message in cases:
 			with self.subTest(source=source):
-				root = self.make_repo({"commera/customizations.py": source})
+				root = self.make_repo({"commera/setup/customizations.py": source})
 				errors = rules.check_python_rules(root)
 				self.assertEqual(len(errors), 1)
 				self.assertIn(message, errors[0])
@@ -295,6 +295,14 @@ class TestCheckRepoRules(unittest.TestCase):
 		self.assertTrue(all("python-no-upward-api-import" in e for e in errors))
 		self.assertTrue(any("commera/orders/bad.py" in e for e in errors))
 		self.assertTrue(any("commera/sdk/bad_www.py" in e for e in errors))
+
+	def test_blocks_new_modules_at_the_app_root(self):
+		root = self.make_repo(
+			{"commera/hooks.py": "", "commera/helpers.py": "", "commera/catalog/helpers.py": ""}
+		)
+		errors = rules.check_root_modules(root)
+		self.assertEqual(len(errors), 1)
+		self.assertIn("commera/helpers.py: [python-no-root-module]", errors[0])
 
 	def test_blocks_raw_frappe_ui_call_cached_resource_and_ia_product_actions(self):
 		root = self.make_repo(

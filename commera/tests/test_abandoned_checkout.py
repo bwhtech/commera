@@ -38,15 +38,15 @@ from commera.automation.reference_flows import (
 	get_abandoned_checkout_flow_config,
 	update_abandoned_checkout_flow_config,
 )
+from commera.checkout.guest import GUEST_CART_COOKIE
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
-from commera.guest import GUEST_CART_COOKIE
-from commera.notifications import (
+from commera.emails.notifications import (
 	get_abandoned_checkout_context,
 	render_customer_email,
 	seed_customer_emails,
 	send_abandoned_checkout_email,
 )
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import DEFAULT_ROUTES
 from commera.tests.test_admin_customers import make_customer, make_webshop_order
 from commera.tests.test_product_details import ProductDetailPriceTestCase
@@ -441,10 +441,10 @@ class TestAbandonedCheckout(ProductDetailPriceTestCase):
 		self.assertEqual([(line["item_code"], line["qty"]) for line in snapshot["lines"]], [(self.medium, 2)])
 
 	def test_recovery_prices_a_checkout_in_its_own_markets_currency(self):
+		from commera.platform.store_config import get_store_currency
 		from commera.tests.test_localization import use_storefront_languages
 		from commera.tests.test_market_prices import get_other_currency, make_price_list
 		from commera.tests.test_markets import UAE, make_market, use_markets
-		from commera.utils import get_store_currency
 
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		use_markets(self)

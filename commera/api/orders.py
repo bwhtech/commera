@@ -4,10 +4,10 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from commera.core import retry_on_deadlock
+from commera.orders.access import validate_document_access
 from commera.orders.payments import can_record_payment, payment_read_scope, require_payment_permission
 from commera.orders.refunds import cancel_shopper_order, get_refund_precision, get_refund_status, refund_order
-from commera.utils import validate_document_access
+from commera.platform.db import retry_on_deadlock
 
 
 @frappe.whitelist(methods=["POST"])

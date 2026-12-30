@@ -8,8 +8,9 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.signup import send_checkout_otp, verify_checkout_otp
 from commera.checkout.addresses import replace_placeholder_names
-from commera.core import _create_party_for_user, get_otp_key
-from commera.shopper_auth import CHECKOUT
+from commera.customers.one_time_codes import get_otp_key
+from commera.customers.party import _create_party_for_user
+from commera.customers.sign_in import CHECKOUT
 
 OTP = "123456"
 

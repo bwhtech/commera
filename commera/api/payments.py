@@ -2,16 +2,17 @@ import frappe
 from frappe.rate_limiter import rate_limit
 
 from commera.checkout.addresses import save_guest_cart, save_quotation_address
+from commera.checkout.guest import get_guest_cart_name, is_guest
 from commera.checkout.payments import open_checkout, resolve_checkout_payment
-from commera.checkout_state import (
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.state import (
 	checkout_payment_start_lock,
 	checkout_write_lock,
 	checkout_write_lock_by_name,
 	get_checkout_cart,
 	get_quotation_for_cart,
 )
-from commera.core import get_cart_quotation, retry_on_deadlock
-from commera.guest import get_guest_cart_name, is_guest
+from commera.platform.db import retry_on_deadlock
 
 
 # Guest checkout: refuses any caller without a guest cart cookie, and is rate limited.

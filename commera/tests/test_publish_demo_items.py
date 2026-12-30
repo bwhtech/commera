@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.catalog import create_product
-from commera.publish_demo_items import publish_all_demo_items
+from commera.setup.demo.publish import publish_all_demo_items
 from commera.tests.test_admin_orders import ITEM_GROUP
 
 

@@ -11,25 +11,7 @@ from frappe.utils import create_batch
 from frappe.utils.data import cstr, flt
 
 from commera.catalog.attributes import create_attribute_record, save_missing_swatches
-from commera.catalog.pricing import (
-	add_pricing_comment,
-	apply_variant_prices,
-	get_selling_price_lists,
-	get_size_prices,
-	require_variant_pricing_permissions,
-	upsert_item_prices,
-)
-from commera.catalog.variant_jobs import (
-	ASYNC_VARIANT_THRESHOLD,
-	enqueue_product_variants,
-	hold_sync_variant_lock,
-	reserve_variant_job,
-	restore_or_release_job,
-)
-from commera.catalog.variants import get_combination_key, sync_variant_options
-from commera.gift_cards.checkout import is_gift_card_item
-from commera.plugin_events import add_changed_products
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
@@ -41,11 +23,29 @@ from commera.product_options import (
 	get_variant_title,
 	make_unique_abbreviation,
 )
+from commera.catalog.pricing import (
+	add_pricing_comment,
+	apply_variant_prices,
+	get_selling_price_lists,
+	get_size_prices,
+	require_variant_pricing_permissions,
+	upsert_item_prices,
+)
+from commera.catalog.swatches import ensure_default_swatch
+from commera.catalog.variant_jobs import (
+	ASYNC_VARIANT_THRESHOLD,
+	enqueue_product_variants,
+	hold_sync_variant_lock,
+	reserve_variant_job,
+	restore_or_release_job,
+)
+from commera.catalog.variants import get_combination_key, sync_variant_options
+from commera.events.plugin_events import add_changed_products
+from commera.gift_cards.checkout import is_gift_card_item
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.shipping.item_specs import get_shared_specs, get_shipping_specs, save_package_specs
-from commera.storefront_cache import bump_catalog
-from commera.swatches import ensure_default_swatch
+from commera.storefront.cache import bump_catalog
 from commera.taxes.service import copy_template_tax_to_variant
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 MAX_PRODUCT_VARIANTS = 10_000
 

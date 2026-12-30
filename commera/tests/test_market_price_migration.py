@@ -4,7 +4,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import get_files_path
 
-from commera import seo
+from commera.discovery import seo
 from commera.localization import formatter as formatter_module
 from commera.localization import markets as markets_module
 from commera.localization import pin_localization, resolve

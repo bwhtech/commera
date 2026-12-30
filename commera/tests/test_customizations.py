@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.customizations import (
+from commera.setup.customizations import (
 	MODULES,
 	create_customizations,
 	delete_customizations,

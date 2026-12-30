@@ -6,10 +6,10 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.model.naming import append_number_if_name_exists
 
+from commera.platform.roles import has_app_permission
 from commera.plugins.custom import check_studio_islands
 from commera.plugins.places import ICONS
 from commera.plugins.studio import get_slug, has_island_build, rebuild_studio_app
-from commera.roles import has_app_permission
 
 
 class CommeraCustomPlugin(Document):

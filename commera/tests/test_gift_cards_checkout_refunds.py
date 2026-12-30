@@ -11,19 +11,20 @@ from bwh_payments_core.connectors.stripe.stub import StubStripeClient
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, add_to_date, cint, flt, now_datetime, today
 
-from commera.cart_charges import get_charge_amount, get_checkout_summary
-from commera.checkout_state import CheckoutPriceChangedError, get_checkout_version
+from commera.checkout.charges import get_charge_amount, get_checkout_summary
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.state import CheckoutPriceChangedError, get_checkout_version
 from commera.commera.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_session_cart,
 )
-from commera.compat import get_company_account
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import ensure_gift_card_accounting
 from commera.gift_cards.products import create_gift_card_product
-from commera.roles import COMMERA_ADMIN
+from commera.platform.compat import get_company_account
+from commera.platform.roles import COMMERA_ADMIN
 from commera.sdk import cart as cart_sdk
 
 disable_gift_card = ledger.disable
@@ -35,8 +36,8 @@ def add_gift_card_to_session_cart(code: str) -> dict:
 	return cart_sdk.apply_code(code, kind="gift_card")
 
 
+from commera.platform.store_config import get_store_company, get_store_currency
 from commera.sdk import checkout as checkout_sdk
-from commera.store_config import get_store_company, get_store_currency
 from commera.tests import test_cart_checkout, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_market_payment_methods import make_gateway
@@ -397,7 +398,7 @@ def get_test_tax_account(company: str, label: str = "ZZ GC VAT") -> str:
 
 
 def add_exclusive_tax_to_quotation(quotation, rate: float = 18.0):
-	from commera.checkout_state import save_cart_quotation
+	from commera.checkout.state import save_cart_quotation
 
 	quotation.append(
 		"taxes",
@@ -1114,8 +1115,8 @@ class TestGiftCardRefundsAndGLReconciliation(GiftCardCheckoutBase):
 
 	def test_merchant_partial_split_refund_and_refund_as_new_gift_card(self):
 		from commera.api.orders import create_order_refund, get_sales_order_refund_status
+		from commera.emails.notifications import seed_customer_emails
 		from commera.gift_cards.accounting import get_gift_card_liability_gl_balance
-		from commera.notifications import seed_customer_emails
 
 		self.addCleanup(setattr, frappe.flags, "mute_emails", frappe.flags.mute_emails)
 		frappe.flags.mute_emails = True
@@ -1433,15 +1434,15 @@ class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 
 	def test_confirmation_email_refund_email_and_pdf_invoice_show_gift_card_breakdown(self):
 		from commera.api.orders import create_order_refund
-		from commera.localization.formatter import email_money
-		from commera.notifications import (
+		from commera.emails.notifications import (
 			INVOICE_PRINT_FORMAT,
 			get_order_context,
 			render_customer_email,
 			seed_customer_emails,
 			send,
 		)
-		from commera.print_views import ORDER_PRINT_FORMAT
+		from commera.localization.formatter import email_money
+		from commera.orders.print_views import ORDER_PRINT_FORMAT
 		from commera.sdk.events import CommeraEvent
 		from commera.tests.test_customer_emails import TestCustomerEmails
 

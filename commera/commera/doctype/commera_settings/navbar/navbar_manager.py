@@ -10,7 +10,7 @@ from commera.commera.doctype.commera_settings.editor_input import (
 	require_safe_url,
 	require_value,
 )
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 
 
 def apply_order(ordered_names, doctype):

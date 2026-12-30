@@ -14,8 +14,8 @@ from commera.api.admin.shipping_rates import (
 	remove_option_bands,
 	save_rule_row,
 )
+from commera.platform.store_config import get_store_currency
 from commera.shipping.providers import find_offline_profile, get_enabled_profiles, is_offline_provider
-from commera.utils import get_store_currency
 
 SERVICE_DOCTYPE = "Shipping Service"
 

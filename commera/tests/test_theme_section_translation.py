@@ -14,7 +14,7 @@ from commera.api.admin.theme import activate_theme
 from commera.api.admin.theme_layout import discard, get_editor
 from commera.localization import CURRENT, MISSING, OUTDATED, get_translatable_resource
 from commera.localization.resources import HOOK_KEY
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_render_theme_context, get_theme_context
 from commera.shop_themes.section_text import OVERLAY, SOURCE_HASHES, TRANSLATABLE_TYPES, find_text_setting
 from commera.shop_themes.section_titles import SEPARATOR, join_labels

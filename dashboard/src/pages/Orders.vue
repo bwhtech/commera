@@ -156,7 +156,7 @@ function printDeliveryNotes() {
 
 <template>
   <!-- No header actions: a shopper places their own order (the ownership rule in
-       commera/utils.py), and there is no export endpoint. -->
+       commera/orders/access.py), and there is no export endpoint. -->
   <AppPageHeader :title="__('Orders')" />
 
   <PageBody>

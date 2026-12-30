@@ -6,15 +6,15 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.cart_charges import (
+from commera.checkout.charges import (
 	DELIVERY_CHARGE_DESCRIPTION,
 	apply_delivery_option,
 	find_option,
 	get_quoted_options,
 	reprice_selected_option,
 )
+from commera.checkout.delivery_settings import get_delivery_configuration
 from commera.shipping.providers import use_providers
-from commera.utils import get_delivery_configuration
 
 COMPANY = "Lifestyle Demo"
 BACKUP_CHARGE = 35.0

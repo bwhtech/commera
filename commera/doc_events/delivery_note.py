@@ -1,8 +1,9 @@
 import frappe
 from frappe.utils import flt
 
-from commera.compat import make_sales_return
-from commera.core import latest_committed_reads, system_user_session
+from commera.platform.compat import make_sales_return
+from commera.platform.db import latest_committed_reads
+from commera.platform.session import system_user_session
 
 
 def on_submit(delivery_note, method=None):
@@ -12,9 +13,9 @@ def on_submit(delivery_note, method=None):
 
 
 def announce_returns(note):
+	from commera.events.plugin_events import fire_event
 	from commera.orders.packages import read_package_shipments
 	from commera.orders.status import get_fulfilment_status
-	from commera.plugin_events import fire_event
 
 	if note.return_against:
 		shipment = read_package_shipments([note.return_against]).get(note.return_against)
@@ -35,7 +36,7 @@ def announce_returns(note):
 
 
 def get_store_orders(note) -> set:
-	from commera.plugin_events import STORE_ORDER_TYPE
+	from commera.events.plugin_events import STORE_ORDER_TYPE
 
 	order_names = {item.against_sales_order for item in note.items if item.against_sales_order}
 	if not order_names:

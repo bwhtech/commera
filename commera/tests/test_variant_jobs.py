@@ -15,6 +15,7 @@ from commera.api.admin.catalog import (
 	retry_variant_job,
 	save_product_options,
 )
+from commera.catalog.option_rules import DEFAULT_OPTION_ATTRIBUTE, SIZE_ATTRIBUTE
 from commera.catalog.options import MAX_PRODUCT_VARIANTS, parse_options
 from commera.catalog.variant_jobs import (
 	ASYNC_VARIANT_THRESHOLD,
@@ -25,7 +26,6 @@ from commera.catalog.variant_jobs import (
 	run_product_variants_job,
 	status_key,
 )
-from commera.product_options import DEFAULT_OPTION_ATTRIBUTE, SIZE_ATTRIBUTE
 from commera.tests.test_admin_add_product import AddProductTestCase
 
 

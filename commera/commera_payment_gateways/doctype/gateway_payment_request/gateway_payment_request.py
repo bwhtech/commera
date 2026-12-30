@@ -8,7 +8,7 @@ from bwh_payments_core.engine.payment_request import GatewayPaymentRequestMixin
 from frappe.model.document import Document
 from frappe.utils import flt
 
-from commera.core import latest_committed_reads
+from commera.platform.db import latest_committed_reads
 
 RETURN_ENDPOINT = "/api/method/commera.commera_payment_gateways.api.return_from_gateway"
 

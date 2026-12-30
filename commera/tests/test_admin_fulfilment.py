@@ -30,14 +30,14 @@ from commera.api.admin.fulfilment import (
 	unpack_package,
 )
 from commera.api.admin.orders import confirm_order, get_order
-from commera.compat import make_sales_invoice
-from commera.core import COD_PAYMENT_MODE
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.orders.invoicing import book_order_payment, get_order_due, read_order_invoices
 from commera.orders.payments import read_order_payments_detail
 from commera.orders.picking import get_linked_shipment_doc, lock_sales_order, validate_package_dn
 from commera.orders.refunds import get_order_payments
 from commera.patches import close_shipment_booking_fields_after_submit
-from commera.roles import COMMERA_ADMIN
+from commera.platform.compat import make_sales_invoice
+from commera.platform.roles import COMMERA_ADMIN
 from commera.shipping.providers import OFFLINE_SETTINGS_DOCTYPE
 from commera.shipping.shipment import apply_booking_result
 from commera.shipping.testing import insert_shipment_record
@@ -1084,7 +1084,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 				self.assertEqual(read_order_payments_detail(order.name), [])
 				snapshot_open.set()
 				self.assertTrue(start_lock.wait(timeout=10))
-				from commera.core import retry_on_deadlock
+				from commera.platform.db import retry_on_deadlock
 
 				def read_due():
 					return get_order_due(lock_sales_order(order.name))

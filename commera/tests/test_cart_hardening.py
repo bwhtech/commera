@@ -6,20 +6,21 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.payments import generate_quotation_for_cart, update_quotation_address
-from commera.cart_stock import get_stock_shortfalls
+from commera.catalog.stock import get_available_stocks
+from commera.checkout.delivery_settings import get_free_delivery
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.stock import get_stock_shortfalls
 from commera.commera.doctype.commera_cart import commera_cart
 from commera.commera.doctype.commera_cart.commera_cart import (
 	get_max_line_quantity,
 	get_paid_items,
 	merge_carts,
 )
-from commera.core import get_cart_quotation
 from commera.shipping.providers import use_providers
-from commera.storefront_cache import bump_catalog_and_prices
+from commera.storefront.cache import bump_catalog_and_prices
 from commera.tests import test_cart_checkout
 from commera.tests.test_delivery_option_charges import make_service, make_store_rule, set_store_rule
 from commera.tests.test_payment_hooks import patch_app_hooks
-from commera.utils import get_available_stocks, get_free_delivery
 
 GIFT_WRAP = "Gift Wrap"
 GIFT_WRAP_FEE = 25.0

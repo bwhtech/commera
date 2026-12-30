@@ -2,8 +2,8 @@
 
 import frappe
 
-from commera.plugin_events import get_transaction_batch
-from commera.product_collections import variant_in_collections
+from commera.catalog.collection_products import variant_in_collections
+from commera.events.plugin_events import get_transaction_batch
 from commera.search.record_builder import (
 	ITEM_FIELDS,
 	fields_by_doctype,

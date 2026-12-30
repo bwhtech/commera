@@ -3,19 +3,22 @@ from frappe import _
 from frappe.utils.data import cstr, flt
 
 from commera.abandoned_checkout.tracker import record_checkout_activity
-from commera.cart_charges import (
+from commera.checkout.addresses import save_guest_cart, save_quotation_address
+from commera.checkout.charges import (
 	get_cart_shipping_options,
 	get_priced_checkout_summary,
 	save_locked_delivery_option,
 )
-from commera.checkout.addresses import save_guest_cart, save_quotation_address
+from commera.checkout.cod import COD_PAYMENT_MODE, is_cod
+from commera.checkout.guest import is_guest, validate_guest_checkout_enabled
 from commera.checkout.payments import (
 	drop_refused_gift_cards,
 	get_checkout_payment_methods,
 	open_checkout,
 	resolve_checkout_payment,
 )
-from commera.checkout_state import (
+from commera.checkout.quotation import get_open_cart_quotation_meta
+from commera.checkout.state import (
 	REVIEWED_CHECKOUT_FIELD,
 	CheckoutPriceChangedError,
 	_generate_quotation_for_cart,
@@ -31,10 +34,10 @@ from commera.checkout_state import (
 	validate_checkout_version,
 )
 from commera.commera_payment_gateways.connectors import is_phone_collected
-from commera.core import COD_PAYMENT_MODE, is_cod, is_shoppers_address
+from commera.customers.addresses import is_shoppers_address
+from commera.customers.party import get_user_email
 from commera.gift_cards.checkout import has_gift_card_items, is_digital_only_doc
 from commera.gift_cards.redemption import keep_refreshed_gift_cards
-from commera.guest import is_guest, validate_guest_checkout_enabled
 from commera.orders.packages import payable_total
 from commera.sdk.cart import get_open_cart_quotation
 from commera.sdk.lines import LineProducts
@@ -47,8 +50,8 @@ from commera.sdk.types import (
 	ShippingOption,
 	ShippingOptions,
 )
+from commera.shipping.pickup import get_directions_url, get_pickup_addresses, get_pickup_warehouses
 from commera.taxes.business import get_billing_identity_input
-from commera.utils import get_directions_url, get_pickup_addresses, get_pickup_warehouses
 
 __all__ = [
 	"complete",
@@ -159,8 +162,6 @@ def list_pickup_locations() -> list[PickupLocation]:
 
 
 def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
-	from commera.core import get_open_cart_quotation_meta
-
 	if meta := get_open_cart_quotation_meta(["name"]):
 		with checkout_write_lock_by_name(meta.name) as quotation:
 			if is_guest():
@@ -190,8 +191,6 @@ def save_checkout_address(address: dict, email: str | None) -> CheckoutState:
 
 
 def get_checkout_email(email: str | None) -> str | None:
-	from commera.core import get_user_email
-
 	return (cstr(email).strip() or None) if is_guest() else get_user_email()
 
 
@@ -236,8 +235,6 @@ def get_shipping_option(option: dict) -> ShippingOption:
 
 
 def set_shipping_option(option_id: str | None) -> CheckoutState:
-	from commera.core import get_open_cart_quotation_meta
-
 	if is_guest():
 		validate_guest_checkout_enabled()
 	meta = get_open_cart_quotation_meta(["name"])
@@ -251,8 +248,7 @@ def set_shipping_option(option_id: str | None) -> CheckoutState:
 
 
 def list_payment_methods() -> list[PaymentMethod]:
-	from commera.core import get_open_cart_quotation_meta
-	from commera.plugin_events import get_handlers
+	from commera.events.plugin_events import get_handlers
 
 	quotation = None
 	if not get_handlers("commera_hooks", "payment_methods") and is_guest():

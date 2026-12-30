@@ -28,8 +28,8 @@ __all__ = ["API_VERSION", "STORE_ORDER_TYPE", "as_plugin_user", *MODULES]
 def as_plugin_user(app: str):
 	"""Act as Commera's plugin user, which holds every desk role, for a caller with no session of its own
 	such as a guest webhook. The only way an app escalates through the SDK."""
-	from commera.core import system_user_session
-	from commera.plugin_events import PLUGINS_USER
+	from commera.events.plugin_events import PLUGINS_USER
+	from commera.platform.session import system_user_session
 
 	if app not in frappe.get_installed_apps():
 		frappe.throw(_("{0} is not an installed plugin.").format(app), frappe.ValidationError)
@@ -39,7 +39,7 @@ def as_plugin_user(app: str):
 
 
 def __getattr__(name: str):
-	# Loaded on first use: commera.plugin_events imports this package, and every module here imports it back.
+	# Loaded on first use: commera.events.plugin_events imports this package, and every module here imports it back.
 	if name in MODULES:
 		return importlib.import_module(f"{__name__}.{name}")
 	raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
