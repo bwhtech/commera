@@ -2,8 +2,8 @@ import frappe
 from frappe.utils.data import add_days, today
 
 from commera.api.payments import generate_quotation_for_cart, update_quotation_address
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
-from commera.commera_ecommerce.doctype.commera_market.commera_market import get_country_code
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
+from commera.commera.doctype.commera_market.commera_market import get_country_code
 from commera.core import get_cart_quotation, get_party
 from commera.localization import pin_localization, resolve
 from commera.tests.test_market_taxes import TEMPLATE_DOCTYPE, MarketTaxTestCase

@@ -2,7 +2,7 @@
 
 import frappe
 
-from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import save_publish_state
+from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import save_publish_state
 
 
 def publish_all_demo_items():

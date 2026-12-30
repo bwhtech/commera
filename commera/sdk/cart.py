@@ -9,7 +9,7 @@ from commera.cart_prices import describe_items, validate_available
 from commera.cart_stock import MAX_CART_LINES
 from commera.checkout_hooks import apply_plugin_fees
 from commera.checkout_state import checkout_write_lock, save_cart_quotation
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import CommeraCart, get_session_cart
+from commera.commera.doctype.commera_cart.commera_cart import CommeraCart, get_session_cart
 from commera.core import get_cart_quotation
 from commera.discounts.allocations import get_allocations
 from commera.guest import get_guest_cart_name, is_guest

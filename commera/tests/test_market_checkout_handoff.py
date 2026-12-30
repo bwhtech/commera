@@ -7,7 +7,7 @@ from werkzeug.wrappers import Request
 
 from commera.api.server_cart import get_server_cart, sync_server_cart
 from commera.api.storefront.cart import add_lines, claim_checkout_cart, get_checkout_url, open_checkout
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE
 from commera.tests.test_market_cart import MarketCartTestCase
 

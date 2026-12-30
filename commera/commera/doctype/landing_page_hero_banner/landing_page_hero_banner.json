@@ -1,0 +1,54 @@
+{
+	"actions": [],
+	"allow_rename": 1,
+	"creation": "2025-03-12 10:23:44.519444",
+	"doctype": "DocType",
+	"editable_grid": 1,
+	"engine": "InnoDB",
+	"field_order": [
+		"banner_image",
+		"column_break_ubbm",
+		"url",
+		"language"
+	],
+	"fields": [
+		{
+			"fieldname": "banner_image",
+			"fieldtype": "Attach Image",
+			"in_list_view": 1,
+			"label": "Banner Image"
+		},
+		{
+			"fieldname": "column_break_ubbm",
+			"fieldtype": "Column Break"
+		},
+		{
+			"default": "/",
+			"fieldname": "url",
+			"fieldtype": "Data",
+			"in_list_view": 1,
+			"label": "Url",
+			"options": "URL"
+		},
+		{
+			"description": "Show this banner only on pages in this language. A language without banners of its own shows the banners with no language.",
+			"fieldname": "language",
+			"fieldtype": "Link",
+			"in_list_view": 1,
+			"label": "Language",
+			"options": "Language"
+		}
+	],
+	"index_web_pages_for_search": 1,
+	"istable": 1,
+	"links": [],
+	"modified": "2026-11-10 12:00:00.000000",
+	"modified_by": "Administrator",
+	"module": "Commera",
+	"name": "Landing Page Hero Banner",
+	"owner": "Administrator",
+	"permissions": [],
+	"sort_field": "modified",
+	"sort_order": "DESC",
+	"states": []
+}

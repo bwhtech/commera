@@ -10,7 +10,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin import menus
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
+from commera.commera.doctype.commera_menu.commera_menu import create_entry
 from commera.shop_data import get_category_facets, get_header_data, get_storefront_menu
 from commera.tests import pick_test_menu
 

@@ -12,7 +12,7 @@ from commera.roles import COMMERA_ADMIN, add_commera_roles
 from commera.sdk import STORE_ORDER_TYPE
 from commera.www import commera as dashboard_page
 
-WORKBOOK_PATH = ("commera_ecommerce", "insights_workbook", "commera", "commera.json")
+WORKBOOK_PATH = ("commera", "insights_workbook", "commera", "commera.json")
 # A child table read without a parenttype filter is joined on its parent.
 JOINED_CHILD_PARENTS = {"UOM Conversion Detail": "Item"}
 READER = "insights-workbook-admin@example.com"

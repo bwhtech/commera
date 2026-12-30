@@ -1,0 +1,18 @@
+{
+	"creation": "2026-07-15 22:00:00.000000",
+	"docstatus": 0,
+	"doctype": "Number Card",
+	"filters_json": "[]",
+	"idx": 0,
+	"is_public": 1,
+	"is_standard": 1,
+	"label": "GA4 begin_checkout (30d)",
+	"method": "commera.api.analytics.ga4_begincheckout_count",
+	"modified": "2026-07-15 22:00:00.000000",
+	"modified_by": "Administrator",
+	"module": "Commera",
+	"name": "GA4 begin_checkout (30d)",
+	"owner": "Administrator",
+	"show_percentage_stats": 0,
+	"type": "Custom"
+}

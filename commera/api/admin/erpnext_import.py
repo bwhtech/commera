@@ -6,7 +6,7 @@ from frappe import _
 from frappe.utils.data import cint
 
 from commera import erpnext_import
-from commera.commera_ecommerce.doctype.commera_settings.editor_input import parse_list
+from commera.commera.doctype.commera_settings.editor_input import parse_list
 
 PAGE_LENGTH = 50
 

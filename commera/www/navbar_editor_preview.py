@@ -4,7 +4,7 @@
 import frappe
 from frappe.utils import cstr, escape_html
 
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import HEADER, set_preview_menu
+from commera.commera.doctype.commera_menu.commera_menu import HEADER, set_preview_menu
 from commera.shop_themes.chrome_preview import (
 	COMMON_BLANKED_BLOCKS,
 	FOOTER_BLOCKS,

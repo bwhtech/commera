@@ -17,7 +17,7 @@ from werkzeug.wrappers import Request
 from commera.api.storefront import cart as cart_api
 from commera.api.storefront import checkout as checkout_api
 from commera.checkout_state import CheckoutPriceChangedError, get_checkout_version
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.compat import get_company_account
 from commera.core import get_cart_quotation, get_party
 from commera.discounts.codes import add_code
@@ -961,7 +961,7 @@ class TestGiftCardCartTotals(GiftCardStorefrontSdkBase):
 		cart_sdk.apply_code(partial_code, kind="gift_card")
 
 		with patch(
-			"commera.commera_ecommerce.doctype.commera_cart.commera_cart.get_preview_quotation",
+			"commera.commera.doctype.commera_cart.commera_cart.get_preview_quotation",
 			side_effect=price_with_tax,
 		):
 			cart = cart_sdk.get_priced_cart()

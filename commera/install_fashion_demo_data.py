@@ -1,7 +1,7 @@
 import frappe
 
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import HEADER, create_entry
-from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import (
+from commera.commera.doctype.commera_menu.commera_menu import HEADER, create_entry
+from commera.commera.doctype.commera_menu.legacy_menus import (
 	MAIN_MENU,
 	get_or_create_menu,
 	remove_entries,

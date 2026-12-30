@@ -11,7 +11,7 @@ from frappe.utils.nestedset import get_root_of
 
 from commera import migrate
 from commera.api.admin import menus
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
+from commera.commera.doctype.commera_menu.commera_menu import (
 	FOOTER,
 	HEADER,
 	MENU_DOCTYPE,
@@ -21,8 +21,8 @@ from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 	get_entry_count,
 	get_menu_tree,
 )
-from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import FOOTER_MENU, MAIN_MENU
-from commera.commera_ecommerce.doctype.commera_settings.navbar import navbar_manager
+from commera.commera.doctype.commera_menu.legacy_menus import FOOTER_MENU, MAIN_MENU
+from commera.commera.doctype.commera_settings.navbar import navbar_manager
 from commera.patches import create_menus_from_categories_and_footer
 from commera.patches import move_item_group_links_onto_the_menu_entry as link_migration
 from commera.store_frame import get_storefront_footer
@@ -221,7 +221,7 @@ def make_interim_child_doctype():
 		{
 			"doctype": "DocType",
 			"name": INTERIM_DOCTYPE,
-			"module": "Commera Ecommerce",
+			"module": "Commera",
 			"custom": 1,
 			"istable": 1,
 			"fields": [

@@ -28,7 +28,7 @@ from commera.tests.test_markets import make_market
 TEST_INDEX_NAME = "test_commera_search_prices.db"
 PRODUCT = "Style Attribute Variant"
 TOKEN = "zzpricey"
-SETTINGS_MODULE = "commera.commera_ecommerce.doctype.commera_settings.commera_settings"
+SETTINGS_MODULE = "commera.commera.doctype.commera_settings.commera_settings"
 
 # (sale, compare-at) per size. Store cards: other 50, discounted 70, unpriced 80, mixed 90 from 100.
 # Gulf cards: discounted 200 from 400, mixed 250, other 260; unpriced has no Gulf price.

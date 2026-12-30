@@ -17,7 +17,7 @@ from commera.api.admin.catalog import (
 from commera.api.admin.inventory import book_stock_removal, get_inventory, get_stock_movements
 from commera.api.admin.reviews import get_reviews
 from commera.catalog.listing import get_product_chain
-from commera.commera_ecommerce.doctype.product_review.product_review import get_review_name
+from commera.commera.doctype.product_review.product_review import get_review_name
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 

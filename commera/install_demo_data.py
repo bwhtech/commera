@@ -4,9 +4,9 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, fmt_money, random_string
 
-from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import save_publish_state
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import HEADER, create_entry
-from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import (
+from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import save_publish_state
+from commera.commera.doctype.commera_menu.commera_menu import HEADER, create_entry
+from commera.commera.doctype.commera_menu.legacy_menus import (
 	MAIN_MENU,
 	add_default_menus,
 	get_or_create_menu,

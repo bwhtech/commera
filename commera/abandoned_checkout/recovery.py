@@ -13,7 +13,7 @@ from commera.abandoned_checkout.tracker import (
 	set_checkout_recovered,
 )
 from commera.cart_stock import get_cart_prices
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.discounts.doctype.commera_discount.commera_discount import DiscountCodeError
 from commera.guest import is_guest
 from commera.localization import StorefrontLanguages, url

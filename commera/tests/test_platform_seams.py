@@ -67,8 +67,8 @@ class TestAnalyticsQueriesSeam(IntegrationTestCase):
 	def test_admin_analytics_and_reports_do_not_import_analytics_dashboard(self):
 		targets = (
 			"commera/api/admin/analytics.py",
-			"commera/commera_ecommerce/report/product_conversion/product_conversion.py",
-			"commera/commera_ecommerce/report/top_selling_products/top_selling_products.py",
+			"commera/commera/report/product_conversion/product_conversion.py",
+			"commera/commera/report/top_selling_products/top_selling_products.py",
 		)
 		for rel_path in targets:
 			imports = _imported_commera_modules(rel_path)

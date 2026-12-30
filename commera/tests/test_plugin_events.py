@@ -19,10 +19,10 @@ from commera.api.admin.catalog import (
 	set_variant_published,
 )
 from commera.api.orders import cancel_order
-from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
+from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import (
 	set_variants_published,
 )
-from commera.commera_ecommerce.doctype.commera_event.commera_event import CommeraEvent
+from commera.commera.doctype.commera_event.commera_event import CommeraEvent
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.orders.invoicing import create_payment_entry
 from commera.orders.refunds import refund_order
@@ -730,7 +730,7 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		# db_insert, not insert: a real Custom Field alters the table, and the DDL would commit the test.
 		self.add_custom_field("Item", "zz_gift_wrap", "Core")
 		self.add_custom_field("Item", "frappe_zz_gift_note", "Core")
-		self.add_custom_field("Customer", "zz_loyalty_tier", "Commera Ecommerce")
+		self.add_custom_field("Customer", "zz_loyalty_tier", "Commera")
 
 		with redirect_stdout(StringIO()) as output:
 			validate_plugins()

@@ -38,7 +38,7 @@ from commera.checkout_state import (
 	save_cart_quotation,
 	validate_cart_is_not_in_checkout,
 )
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.sdk import cart as cart_sdk

@@ -27,7 +27,7 @@ from commera.api.variant_pricing import set_variant_prices
 from commera.catalog.media import validate_image_urls
 from commera.catalog.products import save_product
 from commera.catalog.publish import publish_drafts
-from commera.commera_ecommerce.doctype.commera_settings.editor_input import parse_list
+from commera.commera.doctype.commera_settings.editor_input import parse_list
 from commera.product_options import DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE, SIZE_ATTRIBUTE
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 

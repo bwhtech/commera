@@ -2,7 +2,7 @@ import frappe
 from frappe.query_builder import DocType
 from frappe.utils import create_batch
 
-from commera.commera_ecommerce.doctype.commera_menu.menu_links import clear_menu_tree_cache
+from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
 from commera.product_collections import (
 	COLLECTIONS_FIELD,
 	PRODUCT_COLLECTION,

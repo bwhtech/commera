@@ -16,7 +16,7 @@ from pathlib import Path
 
 PYTHON_RAW_SQL_BASELINE: dict[str, int] = {
 	"commera/api/analytics.py": 1,
-	"commera/commera_ecommerce/doctype/product_review/product_review.py": 3,
+	"commera/commera/doctype/product_review/product_review.py": 3,
 	"commera/core.py": 3,
 	"commera/item_price_guard.py": 1,
 	"commera/utils.py": 1,
@@ -27,8 +27,8 @@ PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {
 	"commera/api/admin/inventory.py": 1,
 	"commera/api/admin/sample_products.py": 1,
 	"commera/builder_themes/editor.py": 1,
-	"commera/commera_ecommerce/doctype/commera_menu/commera_menu.py": 1,
-	"commera/commera_ecommerce/doctype/commera_settings/navbar/navbar_manager.py": 1,
+	"commera/commera/doctype/commera_menu/commera_menu.py": 1,
+	"commera/commera/doctype/commera_settings/navbar/navbar_manager.py": 1,
 	"commera/core.py": 1,
 	"commera/discounts/usage.py": 1,
 	"commera/install_demo_data.py": 2,
@@ -97,7 +97,7 @@ DASHBOARD_MISSING_AR_BASELINE: dict[str, int] = {
 
 # Custom fields grandfathered on their original DocTypes.
 CUSTOM_FIELD_GENERIC_NAME_BASELINE: dict[str, frozenset[tuple[str, str]]] = {
-	"commera/commera_ecommerce/customizations.py": frozenset(
+	"commera/commera/customizations.py": frozenset(
 		{
 			("Address", "custom_store_location"),
 			("Delivery Note", "custom_code_order_discount"),

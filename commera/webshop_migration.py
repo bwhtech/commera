@@ -9,7 +9,7 @@ from frappe.query_builder.functions import Count
 from frappe.utils import create_batch, flt, now, strip_html
 from frappe.website.utils import clear_website_cache
 
-from commera.commera_ecommerce.doctype.product_review.product_review import (
+from commera.commera.doctype.product_review.product_review import (
 	get_review_name,
 	write_variant_rating,
 )

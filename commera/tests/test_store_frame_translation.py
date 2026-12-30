@@ -3,7 +3,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera import seo
 from commera.api.admin import menus
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import FOOTER, create_entry
+from commera.commera.doctype.commera_menu.commera_menu import FOOTER, create_entry
 from commera.localization import (
 	get_localization,
 	get_translatable_fields,

@@ -10,8 +10,8 @@ from frappe.model.document import get_document_cache_key
 
 from commera.api.admin.catalog import create_product
 from commera.catalog.collections import save_category
-from commera.commera_ecommerce.doctype.commera_menu import legacy_menus
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
+from commera.commera.doctype.commera_menu import legacy_menus
+from commera.commera.doctype.commera_menu.commera_menu import (
 	FOOTER,
 	HEADER,
 	MENU_DOCTYPE,
@@ -20,7 +20,7 @@ from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
 	get_entry_count,
 	get_menu_tree,
 )
-from commera.commera_ecommerce.doctype.commera_menu.menu_links import ITEM_GROUP_LINK_DOCTYPE
+from commera.commera.doctype.commera_menu.menu_links import ITEM_GROUP_LINK_DOCTYPE
 from commera.localization.content import register
 from commera.patches import (
 	add_collection_slugs,

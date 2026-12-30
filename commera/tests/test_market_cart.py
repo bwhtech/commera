@@ -11,7 +11,7 @@ from commera.checkout_state import (
 	cart_needs_refresh,
 	save_cart_quotation,
 )
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.cart_context import get_cart_context
 from commera.discounts.codes import add_code

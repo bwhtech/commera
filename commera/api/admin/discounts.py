@@ -5,7 +5,7 @@ from frappe.query_builder.functions import Count, Sum
 from frappe.utils.data import cint, cstr, flt, getdate, today
 
 from commera import telemetry
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_selection_reason
+from commera.commera.doctype.commera_cart.commera_cart import get_selection_reason
 from commera.discounts.activity import get_code_change_note
 from commera.discounts.allocations import get_allocations
 from commera.discounts.cart_context import get_cart_context

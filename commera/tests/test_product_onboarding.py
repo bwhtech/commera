@@ -29,7 +29,7 @@ from commera.api.variant_pricing import set_variant_prices
 from commera.card_prices import get_card_price
 from commera.catalog.pricing import get_size_prices
 from commera.catalog.publish import get_publish_blockers
-from commera.commera_ecommerce.doctype.bulk_publish_variants.bulk_publish_variants import (
+from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import (
 	set_variants_published,
 )
 from commera.product_options import (

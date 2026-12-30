@@ -38,7 +38,7 @@ from commera.automation.reference_flows import (
 	get_abandoned_checkout_flow_config,
 	update_abandoned_checkout_flow_config,
 )
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.guest import GUEST_CART_COOKIE
 from commera.notifications import (
 	get_abandoned_checkout_context,

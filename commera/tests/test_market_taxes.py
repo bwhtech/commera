@@ -7,7 +7,7 @@ from commera.api.payments import generate_quotation_for_cart
 from commera.cart_charges import DELIVERY_CHARGE_DESCRIPTION, get_charge_amount
 from commera.cart_taxes import TEMPLATE_DOCTYPE, apply_market_taxes, set_tax_template
 from commera.checkout_state import save_cart_quotation
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.localization import pin_localization, resolve
 from commera.localization.market_setup import validate_markets_for_store

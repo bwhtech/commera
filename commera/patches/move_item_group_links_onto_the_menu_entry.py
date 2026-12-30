@@ -1,7 +1,7 @@
 import frappe
 from frappe.utils import now
 
-from commera.commera_ecommerce.doctype.commera_menu.menu_links import (
+from commera.commera.doctype.commera_menu.menu_links import (
 	ITEM_GROUP_LINK_DOCTYPE,
 	get_item_groups_by_entry,
 )

@@ -13,7 +13,7 @@ from frappe.utils.data import add_days, add_to_date, cint, flt, now_datetime, to
 
 from commera.cart_charges import get_charge_amount, get_checkout_summary
 from commera.checkout_state import CheckoutPriceChangedError, get_checkout_version
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
+from commera.commera.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_session_cart,
 )

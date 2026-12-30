@@ -134,7 +134,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 			"commera/paid_checkout.py",
 			"commera/print_views.py",
 			"commera/notifications.py",
-			"commera/commera_ecommerce/doctype/commera_cart/commera_cart.py",
+			"commera/commera/doctype/commera_cart/commera_cart.py",
 			"commera/api/payments.py",
 			"commera/api/server_cart.py",
 			"commera/api/checkout.py",
@@ -209,7 +209,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 
 	def test_domain_modules_stop_importing_upward_from_api_cart_and_www_checkout(self):
 		for rel_path in (
-			"commera/commera_ecommerce/doctype/commera_cart/commera_cart.py",
+			"commera/commera/doctype/commera_cart/commera_cart.py",
 			"commera/sdk/cart.py",
 			"commera/b2b/quotes.py",
 			"commera/api/payments.py",
