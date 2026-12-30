@@ -1,4 +1,5 @@
 import { FEATURES } from './features';
+import { INDIA } from './india';
 
 export const introduction = 'Build your storefront, ship orders, and keep stock and accounts in sync with every sale.';
 
@@ -31,8 +32,18 @@ export const highlights = [
 	},
 ];
 
+export const audiences = [
+	{
+		...FEATURES.business,
+		summary: 'Give each business its own prices and credit limit. Send quotes for bulk orders.',
+	},
+	{
+		...INDIA,
+		summary: 'Accept UPI, issue GST invoices, and ship across India with Shiprocket.',
+	},
+];
+
 export const moreFeatures = [
-	{ ...FEATURES.business, summary: 'Give approved buyers their own prices and quote larger orders.' },
 	{ label: 'Themes', icon: 'panels-top-left', href: '/#themes', summary: 'Build a theme from a prompt or by hand.' },
 	{ label: 'Global markets', icon: 'globe', href: '/#markets', summary: 'Offer local prices, currencies, and languages.' },
 	{ label: 'Payments & shipping', icon: 'truck', href: '/#integrations', summary: 'Connect payment providers and couriers.' },

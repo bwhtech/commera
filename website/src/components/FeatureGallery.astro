@@ -1,15 +1,14 @@
 ---
 import { highlights } from '../data/feature-index';
 import Icon from './Icon.astro';
-
-const art = import.meta.glob<string>('../assets/og/*.svg', { eager: true, query: '?url', import: 'default' });
+import { illustrationUrl } from '../lib/illustration';
 ---
 
 <div class="gallery">
 	{highlights.map(({ label, href, summary, og }) => (
 		<a href={href}>
 			<div class="illustration">
-				<img src={art['../assets/og/' + og.illustration]} width="500" height="460" alt="" />
+				<img src={illustrationUrl(og.illustration)} width="500" height="460" alt="" />
 			</div>
 			<h2>{label} <Icon id="arrow-right" size={20} /></h2>
 			<p>{summary}</p>

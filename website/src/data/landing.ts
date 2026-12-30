@@ -62,15 +62,6 @@ export const LEGAL = {
 	email: 'team@bwh.tech',
 } as const;
 
-export const NAV_LINKS = [
-	{ href: '/#storefront', label: 'Storefront' },
-	{ href: '/#integrations', label: 'Integrations' },
-	{ href: '/#agents', label: 'AI agents' },
-	{ href: '/#platform', label: 'Dashboard' },
-	{ href: '/#pricing', label: 'Pricing' },
-	{ href: '/changelog/', label: 'Changelog' },
-] as const;
-
 export const PRODUCT_SCREENS: ScreenItem[] = [
 	{
 		slug: 'products',
