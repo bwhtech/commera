@@ -32,8 +32,6 @@ class TestCurrencySigns(CartCurrencyTestCase):
 			with self.subTest(theme=theme.name):
 				css = "\n".join(path.read_text() for path in styles)
 				self.assertIn('"Commera Currency Signs",', css)
-		shop = (root / "public/themes/shop_default_theme/tailwind.output.css").read_text()
-		self.assertIn('--font-sans: "Commera Currency Signs",', shop)
 		compiled = (root / "public/css/tailwind.css").read_text()
 		self.assertIn('.currency-sign {\n  font-family: "Commera Currency Signs", sans-serif;', compiled)
 

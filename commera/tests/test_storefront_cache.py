@@ -619,19 +619,6 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 						qs,
 					)
 
-				# Legacy theme controller also sets skip_ssr_cache for random category and empty results.
-				for theme_slug in ("shop_default_theme",):
-					theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", theme_slug)
-					mod = load_page_controller([theme_dir], "pages/products/list.html")
-					for form in (
-						{"category": "nonexistent-category-r4"},
-						{"brands": "nonexistent-brand-r4"},
-					):
-						frappe.local.form_dict = frappe._dict(form)
-						ctx = frappe._dict()
-						mod.get_context(ctx)
-						self.assertTrue(ctx.get("skip_ssr_cache"), (theme_slug, form))
-
 				# Non-empty /products still stores and serves from SSR cache.
 				sfc.clear_all_storefront_caches()
 				frappe.local.request = _mock_get_request("/products")

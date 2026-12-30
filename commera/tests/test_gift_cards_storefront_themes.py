@@ -12,6 +12,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, flt, today
+from frappe.website.serve import get_response_content
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
@@ -24,6 +25,7 @@ from commera.setup.migrate import setup_robots_txt
 from commera.shop_themes.doctype.shop_theme.shop_theme import render_theme_context
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import (
 	DEFAULT_ROUTES,
+	clear_settings_cache,
 	seed_default_routes,
 )
 from commera.shop_themes.theme_resolver import ThemePageRenderer, find_theme_page
@@ -295,7 +297,6 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		_name, _code, token = self.issue_card(100.0)
 		trackers = ("googletagmanager", "G-ZZGIFTCARD", "zz_tracker", "page_view", "analytics.capture")
-		default_theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", "shop_default_theme")
 		frappe.set_user("Guest")
 
 		# The same trackers do run on an ordinary page.
@@ -303,15 +304,13 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		for tracker in trackers:
 			self.assertIn(tracker, balance_html)
 
-		for theme_dir in (STARTER_DIR, default_theme_dir):
-			with self.subTest(theme=os.path.basename(theme_dir)):
-				response = self.render_route(f"/gift-cards/{token}", theme_dirs=[theme_dir])
-				self.assertEqual(response.status_code, 200)
-				html = response.get_data(as_text=True)
-				for tracker in trackers:
-					self.assertNotIn(tracker, html)
-				# Holds every canonical, og:url, and alternate-language tag.
-				self.assertNotIn(token, html.split("</head>")[0])
+		response = self.render_route(f"/gift-cards/{token}")
+		self.assertEqual(response.status_code, 200)
+		html = response.get_data(as_text=True)
+		for tracker in trackers:
+			self.assertNotIn(tracker, html)
+		# Holds every canonical, og:url, and alternate-language tag.
+		self.assertNotIn(token, html.split("</head>")[0])
 
 		fallback = Path(frappe.get_app_path("commera", "www", "gift_cards", "view.html")).read_text()
 		for block in ("analytics_head", "analytics_events"):
@@ -841,19 +840,6 @@ class TestGiftCardUnifiedCheckoutAndOrderBreakdown(GiftCardThemeRenderBase):
 		self.assertIn("Gift card", detail_html)
 		self.assertIn("100.00", detail_html)
 
-	def test_shop_default_theme_gift_card_copy_button_uses_data_attribute_without_nested_quotes(self):
-		default_theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", "shop_default_theme")
-		_card_name, formatted_code, token = self.issue_card(100.0)
-		frappe.set_user("Guest")
-
-		response = self.render_route(f"/gift-cards/{token}", theme_dirs=[default_theme_dir])
-		html = response.get_data(as_text=True)
-
-		self.assertEqual(response.status_code, 200)
-		self.assertIn(f'data-code="{formatted_code}"', html)
-		self.assertIn("navigator.clipboard?.writeText(this.dataset.code)", html)
-		self.assertNotIn('writeText("', html)
-
 	def test_older_checkout_charges_the_amount_due_and_can_remove_the_card(self):
 		from commera.checkout.quotation import get_cart_quotation
 		from commera.sdk import cart as cart_sdk
@@ -873,11 +859,14 @@ class TestGiftCardUnifiedCheckoutAndOrderBreakdown(GiftCardThemeRenderBase):
 		amount_due = flt(quotation.grand_total - 60.0, quotation.precision("grand_total"))
 		self.assertGreaterEqual(amount_due, 40.0)
 
-		default_theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", "shop_default_theme")
-		response = self.render_route("/cart/checkout", theme_dirs=[default_theme_dir])
-		html = response.get_data(as_text=True)
+		frappe.db.set_single_value("Shop Theme Settings", "active_theme", "Shop Base Theme")
+		clear_settings_cache()
+		frappe.local.request = Request(EnvironBuilder(path="/cart/checkout").get_environ())
+		frappe.local.form_dict = frappe._dict()
+		frappe.local.request_cache.clear()
+		localize_request()
+		html = get_response_content(frappe.local.request.path)
 
-		self.assertEqual(response.status_code, 200)
 		self.assertIn(f"checkout_total: {amount_due},", html)
 		self.assertIn("this.charge_summary.amount_due ?? this.charge_summary.total) === 0", html)
 		self.assertIn("this.checkout_total = summary.amount_due ?? summary.total;", html)

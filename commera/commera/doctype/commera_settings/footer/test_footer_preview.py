@@ -36,7 +36,7 @@ class TestFooterEditor(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		activate_theme("Shop Default Theme")
+		activate_theme("Shop Base Theme")
 
 	def setUp(self):
 		self.remove_test_documents()

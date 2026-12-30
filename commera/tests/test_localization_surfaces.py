@@ -17,7 +17,6 @@ APP_ROOT = frappe.get_app_path("commera")
 BASE_TEMPLATES = (
 	"themes/commera_standard/components/base.html",
 	"themes/shop_base_theme/components/base.html",
-	"themes/shop_default_theme/components/base.html",
 	"templates/layout.html",
 )
 HTML_TAG = re.compile(r"<html [^>]*>")

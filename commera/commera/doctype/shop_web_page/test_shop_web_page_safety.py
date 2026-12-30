@@ -4,6 +4,7 @@
 from html.parser import HTMLParser
 
 import frappe
+from frappe.website.serve import get_response_content
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
@@ -16,14 +17,18 @@ from commera.commera.doctype.shop_web_page.test_shop_web_page import (
 )
 from commera.localization import CURRENT, MISSING, register
 from commera.sdk import shop
-from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
+from commera.shop_themes.doctype.shop_theme.shop_theme import (
+	BASE_THEME,
+	build_theme_context,
+	render_theme_context,
+)
 from commera.shop_themes.theme_resolver import ThemePageRenderer
 from commera.tests.test_content_translation import use_storefront_language
 
 UNSAFE_BODY = "<p>مرحبا</p><img src=x onerror=alert(1)><script>steal()</script>"
 TAG_INJECTION = "</title><script>alert(1)</script>"
 ATTRIBUTE_INJECTION = '" onmouseover="alert(1)'
-THEMES = ("Shop Default Theme", "Commera Standard")
+THEMES = (BASE_THEME, "Commera Standard")
 
 
 class TestShopWebPageBodySanitizing(ShopWebPageTestCase):
@@ -119,6 +124,9 @@ class TestShopWebPageEscaping(ShopWebPageTestCase):
 		frappe.local.request = Request(EnvironBuilder(path=path).get_environ())
 		frappe.local.form_dict = frappe._dict(route=self.page.route)
 		theme_context = build_theme_context(theme)
+		if theme == BASE_THEME:
+			with render_theme_context(theme_context):
+				return get_response_content(path)
 		with render_theme_context(theme_context):
 			renderer = ThemePageRenderer(path.strip("/"))
 			renderer.theme_dirs = theme_context["dirs"]

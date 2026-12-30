@@ -19,7 +19,7 @@ from commera.api.admin.theme import (
 	save_theme_settings,
 )
 from commera.api.admin.theme_layout import get_editor, get_preview_entries
-from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context
+from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, clear_theme_cache
 from commera.shop_themes.sections import (
 	get_section,
 	get_section_schema,
@@ -30,7 +30,6 @@ from commera.www import theme_editor_preview
 
 STARTER_THEME = "Commera Standard"
 BASE_THEME = "Shop Base Theme"
-DEFAULT_THEME = "Shop Default Theme"
 
 
 STARTER_LAYOUT_PAGES = ("index", "product", "products", "search", "page")
@@ -71,11 +70,33 @@ class TestAdminTheme(IntegrationTestCase):
 		# Live first: the screen leads with the theme the storefront is actually serving.
 		self.assertTrue(data["themes"][0]["live"])
 
+	def give_base_theme_settings_with_a_table(self):
+		frappe.get_doc(
+			doctype="DocType",
+			name="ZZ Theme Settings",
+			module="Shop Themes",
+			custom=1,
+			issingle=1,
+			fields=[
+				{"fieldname": "categories_title", "fieldtype": "Data", "label": "Categories Title"},
+				{
+					"fieldname": "hero_banners",
+					"fieldtype": "Table",
+					"label": "Hero Banners",
+					"options": "Landing Page Hero Banner",
+				},
+			],
+			permissions=[{"role": "System Manager", "read": 1, "write": 1}],
+		).insert()
+		frappe.db.set_value("Shop Theme", BASE_THEME, "theme_settings", "ZZ Theme Settings")
+		clear_theme_cache()
+
 	def test_editor_data_renders_the_live_themes_own_settings(self):
-		activate_theme(DEFAULT_THEME)
+		self.give_base_theme_settings_with_a_table()
+		activate_theme(BASE_THEME)
 		data = get_editor_data()
 
-		self.assertEqual(data["settings"]["doctype"], "Shop Default Theme Settings")
+		self.assertEqual(data["settings"]["doctype"], "ZZ Theme Settings")
 		self.assertIn("categories_title", self.field_labels(data["settings"]["groups"]))
 		# A table is rows, not a field: it is reported so the screen can link out to it.
 		self.assertNotIn("hero_banners", self.field_labels(data["settings"]["groups"]))
@@ -155,7 +176,7 @@ class TestAdminTheme(IntegrationTestCase):
 		)
 
 	def test_save_theme_settings_writes_the_edited_theme_not_the_live_one(self):
-		activate_theme(DEFAULT_THEME)
+		activate_theme(BASE_THEME)
 		data = save_theme_settings(STARTER_THEME, instagram_url="https://instagram.com/zz")
 
 		self.assertEqual(data["doctype"], "Commera Standard Settings")
@@ -181,7 +202,8 @@ class TestAdminTheme(IntegrationTestCase):
 
 	def test_save_theme_settings_refuses_a_field_the_screen_does_not_render(self):
 		# hero_banners is a child table: writing rows through a field save would silently drop them.
-		self.assertRaises(frappe.ValidationError, save_theme_settings, DEFAULT_THEME, hero_banners="oops")
+		self.give_base_theme_settings_with_a_table()
+		self.assertRaises(frappe.ValidationError, save_theme_settings, BASE_THEME, hero_banners="oops")
 
 	def test_save_theme_settings_refuses_a_field_of_another_doctype(self):
 		# Every theme owns its own settings: a field off some other Single is not this screen's to write.
@@ -231,20 +253,18 @@ class TestThemeEditorPreview(IntegrationTestCase):
 		self.assertIn("no home page to preview", self.render())
 
 	def test_the_pane_frames_a_theme_that_is_not_live(self):
-		html = self.render(theme=DEFAULT_THEME)
+		activate_theme(BASE_THEME)
 
-		# Its own body class and its own assets, while Commera Standard is the theme the storefront serves:
-		# the template helpers must follow the previewed theme, not the live one.
-		self.assertIn("theme-shop-default", html)
-		self.assertIn("themes/shop_default_theme", html)
-		self.assertNotIn("themes/commera_standard", html)
+		# The template helpers must follow the previewed theme, not the live one.
+		self.assertIn("themes/commera_standard", self.render(theme=STARTER_THEME))
 
 	def test_previewing_a_theme_leaves_the_live_one_alone(self):
-		self.render(theme=DEFAULT_THEME)
+		activate_theme(BASE_THEME)
+		self.render(theme=STARTER_THEME)
 
-		self.assertEqual(frappe.db.get_single_value("Shop Theme Settings", "active_theme"), STARTER_THEME)
+		self.assertEqual(frappe.db.get_single_value("Shop Theme Settings", "active_theme"), BASE_THEME)
 		# The pin is scoped to the render: the next preview is the live theme again.
-		self.assertIn("themes/commera_standard", self.render())
+		self.assertNotIn("themes/commera_standard", self.render())
 
 	def test_a_theme_that_is_not_installed_falls_back_to_the_live_one(self):
 		self.assertIn("themes/commera_standard", self.render(theme="ZZ No Such Theme"))

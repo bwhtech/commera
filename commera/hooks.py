@@ -594,9 +594,6 @@ doc_events = {
 	"Commera Standard Settings": {
 		"on_update": "commera.storefront.cache.bump_theme",
 	},
-	"Shop Default Theme Settings": {
-		"on_update": "commera.storefront.cache.bump_theme",
-	},
 	"Payment Gateway Profile": {
 		"on_update": "commera.storefront.cache.bump_shop",
 		"on_trash": "commera.storefront.cache.bump_shop",
