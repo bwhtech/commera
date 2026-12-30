@@ -4,6 +4,7 @@ from frappe.utils.data import cstr
 
 from commera.abandoned_checkout.tracker import record_checkout_activity
 from commera.checkout.charges import apply_plugin_fees, clear_pickup_charges
+from commera.checkout.gateways import get_checkout_payment_methods
 from commera.checkout.guest import (
 	get_guest_cart_name,
 	is_guest,
@@ -23,6 +24,7 @@ from commera.checkout.session import (
 from commera.checkout.taxes import apply_market_taxes, clear_address_taxes
 from commera.checkout.totals import (
 	clear_delivery_option,
+	get_priced_checkout_summary,
 	set_charges,
 )
 from commera.customers.addresses import (
@@ -319,6 +321,15 @@ def replace_placeholder_names(quotation, contact, billing_address: dict):
 		if customer.customer_name == placeholder_name:
 			customer.customer_name = full_name
 			customer.save(ignore_permissions=True)
+
+
+def get_address_saved_response(quotation) -> dict:
+	summary = get_priced_checkout_summary(quotation)
+	return {
+		"message": _("Addresses updated successfully"),
+		"payment_methods": [] if summary["amount_due"] == 0 else get_checkout_payment_methods(quotation),
+		"checkout_summary": summary,
+	}
 
 
 def set_gst_details(quotation, pickup_warehouse: str | None = None):

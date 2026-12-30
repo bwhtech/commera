@@ -154,7 +154,10 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 			"tax_amount": 3,
 			"included_in_print_rate": 0,
 		}
-		with patch("commera.checkout.charges.get_template_rows", return_value=[template_row]):
+		with (
+			patch("commera.checkout.taxes.get_template_rows", return_value=[template_row]),
+			patch("commera.checkout.charges.get_template_rows", return_value=[template_row]),
+		):
 			set_tax_template(quotation, None)
 		quotation.calculate_taxes_and_totals()
 		self.assertEqual([row.tax_amount for row in quotation.taxes], [3, 7, COD_FEE, SHIPPING_AMOUNT])

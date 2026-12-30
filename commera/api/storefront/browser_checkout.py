@@ -1,13 +1,11 @@
 """The checkout of the Classic pages, which works on the quotation of the browser cart."""
 
 import frappe
-from frappe import _
 from frappe.rate_limiter import rate_limit
 
 from commera.abandoned_checkout.tracker import record_checkout_activity
-from commera.checkout.addresses import save_checkout_address
+from commera.checkout.addresses import get_address_saved_response, save_checkout_address
 from commera.checkout.delivery import get_cart_shipping_options
-from commera.checkout.gateways import get_checkout_payment_methods
 from commera.checkout.guest import is_guest
 from commera.checkout.payments import open_checkout, resolve_checkout_payment
 from commera.checkout.quotation import get_cart_quotation
@@ -53,15 +51,6 @@ def update_quotation_address(address: dict, cart: dict | None = None):
 	email = address.get("billing_address", {}).get("email")
 	quotation = save_checkout_address(address, email, browser_cart=cart, follow_cart=False)
 	return get_address_saved_response(quotation)
-
-
-def get_address_saved_response(quotation) -> dict:
-	summary = get_priced_checkout_summary(quotation)
-	return {
-		"message": _("Addresses updated successfully"),
-		"payment_methods": [] if summary["amount_due"] == 0 else get_checkout_payment_methods(quotation),
-		"checkout_summary": summary,
-	}
 
 
 # Gateway return page for guests too: validate_reference_owner ties the reference to the caller's cart.
