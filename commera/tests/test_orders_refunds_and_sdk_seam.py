@@ -165,10 +165,9 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 		)
 
 		for rel_path in (
-			Path("api") / "orders.py",
-			Path("api") / "order_link.py",
-			Path("api") / "shipping.py",
-			Path("api") / "signup.py",
+			Path("api") / "admin" / "refunds.py",
+			Path("api") / "storefront" / "auth.py",
+			Path("api") / "storefront" / "orders.py",
 		):
 			unused = _find_unused_top_level_imports(APP_ROOT / rel_path)
 			self.assertEqual(unused, [], f"{rel_path} has unused imports: {unused}")
