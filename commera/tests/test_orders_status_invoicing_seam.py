@@ -186,7 +186,7 @@ class TestOrdersStatusAndInvoicingSeam(IntegrationTestCase):
 		targets = (
 			APP_ROOT / "api" / "admin" / "orders.py",
 			APP_ROOT / "api" / "admin" / "fulfilment.py",
-			APP_ROOT / "api" / "payments.py",
+			APP_ROOT / "api" / "storefront" / "browser_checkout.py",
 		)
 		for path in targets:
 			unused = _find_unused_top_level_imports(path)

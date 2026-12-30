@@ -357,7 +357,7 @@ class TestServerCart(DiscountCodeTestCase):
 
 		for path in (
 			"/en/cart/checkout",
-			"/api/method/commera.api.storefront.browser_checkout.update_quotation_address",
+			"/api/method/commera.api.admin.refunds.return_items",
 		):
 			with self.subTest(path):
 				self.use_guest_cart(token, header=True, path=path)

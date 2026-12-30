@@ -978,7 +978,11 @@ function checkout(config, wholesale = {}) {
 								globalThis.frappe?.csrf_token ??
 								'',
 						},
-						body: JSON.stringify(this.config.is_guest ? { email } : {}),
+						// The reminder email is written in the page's language.
+						body: JSON.stringify({
+							_lang: commera.localization.language?.code,
+							...(this.config.is_guest && { email }),
+						}),
 					},
 				);
 				// A refused capture is tried again on the next change.
