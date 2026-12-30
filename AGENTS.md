@@ -16,7 +16,7 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 Only `hooks.py` and `commands.py` sit at the root. Put every other module in the package of its domain:
 
 - `catalog/`: products, options, collections, categories, prices, stock, photos, reviews, and the product grid.
-- `checkout/`: the cart quotation, its charges, taxes, stock checks, addresses, and payments.
+- `checkout/`: the cart quotation, its charges, taxes, stock checks, addresses, and payments. Change a cart only after `lock_for_edit` (`session.py`), and start a payment only through `payments.py`.
 - `orders/`, `taxes/`, `discounts/`, `gift_cards/`, `shipping/`, and `b2b/`: what their names say.
 - `customers/`: the shopper's Customer, addresses, and sign-in.
 - `storefront/`: private-store access, the page cache, navigation data, URLs, and paging.

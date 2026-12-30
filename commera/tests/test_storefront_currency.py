@@ -184,7 +184,7 @@ class TestProductPageCurrency(CartCurrencyTestCase):
 		with (
 			patch("commera.api.storefront.browser_checkout.get_cart_quotation", return_value=quotation),
 			patch(
-				"commera.api.storefront.browser_checkout.get_open_gateway_payment_request",
+				"commera.checkout.session.get_open_gateway_payment_request",
 				return_value="paying",
 			),
 			patch("commera.checkout.delivery_settings.get_delivery_configuration", return_value=(500, 5000)),

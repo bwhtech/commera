@@ -19,6 +19,8 @@ from commera.checkout.cod import is_cod
 from commera.checkout.delivery import get_repriced_option
 from commera.checkout.refusals import CheckoutPriceChangedError
 from commera.checkout.summary import get_charge_summary
+from commera.commera.doctype.commera_cart.commera_cart import get_code_states
+from commera.discounts.pricing import refresh_code_discounts
 from commera.discounts.selection import get_candidates, get_discount_codes
 from commera.discounts.shipping import apply_shipping_discounts, set_shipping_discount
 from commera.gift_cards.allocations import get_amount_due
@@ -72,8 +74,6 @@ def set_charges(quotation, *, recalculate: bool = True):
 		if recalculate:
 			quotation.calculate_taxes_and_totals()
 		apply_plugin_fees(quotation)
-		from commera.gift_cards.redemption import allocate_gift_cards_on_quotation
-
 		allocate_gift_cards_on_quotation(quotation)
 		return
 
@@ -174,8 +174,6 @@ def _get_checkout_summary(quotation, *, is_copy: bool = False) -> dict:
 	# A prepaid-only discount drops off, and a cash-on-delivery one comes on, before the fee is judged.
 	payment_conditioned = has_payment_conditioned_discounts(preview)
 	if payment_conditioned:
-		from commera.discounts.pricing import refresh_code_discounts
-
 		ensure_copy()
 		preview.flags.commera_payment_kind = "cod"
 		reprice_shipping_discount(preview)
@@ -190,8 +188,6 @@ def _get_checkout_summary(quotation, *, is_copy: bool = False) -> dict:
 	else:
 		summary["cash_on_delivery"] = dict(summary)
 	if get_discount_codes(preview):
-		from commera.commera.doctype.commera_cart.commera_cart import get_code_states
-
 		summary["cash_on_delivery"]["discount_codes"] = get_code_states(preview)
 	return summary
 

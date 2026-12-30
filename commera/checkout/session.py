@@ -1,7 +1,5 @@
 """The open checkout: who may change it, how it follows the cart, and how it is saved."""
 
-from contextlib import contextmanager
-
 import frappe
 from bwh_payments_core.connectors.mpesa.gateway import format_mpesa_phone_for_display
 from frappe import _
@@ -12,13 +10,12 @@ from commera.checkout.delivery import find_option, get_shipping_phone
 from commera.checkout.guest import is_guest
 from commera.checkout.item_price_guard import skip_auto_item_price
 from commera.checkout.prices import apply_market, is_priced_in, price_regular_lines
-from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.quotation import get_cart_quotation, get_open_cart_quotation_meta
 from commera.checkout.refusals import refuse_paid_cart, refuse_payment
 from commera.checkout.stock import validate_items_listed, validate_stock_available
 from commera.checkout.totals import (
 	apply_delivery_option,
 	clear_delivery_option,
-	get_delivery_summary,
 	set_charges,
 )
 from commera.commera.doctype.commera_cart.commera_cart import (
@@ -29,6 +26,7 @@ from commera.commera.doctype.commera_cart.commera_cart import (
 )
 from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.gift_cards.checkout import is_digital_only_doc
+from commera.gift_cards.redemption import release_holds_for_payment_request
 from commera.localization.market_prices import MarketPrices
 from commera.platform import telemetry
 from commera.platform.session import system_user_session
@@ -67,59 +65,51 @@ def rebuild_changed_checkout(quotation) -> str:
 	except frappe.ValidationError:
 		frappe.clear_last_message()
 		return "unchanged"
-	with cart_write_lock(quotation):
-		try:
-			recheck_cart_checkout(quotation, released)
-		except frappe.ValidationError:
-			frappe.clear_last_message()
-			return "unchanged"
-		if not cart_needs_refresh(quotation):
-			return "unchanged"
-		if not get_session_cart().get_selected_lines():
-			return "empty"
-		get_quotation_for_cart(get_checkout_cart({}), quotation)
+	lock_quotation(quotation)
+	try:
+		recheck_cart_checkout(quotation, released)
+	except frappe.ValidationError:
+		frappe.clear_last_message()
+		return "unchanged"
+	if not cart_needs_refresh(quotation):
+		return "unchanged"
+	if not get_session_cart().get_selected_lines():
+		return "empty"
+	fill_from_cart(quotation)
 	return "refreshed"
 
 
-@contextmanager
-def cart_write_lock(quotation):
-	if quotation.is_new():
-		yield quotation
-		return
-
-	quotation.flags.for_update = True
-	quotation.reload()
-	yield quotation
+def lock_quotation(quotation):
+	if not quotation.is_new():
+		quotation.flags.for_update = True
+		quotation.reload()
 
 
-@contextmanager
-def checkout_payment_start_lock(quotation):
-	"""Keep pending sessions locked until the new payment is validated."""
-	requests = (
+def lock_for_edit(quotation, *, allow_submitted: bool = False):
+	"""Lock a cart, given as a document or a name, until the transaction ends. Refused while a payment is open."""
+	# Every cart edit locks in this order: payment requests, Quotation, Commera Cart.
+	# The paid hook holds its request while it waits for the Quotation, so payments resolve first.
+	if isinstance(quotation, str):
+		released = validate_cart_is_not_in_checkout(quotation)
+		quotation = frappe.get_doc("Quotation", quotation, for_update=True)
+	else:
+		released = set() if quotation.is_new() else validate_cart_is_not_in_checkout(quotation.name)
+		lock_quotation(quotation)
+	recheck_cart_checkout(quotation, released, allow_submitted=allow_submitted)
+	return quotation
+
+
+def lock_for_payment(quotation, *, allow_submitted: bool = False) -> list:
+	"""Lock a cart to start a payment, in the order of `lock_for_edit`. Returns its pending payment requests.
+	They stay open until the new payment is valid: see release_cart_payment_requests."""
+	pending_requests = (
 		[] if quotation.is_new() else get_pending_cart_payment_requests(quotation.name, for_update=True)
 	)
-	with cart_write_lock(quotation):
-		recheck_cart_checkout(quotation, {request.name for request in requests})
-		yield requests
-
-
-@contextmanager
-def checkout_write_lock_by_name(quotation_name: str):
-	"""Lock order matching checkout_write_lock without loading the Quotation twice."""
-	released = validate_cart_is_not_in_checkout(quotation_name)
-	quotation = frappe.get_doc("Quotation", quotation_name, for_update=True)
-	recheck_cart_checkout(quotation, released)
-	yield quotation
-
-
-@contextmanager
-def checkout_write_lock(quotation):
-	"""Lock order for every cart edit: pending payment requests, then Quotation, then Commera Cart.
-	The paid hook holds its request while it waits for the Quotation, so payments resolve first."""
-	released = set() if quotation.is_new() else validate_cart_is_not_in_checkout(quotation.name)
-	with cart_write_lock(quotation):
-		recheck_cart_checkout(quotation, released)
-		yield quotation
+	lock_quotation(quotation)
+	recheck_cart_checkout(
+		quotation, {request.name for request in pending_requests}, allow_submitted=allow_submitted
+	)
+	return pending_requests
 
 
 def get_open_gateway_payment_request(quotation_name: str) -> str | None:
@@ -173,8 +163,6 @@ def release_cart_payment_requests(requests, *, keep_synced_payment: bool = False
 		if payment_request.status != "Pending":
 			continue
 		if payment_request.release_if_unpaid():
-			from commera.gift_cards.redemption import release_holds_for_payment_request
-
 			release_holds_for_payment_request(payment_request.name)
 			released.add(payment_request.name)
 			continue
@@ -263,12 +251,16 @@ def save_cart_quotation(quotation):
 		return quotation.save()
 
 
-def _generate_quotation_for_cart(cart: dict, *, defer_save: bool = False):
-	cart = get_checkout_cart(cart)
-	quotation = get_cart_quotation()
-	if not quotation.is_new():
-		validate_cart_is_not_in_checkout(quotation.name)
-	return get_quotation_for_cart(cart, quotation, defer_save=defer_save)
+def open_from_cart():
+	"""The shopper's locked checkout with the lines ticked in the cart now, or a new one. Not saved yet."""
+	meta = get_open_cart_quotation_meta(["name"])
+	quotation = lock_for_edit(meta.name) if meta else None
+	cart = get_checkout_cart({})
+	return get_quotation_for_cart(cart, quotation or get_cart_quotation(), defer_save=True)
+
+
+def fill_from_cart(quotation, browser_cart: dict | None = None):
+	return get_quotation_for_cart(get_checkout_cart(browser_cart or {}), quotation)
 
 
 def get_checkout_cart(cart: dict) -> dict:
@@ -338,23 +330,15 @@ def get_quotation_for_cart(cart: dict, unsaved_quotation_doc, *, defer_save: boo
 	return save_cart_quotation(unsaved_quotation_doc)
 
 
-def save_delivery_option(quotation, delivery_option: str | None) -> dict:
-	from commera.checkout.session import checkout_write_lock
-
-	with checkout_write_lock(quotation):
-		return save_locked_delivery_option(quotation, delivery_option)
-
-
-def save_locked_delivery_option(
-	quotation, delivery_option: str | None, *, include_response: bool = True
-) -> dict | None:
-	from commera.checkout.session import save_cart_quotation
-
-	has_fee_hooks = bool(get_handlers("commera_hooks", "cart_fees"))
+def choose_delivery_option(quotation, delivery_option: str | None, *, follow_cart: bool = False):
+	"""Save the shopper's choice at a fresh quote, or clear it. `follow_cart` first takes the cart's new lines."""
+	quotation = lock_for_edit(quotation)
+	if follow_cart and cart_needs_refresh(quotation):
+		fill_from_cart(quotation)
 	if not delivery_option:
 		clear_delivery_option(quotation, recalculate=False)
 		save_cart_quotation(quotation)
-		return get_delivery_summary(quotation) if include_response else None
+		return quotation
 
 	if quotation.custom_is_store_pickup:
 		frappe.throw(_("This order is a store pickup, so it has no delivery option."))
@@ -364,7 +348,23 @@ def save_locked_delivery_option(
 	option = find_option(quotation, delivery_option)
 	if option.get("phone_required") and not get_shipping_phone(quotation):
 		frappe.throw(_("{0} needs a phone number on the shipping address.").format(option["title"]))
-	apply_delivery_option(quotation, option, recalculate=has_fee_hooks)
+	apply_delivery_option(quotation, option, recalculate=bool(get_handlers("commera_hooks", "cart_fees")))
 	save_cart_quotation(quotation)
 	quotation.flags.commera_charges_fresh = True
-	return get_delivery_summary(quotation) if include_response else None
+	return quotation
+
+
+def reset_delivery_option(quotation) -> bool:
+	"""Checkout opens with no delivery option chosen, so the cart must not keep billing the last one.
+	A cart that a shopper is paying for in another tab stays as it is."""
+	lock_quotation(quotation)
+	if not quotation.is_new() and (
+		quotation.docstatus != 0
+		or get_open_gateway_payment_request(quotation.name)
+		or get_current_cart_payment_requests(quotation.name)
+	):
+		return False
+	clear_delivery_option(quotation)
+	set_charges(quotation)
+	save_cart_quotation(quotation)
+	return True

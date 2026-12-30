@@ -161,7 +161,7 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 		self.enterContext(
 			patch("commera.checkout.gateways.get_payment_modes_for_currency", return_value=[GATEWAY])
 		)
-		self.enterContext(patch("commera.checkout.payments.resolve_payment_mode", return_value=GATEWAY))
+		self.enterContext(patch("commera.checkout.gateways.resolve_payment_mode", return_value=GATEWAY))
 
 	def checkout(self, total):
 		original = frappe.get_doc

@@ -178,7 +178,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 		from commera.checkout.refusals import CheckoutPriceChangedError
 		from commera.checkout.session import (
 			cart_needs_refresh,
-			checkout_write_lock,
+			lock_for_edit,
 			rebuild_changed_checkout,
 			save_cart_quotation,
 			validate_cart_is_not_in_checkout,
@@ -193,9 +193,8 @@ class TestCartChargesSeam(IntegrationTestCase):
 
 		self.assertFalse(cart_needs_refresh(quotation))
 		self.assertEqual(validate_cart_is_not_in_checkout(quotation.name), set())
-		with checkout_write_lock(quotation) as locked:
-			self.assertEqual(locked.name, quotation.name)
-			save_cart_quotation(locked)
+		self.assertIs(lock_for_edit(quotation), quotation)
+		save_cart_quotation(quotation)
 
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
 		self.assertTrue(cart_needs_refresh(quotation))

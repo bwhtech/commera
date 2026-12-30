@@ -207,9 +207,6 @@ def get_cart_charge_kind(row, quotation) -> str | None:
 	if row.charge_type != "Actual":
 		return None
 	description = cstr(row.description).strip()
-	from commera.checkout.plugin_hooks import get_plugin_fee_rows
-	from commera.plugins.hooks import get_handlers
-
 	fees = get_plugin_fee_rows(quotation, get_handlers("commera_hooks", "cart_fees"), strict=False)
 	if any(row.account_head == fee["account_head"] and description == fee["description"] for fee in fees):
 		return "plugin"

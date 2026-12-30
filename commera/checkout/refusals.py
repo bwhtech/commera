@@ -2,10 +2,29 @@
 
 import frappe
 from frappe import _
+from frappe.utils.data import fmt_money
 
 
 class CheckoutPriceChangedError(frappe.ValidationError):
 	pass
+
+
+def refuse_changed_checkout():
+	frappe.throw(
+		_("Your checkout has changed. Please review it before placing your order."),
+		title=_("Checkout Changed"),
+		exc=CheckoutPriceChangedError,
+	)
+
+
+def refuse_changed_total(total: float, currency: str):
+	frappe.throw(
+		_("Your order total has changed to {0}. Please review it before placing your order.").format(
+			fmt_money(total, currency=currency)
+		),
+		title=_("Order Total Changed"),
+		exc=CheckoutPriceChangedError,
+	)
 
 
 def refuse_paid_cart():

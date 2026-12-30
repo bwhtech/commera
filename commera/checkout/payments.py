@@ -3,17 +3,20 @@ from bwh_payments_core.connectors import GatewayUnavailableError
 from frappe import _
 from frappe.utils.data import cint
 
+from commera.b2b.quotes import place_quote_cod_order
+from commera.b2b.settings import get_wholesale_customer
 from commera.checkout.addresses import validate_checkout_addresses, validate_persisted_address_countries
 from commera.checkout.approval import (
-	COD_TOTAL_TTL_SECONDS,
+	approve_cod,
 	get_checkout_version,
-	get_cod_total_key,
-	save_cod_review,
+	validate_checkout_version,
 	validate_expected_total,
 )
 from commera.checkout.charges import get_charge_amount
 from commera.checkout.cod import COD_PAYMENT_MODE, is_cod
 from commera.checkout.gateways import (
+	choose_gateway,
+	create_payment_request,
 	get_checkout_payment_methods,
 	get_gateway_customer,
 	validate_mpesa_checkout,
@@ -24,30 +27,25 @@ from commera.checkout.placement import (
 	place_cod_order,
 	place_order,
 )
-from commera.checkout.refusals import refuse_payment
+from commera.checkout.refusals import CheckoutPriceChangedError, refuse_payment
 from commera.checkout.review import (
-	drop_refused_codes,
 	drop_refused_gift_cards,
 	keep_refreshed_gift_cards,
-	update_delivery_charges,
+	reprice_for_payment,
 	validate_cart,
-	validate_cart_hooks,
 	validate_delivery_option,
 	validate_free_checkout,
 	validate_invoice_currency,
 )
 from commera.checkout.session import (
-	checkout_payment_start_lock,
+	cart_needs_refresh,
 	get_open_gateway_payment_request,
+	lock_for_payment,
 	release_cart_payment_requests,
 	save_cart_quotation,
 )
 from commera.checkout.totals import get_payable_total
-from commera.commera_payment_gateways.connectors import (
-	get_available_payment_modes,
-	is_phone_collected,
-	resolve_payment_mode,
-)
+from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.commera_payment_gateways.shopper_payment import get_checkout_payment
 from commera.customers.party import get_user_email
 from commera.discounts.usage import check_discount_capacity
@@ -68,33 +66,63 @@ def open_checkout(
 	payment_mode: str,
 	delivery_option: str | None = None,
 	expected_total: float | None = None,
-	is_reviewed: bool = False,
 	payment_phone: str | None = None,
-	*,
-	pending_requests=None,
 ):
-	"""`is_reviewed`: the buyer approved this checkout in a review, so cash on delivery must place it as is.
+	"""Start paying for the checkout a shopper sees, with the delivery option and total it shows.
 	`payment_phone` is the number a gateway that collects a phone charges; the Address keeps its own."""
-	if pending_requests is None:
-		with checkout_payment_start_lock(quotation) as requests:
-			return open_checkout(
-				quotation,
-				payment_mode,
-				delivery_option,
-				expected_total,
-				is_reviewed,
-				payment_phone,
-				pending_requests=requests,
-			)
+	pending_requests = lock_for_payment(quotation)
+	return start_payment(
+		quotation, pending_requests, payment_mode, delivery_option, expected_total, payment_phone
+	)
+
+
+def open_reviewed_checkout(
+	quotation,
+	payment_mode: str,
+	expected_total: float | None = None,
+	expected_version: str | None = None,
+	payment_phone: str | None = None,
+):
+	"""Start paying for the checkout of the server cart, which must still hold the cart's lines.
+	With `expected_version`, any change since the buyer reviewed that version is refused."""
+	pending_requests = lock_for_payment(quotation)
+	if cart_needs_refresh(quotation):
+		frappe.throw(
+			_("Your cart has changed. Please choose your delivery again before placing your order."),
+			title=_("Cart Changed"),
+			exc=CheckoutPriceChangedError,
+		)
+	drop_refused_gift_cards(quotation, persist=not pending_requests)
+	with keep_refreshed_gift_cards(quotation):
+		validate_checkout_version(quotation, expected_version)
+	return start_payment(
+		quotation,
+		pending_requests,
+		payment_mode,
+		quotation.custom_delivery_option,
+		expected_total,
+		payment_phone,
+		is_reviewed=expected_version is not None,
+	)
+
+
+def start_payment(
+	quotation,
+	pending_requests: list,
+	payment_mode: str,
+	delivery_option: str | None,
+	expected_total: float | None,
+	payment_phone: str | None,
+	*,
+	is_reviewed: bool = False,
+) -> dict:
+	"""`is_reviewed`: the buyer approved this checkout in a review, so cash on delivery must place it as is."""
 	validate_persisted_address_countries(quotation)
 	validate_delivery_option(quotation, delivery_option)
 	validate_cart(quotation)
 	# Before the steps that save the cart: a save drops an unusable card without telling the shopper.
 	drop_refused_gift_cards(quotation, persist=not pending_requests)
-	quotation.flags.strict_plugin_fees = True
-	drop_refused_codes(quotation, persist=not pending_requests)
-	update_delivery_charges(quotation, persist=not pending_requests)
-	validate_cart_hooks(quotation)
+	reprice_for_payment(quotation, persist=not pending_requests)
 	with keep_refreshed_gift_cards(quotation):
 		validate_expected_total(quotation, payment_mode, expected_total)
 	total_charge = get_charge_amount(quotation)
@@ -118,28 +146,11 @@ def open_checkout(
 			)
 		validate_checkout_addresses(quotation)
 		save_replacement_checkout(quotation, pending_requests, payment_mode)
-		payable_total = get_payable_total(quotation, payment_mode)
-		frappe.cache.set_value(
-			get_cod_total_key(quotation.name), payable_total, expires_in_sec=COD_TOTAL_TTL_SECONDS
-		)
-		save_cod_review(quotation.name, payable_total if is_reviewed else None, quotation=quotation)
+		version = get_checkout_version(quotation) if is_reviewed else None
+		approve_cod(quotation, get_payable_total(quotation, payment_mode), version)
 		return {"order_url": get_confirmation_url(quotation.name, payment_mode=COD_PAYMENT_MODE)}
 
-	gateway = resolve_payment_mode(payment_mode)
-	if not gateway:
-		refuse_payment(
-			_("Please select a valid payment mode."),
-			quotation.name,
-			requested=payment_mode,
-			available=get_available_payment_modes(),
-		)
-	if gateway not in payment_methods:
-		refuse_payment(
-			_("This payment method is not available for your order."),
-			quotation.name,
-			gateway=gateway,
-			currency=quotation.currency,
-		)
+	gateway = choose_gateway(quotation, payment_mode, payment_methods)
 	validate_invoice_currency(quotation)
 	validate_checkout_addresses(quotation)
 	# Only placement may lock discount counters. A gateway call can take several seconds.
@@ -152,20 +163,7 @@ def open_checkout(
 	payment_request = reserve_for_gateway(
 		quotation,
 		gateway,
-		lambda: frappe.get_doc(
-			{
-				"doctype": "Gateway Payment Request",
-				"gateway": gateway,
-				"amount": charge_amount,
-				"currency_code": quotation.currency,
-				"company": quotation.company,
-				"ref_doctype": quotation.doctype,
-				"ref_docname": quotation.name,
-				"customer_ref": quotation.party_name,
-				"customer_address": quotation.customer_address,
-				**customer,
-			}
-		).insert(ignore_permissions=True),
+		lambda: create_payment_request(quotation, gateway, charge_amount, customer),
 	)
 
 	if is_reviewed and is_phone_collected(gateway):
@@ -225,8 +223,6 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 			refuse_payment(_("No payment record found for this order."), reference_id)
 		if not frappe.get_cached_value("Commera Settings", "Commera Settings", "cod_enabled"):
 			refuse_payment(_("Cash on delivery is not available."), reference_id)
-		from commera.b2b.quotes import place_quote_cod_order
-
 		sales_order = place_quote_cod_order(reference_id)
 		return {"status": "Paid", **sales_order_purchase_summary(sales_order)}
 	if row and cint(row.docstatus) == 1:
@@ -276,8 +272,6 @@ def validate_reference_owner(doctype: str, docname: str):
 	# Scoped to the cart's own contact, or an approved wholesale buyer on the same customer account.
 	if frappe.db.exists(doctype, {"name": docname, "contact_email": get_user_email()}):
 		return
-	from commera.b2b.settings import get_wholesale_customer
-
 	customer = get_wholesale_customer()
 	if customer and customer.get("commera_b2b_status") == "Approved":
 		if doctype == "Quotation" and frappe.db.exists(

@@ -50,6 +50,15 @@ def set_cod_charges(quotation):
 	quotation.save()
 
 
+def reprice_for_payment(quotation, *, persist: bool = True):
+	"""Charge what the cart costs now, and refuse it when a code, an option, or a plugin no longer allows it.
+	Without `persist` the cart is not saved, because another payment for it is still open."""
+	quotation.flags.strict_plugin_fees = True
+	drop_refused_codes(quotation, persist=persist)
+	update_delivery_charges(quotation, persist=persist)
+	validate_cart_hooks(quotation)
+
+
 def update_delivery_charges(quotation, *, persist: bool = True):
 	apply_market_taxes(quotation, get_document_market(quotation), switched=False)
 	if is_digital_only_doc(quotation):
@@ -68,8 +77,6 @@ def update_delivery_charges(quotation, *, persist: bool = True):
 	else:
 		with system_user_session(), skip_auto_item_price():
 			refresh_code_discounts(quotation)
-			from commera.gift_cards.redemption import allocate_gift_cards_on_quotation
-
 			allocate_gift_cards_on_quotation(quotation)
 
 
@@ -235,8 +242,6 @@ def refresh_quotation_gift_cards(quotation, *, persist: bool = True) -> list[dic
 		or flt(quotation.get("commera_gift_card_amount"), precision) != previous_amount
 	)
 	if changed and persist and not quotation.is_new():
-		from commera.checkout.session import save_cart_quotation
-
 		save_cart_quotation(quotation)
 		_prune_session_cart_gift_cards(dropped)
 		quotation.flags.gift_cards_refreshed = True
@@ -257,8 +262,6 @@ def keep_refreshed_gift_cards(quotation) -> Iterator[None]:
 def _prune_session_cart_gift_cards(dropped: Sequence[dict]) -> None:
 	if not dropped:
 		return
-	from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
-
 	server_cart = get_session_cart()
 	if server_cart and prune_cart_gift_cards(server_cart, dropped):
 		server_cart.save(ignore_permissions=True)

@@ -1,7 +1,6 @@
 """Turns a paid, free, or cash on delivery cart into an order."""
 
 from contextlib import nullcontext
-from functools import partial
 from urllib.parse import urlencode
 
 import frappe
@@ -14,7 +13,7 @@ from commera.abandoned_checkout.tracker import mark_checkout_recovered
 from commera.analytics.events import log_purchase, set_attribution_fields
 from commera.checkout.addresses import validate_checkout_addresses, validate_persisted_address_countries
 from commera.checkout.approval import (
-	get_cod_total_key,
+	close_cod_approval,
 	validate_cod_total,
 	validate_expected_total,
 	validate_reviewed_checkout,
@@ -34,12 +33,10 @@ from commera.checkout.prices import describe_items, get_document_market, get_mar
 from commera.checkout.quotation import fix_payment_schedule_dates
 from commera.checkout.refusals import refuse_payment
 from commera.checkout.review import (
-	drop_refused_codes,
 	get_sold_item_codes,
+	reprice_for_payment,
 	set_cod_charges,
-	update_delivery_charges,
 	validate_cart,
-	validate_cart_hooks,
 )
 from commera.checkout.session import recheck_cart_checkout
 from commera.checkout.totals import reprice_shipping_discount
@@ -49,6 +46,7 @@ from commera.customers.party import get_user_by_email
 from commera.events.outbox import fire_event
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.checkout import has_gift_card_items
+from commera.gift_cards.fulfillment import fulfill_paid_order_gift_cards
 from commera.gift_cards.redemption import TenderSettlement, get_cod_refusal_reason, lock_for_placement
 from commera.localization import url
 from commera.localization.market_prices import MarketPrices
@@ -64,6 +62,15 @@ def get_confirmation_url(reference_id: str, payment_mode: str | None = None) -> 
 	if payment_mode:
 		query["payment_mode"] = payment_mode
 	return f"{url('/account/orders/confirmation')}?{urlencode(query)}"
+
+
+def fill_order(sales_order, quotation, payment_mode: str):
+	"""What every storefront order gets beside the fields ERPNext maps from the quotation."""
+	copy_purchase_order(sales_order, quotation)
+	sales_order.custom_ecommerce_payment_mode = payment_mode
+	set_delivery_date(sales_order)
+	fix_payment_schedule_dates(sales_order)
+	set_attribution_fields(sales_order)
 
 
 def copy_purchase_order(sales_order, quotation):
@@ -154,13 +161,9 @@ def place_paid_order(
 
 			sales_order = _make_sales_order(quotation.name, ignore_permissions=True)
 			keep_accepted_addresses(sales_order, quotation)
-			copy_purchase_order(sales_order, quotation)
 			settlement.apply_to_order(sales_order, quotation)
-			sales_order.custom_ecommerce_payment_mode = payment_mode
 			copy_delivery_option_to_order(quotation.name, sales_order)
-			set_delivery_date(sales_order)
-			fix_payment_schedule_dates(sales_order)
-			set_attribution_fields(sales_order)
+			fill_order(sales_order, quotation, payment_mode)
 			sales_order.flags.ignore_permissions = True
 			sales_order.flags.commera_paid_capture = gateway_request is not None
 			sales_order.insert()
@@ -220,8 +223,6 @@ def record_checkout_purchase(sales_order, shopper, payment_mode, paid):
 	if paid:
 		fire_event("order_paid", "Sales Order", sales_order.name)
 		if has_gift_card_items(sales_order):
-			from commera.gift_cards.fulfillment import fulfill_paid_order_gift_cards
-
 			fulfill_paid_order_gift_cards(sales_order.name)
 	provider = "free"
 	if payment_mode == GIFT_CARD_PAYMENT_MODE:
@@ -241,10 +242,7 @@ def place_cod_order(quotation_name: str):
 	validate_checkout_addresses(quotation)
 	validate_reviewed_checkout(quotation)
 	shopper = get_order_shopper(quotation)
-	quotation.flags.strict_plugin_fees = True
-	drop_refused_codes(quotation)
-	update_delivery_charges(quotation)
-	validate_cart_hooks(quotation)
+	reprice_for_payment(quotation)
 	if COD_PAYMENT_MODE not in get_checkout_payment_methods(quotation, strict=True):
 		refuse_payment(
 			get_cod_refusal_reason(quotation) or _("Cash on delivery is not available."),
@@ -258,15 +256,10 @@ def place_cod_order(quotation_name: str):
 		validate_cod_total(quotation)
 		quotation.flags.ignore_permissions = True
 		quotation.submit()
-		# After commit: a deadlock retry rolls this placement back and checks the confirmed total again.
-		frappe.db.after_commit.add(partial(frappe.cache.delete_value, get_cod_total_key(quotation.name)))
+		close_cod_approval(quotation)
 
 		sales_order = _make_sales_order(quotation_name, ignore_permissions=True)
-		copy_purchase_order(sales_order, quotation)
-		sales_order.custom_ecommerce_payment_mode = COD_PAYMENT_MODE
-		set_delivery_date(sales_order)
-		fix_payment_schedule_dates(sales_order)
-		set_attribution_fields(sales_order)
+		fill_order(sales_order, quotation, COD_PAYMENT_MODE)
 		sales_order.flags.ignore_permissions = True
 		sales_order.insert()
 		set_order_access_key(sales_order)
@@ -275,7 +268,11 @@ def place_cod_order(quotation_name: str):
 	stamp_order_owner(sales_order, shopper)
 	clear_ordered_cart(quotation, shopper)
 	mark_checkout_recovered(sales_order, quotation, shopper)
+	record_cod_purchase(sales_order, shopper)
+	return sales_order
+
+
+def record_cod_purchase(sales_order, shopper: str | None):
 	log_purchase(sales_order, visitor_user=shopper)
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	telemetry.capture("order_received", {"payment_mode": "cod"})
-	return sales_order

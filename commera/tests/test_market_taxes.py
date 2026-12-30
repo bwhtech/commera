@@ -405,8 +405,8 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 		quotation.append("taxes", {**fee, "commera_plugin_fee": 0})
 		quotation.append("taxes", {**fee, "description": COD_CHARGE_DESCRIPTION, "commera_plugin_fee": 0})
 		with (
-			patch("commera.checkout.plugin_hooks.get_plugin_fee_rows", return_value=[fee]),
-			patch("commera.checkout.plugin_hooks.get_handlers", return_value=["test_fee"]),
+			patch("commera.checkout.charges.get_plugin_fee_rows", return_value=[fee]),
+			patch("commera.checkout.charges.get_handlers", return_value=["test_fee"]),
 		):
 			apply_market_taxes(quotation, StorefrontMarkets.load().find("gulf"), switched=False)
 			add_cod_charge(quotation, 5, fee_account)

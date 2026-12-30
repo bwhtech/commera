@@ -141,7 +141,7 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 		quotation = get_cart_quotation()
 		fee = {"description": "App fee", "account_head": self.rule_account, "amount": 7}
 		with (
-			patch("commera.checkout.plugin_hooks.get_handlers", return_value=["test.fee"]),
+			patch("commera.checkout.charges.get_handlers", return_value=["test.fee"]),
 			patch("frappe.get_attr", return_value=lambda quotation: [fee]),
 		):
 			apply_plugin_fees(quotation)

@@ -15,7 +15,7 @@ from commera.b2b.quotes import (
 )
 from commera.b2b.settings import get_wholesale_customer, get_wholesale_list, is_b2b_enabled
 from commera.checkout.approval import get_checkout_version, validate_checkout_version
-from commera.checkout.session import checkout_write_lock, save_cart_quotation
+from commera.checkout.session import lock_for_edit, save_cart_quotation
 from commera.customers.party import get_existing_party_ref, get_party
 from commera.platform.db import retry_on_deadlock
 from commera.sdk.cart import get_open_cart_quotation
@@ -63,19 +63,19 @@ def set_checkout_po_number(po_no: str | None = None, expected_version: str | Non
 	value = cstr(po_no).strip()
 	if len(value) > 140:
 		frappe.throw(_("Use at most 140 characters for your PO number."))
-	with checkout_write_lock(quotation):
-		if (
-			quotation.docstatus
-			or quotation.party_name != customer.name
-			or not quotation.commera_is_wholesale
-			or quotation.selling_price_list != get_wholesale_list(quotation.currency, customer)
-		):
-			raise frappe.PermissionError
-		validate_checkout_version(quotation, expected_version)
-		if value != (quotation.commera_b2b_po_no or ""):
-			quotation.commera_b2b_po_no = value or None
-			save_cart_quotation(quotation)
-		return {"po_no": value, "version": get_checkout_version(quotation)}
+	lock_for_edit(quotation)
+	if (
+		quotation.docstatus
+		or quotation.party_name != customer.name
+		or not quotation.commera_is_wholesale
+		or quotation.selling_price_list != get_wholesale_list(quotation.currency, customer)
+	):
+		raise frappe.PermissionError
+	validate_checkout_version(quotation, expected_version)
+	if value != (quotation.commera_b2b_po_no or ""):
+		quotation.commera_b2b_po_no = value or None
+		save_cart_quotation(quotation)
+	return {"po_no": value, "version": get_checkout_version(quotation)}
 
 
 @frappe.whitelist(methods=["POST"])

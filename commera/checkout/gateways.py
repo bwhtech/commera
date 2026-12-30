@@ -17,7 +17,12 @@ from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.delivery import is_delivery_unavailable
 from commera.checkout.plugin_hooks import filter_payment_methods
 from commera.checkout.refusals import refuse_payment
-from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE, get_payment_modes_for_currency
+from commera.commera_payment_gateways.connectors import (
+	PROFILE_DOCTYPE,
+	get_available_payment_modes,
+	get_payment_modes_for_currency,
+	resolve_payment_mode,
+)
 from commera.customers.addresses import is_party_address
 from commera.gift_cards.redemption import get_cod_refusal_reason
 from commera.localization.market_prices import MarketPrices
@@ -89,6 +94,42 @@ def get_checkout_payment_methods(quotation, strict: bool = False) -> list[str]:
 	if is_delivery_unavailable(quotation):
 		return []
 	return filter_payment_methods(quotation, payment_methods, strict)
+
+
+def choose_gateway(quotation, payment_mode: str, payment_methods: list[str]) -> str:
+	gateway = resolve_payment_mode(payment_mode)
+	if not gateway:
+		refuse_payment(
+			_("Please select a valid payment mode."),
+			quotation.name,
+			requested=payment_mode,
+			available=get_available_payment_modes(),
+		)
+	if gateway not in payment_methods:
+		refuse_payment(
+			_("This payment method is not available for your order."),
+			quotation.name,
+			gateway=gateway,
+			currency=quotation.currency,
+		)
+	return gateway
+
+
+def create_payment_request(quotation, gateway: str, amount: float, customer: dict):
+	return frappe.get_doc(
+		{
+			"doctype": "Gateway Payment Request",
+			"gateway": gateway,
+			"amount": amount,
+			"currency_code": quotation.currency,
+			"company": quotation.company,
+			"ref_doctype": quotation.doctype,
+			"ref_docname": quotation.name,
+			"customer_ref": quotation.party_name,
+			"customer_address": quotation.customer_address,
+			**customer,
+		}
+	).insert(ignore_permissions=True)
 
 
 def get_gateway_customer(quotation) -> dict:

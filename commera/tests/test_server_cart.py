@@ -19,7 +19,7 @@ from commera.api.storefront.browser_checkout import generate_quotation_for_cart
 from commera.api.storefront.cart import claim_checkout_cart, get_checkout_url
 from commera.checkout.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE, get_guest_cart_key
 from commera.checkout.quotation import get_cart_quotation
-from commera.checkout.session import cart_needs_refresh, save_cart_quotation, save_delivery_option
+from commera.checkout.session import cart_needs_refresh, choose_delivery_option, save_cart_quotation
 from commera.checkout.stock import MAX_CART_LINES
 from commera.checkout.totals import apply_delivery_option, get_checkout_summary
 from commera.commera.doctype.commera_cart.commera_cart import (
@@ -848,7 +848,7 @@ class TestServerCart(DiscountCodeTestCase):
 				[{"line_id": row.name, "qty": 1} for row in get_session_cart(for_update=False).lines],
 				cart_sdk.get_priced_cart()["revision"],
 			),
-			"delivery option": lambda: save_delivery_option(get_cart_quotation(), None),
+			"delivery option": lambda: choose_delivery_option(get_cart_quotation(), None),
 		}
 
 		def release(request):

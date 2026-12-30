@@ -105,7 +105,7 @@ class TestUpwardImportsAndWave1Leftovers(IntegrationTestCase):
 		self.assertNotIn("commera.api.storefront.browser_checkout", discounts_imports)
 
 		wholesale_imports = _imported_commera_modules("commera/api/storefront/wholesale.py")
-		for symbol in ("checkout_write_lock", "save_cart_quotation"):
+		for symbol in ("lock_for_edit", "save_cart_quotation"):
 			self.assertIn(f"commera.checkout.session.{symbol}", wholesale_imports)
 		self.assertNotIn("commera.api.storefront.browser_checkout", wholesale_imports)
 

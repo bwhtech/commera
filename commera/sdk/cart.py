@@ -1,5 +1,3 @@
-from contextlib import contextmanager
-
 import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt
@@ -10,7 +8,7 @@ from commera.checkout.charges import apply_plugin_fees
 from commera.checkout.guest import get_guest_cart_name, is_guest
 from commera.checkout.prices import describe_items, validate_available
 from commera.checkout.quotation import get_cart_quotation, get_open_cart_quotation_meta
-from commera.checkout.session import checkout_write_lock, save_cart_quotation
+from commera.checkout.session import lock_for_edit, save_cart_quotation
 from commera.checkout.stock import MAX_CART_LINES
 from commera.checkout.totals import get_priced_checkout_summary, reprice_shipping_discount
 from commera.commera.doctype.commera_cart.commera_cart import CommeraCart, get_session_cart
@@ -84,11 +82,11 @@ def set_cart_fields(values: dict) -> CheckoutSummary:
 		apply_plugin_fees(preview)
 		return get_priced_checkout_summary(preview)
 
-	with checkout_write_lock(quotation):
-		quotation.update(values)
-		apply_plugin_fees(quotation)
-		save_cart_quotation(quotation)
-		return get_priced_checkout_summary(quotation)
+	lock_for_edit(quotation)
+	quotation.update(values)
+	apply_plugin_fees(quotation)
+	save_cart_quotation(quotation)
+	return get_priced_checkout_summary(quotation)
 
 
 def get_open_cart_quotation():
@@ -134,19 +132,14 @@ def set_lines(lines: list[dict], revision: int | None) -> PricedCart | None:
 	if len(lines) > max_entries:
 		frappe.throw(_("A cart replacement accepts at most {0} entries.").format(max_entries))
 	validate_quantities(lines)
-	with locked_open_checkout():
-		return replace_lines(lines, revision)
+	lock_open_checkout()
+	return replace_lines(lines, revision)
 
 
-@contextmanager
-def locked_open_checkout():
-	"""The open checkout, locked in checkout_write_lock's order and refused while paying, or None."""
+def lock_open_checkout():
+	"""The open checkout, locked before the cart as `lock_for_edit` orders, or None. Refused while paying."""
 	quotation = get_open_cart_quotation()
-	if not quotation:
-		yield None
-		return
-	with checkout_write_lock(quotation):
-		yield quotation
+	return lock_for_edit(quotation) if quotation else None
 
 
 def validate_quantities(lines: list[dict]):
@@ -209,32 +202,32 @@ def remove_lines(line_ids: list[str]) -> PricedCart:
 
 
 def add_discount_code(code: str) -> PricedCart:
-	with locked_open_checkout() as quotation:
-		cart = get_existing_cart()
-		cart.add_discount_code(code)
-		return save_cart_codes(cart, quotation)
+	quotation = lock_open_checkout()
+	cart = get_existing_cart()
+	cart.add_discount_code(code)
+	return save_cart_codes(cart, quotation)
 
 
 def remove_discount_code(code: str) -> PricedCart:
-	with locked_open_checkout() as quotation:
-		cart = get_existing_cart()
-		cart.remove_discount_code(code)
-		return save_cart_codes(cart, quotation)
+	quotation = lock_open_checkout()
+	cart = get_existing_cart()
+	cart.remove_discount_code(code)
+	return save_cart_codes(cart, quotation)
 
 
 def apply_code(code: str, *, kind: str = "auto") -> AppliedCodeCart:
 	"""Apply a discount code or gift card code to the session cart."""
-	with locked_open_checkout() as quotation:
-		cart = get_existing_cart()
-		outcome = apply_cart_code(cart, cstr(code).strip(), kind=kind)
-		return {**save_cart_codes(cart, quotation), "applied_kind": outcome["kind"]}
+	quotation = lock_open_checkout()
+	cart = get_existing_cart()
+	outcome = apply_cart_code(cart, cstr(code).strip(), kind=kind)
+	return {**save_cart_codes(cart, quotation), "applied_kind": outcome["kind"]}
 
 
 def remove_gift_card(gift_card_id: str) -> PricedCart:
-	with locked_open_checkout() as quotation:
-		cart = get_existing_cart()
-		remove_cart_gift_card(cart, cstr(gift_card_id).strip())
-		return save_cart_codes(cart, quotation)
+	quotation = lock_open_checkout()
+	cart = get_existing_cart()
+	remove_cart_gift_card(cart, cstr(gift_card_id).strip())
+	return save_cart_codes(cart, quotation)
 
 
 def save_cart_codes(cart: CommeraCart, quotation) -> PricedCart:

@@ -6,6 +6,8 @@ from frappe.utils.data import cstr, flt
 from commera.checkout.cod import get_charge_account_head
 from commera.plugins.hooks import get_handlers, handle_hook_error
 
+PLUGIN_FEE_FIELD = "commera_plugin_fee"
+
 
 def get_cart_refusal(quotation) -> str | None:
 	for handler in get_handlers("commera_hooks", "validate_cart"):
@@ -109,6 +111,3 @@ def filter_payment_methods(quotation, methods: list[str], strict: bool) -> list[
 				)
 			methods = [method for method in methods if method in kept_methods]
 	return methods
-
-
-PLUGIN_FEE_FIELD = "commera_plugin_fee"
