@@ -448,6 +448,9 @@ doc_events = {
 		"on_update": "commera.storefront_cache.bump_catalog",
 		"on_trash": "commera.storefront_cache.bump_catalog",
 	},
+	"Item Attribute": {
+		"on_update": "commera.storefront_cache.bump_catalog",
+	},
 	"Style Attribute Configurator": {
 		"after_insert": "commera.product_collections.add_configurator_to_collections",
 		"on_trash": "commera.product_collections.remove_configurator_from_collections",

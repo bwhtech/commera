@@ -675,23 +675,6 @@ def get_listed_combinations(item_template: str | int, configurator: str, attribu
 	}
 
 
-def sort_by_size_order(rows: list, get_size) -> list:
-	"""Sizes in the Size attribute's own order (S, M, L), not the order their items were made in. A
-	size the attribute does not list keeps its place after the listed ones."""
-	size_rank = {
-		cstr(value).casefold(): rank
-		for rank, value in enumerate(
-			frappe.get_all(
-				"Item Attribute Value",
-				filters={"parent": SIZE_ATTRIBUTE},
-				order_by="idx asc",
-				pluck="attribute_value",
-			)
-		)
-	}
-	return sorted(rows, key=lambda row: size_rank.get(cstr(get_size(row)).casefold(), len(size_rank)))
-
-
 def price_new_variants(
 	item_template: str | int,
 	added_entries: list,

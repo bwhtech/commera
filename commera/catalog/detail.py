@@ -7,7 +7,7 @@ from frappe.utils import add_days, create_batch, nowdate
 from frappe.utils.data import cint, cstr, flt
 
 from commera.catalog.listing import get_low_stock_levels, get_shared_level, get_size_stock
-from commera.catalog.options import get_current_options, get_variant_values, sort_by_size_order
+from commera.catalog.options import get_current_options, get_variant_values
 from commera.catalog.pricing import get_size_prices
 from commera.catalog.publish import get_publish_blockers
 from commera.catalog.variant_jobs import get_active_variant_job
@@ -18,6 +18,7 @@ from commera.product_options import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	MAX_PRODUCT_OPTIONS,
+	sort_by_size_order,
 )
 from commera.shipping.item_specs import SPEC_KEYS, get_shipping_specs
 from commera.taxes.service import read_product_tax

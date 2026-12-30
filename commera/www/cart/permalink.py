@@ -8,7 +8,7 @@ from commera.cart_stock import get_cart_prices
 from commera.guest import is_guest, is_guest_checkout_enabled
 from commera.localization import url
 from commera.localization.market_prices import MarketPrices
-from commera.product_detail import size_sort_key
+from commera.product_options import sort_by_size_order
 from commera.sdk.lines import LineProducts
 from commera.utils import get_available_stocks, get_next_url
 
@@ -165,12 +165,10 @@ def get_sizes_by_variant(variant_names: list[str]) -> dict[str, list[dict]]:
 	stock_by_item_code = get_available_stocks([row.item_code for row in size_rows], warehouse)
 
 	sizes_by_variant = {variant_name: [] for variant_name in variant_names}
-	for row in size_rows:
+	for row in sort_by_size_order(size_rows, lambda row: row.size):
 		sizes_by_variant[row.parent].append(
 			{"item_code": row.item_code, "size": row.size, "stock_detail": stock_by_item_code[row.item_code]}
 		)
-	for sizes in sizes_by_variant.values():
-		sizes.sort(key=lambda size: size_sort_key(size["size"]))
 	return sizes_by_variant
 
 

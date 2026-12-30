@@ -1,7 +1,7 @@
 import frappe
 
 from commera.localization.market_prices import MarketPrices
-from commera.product_detail import size_sort_key
+from commera.product_options import sort_by_size_order
 from commera.search.engine_cache import get_search_engine
 from commera.search.http_client import SearchServerError
 
@@ -69,5 +69,5 @@ def listing_facet_counts(selected_filters):
 	return {
 		"brands": facets.get("brand") or {},
 		"colors": facets.get("color") or {},
-		"sizes": {size: sizes[size] for size in sorted(sizes, key=size_sort_key)},
+		"sizes": {size: sizes[size] for size in sort_by_size_order(sizes)},
 	}

@@ -78,7 +78,6 @@ CATALOG_DOMAIN_MODULES = {
 		"get_listed_item_codes_by_page",
 		"get_listed_item_codes",
 		"get_listed_combinations",
-		"sort_by_size_order",
 		"price_new_variants",
 		"get_copyable_compare_at",
 		"rename_product_options",
