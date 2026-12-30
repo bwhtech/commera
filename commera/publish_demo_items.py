@@ -1,4 +1,4 @@
-"""Publish all demo items to the website, if products do not show after install_demo_data."""
+"""Publish every unpublished product that has sizes, if products do not show after the demo install."""
 
 import frappe
 

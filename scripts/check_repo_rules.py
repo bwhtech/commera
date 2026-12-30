@@ -31,7 +31,6 @@ PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {
 	"commera/commera/doctype/commera_settings/navbar/navbar_manager.py": 1,
 	"commera/core.py": 1,
 	"commera/discounts/usage.py": 1,
-	"commera/install_demo_data.py": 2,
 	"commera/install_fashion_demo_data.py": 1,
 	"commera/jobs.py": 1,
 	"commera/product_collections.py": 1,

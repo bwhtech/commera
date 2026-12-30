@@ -271,7 +271,7 @@ def get_catalog():
 		order_by="name",
 	)
 	if not variants:
-		frappe.throw(_("No published Style Attribute Variants — run install_demo_data first."))
+		frappe.throw(_("No published Style Attribute Variants — install the demo store first."))
 	size_rows = frappe.get_all(
 		"Color Size Item",
 		filters={"parent": ("in", [variant.name for variant in variants])},
