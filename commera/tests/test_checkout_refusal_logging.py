@@ -3,7 +3,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.checkout_state import refuse_payment
+from commera.checkout.state import refuse_payment
 
 
 class TestCheckoutRefusalLogging(IntegrationTestCase):

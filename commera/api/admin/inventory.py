@@ -16,7 +16,7 @@ from commera.commera.doctype.style_attribute_variant.style_attribute_variant imp
 	ensure_stock_items,
 )
 from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
-from commera.list_query import (
+from commera.platform.list_query import (
 	build_day_condition,
 	build_number_condition,
 	get_condition_values,

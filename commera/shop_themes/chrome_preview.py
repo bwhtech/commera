@@ -8,7 +8,6 @@ from contextlib import contextmanager
 import frappe
 
 from commera.localization import Localization, StorefrontLanguages, pin_localization, resolve
-from commera.shop_data import get_header_data
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	get_theme_context,
 	render_theme_context,
@@ -19,7 +18,8 @@ from commera.shop_themes.render import render_themed_template
 from commera.shop_themes.storefront_header import render_storefront_header
 from commera.shop_themes.theme_records import get_record, is_record_path, list_records
 from commera.shop_themes.theme_resolver import build_base_context, find_theme_file, run_page_controller
-from commera.store_frame import get_preview_shop_details
+from commera.storefront.frame import get_preview_shop_details
+from commera.storefront.shop_data import get_header_data
 
 PREVIEW_LAYOUTS = ("components/theme_layout.html", "components/base.html")
 

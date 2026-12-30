@@ -3,7 +3,7 @@ from frappe import _
 from frappe.utils import validate_url
 from frappe.utils.data import cstr, flt, get_datetime, today
 
-from commera.plugin_events import fire_event
+from commera.events.plugin_events import fire_event
 from commera.sdk import STORE_ORDER_TYPE
 from commera.shipping.exceptions import PartialBookingError
 from commera.shipping.providers import get_provider

@@ -136,7 +136,7 @@ class TestCartTaxRules(MarketTaxTestCase):
 		self.assertEqual(quotation.grand_total, 80)
 
 	def test_an_unclaimed_country_does_not_use_the_store_country_rule(self):
-		from commera.cart_taxes import get_market_country, get_tax_rule_template
+		from commera.checkout.taxes import get_market_country, get_tax_rule_template
 
 		self.make_tax_rule(self.vat, shipping_country=self.store_country)
 		with pin_localization(resolve("/", country="EG")[0]) as localization:

@@ -1,9 +1,9 @@
 import frappe
 from frappe import _
 
-from commera.cart_charges import get_charge_summary
+from commera.checkout.charges import get_charge_summary
 from commera.localization import url
-from commera.order_access import OWNER_ACCESS, get_order_access
+from commera.orders.access import OWNER_ACCESS, get_order_access
 from commera.www.account.orders.index import get_orders_list, get_return_state
 
 no_cache = True

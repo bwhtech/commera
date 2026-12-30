@@ -17,8 +17,8 @@ from commera.api.payments import (
 	update_quotation_address,
 )
 from commera.api.shipping import get_shipping_options, set_delivery_option
-from commera.cart_charges import get_checkout_summary, get_order_charge_lines
-from commera.checkout_state import CheckoutPriceChangedError
+from commera.checkout.charges import get_checkout_summary, get_order_charge_lines
+from commera.checkout.state import CheckoutPriceChangedError
 from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
@@ -424,7 +424,7 @@ class TestCheckoutHooks(IntegrationTestCase):
 
 	def quote_delivery_options(self):
 		quote_patch = patch.multiple(
-			"commera.cart_charges",
+			"commera.checkout.charges",
 			has_delivery_options=Mock(return_value=True),
 			get_quoted_options=Mock(return_value=QUOTED_OPTIONS),
 		)

@@ -10,11 +10,11 @@ from urllib.parse import quote, unquote, urlsplit
 import frappe
 from frappe.utils import cstr, flt, get_files_path, get_url
 
-from commera import seo
-from commera.branding import get_brand_assets
+from commera.discovery import seo
 from commera.localization import get_localization
 from commera.og.chromium import get_preview_from_html
 from commera.shop_themes.render import render_themed_template
+from commera.storefront.branding import get_brand_assets
 
 # Social card spec used by Facebook/X/LinkedIn; 1.91:1 ratio.
 DEFAULT_OG_WIDTH = 1200
@@ -71,7 +71,7 @@ def build_store_card_html():
 
 def build_variant_card_context(variant_doc, with_price=True):
 	"""`with_price` False drops the price: a secondary market's card would show the store price."""
-	from commera.product_detail import get_product_detail
+	from commera.catalog.product_page import get_product_detail
 
 	detail = get_product_detail(variant_doc.route)
 	brand = ""
@@ -111,7 +111,7 @@ def get_card_title(variant_doc) -> str:
 
 def get_variant_card_version(variant_doc) -> str:
 	"""What a product card's cache key must change with: the record, its translated text, and its price."""
-	from commera.product_detail import get_product_detail
+	from commera.catalog.product_page import get_product_detail
 
 	localization = get_localization()
 	market = localization.market.handle if localization.market else ""

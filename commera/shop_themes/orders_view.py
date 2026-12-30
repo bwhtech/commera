@@ -11,7 +11,7 @@ from commera.discounts.allocations import get_order_discount_rows
 from commera.gift_cards.presentation import format_recipient_summary, get_order_payment_breakdown
 from commera.localization import url as localized_url
 from commera.localization.formatter import Formatter
-from commera.order_access import OWNER_ACCESS, get_shopper_order_condition
+from commera.orders.access import OWNER_ACCESS, get_shopper_order_condition
 from commera.orders.cancellation import can_cancel_order
 from commera.orders.packages import (
 	get_delivered_at,

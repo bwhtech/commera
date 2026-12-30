@@ -139,7 +139,7 @@ class TestCheckRepoRules(unittest.TestCase):
 		)
 		for source, message in cases:
 			with self.subTest(source=source):
-				root = self.make_repo({"commera/customizations.py": source})
+				root = self.make_repo({"commera/setup/customizations.py": source})
 				errors = rules.check_python_rules(root)
 				self.assertEqual(len(errors), 1)
 				self.assertIn(message, errors[0])

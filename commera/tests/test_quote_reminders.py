@@ -13,10 +13,10 @@ from commera.api.admin import automations
 from commera.api.admin import b2b as admin_b2b
 from commera.api.storefront import wholesale as b2b_api
 from commera.checkout.payments import resolve_checkout_payment
-from commera.compat import _make_sales_order
 from commera.core import COD_PAYMENT_MODE
+from commera.platform.compat import _make_sales_order
 from commera.sdk import cart as cart_sdk
-from commera.storefront_cache import bump_party
+from commera.storefront.cache import bump_party
 from commera.tests import test_b2b_quotes, test_cart_checkout
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_market_prices import make_price_list
@@ -219,7 +219,7 @@ class TestQuoteReminders(QuoteReminderTestCase):
 		self.run_due(flow)
 
 		languages = frappe._dict(find=lambda code: frappe._dict(code=code), default=None)
-		with patch("commera.notifications.StorefrontLanguages.load", return_value=languages):
+		with patch("commera.emails.notifications.StorefrontLanguages.load", return_value=languages):
 			mail = self.run_due(flow)[0]
 
 		url = urlsplit(mail["args"]["button_url"])

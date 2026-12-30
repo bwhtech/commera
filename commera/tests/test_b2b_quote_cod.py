@@ -10,7 +10,7 @@ from commera.api.admin import b2b as admin_b2b
 from commera.api.storefront import wholesale as b2b_api
 from commera.b2b import quotes
 from commera.checkout.payments import resolve_checkout_payment
-from commera.checkout_state import (
+from commera.checkout.state import (
 	REVIEWED_CHECKOUT_FIELD,
 	REVIEWED_TOTAL_FIELD,
 	CheckoutPriceChangedError,

@@ -14,7 +14,7 @@ from commera.localization.resolver import (
 	strip_language_prefix,
 	strip_locale_prefix,
 )
-from commera.roles import is_commera_admin
+from commera.platform.roles import is_commera_admin
 
 ACCOUNT_PATH = "/account"
 ACCOUNT_HOME_PATH = "/account/dashboard"
@@ -75,7 +75,7 @@ def localize_request():
 		return
 
 	# Serve verified public guest SSR hits before PathResolver compiles dynamic route rules.
-	from commera.storefront_cache import (
+	from commera.storefront.cache import (
 		CachedStorefrontResponse,
 		get_cached_ssr_response,
 		has_only_base_or_tracking_params,
@@ -289,6 +289,6 @@ def is_page_path(path: str) -> bool:
 
 
 def is_storefront_path(path: str) -> bool:
-	from commera.storefront_access import is_storefront_path
+	from commera.storefront.access import is_storefront_path
 
 	return is_storefront_path(path)

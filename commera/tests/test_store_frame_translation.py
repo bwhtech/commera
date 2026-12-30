@@ -1,9 +1,9 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera import seo
 from commera.api.admin import menus
 from commera.commera.doctype.commera_menu.commera_menu import FOOTER, create_entry
+from commera.discovery import seo
 from commera.localization import (
 	get_localization,
 	get_translatable_fields,
@@ -13,7 +13,7 @@ from commera.localization import (
 )
 from commera.localization.content import CURRENT, translate
 from commera.sdk import shop
-from commera.shop_data import get_header_data
+from commera.storefront.shop_data import get_header_data
 from commera.tests import pick_test_menu
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import use_storefront_languages

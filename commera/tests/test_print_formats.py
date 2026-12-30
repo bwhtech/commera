@@ -4,10 +4,10 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.core import COD_PAYMENT_MODE
+from commera.emails.notifications import INVOICE_PRINT_FORMAT, seed_customer_emails, send_order_email
 from commera.localization.formatter import email_money
-from commera.notifications import INVOICE_PRINT_FORMAT, seed_customer_emails, send_order_email
+from commera.orders.print_views import ORDER_PRINT_FORMAT, PACKING_SLIP_PRINT_FORMAT
 from commera.patches import set_commera_invoice_print_format
-from commera.print_views import ORDER_PRINT_FORMAT, PACKING_SLIP_PRINT_FORMAT
 from commera.tests.test_admin_orders import (
 	COMPANY,
 	credit_note_against_invoice,

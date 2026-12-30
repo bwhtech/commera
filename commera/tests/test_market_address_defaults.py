@@ -12,7 +12,7 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from commera.api.payments import generate_quotation_for_cart
-from commera.cart_prices import MARKET_FIELD
+from commera.checkout.prices import MARKET_FIELD
 from commera.localization import get_localization, pin_localization, resolve
 from commera.localization.address_countries import AddressCountries
 from commera.localization.resolver import get_pinned_localization

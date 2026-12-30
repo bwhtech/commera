@@ -3,7 +3,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera import seo
+from commera.discovery import seo
 from commera.localization import CURRENT, MISSING, OUTDATED, pin_localization, register, resolve, translate
 from commera.og import generator
 from commera.sdk import catalog

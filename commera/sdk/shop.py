@@ -4,12 +4,12 @@ from frappe.utils import validate_email_address
 from frappe.utils.data import cint, cstr
 
 from commera import localization
-from commera.branding import get_brand_assets
 from commera.commera.doctype.shop_web_page.shop_web_page import (
 	get_page_by_route,
 	get_translated_page,
 	translate_pages,
 )
+from commera.discovery.sitemap import SEGMENT_CONFIG, get_segment_filters, get_urls_per_page
 from commera.localization import address_states
 from commera.localization.address_countries import AddressCountries
 from commera.sdk.catalog import get_seo
@@ -27,9 +27,9 @@ from commera.sdk.types import (
 	Sitemap,
 	SitemapEntry,
 )
-from commera.shop_data import get_storefront_menu
-from commera.sitemap import SEGMENT_CONFIG, get_segment_filters, get_urls_per_page
-from commera.store_frame import get_shop_details, get_storefront_footer
+from commera.storefront.branding import get_brand_assets
+from commera.storefront.frame import get_shop_details, get_storefront_footer
+from commera.storefront.shop_data import get_storefront_menu
 from commera.utils import get_country_list, get_store_company, get_store_currency
 
 __all__ = [

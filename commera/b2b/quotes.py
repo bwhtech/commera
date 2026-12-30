@@ -11,14 +11,13 @@ from frappe.translate import print_language
 from frappe.utils import add_days, cint, cstr, flt, fmt_money, getdate, nowdate
 from frappe.utils.data import sha256_hash
 
-from commera import telemetry
 from commera.analytics.events import log_purchase, set_attribution_fields
 from commera.b2b.settings import (
 	get_wholesale_customer,
 	is_b2b_enabled,
 	is_b2b_quotes_enabled,
 )
-from commera.cart_charges import (
+from commera.checkout.charges import (
 	CART_CHARGE_FIELD,
 	add_cod_charge,
 	get_charge_amount,
@@ -26,10 +25,16 @@ from commera.cart_charges import (
 	get_cod_charge,
 	keep_shipping_rule_last,
 )
-from commera.cart_prices import apply_market, get_document_market, price_regular_lines
-from commera.cart_stock import MAX_CART_LINES, validate_items_listed, validate_stock_available
-from commera.cart_taxes import apply_market_taxes
-from commera.checkout_state import (
+from commera.checkout.item_price_guard import skip_auto_item_price
+from commera.checkout.paid_checkout import (
+	ADDRESS_TEXT,
+	keep_accepted_addresses,
+	keep_accepted_checkout,
+	normalize,
+	note_checkout_changes,
+)
+from commera.checkout.prices import apply_market, get_document_market, price_regular_lines
+from commera.checkout.state import (
 	COD_TOTAL_TTL_SECONDS,
 	REVIEWED_CHECKOUT_FIELD,
 	REVIEWED_TOTAL_FIELD,
@@ -52,6 +57,8 @@ from commera.checkout_state import (
 	validate_cart_is_not_in_checkout,
 	validate_store_gst_address,
 )
+from commera.checkout.stock import MAX_CART_LINES, validate_items_listed, validate_stock_available
+from commera.checkout.taxes import apply_market_taxes
 from commera.commera.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_max_line_quantity,
@@ -63,26 +70,19 @@ from commera.commera_payment_gateways.connectors import (
 	is_phone_collected,
 	resolve_payment_mode,
 )
-from commera.compat import _make_sales_order, get_company_account
 from commera.core import (
 	COD_PAYMENT_MODE,
 	get_user_email,
 	is_cod,
 	system_user_session,
 )
-from commera.item_price_guard import skip_auto_item_price
-from commera.list_query import matches_condition, parse_list_conditions
+from commera.events.plugin_events import fire_event
 from commera.localization.address_countries import AddressCountries
 from commera.localization.market_prices import MarketPrices
-from commera.order_access import get_order_link, set_order_access_key
-from commera.paid_checkout import (
-	ADDRESS_TEXT,
-	keep_accepted_addresses,
-	keep_accepted_checkout,
-	normalize,
-	note_checkout_changes,
-)
-from commera.plugin_events import fire_event
+from commera.orders.access import get_order_link, set_order_access_key
+from commera.platform import telemetry
+from commera.platform.compat import _make_sales_order, get_company_account
+from commera.platform.list_query import matches_condition, parse_list_conditions
 from commera.sdk import STORE_ORDER_TYPE
 from commera.sdk.lines import LineProducts
 from commera.shipping.coverage import get_store_shipping_rule, ships_to
@@ -979,7 +979,7 @@ def send_admin_quote(
 		quotation.submit()
 
 	try:
-		from commera.notifications import send_quote_ready_email
+		from commera.emails.notifications import send_quote_ready_email
 
 		send_quote_ready_email(quotation)
 	except Exception:

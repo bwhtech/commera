@@ -7,8 +7,8 @@ import frappe
 from frappe import _
 from frappe.query_builder import DocType
 
-from commera.compat import get_company_account
 from commera.core import get_default_customer_group
+from commera.platform.compat import get_company_account
 from commera.shipping.pricing import has_delivery_options
 from commera.utils import get_store_company, get_store_currency
 

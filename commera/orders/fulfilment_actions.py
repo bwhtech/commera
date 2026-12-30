@@ -9,12 +9,13 @@ from frappe.utils import sha256_hash, validate_url
 from frappe.utils.data import cint, cstr, flt, now_datetime
 
 from commera.core import COD_PAYMENT_MODE, latest_committed_reads
-from commera.notifications import (
+from commera.emails.notifications import (
 	EVENT_EMAILS,
 	get_order_recipient,
 	is_customer_email_enabled,
 	send_order_email,
 )
+from commera.events.plugin_events import fire_event
 from commera.orders.invoicing import (
 	ensure_sales_invoice,
 	get_order_due,
@@ -57,7 +58,6 @@ from commera.orders.picking import (
 	validate_packing_slip_edits,
 )
 from commera.orders.status import update_sales_order_ecommerce_status
-from commera.plugin_events import fire_event
 from commera.shipping.shipment import CANCELLABLE_STATUSES
 from commera.shipping.tracking import read_delivered_scans
 

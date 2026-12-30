@@ -35,8 +35,8 @@ from commera.analytics.queries import (
 	read_period_order_kpis,
 	summarize_merchandise_orders,
 )
-from commera.roles import COMMERA_ADMIN
-from commera.store_config import get_store_currency
+from commera.platform.roles import COMMERA_ADMIN
+from commera.platform.store_config import get_store_currency
 
 __all__ = [
 	"ABANDONED_CARTS_LIMIT",

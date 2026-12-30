@@ -8,8 +8,8 @@ from frappe import _
 from frappe.utils import cstr, get_fullname, get_user_by_email
 
 from commera.api.store_invite import LOGIN_PATH, get_pending_invitation, needs_password
+from commera.checkout.guest import is_guest
 from commera.doc_events.user_invitation import JOIN_PAGE, get_invite_brand
-from commera.guest import is_guest
 
 no_cache = True
 

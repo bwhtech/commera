@@ -25,8 +25,8 @@ from commera.automation.actions import (
 )
 from commera.automation.compat import FRAPPE_CHECKS_FLOW_AUTHORS
 from commera.automation.templates import TEMPLATE_CATALOG
-from commera.plugin_events import fire_event
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.events.plugin_events import fire_event
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 from commera.sdk.shop import subscribe_to_newsletter
 from commera.tests import get_test_configurator
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
@@ -577,9 +577,11 @@ class TestAutomationKit(IntegrationTestCase):
 			raise frappe.ValidationError("stale cache")
 
 		with (
-			patch("commera.plugin_events.get_handlers", return_value=["commera.webhooks.deliver"]),
+			patch(
+				"commera.events.plugin_events.get_handlers", return_value=["commera.events.webhooks.deliver"]
+			),
 			patch("frappe.automation_engine.emit", side_effect=fail_emit),
-			patch("commera.plugin_events.enqueue_app_deliveries") as mock_enqueue,
+			patch("commera.events.plugin_events.enqueue_app_deliveries") as mock_enqueue,
 		):
 			fire_event("order_paid", "Sales Order", order.name)
 			mock_enqueue.assert_called_once()
@@ -590,9 +592,11 @@ class TestAutomationKit(IntegrationTestCase):
 		# Bridge init failures (such as is_enabled raising) also leave existing plugin deliveries intact.
 		_, order_init_fail = self.make_order("kit-init-fail@example.com", rate=300, submit=True)
 		with (
-			patch("commera.plugin_events.get_handlers", return_value=["commera.webhooks.deliver"]),
+			patch(
+				"commera.events.plugin_events.get_handlers", return_value=["commera.events.webhooks.deliver"]
+			),
 			patch("frappe.automation_engine.is_enabled", side_effect=RuntimeError("settings unavailable")),
-			patch("commera.plugin_events.enqueue_app_deliveries") as mock_enqueue_init,
+			patch("commera.events.plugin_events.enqueue_app_deliveries") as mock_enqueue_init,
 		):
 			fire_event("order_paid", "Sales Order", order_init_fail.name)
 			mock_enqueue_init.assert_called_once()

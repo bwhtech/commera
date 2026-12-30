@@ -8,12 +8,12 @@ from frappe.utils import add_days, get_datetime, getdate, now_datetime
 from commera.api.admin.fulfilment import mark_package_delivered, mark_package_not_delivered
 from commera.api.admin.orders import order_return_options
 from commera.api.admin.settings import get_tab_settings, save_tab_settings
-from commera.compat import make_delivery_note
-from commera.notifications import EMAIL_CONTEXT, get_order_context, render_customer_email
+from commera.emails.notifications import EMAIL_CONTEXT, get_order_context, render_customer_email
 from commera.orders.delivery_dates import record_delivery
 from commera.orders.packages import read_order_packages
 from commera.orders.return_window import get_last_return_date
 from commera.orders.returns import read_return_windows, return_items
+from commera.platform.compat import make_delivery_note
 from commera.sdk.account import get_return_options
 from commera.shipping.testing import insert_shipment_record
 from commera.shop_themes.orders_view import build_order_detail_view, build_order_list_view

@@ -6,12 +6,12 @@ from frappe import _
 from frappe.utils import cint, create_batch
 from frappe.utils.data import cstr
 
+from commera.catalog.collection_products import variant_in_collections
+from commera.catalog.option_rules import DEFAULT_OPTION_VALUE
 from commera.catalog.pricing import get_buyable_rates
-from commera.plugin_events import add_changed_products, get_handlers
-from commera.product_collections import variant_in_collections
-from commera.product_options import DEFAULT_OPTION_VALUE
+from commera.events.plugin_events import add_changed_products, get_handlers
 from commera.search.sync import enqueue_upsert_many
-from commera.storefront_cache import bump_catalog
+from commera.storefront.cache import bump_catalog
 from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"

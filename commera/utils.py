@@ -18,12 +18,12 @@ from pypika import Order, Table
 from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion, Field, Star, ValueWrapper
 
+from commera.checkout.guest import is_guest, is_guest_checkout_enabled
 from commera.core import get_address_docs, get_party
-from commera.guest import is_guest, is_guest_checkout_enabled
+from commera.events.plugin_events import SHIPPING_ADDRESS_FIELDS
 from commera.localization import url
-from commera.order_access import get_key_access, is_shoppers_order
-from commera.plugin_events import SHIPPING_ADDRESS_FIELDS
-from commera.store_config import (
+from commera.orders.access import get_key_access, is_shoppers_order
+from commera.platform.store_config import (
 	CURRENCY_SIGNS,
 	CURRENCY_TEXT_SYMBOLS,
 	IN_CLAUSE_CHUNK_SIZE,
@@ -159,7 +159,7 @@ def get_product_list_qb(filters=None, product_list=None, page=1, page_length=30,
 def get_product_list_qb_with_total(
 	filters=None, product_list=None, page=1, page_length=30, sort_by="default", *, include_total: bool = True
 ) -> tuple[list[dict], int | None]:
-	from commera.card_prices import card_discount_percent
+	from commera.catalog.card_prices import card_discount_percent
 	from commera.search.record_builder import images_for_variants
 
 	# Without a price sort or filter, pick the page first and price only its products.
@@ -231,7 +231,7 @@ def get_product_list_qb_with_total(
 
 def set_card_prices(cards):
 	"""card_prices_query's columns on `cards`, sharing memoize_public_rates() when active."""
-	from commera.card_prices import card_prices_query, get_card_price, get_discount
+	from commera.catalog.card_prices import card_prices_query, get_card_price, get_discount
 	from commera.localization.market_prices import MarketPrices
 
 	if not cards:
@@ -351,7 +351,7 @@ def get_product_base_query(
 ):
 	"""Products matching `filters`, joined to `card_prices` when asked or when a price filter needs it.
 	The card prices aggregate only the products the other filters let through."""
-	from commera.card_prices import card_prices_query
+	from commera.catalog.card_prices import card_prices_query
 	from commera.localization.market_prices import MarketPrices
 
 	query = filtered_products_query(filters, product_list, join_sizes=join_sizes, join_item=join_item)
@@ -394,8 +394,8 @@ def filtered_products_query(
 ):
 	"""Products matching every filter but the price filters. When `join_sizes=False`, sizes are checked via
 	EXISTS so Style Attribute Variant stays one row per product (no GROUP BY / temp table)."""
-	from commera.option_filters import sells_options
-	from commera.product_collections import variant_in_categories
+	from commera.catalog.collection_products import variant_in_categories
+	from commera.catalog.option_filters import sells_options
 
 	style_attribute_variant = DocType("Style Attribute Variant")
 	color_size_item = DocType("Color Size Item")
@@ -461,7 +461,7 @@ def search_condition(search):
 	if (translated := translated_title_matches(search)) is not None:
 		condition |= style_attribute_variant.name.isin(translated)
 	if collections := get_searched_collections(search):
-		from commera.product_collections import variant_in_categories
+		from commera.catalog.collection_products import variant_in_categories
 
 		condition |= variant_in_categories(style_attribute_variant, collections)
 
@@ -474,7 +474,7 @@ def search_condition(search):
 
 
 def get_searched_collections(search):
-	from commera.product_collections import CATEGORY
+	from commera.catalog.collection_products import CATEGORY
 
 	return frappe.get_all(CATEGORY, filters={"enabled": 1, "title": search}, pluck="name")
 
@@ -897,7 +897,7 @@ def get_sales_unit_factors(item_codes: list[str]) -> dict[str, float]:
 	"""Stock units in one sales unit, for each item sold in a UOM other than its stock UOM."""
 	from erpnext.stock.get_item_details import get_conversion_factor
 
-	from commera.base_prices import get_sales_units
+	from commera.catalog.base_prices import get_sales_units
 
 	factors = {}
 	for item_code, sales_uom in get_sales_units(item_codes).items():
@@ -912,7 +912,7 @@ def get_quantity_available(stock_detail: dict) -> float | None:
 
 
 def has_open_pos_invoices() -> bool:
-	from commera.storefront_cache import get_epoch_cached
+	from commera.storefront.cache import get_epoch_cached
 
 	return bool(
 		get_epoch_cached(
@@ -928,13 +928,13 @@ def has_open_pos_invoices() -> bool:
 
 
 def clear_pos_invoice_cache(*_args, **_kwargs):
-	from commera.storefront_cache import bump_stock
+	from commera.storefront.cache import bump_stock
 
 	bump_stock()
 
 
 def clear_stock_caches(*_args, **_kwargs):
-	from commera.storefront_cache import bump_stock
+	from commera.storefront.cache import bump_stock
 
 	bump_stock()
 

@@ -5,8 +5,8 @@ import frappe
 
 import commera.sdk
 from commera.api.checkout import apply_shipping_rule
+from commera.catalog.product_page import get_product_detail
 from commera.localization.cart_currency import CartCurrency, get_cart_delivery_configuration
-from commera.product_detail import get_product_detail
 from commera.tests.test_cart_currency import CartCurrencyTestCase
 from commera.www.cart.checkout import set_cart_context
 
@@ -96,7 +96,7 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 			),
 		):
 			set_cart_context(context, frappe.get_cached_doc("Commera Settings"))
-			with patch("commera.checkout_state.get_session_cart", return_value=None):
+			with patch("commera.checkout.state.get_session_cart", return_value=None):
 				without_cart = frappe._dict()
 				set_cart_context(without_cart, frappe.get_cached_doc("Commera Settings"))
 				self.assertTrue(all(not item.get("default_price") for item in without_cart["items"]))

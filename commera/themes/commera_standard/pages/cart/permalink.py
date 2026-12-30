@@ -1,6 +1,6 @@
 from frappe import _
 
-from commera import seo
+from commera.discovery import seo
 from commera.www.cart import permalink
 
 no_cache = True

@@ -5,9 +5,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt
 
-from commera.compat import make_delivery_note_return
 from commera.core import latest_committed_reads, system_user_session
-from commera.order_access import is_shoppers_order
+from commera.orders.access import is_shoppers_order
 from commera.orders.delivery_dates import read_delivery_dates
 from commera.orders.return_window import (
 	get_last_return_date,
@@ -15,6 +14,7 @@ from commera.orders.return_window import (
 	group_return_windows,
 	is_window_open,
 )
+from commera.platform.compat import make_delivery_note_return
 from commera.utils import validate_document_access
 
 

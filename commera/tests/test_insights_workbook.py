@@ -8,7 +8,7 @@ from frappe.permissions import setup_custom_perms
 from frappe.tests import IntegrationTestCase
 
 from commera.patches import grant_commera_admin_dashboard_reads
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 from commera.sdk import STORE_ORDER_TYPE
 from commera.www import commera as dashboard_page
 

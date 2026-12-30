@@ -17,8 +17,8 @@ from commera.gift_cards.accounting import (
 	get_gift_card_liability_gl_balance,
 )
 from commera.gift_cards.codes import get_gift_card_secret_code, normalize_gift_card_code
-from commera.roles import COMMERA_ADMIN
-from commera.store_config import get_store_company, get_store_currency
+from commera.platform.roles import COMMERA_ADMIN
+from commera.platform.store_config import get_store_company, get_store_currency
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_order_access import make_staff_user
 
@@ -659,7 +659,7 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 
 	def test_bulk_and_breakage_admin_apis_enforce_permissions_and_read_only(self):
 		from commera.api.admin import gift_cards as api
-		from commera.roles import COMMERA_USER
+		from commera.platform.roles import COMMERA_USER
 		from commera.tests.test_order_access import make_website_user
 
 		for read_endpoint in (api.get_bulk_gift_card_job, api.preview_breakage):

@@ -5,9 +5,9 @@ from frappe.model.document import Document
 from frappe.utils.data import cint, flt, getdate, today
 from frappe.utils.nestedset import get_descendants_of
 
+from commera.catalog.collection_products import get_mirrored_categories, get_product_categories
 from commera.discounts.activity import get_discount_activities
 from commera.discounts.codes import add_code, normalize_code
-from commera.product_collections import get_mirrored_categories, get_product_categories
 
 PRODUCT = "Product"
 ORDER = "Order"

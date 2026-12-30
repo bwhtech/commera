@@ -10,10 +10,7 @@ from frappe.utils.nestedset import get_root_of
 from pypika.analytics import Count as WindowCount
 from pypika.terms import ExistsCriterion, PseudoColumn, Star
 
-from commera.catalog.variants import get_variant_names
-from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
-from commera.list_query import get_condition_values
-from commera.product_collections import (
+from commera.catalog.collection_products import (
 	CATEGORY,
 	COLLECTION_PRODUCT,
 	STORE_COLLECTIONS,
@@ -28,6 +25,9 @@ from commera.product_collections import (
 	remove_collection_products,
 	save_legacy_collections,
 )
+from commera.catalog.variants import get_variant_names
+from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
+from commera.platform.list_query import get_condition_values
 from commera.search.sync import enqueue_upsert
 from commera.taxes.service import is_hsn_shown
 from commera.utils import get_product_covers

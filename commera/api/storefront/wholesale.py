@@ -14,7 +14,7 @@ from commera.b2b.quotes import (
 	submit_quote_request,
 )
 from commera.b2b.settings import get_wholesale_customer, get_wholesale_list, is_b2b_enabled
-from commera.checkout_state import (
+from commera.checkout.state import (
 	checkout_write_lock,
 	get_checkout_version,
 	save_cart_quotation,

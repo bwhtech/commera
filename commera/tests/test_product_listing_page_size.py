@@ -5,8 +5,8 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from commera.catalog.collection_products import add_category_collection
 from commera.commera.doctype.commera_menu.commera_menu import create_entry
-from commera.product_collections import add_category_collection
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
 from commera.shop_themes.render import render_themed_template
 from commera.shop_themes.theme_resolver import ThemePageRenderer

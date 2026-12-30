@@ -21,23 +21,23 @@ from commera.api.payments import (
 )
 from commera.api.server_cart import sync_server_cart
 from commera.api.shipping import set_delivery_option
-from commera.cart_charges import (
+from commera.checkout import addresses as checkout_addresses
+from commera.checkout.addresses import update_delivery_charges
+from commera.checkout.charges import (
 	DELIVERY_CHARGE_DESCRIPTION,
 	apply_delivery_option,
 	get_cart_context,
 	get_checkout_summary,
 	get_order_charge_lines,
 )
-from commera.cart_stock import MAX_CART_LINES, get_stock_shortfalls, validate_stock_available
-from commera.checkout import addresses as checkout_addresses
-from commera.checkout.addresses import update_delivery_charges
-from commera.checkout_state import (
+from commera.checkout.state import (
 	CheckoutPriceChangedError,
 	get_cod_total_key,
 	get_open_gateway_payment_request,
 	save_cart_quotation,
 	validate_cart_is_not_in_checkout,
 )
+from commera.checkout.stock import MAX_CART_LINES, get_stock_shortfalls, validate_stock_available
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
@@ -624,7 +624,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 	def quote_express(self, amount: float = 50.0):
 		return patch.multiple(
-			"commera.cart_charges",
+			"commera.checkout.charges",
 			has_delivery_options=Mock(return_value=True),
 			get_quoted_options=Mock(return_value=[{"title": "ZZ Express", "amount": amount}]),
 		)
@@ -704,7 +704,7 @@ class TestCartCheckout(IntegrationTestCase):
 		options = [{"title": "ZZ Courier", "amount": 10.0, "phone_required": True}]
 
 		with (
-			patch("commera.cart_charges.get_quoted_options", return_value=options),
+			patch("commera.checkout.charges.get_quoted_options", return_value=options),
 			self.assertRaisesRegex(frappe.ValidationError, "needs a phone number"),
 		):
 			set_delivery_option("ZZ Courier")

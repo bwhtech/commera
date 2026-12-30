@@ -7,7 +7,7 @@ from frappe.query_builder import Case
 from frappe.query_builder.functions import Coalesce, Max, Min, Sum
 from frappe.utils.data import cint, cstr, flt, get_datetime, getdate
 
-from commera.product_options import DEFAULT_OPTION_VALUE
+from commera.catalog.option_rules import DEFAULT_OPTION_VALUE
 from commera.utils import get_item_images
 
 PAGE_LENGTH = 20

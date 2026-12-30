@@ -4,8 +4,8 @@
 import frappe
 from frappe import _
 
+from commera.platform.roles import has_app_permission
 from commera.plugins import custom, studio
-from commera.roles import has_app_permission
 
 DOCTYPE = "Commera Custom Plugin"
 

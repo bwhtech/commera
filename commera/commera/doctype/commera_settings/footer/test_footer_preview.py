@@ -22,7 +22,7 @@ from commera.commera.doctype.commera_settings.footer.footer_preview import (
 	update_footer_link,
 )
 from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context, resolve_active_theme
-from commera.store_frame import get_storefront_footer
+from commera.storefront.frame import get_storefront_footer
 from commera.tests import pick_test_menu
 from commera.www.footer_editor_preview import COLOR_PATTERN, get_context
 

@@ -19,8 +19,8 @@ from commera.api.storefront.cart import (
 	set_lines,
 	update_lines,
 )
+from commera.checkout.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE
 from commera.commera.doctype.commera_cart.commera_cart import clear_ordered_cart, get_session_cart
-from commera.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE
 from commera.sdk import cart as cart_sdk
 from commera.sdk.cart import CartChangedError
 from commera.sdk.types import CartLineProduct, PricedCart, PricedCartLine

@@ -5,7 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.signup import verify_checkout_otp, verify_signup_otp
 from commera.core import get_otp_key
-from commera.shopper_auth import CHECKOUT, SIGNUP
+from commera.customers.sign_in import CHECKOUT, SIGNUP
 
 
 class TestHeadlessOAuthClient(IntegrationTestCase):

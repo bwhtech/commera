@@ -63,9 +63,9 @@ HANDLER_HOOKS = {
 
 
 def build_commera_events_hook(
-	webhook_handler: str = "commera.webhooks.deliver",
-	notification_handler: str = "commera.notifications.send",
-	push_handler: str = "commera.push.send",
+	webhook_handler: str = "commera.events.webhooks.deliver",
+	notification_handler: str = "commera.emails.notifications.send",
+	push_handler: str = "commera.events.push.send",
 ) -> dict[str, list[str]]:
 	handler_events = (
 		(webhook_handler, WEBHOOK_EVENTS),

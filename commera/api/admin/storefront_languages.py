@@ -8,13 +8,13 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from commera import telemetry
 from commera.localization.languages import (
 	MAX_STOREFRONT_LANGUAGES,
 	Language,
 	get_default_language_code,
 )
-from commera.roles import is_commera_admin
+from commera.platform import telemetry
+from commera.platform.roles import is_commera_admin
 
 SETTINGS_DOCTYPE = "Commera Settings"
 

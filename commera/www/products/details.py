@@ -5,14 +5,14 @@ import frappe
 from frappe import _
 from frappe.utils.data import get_datetime
 
-from commera import product_schema, seo
 from commera.api.reviews import PAGE_LENGTH as REVIEWS_PAGE_LENGTH
 from commera.api.reviews import get_reviews
+from commera.catalog.collection_products import get_first_collections
+from commera.catalog.option_rules import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VALUE
+from commera.catalog.product_page import DEFAULT_PRODUCT_IMAGE, get_option_label, get_product_detail
 from commera.catalog.recommendations import get_recommended_products
+from commera.discovery import product_schema, seo
 from commera.localization import url
-from commera.product_collections import get_first_collections
-from commera.product_detail import DEFAULT_PRODUCT_IMAGE, get_option_label, get_product_detail
-from commera.product_options import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VALUE
 from commera.sdk.catalog import get_listing_collection, get_product_content
 from commera.sdk.lines import LineProducts
 from commera.utils import get_available_stock, get_product_list

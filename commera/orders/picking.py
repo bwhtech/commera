@@ -7,10 +7,10 @@ from erpnext.stock.doctype.serial_no.serial_no import get_serial_nos
 from frappe import _
 from frappe.utils.data import cint, cstr, flt
 
-from commera.compat import make_delivery_note
 from commera.core import latest_committed_reads
 from commera.orders.packages import read_active_order_dn_rows, read_order_packages
 from commera.orders.status import get_lines_the_store_ships
+from commera.platform.compat import make_delivery_note
 from commera.shipping.shipment import CANCELLABLE_STATUSES, lock_booking
 
 DROP_CHILD_META_FIELDS = (

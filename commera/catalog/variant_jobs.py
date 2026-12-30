@@ -360,7 +360,7 @@ def run_product_variants_job(
 ) -> dict:
 	from commera.catalog.options import set_product_variants
 	from commera.catalog.variants import get_combination_key
-	from commera.plugin_events import add_changed_products
+	from commera.events.plugin_events import add_changed_products
 
 	user = notify_user or frappe.session.user
 	progress = make_progress(

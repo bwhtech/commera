@@ -15,9 +15,9 @@ from commera.api.storefront.shop import (
 	list_countries,
 	list_pages,
 )
+from commera.catalog.collection_products import add_category_collection, add_collection_products
 from commera.commera.doctype.commera_menu.commera_menu import create_entry
 from commera.localization import register
-from commera.product_collections import add_category_collection, add_collection_products
 from commera.sdk import catalog, shop
 from commera.sdk.shop import get_menu_link
 from commera.sdk.types import (
@@ -31,9 +31,9 @@ from commera.sdk.types import (
 	ProductVariant,
 	Shop,
 )
-from commera.shop_data import find_menu_root, get_storefront_menu
 from commera.shop_themes.sections import get_section_products
 from commera.shop_themes.theme_resolver import load_page_controller
+from commera.storefront.shop_data import find_menu_root, get_storefront_menu
 from commera.tests import make_test_configurator, pick_test_menu
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import set_storefront_languages, use_storefront_languages

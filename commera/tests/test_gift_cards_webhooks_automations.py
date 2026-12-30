@@ -14,9 +14,9 @@ from frappe.automation_engine.relationships import resolve_one
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, add_to_date, flt, today
 
-from commera import plugin_events
 from commera.api.orders import create_order_refund
 from commera.automation.actions import SendStoreEmail
+from commera.events import plugin_events
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import (
 	ensure_gift_card_accounting,
@@ -35,11 +35,12 @@ freeze_gift_card = ledger.freeze
 issue_gift_card = ledger.issue
 unfreeze_gift_card = ledger.unfreeze
 update_gift_card = ledger.update
+from commera.emails.notifications import seed_customer_emails
+from commera.events.webhooks import deliver, get_event_groups
 from commera.gift_cards.settings import save_gift_card_settings_values
-from commera.notifications import seed_customer_emails
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
+from commera.platform.store_config import get_store_currency
 from commera.sdk.events import WEBHOOK_EVENTS, CommeraEvent
-from commera.store_config import get_store_currency
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_admin_orders import COMPANY, ensure_fiscal_year
 from commera.tests.test_gift_cards_checkout_refunds import GiftCardCheckoutBase
@@ -55,7 +56,6 @@ from commera.tests.test_webhooks import (
 	reset_webhooks,
 	sign,
 )
-from commera.webhooks import deliver, get_event_groups
 
 GIFT_CARD_WEBHOOK_EVENTS = (
 	"gift_card_issued",
@@ -121,7 +121,7 @@ class TestGiftCardWebhooks(IntegrationTestCase):
 			order_by="creation asc, name asc",
 		)
 		posted: list[dict] = []
-		with patch("commera.webhooks.http_post", return_value=make_response()) as mock_post:
+		with patch("commera.events.webhooks.http_post", return_value=make_response()) as mock_post:
 			for row in events:
 				event = CommeraEvent(
 					id=row.name,
@@ -317,7 +317,7 @@ class TestGiftCardCheckoutAndRefundWebhooks(GiftCardCheckoutBase):
 			order_by="creation asc, name asc",
 		)
 		posted: list[dict] = []
-		with patch("commera.webhooks.http_post", return_value=make_response()) as mock_post:
+		with patch("commera.events.webhooks.http_post", return_value=make_response()) as mock_post:
 			for row in events:
 				event = CommeraEvent(
 					id=row.name,
@@ -786,7 +786,7 @@ class TestIssueGiftCardAutomationAction(IntegrationTestCase):
 			as_dict=True,
 		)
 		self.assertTrue(event_row)
-		with patch("commera.webhooks.http_post", return_value=make_response()) as mock_post:
+		with patch("commera.events.webhooks.http_post", return_value=make_response()) as mock_post:
 			deliver(
 				CommeraEvent(
 					id=event_row.name,

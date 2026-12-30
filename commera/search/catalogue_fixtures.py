@@ -2,7 +2,7 @@
 
 import frappe
 
-from commera.product_collections import add_category_collection, add_collection_products
+from commera.catalog.collection_products import add_category_collection, add_collection_products
 
 SEARCH_TOKEN = "zzwidget"
 ARABIC_TERM = "قميص"

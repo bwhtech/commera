@@ -16,7 +16,7 @@ from commera.localization.resolver import (
 	split_locale_prefix,
 )
 from commera.localization.routing import clean_path, is_page_path, is_same_site, strip_legacy_prefix
-from commera.roles import is_commera_admin
+from commera.platform.roles import is_commera_admin
 
 # Browsers drop tabs and newlines anywhere in a URL, and C0 controls and spaces before it.
 IGNORED_URL_CHARACTERS = re.compile(r"[\t\n\r]")

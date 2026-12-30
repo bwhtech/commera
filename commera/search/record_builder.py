@@ -1,8 +1,8 @@
 import frappe
 from frappe.utils import cint, create_batch, cstr
 
+from commera.catalog.collection_products import get_product_categories_by_product
 from commera.localization.content import SHOP_WIDE
-from commera.product_collections import get_product_categories_by_product
 from commera.search.price_markets import prices_for_variants
 from commera.search.translations import get_market_titles, get_translated_titles
 from commera.utils import IN_CLAUSE_CHUNK_SIZE

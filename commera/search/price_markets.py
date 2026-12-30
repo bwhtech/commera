@@ -5,8 +5,8 @@ import frappe
 from frappe.query_builder import DocType
 from frappe.utils import flt
 
-from commera.base_prices import get_public_rates, public_rates_query
-from commera.card_prices import get_card_price
+from commera.catalog.base_prices import get_public_rates, public_rates_query
+from commera.catalog.card_prices import get_card_price
 from commera.localization.content import SHOP_WIDE
 from commera.localization.languages import StorefrontLanguages
 from commera.localization.market_prices import MarketPrices

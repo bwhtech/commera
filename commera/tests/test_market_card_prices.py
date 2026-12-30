@@ -4,9 +4,9 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import UnitTestCase
 
-from commera import card_prices
-from commera.card_prices import get_card_price
-from commera.product_collections import add_category_collection, add_collection_products
+from commera.catalog import card_prices
+from commera.catalog.card_prices import get_card_price
+from commera.catalog.collection_products import add_category_collection, add_collection_products
 from commera.sdk import catalog
 from commera.search.facets import get_price_range
 from commera.search.price_markets import aggregate_prices

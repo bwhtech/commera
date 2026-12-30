@@ -19,14 +19,14 @@ from commera.gift_cards.accounting import ensure_gift_card_accounting
 from commera.gift_cards.ledger import issue as issue_gift_card
 from commera.gift_cards.products import create_gift_card_product
 from commera.localization.routing import localize_request
-from commera.migrate import setup_robots_txt
+from commera.platform.store_config import get_store_company, get_store_currency
+from commera.setup.migrate import setup_robots_txt
 from commera.shop_themes.doctype.shop_theme.shop_theme import render_theme_context
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import (
 	DEFAULT_ROUTES,
 	seed_default_routes,
 )
 from commera.shop_themes.theme_resolver import ThemePageRenderer, find_theme_page
-from commera.store_config import get_store_company, get_store_currency
 from commera.tests import test_cart_checkout, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_localization import use_storefront_languages

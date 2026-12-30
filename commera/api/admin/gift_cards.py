@@ -21,7 +21,7 @@ from commera.gift_cards.settings import (
 	get_gift_card_settings_payload,
 	save_gift_card_settings_values,
 )
-from commera.roles import is_commera_admin
+from commera.platform.roles import is_commera_admin
 
 
 def require_gift_card_admin(doctype: str, ptype: str = "read") -> None:

@@ -446,7 +446,7 @@ class TestSearchLanguages(SearchCatalogue, IntegrationTestCase):
 		with (
 			patch(f"{SETTINGS_MODULE}.enqueue_full_rebuild") as rebuild,
 			patch(f"{SETTINGS_MODULE}.clear_website_cache"),
-			patch("commera.migrate.setup_robots_txt"),
+			patch("commera.setup.migrate.setup_robots_txt"),
 		):
 			settings.on_update()
 		rebuild.assert_called_once_with(deduplicate=True)

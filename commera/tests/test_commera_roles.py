@@ -15,7 +15,7 @@ from commera.patches import (
 	grant_commera_admin_stock_write,
 	grant_commera_admin_translation_rights,
 )
-from commera.roles import (
+from commera.platform.roles import (
 	ADMIN_PERMISSIONS,
 	COMMERA_ADMIN,
 	COMMERA_USER,

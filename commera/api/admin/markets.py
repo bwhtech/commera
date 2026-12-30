@@ -10,7 +10,6 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from commera import telemetry
 from commera.localization.languages import StorefrontLanguages
 from commera.localization.market_setup import market_field
 from commera.localization.markets import (
@@ -20,7 +19,8 @@ from commera.localization.markets import (
 	get_primary_tax_template,
 	get_store_country,
 )
-from commera.roles import is_commera_admin
+from commera.platform import telemetry
+from commera.platform.roles import is_commera_admin
 from commera.utils import get_store_company, get_store_currency
 
 TAX_TEMPLATE_FIELD = "tax_template"

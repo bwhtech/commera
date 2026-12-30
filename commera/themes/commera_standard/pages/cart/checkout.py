@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 
-from commera import seo
+from commera.discovery import seo
 from commera.localization.address_countries import AddressCountries, get_market_switches
 from commera.localization.address_states import get_address_format, get_phone_countries
 from commera.sdk import account, checkout, shop

@@ -2,13 +2,13 @@ import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
 
-from commera.cart_stock import (
+from commera.catalog.product_page import get_available_sizes
+from commera.checkout.stock import (
 	get_cart_item_codes,
 	get_cart_price,
 	get_cart_prices,
 	get_stock_shortfalls,
 )
-from commera.product_detail import get_available_sizes
 from commera.utils import get_available_stocks
 
 

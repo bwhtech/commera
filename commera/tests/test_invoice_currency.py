@@ -1,8 +1,8 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.compat import get_company_account
-from commera.invoice_currency import get_invoice_currency_error
+from commera.checkout.invoice_currency import get_invoice_currency_error
+from commera.platform.compat import get_company_account
 
 MULTI_CURRENCY_FIELD = "allow_multi_currency_invoices_against_single_party_account"
 

@@ -7,9 +7,9 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 
 from commera.doc_events.payment_request import on_payment_request_update
-from commera.notifications import seed_customer_emails
-from commera.plugin_events import NOTIFICATIONS_HANDLER, fire_event, get_event_key
-from commera.storefront_access import get_store_name
+from commera.emails.notifications import seed_customer_emails
+from commera.events.plugin_events import NOTIFICATIONS_HANDLER, fire_event, get_event_key
+from commera.storefront.access import get_store_name
 from commera.tests import test_customer_emails, test_payment_hooks
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_customer_emails import SHOPPER
@@ -131,7 +131,7 @@ class TestOrderEventEmails(IntegrationTestCase):
 		frappe.flags.mute_emails = False
 		sales_order = self.make_order()
 
-		with patch("commera.notifications.EmailAccount.find_outgoing", return_value=None):
+		with patch("commera.emails.notifications.EmailAccount.find_outgoing", return_value=None):
 			self.fire("order_delivered", sales_order)
 
 		self.assertEqual(self.get_queued_emails(sales_order.name), [])

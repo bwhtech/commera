@@ -6,8 +6,7 @@ from frappe import _
 from frappe.query_builder.functions import Count
 from frappe.utils.data import cstr
 
-from commera.data.product_taxonomy import SUPERSEDED_VALUES
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
@@ -16,13 +15,14 @@ from commera.product_options import (
 	make_unique_abbreviation,
 	size_sort_key,
 )
-from commera.swatches import (
+from commera.catalog.swatches import (
 	COLOUR_ATTRIBUTE,
 	DUPLICATE_COLOUR_ATTRIBUTE,
 	ensure_default_swatch,
 	get_default_colour,
 	get_swatch_map,
 )
+from commera.data.product_taxonomy import SUPERSEDED_VALUES
 
 
 def read_attribute_values(attribute: str) -> list:

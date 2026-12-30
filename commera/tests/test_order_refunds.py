@@ -23,7 +23,7 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_pa
 from commera.orders.invoicing import create_payment_entry, create_sales_invoice
 from commera.orders.packages import log_fulfilment_event
 from commera.orders.refunds import cancel_failed_refund_entries, get_order_payments
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_admin_fulfilment import (
 	SPLIT_OF_31,

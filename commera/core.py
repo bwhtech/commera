@@ -16,9 +16,9 @@ from frappe.query_builder import DocType
 from frappe.utils import cstr, flt, get_fullname
 from frappe.utils.nestedset import get_root_of
 
-from commera.guest import get_guest_cart_name, is_guest, validate_guest_checkout_enabled
-from commera.plugin_events import get_plugin_fieldnames
-from commera.store_config import get_store_company
+from commera.checkout.guest import get_guest_cart_name, is_guest, validate_guest_checkout_enabled
+from commera.events.plugin_events import get_plugin_fieldnames
+from commera.platform.store_config import get_store_company
 
 COD_PAYMENT_MODE = "COD"
 OTP_EXPIRY_SECONDS = 5 * 60
@@ -154,7 +154,7 @@ def send_otp(
 		print(f"OTP for {email}: {otp}")
 		return
 
-	from commera.notifications import get_brand_context, send_customer_email
+	from commera.emails.notifications import get_brand_context, send_customer_email
 
 	brand = get_brand_context(origin=origin)
 	send_customer_email(
@@ -311,7 +311,7 @@ def get_customer_contact(email: str) -> tuple[str, str] | None:
 
 
 def clear_user_party_cache(*_args, **_kwargs):
-	from commera.storefront_cache import bump_party
+	from commera.storefront.cache import bump_party
 
 	bump_party()
 
@@ -319,7 +319,7 @@ def clear_user_party_cache(*_args, **_kwargs):
 def get_cached_portal_customer(user: str | None) -> str | None:
 	if not user:
 		return None
-	from commera.storefront_cache import get_epoch_cached
+	from commera.storefront.cache import get_epoch_cached
 
 	customer = get_epoch_cached(
 		"portal_customer",
@@ -333,7 +333,7 @@ def get_cached_portal_customer(user: str | None) -> str | None:
 
 def get_existing_party_ref(user: str) -> list:
 	"""The same account as checkout, without creating a Customer or linking a shopper on a read."""
-	from commera.storefront_cache import get_epoch_cached
+	from commera.storefront.cache import get_epoch_cached
 
 	return get_epoch_cached(
 		"user_party", user, ("party",), lambda: _resolve_existing_party_ref(user), ttl=300
@@ -348,7 +348,7 @@ def get_party(user=None, create: bool = True):
 	if user == "Guest":
 		raise frappe.PermissionError
 
-	from commera.storefront_cache import bump_party
+	from commera.storefront.cache import bump_party
 
 	cached = get_existing_party_ref(user)
 	if cached:

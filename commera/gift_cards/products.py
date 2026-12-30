@@ -13,7 +13,21 @@ from frappe import _
 from frappe.utils import nowdate
 from frappe.utils.data import cint, cstr, flt
 
+from commera.catalog.collection_products import (
+	add_category_collection,
+	add_collection_products,
+	save_legacy_collections,
+	set_collections,
+)
 from commera.catalog.collections import parse_collections, save_category
+from commera.catalog.option_rules import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	ensure_attribute_exists,
+	get_default_stock_uom,
+	get_new_product_title_limit,
+	get_variant_title,
+)
 from commera.catalog.options import add_missing_attribute_values, fit_variant_names
 from commera.catalog.pricing import (
 	get_selling_price_lists,
@@ -26,21 +40,7 @@ from commera.core import get_unreserved_name
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE, ensure_gift_card_accounting
 from commera.gift_cards.checkout import get_gift_card_item_codes, is_gift_card_item
 from commera.gift_cards.queries import get_currency_precision
-from commera.product_collections import (
-	add_category_collection,
-	add_collection_products,
-	save_legacy_collections,
-	set_collections,
-)
-from commera.product_options import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	ensure_attribute_exists,
-	get_default_stock_uom,
-	get_new_product_title_limit,
-	get_variant_title,
-)
-from commera.store_config import get_store_company, get_store_currency
+from commera.platform.store_config import get_store_company, get_store_currency
 from commera.taxes.regional import india
 from commera.taxes.service import is_hsn_shown
 

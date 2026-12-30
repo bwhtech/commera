@@ -11,10 +11,11 @@ from werkzeug.wrappers import Request
 
 from commera.api import payments
 from commera.api.storefront import checkout as checkout_api
-from commera.cart_charges import get_charge_amount
 from commera.checkout import addresses as checkout_addresses
+from commera.checkout.charges import get_charge_amount
+from commera.checkout.guest import CART_TOKEN_HEADER
 from commera.checkout.payments import get_gateway_payment_request, resolve_checkout_payment
-from commera.checkout_state import (
+from commera.checkout.state import (
 	CheckoutPriceChangedError,
 	get_cod_total_key,
 	get_payable_total,
@@ -23,7 +24,6 @@ from commera.checkout_state import (
 from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
-from commera.guest import CART_TOKEN_HEADER
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout
 from commera.sdk.types import (
@@ -330,7 +330,7 @@ class TestSdkCheckout(IntegrationTestCase):
 			checkout.start_payment(COD_PAYMENT_MODE, expected_total=1)
 
 	def test_personalization_is_part_of_the_checkout_review(self):
-		from commera.checkout_state import get_checkout_version
+		from commera.checkout.state import get_checkout_version
 
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
@@ -634,7 +634,7 @@ class TestSdkCheckout(IntegrationTestCase):
 				release.assert_called_once()
 
 	def test_shipping_uses_one_checkout_guard(self):
-		from commera import checkout_state
+		from commera.checkout import state as checkout_state
 
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)

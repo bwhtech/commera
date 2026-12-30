@@ -37,7 +37,9 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 	def test_hooks_app_permission_points_to_roles(self):
 		from commera import hooks
 
-		self.assertEqual(hooks.add_to_apps_screen[0]["has_permission"], "commera.roles.has_app_permission")
+		self.assertEqual(
+			hooks.add_to_apps_screen[0]["has_permission"], "commera.platform.roles.has_app_permission"
+		)
 
 	def test_hooks_payment_request_event_lives_in_doc_events(self):
 		from commera import hooks
@@ -52,7 +54,7 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 		imports = _imported_commera_modules("commera/doc_events/payment_request.py")
 		self.assertIn("commera.gift_cards.redemption.get_amount_due", imports)
 		self.assertIn(
-			"commera.cart_charges.get_charge_amount",
+			"commera.checkout.charges.get_charge_amount",
 			_imported_commera_modules("commera/gift_cards/redemption.py"),
 		)
 		self.assertNotIn("commera.api.payments.get_charge_amount", imports)
@@ -60,7 +62,7 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 	def test_hooks_selling_currencies_cache_points_to_store_config(self):
 		from commera import hooks
 
-		target = "commera.store_config.clear_selling_currencies_cache"
+		target = "commera.platform.store_config.clear_selling_currencies_cache"
 		legacy = "commera.utils.clear_selling_currencies_cache"
 
 		settings_on_update = hooks.doc_events["Commera Settings"]["on_update"]
@@ -74,7 +76,8 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 
 class TestUpwardImportsAndWave1Leftovers(IntegrationTestCase):
 	def test_reviews_and_shop_pages_seams_expose_public_helpers(self):
-		from commera import reviews, shop_pages
+		from commera.catalog import reviews
+		from commera.storefront import shop_pages
 
 		self.assertEqual(reviews.PAGE_LENGTH, 10)
 		self.assertEqual(
@@ -101,22 +104,23 @@ class TestUpwardImportsAndWave1Leftovers(IntegrationTestCase):
 
 		discounts_imports = _imported_commera_modules("commera/api/admin/discounts.py")
 		for symbol in ("add_cod_charge", "get_charge_amount", "get_cod_charge", "set_delivery_charge_row"):
-			self.assertIn(f"commera.cart_charges.{symbol}", discounts_imports)
+			self.assertIn(f"commera.checkout.charges.{symbol}", discounts_imports)
 		self.assertNotIn("commera.api.shipping", discounts_imports)
 
 		wholesale_imports = _imported_commera_modules("commera/api/storefront/wholesale.py")
 		for symbol in ("checkout_write_lock", "save_cart_quotation"):
-			self.assertIn(f"commera.checkout_state.{symbol}", wholesale_imports)
+			self.assertIn(f"commera.checkout.state.{symbol}", wholesale_imports)
 		self.assertNotIn("commera.api.payments", wholesale_imports)
 
 		permalink_imports = _imported_commera_modules("commera/www/cart/permalink.py")
-		self.assertIn("commera.cart_stock.get_cart_prices", permalink_imports)
+		self.assertIn("commera.checkout.stock.get_cart_prices", permalink_imports)
 		self.assertNotIn("commera.api.cart", permalink_imports)
 
 
 class TestUtilsDelegationAndGetCartQuotationRename(IntegrationTestCase):
 	def test_utils_delegates_store_config_leaf_symbols(self):
-		from commera import store_config, utils
+		from commera import utils
+		from commera.platform import store_config
 
 		for symbol in (
 			"IN_CLAUSE_CHUNK_SIZE",

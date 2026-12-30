@@ -5,7 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.orders import fulfil_order
 from commera.api.storefront import orders
-from commera.order_access import set_order_access_key
+from commera.orders.access import set_order_access_key
 from commera.sdk.types import ReturnOptions, ShopperOrderDetail
 from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import make_test_sales_order

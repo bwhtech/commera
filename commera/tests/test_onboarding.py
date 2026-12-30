@@ -6,14 +6,14 @@ from frappe.tests import IntegrationTestCase
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera import onboarding
 from commera.api.admin import onboarding as onboarding_api
 from commera.commera.doctype.shop_web_page.default_pages import DEFAULT_PAGES, add_default_pages
 from commera.commera.doctype.shop_web_page.shop_web_page import DOCTYPE
-from commera.compat import get_company_account
-from commera.install import SALE_PRICE_LIST, TEST_ABBR, TEST_COMPANY
-from commera.migrate import set_default_app
-from commera.roles import COMMERA_ADMIN
+from commera.platform.compat import get_company_account
+from commera.platform.roles import COMMERA_ADMIN
+from commera.setup import onboarding
+from commera.setup.migrate import set_default_app
+from commera.setup.testing import SALE_PRICE_LIST, TEST_ABBR, TEST_COMPANY
 from commera.taxes.regional import india
 from commera.tests.test_discount_codes import run_in_another_request
 from commera.tests.test_taxes import make_gstin
@@ -184,7 +184,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 	def test_fresh_site_queues_the_job_once(self):
 		with (
 			patch("frappe.is_setup_complete", return_value=False),
-			patch("commera.onboarding.is_job_enqueued", return_value=True),
+			patch("commera.setup.onboarding.is_job_enqueued", return_value=True),
 			patch("frappe.enqueue") as enqueue,
 		):
 			first = onboarding_api.start_store_setup(**STORE)
@@ -251,8 +251,8 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		frappe.db.set_value("Company", TEST_COMPANY, {"gstin": None, "gst_category": "Unregistered"})
 		frappe.clear_document_cache("Company", TEST_COMPANY)
 		with (
-			patch("commera.onboarding.run_frappe_setup"),
-			patch("commera.onboarding.create_payment_modes"),
+			patch("commera.setup.onboarding.run_frappe_setup"),
+			patch("commera.setup.onboarding.create_payment_modes"),
 			patch("frappe.publish_realtime"),
 		):
 			onboarding.run_store_setup(
@@ -270,8 +270,8 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		frappe.db.set_single_value(SETTINGS, {"taxes_enabled": 0, "default_item_tax_template": None})
 		currency = frappe.db.get_value("Company", TEST_COMPANY, "default_currency")
 		with (
-			patch("commera.onboarding.run_frappe_setup"),
-			patch("commera.onboarding.create_payment_modes"),
+			patch("commera.setup.onboarding.run_frappe_setup"),
+			patch("commera.setup.onboarding.create_payment_modes"),
 			patch("frappe.publish_realtime"),
 		):
 			onboarding.run_store_setup({"company_name": TEST_COMPANY, "currency": currency})
@@ -295,9 +295,9 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.addCleanup(frappe.db.rollback)
 		currency = frappe.db.get_value("Company", TEST_COMPANY, "default_currency")
 		with (
-			patch("commera.onboarding.run_frappe_setup"),
-			patch("commera.onboarding.create_payment_modes"),
-			patch("commera.onboarding.register_for_gst", side_effect=frappe.ValidationError("refused")),
+			patch("commera.setup.onboarding.run_frappe_setup"),
+			patch("commera.setup.onboarding.create_payment_modes"),
+			patch("commera.setup.onboarding.register_for_gst", side_effect=frappe.ValidationError("refused")),
 			patch("frappe.publish_realtime"),
 			patch("frappe.log_error") as log_error,
 		):
@@ -321,7 +321,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 
 	def test_running_without_a_job_reports_failed(self):
 		onboarding.set_setup_status("running")
-		with patch("commera.onboarding.is_job_enqueued", return_value=False):
+		with patch("commera.setup.onboarding.is_job_enqueued", return_value=False):
 			status = onboarding.get_setup_status()
 
 		self.assertEqual(status["status"], "failed")
@@ -332,7 +332,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 			onboarding.queue_store_setup({"company_name": STORE["store_name"]})
 		self.addCleanup(frappe.cache.delete_value, onboarding.SETUP_QUEUEING_CACHE_KEY)
 
-		with patch("commera.onboarding.is_job_enqueued", return_value=False):
+		with patch("commera.setup.onboarding.is_job_enqueued", return_value=False):
 			self.assertEqual(onboarding.get_setup_status(), {"status": "running", "error": None})
 			frappe.cache.delete_value(onboarding.SETUP_QUEUEING_CACHE_KEY)
 			self.assertEqual(onboarding.get_setup_status()["status"], "failed")
@@ -353,7 +353,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 
 	def test_job_failure_is_recorded_with_its_reason(self):
 		with (
-			patch("commera.onboarding.run_frappe_setup", side_effect=RuntimeError("no company")),
+			patch("commera.setup.onboarding.run_frappe_setup", side_effect=RuntimeError("no company")),
 			patch.object(frappe.db, "rollback"),
 			patch("frappe.log_error"),
 			patch("frappe.publish_realtime") as publish,
@@ -375,11 +375,11 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 			polled.append(onboarding_api.get_setup_status()["stage"])
 
 		with (
-			patch("commera.onboarding.is_job_enqueued", return_value=True),
-			patch("commera.onboarding.run_frappe_setup", side_effect=poll),
-			patch("commera.onboarding.get_or_create_selling_price_list"),
-			patch("commera.onboarding.seed_commera_settings", side_effect=poll),
-			patch("commera.onboarding.create_payment_modes", side_effect=poll),
+			patch("commera.setup.onboarding.is_job_enqueued", return_value=True),
+			patch("commera.setup.onboarding.run_frappe_setup", side_effect=poll),
+			patch("commera.setup.onboarding.get_or_create_selling_price_list"),
+			patch("commera.setup.onboarding.seed_commera_settings", side_effect=poll),
+			patch("commera.setup.onboarding.create_payment_modes", side_effect=poll),
 			patch("frappe.publish_realtime") as publish,
 		):
 			onboarding.run_store_setup({"company_name": "Zz Staged", "currency": "INR"})
@@ -398,8 +398,8 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.addCleanup(frappe.db.set_single_value, SETTINGS, saved)
 		currency = frappe.db.get_value("Company", TEST_COMPANY, "default_currency")
 		with (
-			patch("commera.onboarding.run_frappe_setup"),
-			patch("commera.onboarding.create_payment_modes"),
+			patch("commera.setup.onboarding.run_frappe_setup"),
+			patch("commera.setup.onboarding.create_payment_modes"),
 			patch("frappe.publish_realtime"),
 		):
 			onboarding.run_store_setup({"company_name": TEST_COMPANY, "currency": currency})
@@ -420,8 +420,8 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 
 		for _run in range(2):
 			with (
-				patch("commera.onboarding.run_frappe_setup"),
-				patch("commera.onboarding.create_payment_modes"),
+				patch("commera.setup.onboarding.run_frappe_setup"),
+				patch("commera.setup.onboarding.create_payment_modes"),
 				patch("frappe.publish_realtime"),
 			):
 				onboarding.run_store_setup({"company_name": TEST_COMPANY, "currency": currency})
@@ -501,7 +501,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		frappe.flags.in_test = True
 		with (
 			patch("frappe.enqueue") as enqueue,
-			patch("commera.onboarding.run_post_setup_tasks") as run_tasks,
+			patch("commera.setup.onboarding.run_post_setup_tasks") as run_tasks,
 		):
 			onboarding.enqueue_post_setup_tasks(include_default_pages=True)
 
@@ -509,24 +509,24 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		run_tasks.assert_called_once_with(include_default_pages=True)
 
 	def test_setup_wizard_hook_defers_cleanup_for_desk_and_skips_during_store_setup(self):
-		with patch("commera.onboarding.enqueue_post_setup_tasks") as enqueue_tasks:
+		with patch("commera.setup.onboarding.enqueue_post_setup_tasks") as enqueue_tasks:
 			onboarding.queue_setup_wizard_post_tasks()
 		enqueue_tasks.assert_called_once_with(include_default_pages=False)
 
 		previous = frappe.flags.get("commera_in_store_setup")
 		self.addCleanup(setattr, frappe.flags, "commera_in_store_setup", previous)
 		frappe.flags.commera_in_store_setup = True
-		with patch("commera.onboarding.enqueue_post_setup_tasks") as enqueue_tasks:
+		with patch("commera.setup.onboarding.enqueue_post_setup_tasks") as enqueue_tasks:
 			onboarding.queue_setup_wizard_post_tasks()
 		enqueue_tasks.assert_not_called()
 
 	def test_failed_store_setup_does_not_enqueue_post_setup_tasks(self):
 		with (
-			patch("commera.onboarding.run_frappe_setup", side_effect=RuntimeError("boom")),
+			patch("commera.setup.onboarding.run_frappe_setup", side_effect=RuntimeError("boom")),
 			patch.object(frappe.db, "rollback"),
 			patch("frappe.log_error"),
 			patch("frappe.publish_realtime"),
-			patch("commera.onboarding.enqueue_post_setup_tasks") as enqueue_tasks,
+			patch("commera.setup.onboarding.enqueue_post_setup_tasks") as enqueue_tasks,
 		):
 			onboarding.run_store_setup({"company_name": "Zz Missing"})
 
@@ -534,7 +534,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.assertFalse(frappe.flags.get("commera_in_store_setup"))
 
 	def test_post_setup_tasks_drop_colour_and_optional_default_pages(self):
-		from commera.swatches import DUPLICATE_COLOUR_ATTRIBUTE
+		from commera.catalog.swatches import DUPLICATE_COLOUR_ATTRIBUTE
 
 		self.addCleanup(frappe.db.rollback)
 		remove_policy_pages()
@@ -556,7 +556,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.assertEqual(frappe.db.count(DOCTYPE, {"route": ["in", list(DEFAULT_PAGES)]}), 2)
 
 	def test_add_payment_mode_attaches_company_account_on_insert_and_skips_existing(self):
-		from commera.migrate import add_payment_mode
+		from commera.setup.migrate import add_payment_mode
 
 		self.addCleanup(frappe.db.rollback)
 		mode_name = f"Zz Fast Mode {frappe.generate_hash(length=6)}"
@@ -577,7 +577,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 			add_payment_mode(mode_name, "Bank", account=(company, cash_account))
 
 	def test_add_payment_mode_handles_concurrent_duplicate_insert_without_duplicate_accounts(self):
-		from commera.migrate import add_payment_mode
+		from commera.setup.migrate import add_payment_mode
 
 		self.addCleanup(frappe.db.rollback)
 		mode_name = f"Zz Race Mode {frappe.generate_hash(length=6)}"
@@ -630,7 +630,7 @@ class SetupStatusAcrossRequestsTestCase(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_setup_status", cache=False), "running")
 		run_in_another_request(lambda: onboarding.set_setup_status(status, error))
 		with (
-			patch("commera.onboarding.is_job_enqueued", return_value=False),
+			patch("commera.setup.onboarding.is_job_enqueued", return_value=False),
 			patch("frappe.is_setup_complete", return_value=False),
 		):
 			read_status = (
@@ -1050,7 +1050,7 @@ class ExistingStorePicksTestCase(IntegrationTestCase):
 		idle = {"status": "idle", "error": None}
 		with (
 			patch("frappe.is_setup_complete", return_value=False),
-			patch("commera.onboarding.get_setup_status", return_value=idle),
+			patch("commera.setup.onboarding.get_setup_status", return_value=idle),
 		):
 			data = onboarding_api.get_onboarding(time_zone="Europe/London")
 			unknown = onboarding_api.get_onboarding(time_zone="Mars/Olympus")

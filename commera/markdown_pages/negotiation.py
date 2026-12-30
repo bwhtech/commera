@@ -5,9 +5,9 @@ from urllib.parse import quote, urlencode
 
 import frappe
 
+from commera.discovery.seo import absolute_url
 from commera.localization import url
 from commera.localization.resolver import LocalizedRequest
-from commera.seo import absolute_url
 
 MARKDOWN_SUFFIX = ".md"
 MARKDOWN_TYPES = frozenset({"text/markdown", "text/x-markdown"})

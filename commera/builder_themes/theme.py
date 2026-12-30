@@ -1,7 +1,6 @@
 import frappe
 from frappe import _
 
-from commera import telemetry
 from commera.builder_themes.pages import (
 	HOME,
 	PRODUCT_DETAIL,
@@ -9,6 +8,7 @@ from commera.builder_themes.pages import (
 	ROUTE_PREFIX,
 	is_builder_installed,
 )
+from commera.platform import telemetry
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	BUILDER_THEME_TYPE,
 	get_starter_theme,

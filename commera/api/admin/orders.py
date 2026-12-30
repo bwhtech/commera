@@ -10,18 +10,15 @@ from frappe.query_builder.functions import Coalesce, Count, Min, Sum
 from frappe.utils import get_fullname
 from frappe.utils.data import add_days, cint, cstr, flt, formatdate, getdate, strip_html
 
-from commera import telemetry
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
-from commera.cart_charges import get_order_charge_lines
 from commera.catalog.publish import get_unpublishable_options
-from commera.compat import make_delivery_note
+from commera.checkout.charges import get_order_charge_lines
 from commera.core import latest_committed_reads, retry_on_deadlock
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
+from commera.emails.notifications import get_invoice_print_format
 from commera.gift_cards.codes import mask_gift_card_code
 from commera.gift_cards.refunds import read_gift_card_receipt_map
-from commera.list_query import get_list_order_by, parse_list_conditions
-from commera.notifications import get_invoice_print_format
 from commera.orders.invoicing import build_order_invoices_query
 from commera.orders.lifecycle import (
 	MAX_PAGE_LENGTH,
@@ -61,7 +58,10 @@ from commera.orders.payments import (
 )
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 from commera.orders.status import get_lines_the_store_ships
-from commera.store_config import get_store_currency
+from commera.platform import telemetry
+from commera.platform.compat import make_delivery_note
+from commera.platform.list_query import get_list_order_by, parse_list_conditions
+from commera.platform.store_config import get_store_currency
 
 # How many rows each Home panel shows before it sends the owner to the full screen.
 OVERVIEW_PANEL_LENGTH = 5

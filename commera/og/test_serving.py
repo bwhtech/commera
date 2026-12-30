@@ -11,9 +11,9 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import get_files_path
 
-from commera import branding
 from commera.og import generator
 from commera.og.test_generator import get_published_variant
+from commera.storefront import branding
 from commera.tests import get_test_configurator, get_test_item
 from commera.www import og_image_render
 

@@ -17,9 +17,10 @@ from commera.api.server_cart import (
 	sync_server_cart,
 )
 from commera.api.storefront.cart import claim_checkout_cart, get_checkout_url
-from commera.cart_charges import apply_delivery_option, get_checkout_summary, save_delivery_option
-from commera.cart_stock import MAX_CART_LINES
-from commera.checkout_state import cart_needs_refresh, save_cart_quotation
+from commera.checkout.charges import apply_delivery_option, get_checkout_summary, save_delivery_option
+from commera.checkout.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE, get_guest_cart_key
+from commera.checkout.state import cart_needs_refresh, save_cart_quotation
+from commera.checkout.stock import MAX_CART_LINES
 from commera.commera.doctype.commera_cart.commera_cart import (
 	ABANDONED_GUEST_CART_DAYS,
 	MAX_LINE_QUANTITY,
@@ -34,7 +35,6 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_pa
 from commera.core import get_cart_quotation
 from commera.discounts.codes import generate_codes, get_code_discount
 from commera.discounts.shipping import apply_shipping_discounts
-from commera.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE, get_guest_cart_key
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout as checkout_sdk
 from commera.tests.test_delivery_option_charges import make_store_rule, set_store_rule
@@ -983,7 +983,7 @@ class TestOrderedCartSnapshot(IntegrationTestCase):
 		from werkzeug.test import EnvironBuilder
 		from werkzeug.wrappers import Request
 
-		from commera.guest import CART_TOKEN_HEADER
+		from commera.checkout.guest import CART_TOKEN_HEADER
 
 		if hasattr(frappe.local, "request"):
 			self.addCleanup(setattr, frappe.local, "request", frappe.local.request)

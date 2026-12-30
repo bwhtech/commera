@@ -3,8 +3,9 @@ from urllib.parse import urlencode
 import frappe
 from frappe import _
 
-from commera import order_access, seo
+from commera.discovery import seo
 from commera.localization.resolver import get_request_path
+from commera.orders import access as order_access
 from commera.sdk import account
 from commera.sdk.format import url
 

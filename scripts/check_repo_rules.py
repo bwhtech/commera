@@ -18,7 +18,7 @@ PYTHON_RAW_SQL_BASELINE: dict[str, int] = {
 	"commera/api/analytics.py": 1,
 	"commera/commera/doctype/product_review/product_review.py": 3,
 	"commera/core.py": 3,
-	"commera/item_price_guard.py": 1,
+	"commera/checkout/item_price_guard.py": 1,
 	"commera/utils.py": 1,
 }
 
@@ -31,11 +31,11 @@ PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {
 	"commera/commera/doctype/commera_settings/navbar/navbar_manager.py": 1,
 	"commera/core.py": 1,
 	"commera/discounts/usage.py": 1,
-	"commera/install_fashion_demo_data.py": 1,
-	"commera/jobs.py": 1,
-	"commera/product_collections.py": 1,
-	"commera/store_options.py": 1,
-	"commera/webhooks.py": 1,
+	"commera/setup/demo/fashion.py": 1,
+	"commera/events/jobs.py": 1,
+	"commera/catalog/collection_products.py": 1,
+	"commera/catalog/store_options.py": 1,
+	"commera/events/webhooks.py": 1,
 	"commera/www/account/orders/index.py": 1,
 }
 
@@ -484,7 +484,7 @@ def check_custom_field_prefix(rel: str, tree: ast.Module) -> list[str]:
 		or (isinstance(node, ast.alias) and (node.asname or node.name) == "CUSTOM_FIELDS")
 	]
 	installer_reads = set()
-	if rel == "commera/customizations.py":
+	if rel == "commera/setup/customizations.py":
 		installer_reads = {
 			node.args[0]
 			for node in ast.walk(tree)

@@ -9,7 +9,7 @@ from commera.api.storefront import account, checkout
 from commera.checkout.addresses import add_customer_address
 from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
 from commera.core import get_party
-from commera.order_access import (
+from commera.orders.access import (
 	OWNER_ACCESS,
 	get_order_access,
 	get_shopper_order_condition,

@@ -11,7 +11,7 @@ from frappe.utils.nestedset import get_root_of
 
 from commera.api.admin import menus
 from commera.commera.doctype.commera_menu.commera_menu import create_entry, get_menu_tree
-from commera.shop_data import get_category_facets
+from commera.storefront.shop_data import get_category_facets
 from commera.tests import pick_test_menu
 
 PREFIX = "Test MIG"

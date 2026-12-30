@@ -5,8 +5,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from commera.storefront_cache import bump_catalog
-from commera.swatches import CACHE_KEY
+from commera.catalog.swatches import CACHE_KEY
+from commera.storefront.cache import bump_catalog
 
 
 class Swatch(Document):

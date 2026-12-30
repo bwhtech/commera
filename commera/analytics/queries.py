@@ -232,7 +232,7 @@ def get_gift_card_window_summary(start, end) -> dict:
 	"""Gift card activity for [start, end) plus current outstanding liability across all cards."""
 	from commera.gift_cards.gl import summarize_reporting_amounts
 	from commera.gift_cards.queries import list_currency_amounts, merge_unconverted
-	from commera.store_config import get_store_company, get_store_currency
+	from commera.platform.store_config import get_store_company, get_store_currency
 
 	card = frappe.qb.DocType("Commera Gift Card")
 	transaction = frappe.qb.DocType("Commera Gift Card Transaction")

@@ -8,8 +8,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import cstr, flt
 
-from commera.compat import make_delivery_note
 from commera.core import COD_PAYMENT_MODE
+from commera.platform.compat import make_delivery_note
 from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_access import make_website_user

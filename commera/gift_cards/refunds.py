@@ -13,6 +13,7 @@ from frappe.query_builder.functions import Abs, Sum
 from frappe.utils.data import cint, cstr, flt, fmt_money
 
 from commera.core import latest_committed_reads, system_user_session
+from commera.emails.notifications import get_order_recipient
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.codes import mask_gift_card_code
@@ -22,7 +23,6 @@ from commera.gift_cards.gl import (
 )
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE, TRANSACTION_DOCTYPE
 from commera.gift_cards.settings import is_gift_cards_enabled
-from commera.notifications import get_order_recipient
 
 try:
 	from erpnext.accounts.doctype.sales_invoice.mapper import make_sales_return

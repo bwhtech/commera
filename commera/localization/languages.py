@@ -60,7 +60,7 @@ class StorefrontLanguages:
 		cached = getattr(frappe.local, "_commera_sf_languages", None)
 		if cached is not None and not frappe.flags.in_test:
 			return cached
-		from commera.storefront_cache import get_l1_epoch_cached
+		from commera.storefront.cache import get_l1_epoch_cached
 
 		loaded = get_l1_epoch_cached(
 			"sf_languages",
@@ -129,7 +129,7 @@ def seed_storefront_languages(default: str, codes: tuple[str, ...]):
 			}
 		).db_insert()
 	frappe.clear_document_cache("Commera Settings", "Commera Settings")
-	from commera.storefront_cache import bump_prices_and_shop
+	from commera.storefront.cache import bump_prices_and_shop
 
 	bump_prices_and_shop()
 

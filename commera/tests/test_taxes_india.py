@@ -12,9 +12,9 @@ from frappe.utils.data import flt
 from commera.api.admin import taxes as taxes_api
 from commera.api.admin.home import get_home
 from commera.api.admin.orders import confirm_order
-from commera.compat import _make_sales_order, make_sales_invoice
 from commera.core import get_cart_quotation
-from commera.print_views import get_invoice_document
+from commera.orders.print_views import get_invoice_document
+from commera.platform.compat import _make_sales_order, make_sales_invoice
 from commera.sdk import cart, checkout
 from commera.taxes import service
 from commera.taxes.business import NAME_FIELD, TAX_ID_FIELD

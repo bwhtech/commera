@@ -216,7 +216,7 @@ class TestSeedStorefrontLanguagesPatch(IntegrationTestCase):
 		self.assertEqual(codes(resolve("/")[0].available_languages), ["en", "fr"])
 
 	def test_a_new_store_starts_with_only_its_default_language(self):
-		from commera.migrate import seed_default_storefront_language
+		from commera.setup.migrate import seed_default_storefront_language
 
 		set_storefront_languages()
 

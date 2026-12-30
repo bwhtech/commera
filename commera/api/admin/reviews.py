@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, now_datetime
 
-from commera.list_query import build_day_condition, get_list_order_by, parse_list_conditions
+from commera.platform.list_query import build_day_condition, get_list_order_by, parse_list_conditions
 
 MAX_REPLY_LENGTH = 2000
 PAGE_LENGTH = 20

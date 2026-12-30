@@ -4,9 +4,16 @@ from frappe.model.document import Document
 from frappe.utils import create_batch
 from frappe.utils.data import add_days, cint, cstr, flt, get_datetime, now_datetime
 
-from commera.cart_charges import get_charge_summary
-from commera.cart_stock import MAX_CART_LINES, validate_stock_available
-from commera.cart_taxes import get_estimated_gst
+from commera.checkout.charges import get_charge_summary
+from commera.checkout.guest import (
+	clear_guest_cart_cookie,
+	get_guest_cart_key,
+	get_guest_cart_name,
+	is_guest,
+	set_guest_cart_cookie,
+)
+from commera.checkout.stock import MAX_CART_LINES, validate_stock_available
+from commera.checkout.taxes import get_estimated_gst
 from commera.core import get_open_cart_quotation_meta, latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_price_discount_rows
 from commera.discounts.cart_context import get_cart_context
@@ -22,15 +29,8 @@ from commera.discounts.selection import (
 	get_unusable_code_reason,
 	validate_new_discount_code,
 )
-from commera.guest import (
-	clear_guest_cart_cookie,
-	get_guest_cart_key,
-	get_guest_cart_name,
-	is_guest,
-	set_guest_cart_cookie,
-)
+from commera.events.plugin_events import fire_event, get_handlers
 from commera.localization.market_prices import MarketPrices
-from commera.plugin_events import fire_event, get_handlers
 from commera.utils import get_available_stocks, get_free_delivery
 
 # Discount pricing slows down with every unit, so even an item that never runs out has a limit.

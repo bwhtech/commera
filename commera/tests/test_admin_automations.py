@@ -15,8 +15,8 @@ from commera.automation.reference_flows import (
 	get_abandoned_checkout_flow_config,
 	update_abandoned_checkout_flow_config,
 )
-from commera.notifications import seed_customer_emails
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.emails.notifications import seed_customer_emails
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 from commera.www.commera import get_boot
 
 

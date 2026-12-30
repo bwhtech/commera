@@ -1,7 +1,7 @@
 import frappe
 
+from commera.catalog.product_page import size_sort_key
 from commera.localization.market_prices import MarketPrices
-from commera.product_detail import size_sort_key
 from commera.search.engine_cache import get_search_engine
 from commera.search.http_client import SearchServerError
 

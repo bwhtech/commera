@@ -10,7 +10,7 @@ from commera.localization import url
 from commera.localization.market_prices import MarketPrices
 from commera.search.engine_cache import get_search_engine
 from commera.search.query import build_product_cards, read_or_fall_back
-from commera.shop_data import get_storefront_menu, translate_categories
+from commera.storefront.shop_data import get_storefront_menu, translate_categories
 
 DEFAULT_LIMIT = 6
 MAX_LIMIT = 20

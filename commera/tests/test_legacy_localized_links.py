@@ -14,15 +14,15 @@ from werkzeug.wrappers import Request
 
 from commera import utils
 from commera.api.admin.theme import activate_theme
-from commera.checkout_state import get_confirmation_url
+from commera.checkout.state import get_confirmation_url
 from commera.commera.doctype.commera_menu.commera_menu import FOOTER, create_entry
 from commera.localization.routing import localize_request
+from commera.storefront.website_context import update_website_context
 from commera.tests import pick_test_menu
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_product_details import ProductDetailPriceTestCase
-from commera.website_context import update_website_context
 
 APP = Path(frappe.get_app_path("commera"))
 SURFACES = (

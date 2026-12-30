@@ -16,21 +16,21 @@ from frappe.query_builder import Order
 from frappe.translate import print_language
 from frappe.utils import add_days, cint, cstr, flt, formatdate, now_datetime, today
 
-from commera.gift_cards.codes import get_gift_card_secret_code, mask_gift_card_code
-from commera.gift_cards.ledger import get_currency_precision
-from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
-from commera.localization import Language, StorefrontLanguages
-from commera.localization.formatter import NO_BREAK_SPACE, Formatter, email_money
-from commera.notifications import (
+from commera.emails.notifications import (
 	deliver_customer_email,
 	get_brand_context,
 	get_portal_user_email,
 	is_customer_email_enabled,
 	send_customer_email,
 )
-from commera.order_access import get_order_email_origin, get_order_link, set_order_access_key
-from commera.store_config import get_store_company, get_store_currency
-from commera.storefront_access import get_store_name
+from commera.gift_cards.codes import get_gift_card_secret_code, mask_gift_card_code
+from commera.gift_cards.ledger import get_currency_precision
+from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
+from commera.localization import Language, StorefrontLanguages
+from commera.localization.formatter import NO_BREAK_SPACE, Formatter, email_money
+from commera.orders.access import get_order_email_origin, get_order_link, set_order_access_key
+from commera.platform.store_config import get_store_company, get_store_currency
+from commera.storefront.access import get_store_name
 from commera.utils import CURRENCY_SIGNS
 
 EMAIL_ISSUED = "gift_card_issued"

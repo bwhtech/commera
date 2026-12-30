@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr
 
-from commera.plugin_events import get_handlers, handle_hook_error
+from commera.events.plugin_events import get_handlers, handle_hook_error
 
 MAX_GENERATED_CODES = 5000
 MAX_CODES_IN_REQUEST = 200

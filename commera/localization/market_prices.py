@@ -7,7 +7,7 @@ import frappe
 from frappe.utils.data import flt
 
 from commera.b2b.settings import get_wholesale_customer, get_wholesale_list
-from commera.base_prices import get_public_rates
+from commera.catalog.base_prices import get_public_rates
 from commera.localization.markets import PRIMARY_MARKET, Market
 from commera.localization.resolver import get_localization
 from commera.utils import get_store_currency

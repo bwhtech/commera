@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from commera.webhooks import LOG_DOCTYPE, clear_subscriptions, fail_retrying_logs, get_url_error
+from commera.events.webhooks import LOG_DOCTYPE, clear_subscriptions, fail_retrying_logs, get_url_error
 
 
 class CommeraWebhook(Document):

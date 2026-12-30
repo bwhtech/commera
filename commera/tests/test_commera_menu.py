@@ -13,8 +13,8 @@ from commera.commera.doctype.commera_menu.commera_menu import (
 	get_menu_tree,
 )
 from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
-from commera.shop_data import get_header_data, get_storefront_menu
-from commera.store_frame import get_storefront_footer
+from commera.storefront.frame import get_storefront_footer
+from commera.storefront.shop_data import get_header_data, get_storefront_menu
 from commera.www import footer_editor_preview, navbar_editor_preview
 
 PREFIX = "Test CM"

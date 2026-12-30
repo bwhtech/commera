@@ -5,7 +5,7 @@
 
 import frappe
 
-from commera.install import TEST_ITEM_GROUP
+from commera.setup.testing import TEST_ITEM_GROUP
 
 
 def get_test_item() -> str:

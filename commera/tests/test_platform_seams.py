@@ -26,10 +26,10 @@ def _imported_commera_modules(rel_path: str) -> set[str]:
 
 class TestStoreConfigSeam(IntegrationTestCase):
 	def test_store_config_is_a_zero_commera_import_leaf(self):
-		self.assertEqual(_imported_commera_modules("commera/store_config.py"), set())
+		self.assertEqual(_imported_commera_modules("commera/platform/store_config.py"), set())
 
 	def test_store_config_exposes_constants_and_company_currency_helpers(self):
-		from commera import store_config
+		from commera.platform import store_config
 
 		self.assertEqual(store_config.IN_CLAUSE_CHUNK_SIZE, 1000)
 		self.assertEqual(store_config.CURRENCY_SIGNS, {"SAR": "\u20c1", "AED": "\u20c3"})
@@ -54,7 +54,7 @@ class TestStoreConfigSeam(IntegrationTestCase):
 		self.assertTrue(callable(core.get_cart_quotation))
 
 		core_source = (REPO_ROOT / "commera/core.py").read_text(encoding="utf-8")
-		self.assertIn("commera.store_config", _imported_commera_modules("commera/core.py"))
+		self.assertIn("commera.platform.store_config", _imported_commera_modules("commera/core.py"))
 		self.assertNotIn('"Global Defaults", "Global Defaults", "default_company"', core_source)
 
 
@@ -116,18 +116,18 @@ class TestAnalyticsQueriesSeam(IntegrationTestCase):
 
 class TestSitemapAndRolesSeams(IntegrationTestCase):
 	def test_sitemap_module_has_zero_www_imports_and_owns_segment_helpers(self):
-		imports = _imported_commera_modules("commera/sitemap.py")
+		imports = _imported_commera_modules("commera/discovery/sitemap.py")
 		www_imports = {mod for mod in imports if mod == "commera.www" or mod.startswith("commera.www.")}
 		self.assertEqual(www_imports, set())
 
-		for rel_path in ("commera/llms_txt.py", "commera/sdk/shop.py"):
+		for rel_path in ("commera/discovery/llms_txt.py", "commera/sdk/shop.py"):
 			caller_imports = _imported_commera_modules(rel_path)
 			caller_www = {
 				mod for mod in caller_imports if mod == "commera.www" or mod.startswith("commera.www.")
 			}
 			self.assertEqual(caller_www, set(), f"{rel_path} still imports commera.www")
 
-		from commera import sitemap
+		from commera.discovery import sitemap
 
 		self.assertEqual(set(sitemap.SEGMENT_CONFIG), {"products", "collections", "pages"})
 		self.assertEqual(
@@ -137,14 +137,14 @@ class TestSitemapAndRolesSeams(IntegrationTestCase):
 		self.assertGreater(sitemap.get_urls_per_page(), 0)
 
 	def test_has_app_permission_lives_in_roles_and_storefront_modules_drop_api_permission(self):
-		from commera import roles
 		from commera.api import permission
+		from commera.platform import roles
 
 		self.assertIs(permission.has_app_permission, roles.has_app_permission)
 		self.assertTrue(roles.has_app_permission("Administrator"))
 		self.assertFalse(roles.has_app_permission("Guest"))
 
-		for rel_path in ("commera/storefront_access.py", "commera/storefront_cache.py"):
+		for rel_path in ("commera/storefront/access.py", "commera/storefront/cache.py"):
 			imports = _imported_commera_modules(rel_path)
 			perm_imports = {mod for mod in imports if mod.startswith("commera.api.permission")}
 			self.assertEqual(perm_imports, set(), f"{rel_path} still imports commera.api.permission")
@@ -152,7 +152,8 @@ class TestSitemapAndRolesSeams(IntegrationTestCase):
 
 class TestCanonicalEventCatalogSeam(IntegrationTestCase):
 	def test_sdk_events_is_single_source_of_truth_for_webhooks_and_hooks(self):
-		from commera import hooks, webhooks
+		from commera import hooks
+		from commera.events import webhooks
 		from commera.sdk import events
 
 		self.assertTrue(hasattr(events, "WEBHOOK_EVENTS"))

@@ -10,7 +10,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import CallbackManager
 
 from commera import utils
-from commera.product_collections import add_collection_products, remove_collection_products
+from commera.catalog.collection_products import add_collection_products, remove_collection_products
 from commera.search import build, record_builder, sync
 from commera.search import query as search_query
 from commera.search.catalogue_fixtures import (

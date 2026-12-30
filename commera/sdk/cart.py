@@ -4,18 +4,18 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt
 
-from commera.cart_charges import get_priced_checkout_summary, reprice_shipping_discount
-from commera.cart_prices import describe_items, validate_available
-from commera.cart_stock import MAX_CART_LINES
-from commera.checkout_hooks import apply_plugin_fees
-from commera.checkout_state import checkout_write_lock, save_cart_quotation
+from commera.checkout.charges import get_priced_checkout_summary, reprice_shipping_discount
+from commera.checkout.guest import get_guest_cart_name, is_guest
+from commera.checkout.plugin_hooks import apply_plugin_fees
+from commera.checkout.prices import describe_items, validate_available
+from commera.checkout.state import checkout_write_lock, save_cart_quotation
+from commera.checkout.stock import MAX_CART_LINES
 from commera.commera.doctype.commera_cart.commera_cart import CommeraCart, get_session_cart
 from commera.core import get_cart_quotation
 from commera.discounts.allocations import get_allocations
-from commera.guest import get_guest_cart_name, is_guest
+from commera.events.plugin_events import get_listed_items, get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.localization import get_localization
 from commera.localization.market_prices import MarketPrices
-from commera.plugin_events import get_listed_items, get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import AppliedCodeCart, Cart, CheckoutSummary, NewCartLine, PricedCart
 from commera.utils import get_available_stocks, get_quantity_available

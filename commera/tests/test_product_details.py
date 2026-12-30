@@ -1,11 +1,11 @@
 # Copyright (c) 2026, ivend and Contributors
 # Tests for the product detail page price fallback (commera/www/products/details.py
-# and commera/product_detail.py). Real-DB, auto-rolled-back.
+# and commera/catalog/product_page.py). Real-DB, auto-rolled-back.
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.product_detail import DEFAULT_PRODUCT_IMAGE, get_product_detail
+from commera.catalog.product_page import DEFAULT_PRODUCT_IMAGE, get_product_detail
 from commera.tests import make_test_configurator
 from commera.utils import get_discount_percent
 from commera.www.products import details

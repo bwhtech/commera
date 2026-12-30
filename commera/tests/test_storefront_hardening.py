@@ -11,14 +11,15 @@ from frappe.tests import IntegrationTestCase
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera import guest, webhooks
 from commera.analytics import events, queries
 from commera.api.admin import inventory, settings
 from commera.builder_themes.page_data import get_page_seo
 from commera.builder_themes.pages import PRODUCT_DETAIL
-from commera.erpnext_import import add_product, get_option_attribute
-from commera.product_detail import get_product_detail
-from commera.product_options import DEFAULT_OPTION_ATTRIBUTE
+from commera.catalog.option_rules import DEFAULT_OPTION_ATTRIBUTE
+from commera.catalog.product_page import get_product_detail
+from commera.checkout import guest
+from commera.events import webhooks
+from commera.importers.erpnext_items import add_product, get_option_attribute
 from commera.shipping.base_class import get_header
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 from commera.utils import get_product_list
@@ -182,7 +183,7 @@ class TestShippingWebhookHeaders(IntegrationTestCase):
 
 class TestWebhookAddressPinning(IntegrationTestCase):
 	def resolving_to(self, address):
-		return patch("commera.webhooks.socket.getaddrinfo", return_value=[(2, 1, 6, "", (address, 0))])
+		return patch("commera.events.webhooks.socket.getaddrinfo", return_value=[(2, 1, 6, "", (address, 0))])
 
 	def test_a_name_that_resolves_inside_is_never_connected_to(self):
 		with self.resolving_to("10.0.0.7"), patch("requests.Session.post") as post:

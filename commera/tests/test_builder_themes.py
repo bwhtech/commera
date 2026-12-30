@@ -29,7 +29,7 @@ from commera.builder_themes.pages import (
 from commera.builder_themes.renderer import BuilderThemePageRenderer
 from commera.builder_themes.theme import create_builder_theme
 from commera.localization.urls import url
-from commera.storefront_access import PrivateStorefrontPage
+from commera.storefront.access import PrivateStorefrontPage
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 
 THEME = "Test Builder Theme"

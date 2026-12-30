@@ -14,12 +14,12 @@ from commera.api.orders import (
 	get_sales_order_refund_status,
 )
 from commera.api.utils import ORDER_DETAIL_FIELDS, get_order_detail
-from commera.order_access import reset_order_access_key
+from commera.customers.sign_in import verify_otp
+from commera.orders.access import reset_order_access_key
 from commera.orders.refunds import refund_order, resolve_refund_amount
 from commera.patches import set_guest_order_link_days
 from commera.sdk import account
 from commera.shop_themes.orders_view import build_order_detail_view
-from commera.shopper_auth import verify_otp
 from commera.tests.test_admin_orders import make_test_sales_order
 
 LEAKED_FIELDS = ("contact_email", "contact_phone", "address_display", "customer")

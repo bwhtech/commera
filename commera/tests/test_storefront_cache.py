@@ -8,7 +8,7 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request, Response
 
 from commera import hooks as commera_hooks
-from commera import storefront_cache as sfc
+from commera.storefront import cache as sfc
 from commera.tests import get_test_configurator
 
 
@@ -84,7 +84,7 @@ class TestStorefrontCache(UnitTestCase):
 	def test_epoch_bump_logs_redis_failures(self):
 		with (
 			patch.object(frappe.cache, "pipeline", side_effect=RuntimeError("redis down")),
-			patch("commera.storefront_cache.frappe.logger") as mock_logger,
+			patch("commera.storefront.cache.frappe.logger") as mock_logger,
 		):
 			sfc.bump_epochs("catalog", immediate=True)
 		mock_logger.return_value.exception.assert_called_once()
@@ -265,7 +265,7 @@ class TestStorefrontCache(UnitTestCase):
 	def test_ssr_query_param_whitelist_and_size_bound(self):
 		"""M6(b): utm_*/fbclid share one SSR key; whitelisted params vary key; oversized HTML skips cache."""
 		frappe.set_user("Guest")
-		with patch("commera.storefront_access.is_storefront_published", return_value=True):
+		with patch("commera.storefront.access.is_storefront_published", return_value=True):
 			frappe.local.request = _mock_get_request(
 				"/products", query_string="page=2&utm_source=ig&fbclid=1"
 			)
@@ -294,7 +294,7 @@ class TestStorefrontCache(UnitTestCase):
 	def test_a_page_cached_for_a_forged_host_is_not_served_to_the_real_host(self):
 		self.addCleanup(frappe.set_user, "Administrator")
 		frappe.set_user("Guest")
-		published = patch("commera.storefront_access.is_storefront_published", return_value=True)
+		published = patch("commera.storefront.access.is_storefront_published", return_value=True)
 		with published, patch.dict(frappe.local.conf, {"host_name": None, "hostname": None}):
 			frappe.local.request = _mock_get_request("/products", headers={"Host": "evil.example"})
 			sfc.store_cached_ssr_response("products", '<link rel="canonical" href="http://evil.example/">')
@@ -306,7 +306,7 @@ class TestStorefrontCache(UnitTestCase):
 		"""B6 + M6(a): SSR eligibility checks every exclusion rule and requires explicit controller opt-in."""
 		from commera.shop_themes.theme_resolver import run_page_controller
 
-		with patch("commera.storefront_access.is_storefront_published", return_value=True):
+		with patch("commera.storefront.access.is_storefront_published", return_value=True):
 			frappe.set_user("Guest")
 			orig_csrf = frappe.session.data.get("csrf_token")
 			frappe.session.data["csrf_token"] = None
@@ -389,7 +389,7 @@ class TestStorefrontCache(UnitTestCase):
 				frappe.set_user("Guest")
 
 				# Unpublished store -> ineligible
-				with patch("commera.storefront_access.is_storefront_published", return_value=False):
+				with patch("commera.storefront.access.is_storefront_published", return_value=False):
 					self.assertFalse(sfc.is_cacheable_ssr_request("products"))
 			finally:
 				frappe.session.data["csrf_token"] = orig_csrf
@@ -595,7 +595,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 				"settings_doctype": None,
 			}
 			with (
-				patch("commera.storefront_access.is_storefront_published", return_value=True),
+				patch("commera.storefront.access.is_storefront_published", return_value=True),
 				render_theme_context(theme_ctx),
 			):
 				for qs, form in (
@@ -741,7 +741,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 	def test_open_checkout_reevaluates_disabled_automatic_discount(self):
 		"""B3: disabling an automatic discount after address step must update total and fail expected_total."""
 		from commera.checkout.payments import open_checkout
-		from commera.checkout_state import CheckoutPriceChangedError, save_cart_quotation
+		from commera.checkout.state import CheckoutPriceChangedError, save_cart_quotation
 		from commera.core import COD_PAYMENT_MODE, create_party
 
 		suffix = frappe.generate_hash(length=6).upper()
@@ -897,7 +897,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 		# Simulate a stale cache entry pointing to a deleted Customer name.
 		with (
 			patch(
-				"commera.storefront_cache.get_epoch_cached",
+				"commera.storefront.cache.get_epoch_cached",
 				return_value=["Customer", "NON-EXISTENT-CUST", False],
 			),
 			patch("commera.core._create_party_for_user") as mock_create,
@@ -995,7 +995,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 		if hasattr(frappe.local, "_commera_sf_is_retail_user"):
 			delattr(frappe.local, "_commera_sf_is_retail_user")
 		with (
-			patch("commera.storefront_cache.get_epoch_cached", return_value=1),
+			patch("commera.storefront.cache.get_epoch_cached", return_value=1),
 			patch(
 				"commera.b2b.settings.get_wholesale_customer",
 				return_value=frappe._dict(commera_b2b_status="Approved"),

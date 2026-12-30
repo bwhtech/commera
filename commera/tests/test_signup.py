@@ -15,8 +15,8 @@ from commera.api.signup import (
 	verify_signup_otp,
 )
 from commera.core import get_otp_attempts_key, get_otp_key
-from commera.notifications import get_brand_context
-from commera.shopper_auth import CHECKOUT, LOGIN, MAX_OTP_ATTEMPTS, SIGNUP, verify_otp
+from commera.customers.sign_in import CHECKOUT, LOGIN, MAX_OTP_ATTEMPTS, SIGNUP, verify_otp
+from commera.emails.notifications import get_brand_context
 
 OTP = "123456"
 

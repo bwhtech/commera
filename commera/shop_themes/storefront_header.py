@@ -31,7 +31,7 @@ def render_storefront_header(localization: Localization | None = None, webmcp: b
 		)
 
 	if csrf_token is None and frappe.session.user == "Guest":
-		from commera.storefront_cache import get_or_compute
+		from commera.storefront.cache import get_or_compute
 
 		return get_or_compute(
 			"ssr.header",

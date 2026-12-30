@@ -8,8 +8,7 @@ import uuid
 import frappe
 from frappe.utils import get_files_path
 
-from commera import seo
-from commera.branding import get_brand_assets
+from commera.discovery import seo
 from commera.localization import get_localization
 from commera.og.generator import (
 	build_store_card_html,
@@ -18,6 +17,7 @@ from commera.og.generator import (
 	render_card_image,
 	variant_primary_image_url,
 )
+from commera.storefront.branding import get_brand_assets
 
 # Bump whenever fonts, layout or text rendering change.
 RENDERER_VERSION = 4

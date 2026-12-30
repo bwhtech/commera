@@ -87,7 +87,7 @@ class StorefrontMarkets:
 		cached = getattr(frappe.local, attr, None)
 		if cached is not None and not frappe.flags.in_test and cached[0] == lang:
 			return cached[1]
-		from commera.storefront_cache import get_l1_epoch_cached
+		from commera.storefront.cache import get_l1_epoch_cached
 
 		loaded = get_l1_epoch_cached(
 			"sf_markets",
@@ -204,7 +204,7 @@ def get_market_rows() -> list[dict]:
 
 def clear_market_cache():
 	"""Clear now, and again once the transaction ends: a request in between may cache the old rows."""
-	from commera.storefront_cache import clear_l1_objects
+	from commera.storefront.cache import clear_l1_objects
 
 	frappe.cache.delete_value(CACHE_KEY)
 	clear_l1_objects()
@@ -213,7 +213,7 @@ def clear_market_cache():
 
 
 def delete_cached_rows():
-	from commera.storefront_cache import clear_l1_objects
+	from commera.storefront.cache import clear_l1_objects
 
 	frappe.cache.delete_value(CACHE_KEY)
 	clear_l1_objects()

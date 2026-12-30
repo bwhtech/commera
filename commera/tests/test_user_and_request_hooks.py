@@ -4,7 +4,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.shopper_auth import SHOPPER_ROLE, create_shopper_user
+from commera.customers.sign_in import SHOPPER_ROLE, create_shopper_user
 
 
 class TestRequestHooks(IntegrationTestCase):

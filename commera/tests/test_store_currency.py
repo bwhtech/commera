@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera import seo
+from commera.discovery import seo
 from commera.utils import CURRENCY_SIGNS, CURRENCY_TEXT_SYMBOLS, get_currency_symbol, get_store_currency
 
 

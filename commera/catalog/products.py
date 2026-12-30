@@ -6,6 +6,12 @@ from frappe import _
 from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 
+from commera.catalog.collection_products import (
+	add_category_collection,
+	add_collection_products,
+	save_legacy_collections,
+	set_collections,
+)
 from commera.catalog.collections import (
 	add_to_category_collection,
 	parse_collections,
@@ -14,6 +20,14 @@ from commera.catalog.collections import (
 	save_variant_collections,
 )
 from commera.catalog.listing import get_product_chain
+from commera.catalog.option_rules import (
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
+	TITLE_MAX_LENGTH,
+	ensure_attribute_exists,
+	get_default_stock_uom,
+	get_new_product_title_limit,
+)
 from commera.catalog.options import (
 	get_option_axes,
 	get_wanted_combinations,
@@ -27,21 +41,7 @@ from commera.catalog.variant_jobs import ASYNC_VARIANT_THRESHOLD, enqueue_produc
 from commera.catalog.variants import get_category
 from commera.core import get_unreserved_name
 from commera.gift_cards.checkout import is_gift_card_item
-from commera.product_collections import (
-	add_category_collection,
-	add_collection_products,
-	save_legacy_collections,
-	set_collections,
-)
-from commera.product_options import (
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
-	TITLE_MAX_LENGTH,
-	ensure_attribute_exists,
-	get_default_stock_uom,
-	get_new_product_title_limit,
-)
-from commera.storefront_cache import bump_catalog
+from commera.storefront.cache import bump_catalog
 from commera.taxes.service import (
 	apply_product_tax,
 	get_base_tax_row,

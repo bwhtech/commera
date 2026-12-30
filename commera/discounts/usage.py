@@ -7,7 +7,7 @@ from frappe.utils.data import cint, flt
 from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations
 from commera.discounts.cart_context import get_cart_context
-from commera.plugin_events import fire_event
+from commera.events.plugin_events import fire_event
 
 
 class DiscountLimitError(frappe.ValidationError):

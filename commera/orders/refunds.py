@@ -10,8 +10,7 @@ from frappe.query_builder.functions import Coalesce, NullIf
 from frappe.utils import cint, cstr, flt, sha256_hash
 from pypika.terms import Criterion, ExistsCriterion, Function
 
-from commera import telemetry
-from commera.cart_charges import get_charge_amount
+from commera.checkout.charges import get_charge_amount
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	read_gateway_refunds,
 )
@@ -22,6 +21,7 @@ from commera.doc_events.payment_entry import (
 	read_order_gateway_requests,
 	refund_gateway,
 )
+from commera.events.plugin_events import fire_order_refunded
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE, ensure_gift_card_accounting
 from commera.gift_cards.queries import get_currency_precision
 from commera.gift_cards.refunds import (
@@ -54,7 +54,7 @@ from commera.orders.payments import (
 	settle_receipt_group,
 )
 from commera.orders.status import update_sales_order_ecommerce_status
-from commera.plugin_events import fire_order_refunded
+from commera.platform import telemetry
 
 
 def cancel_shopper_order(order_id: str):

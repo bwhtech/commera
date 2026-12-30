@@ -61,7 +61,7 @@ from commera.gift_cards.recipient import (
 	now_utc,
 	parse_timezone_offset,
 )
-from commera.store_config import get_store_company, get_store_currency
+from commera.platform.store_config import get_store_company, get_store_currency
 
 STATUS_ACTIVE = "Active"
 STATUS_SCHEDULED = "Scheduled"

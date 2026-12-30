@@ -7,8 +7,8 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from commera.localization import StorefrontLanguages, resolve
-from commera.migrate import get_private_path_rules
-from commera.order_access import get_order_link
+from commera.orders.access import get_order_link
+from commera.setup.migrate import get_private_path_rules
 from commera.shop_themes.chrome_preview import get_preview_context, get_preview_language
 from commera.shop_themes.theme_resolver import build_base_context
 from commera.tests.test_localization import use_storefront_languages

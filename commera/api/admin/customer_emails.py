@@ -13,8 +13,7 @@ from commera.automation.reference_flows import (
 	update_abandoned_checkout_flow_config,
 )
 from commera.core import OTP_EXPIRY_SECONDS
-from commera.localization import StorefrontLanguages
-from commera.notifications import (
+from commera.emails.notifications import (
 	ALWAYS_ON_EMAILS,
 	EMAIL_LABELS,
 	deliver_customer_email,
@@ -25,6 +24,7 @@ from commera.notifications import (
 	get_order_context,
 	render_customer_email,
 )
+from commera.localization import StorefrontLanguages
 from commera.sdk import STORE_ORDER_TYPE
 
 SETTINGS_DOCTYPE = "Commera Settings"
