@@ -6,14 +6,10 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.checkout.charges import (
-	DELIVERY_CHARGE_DESCRIPTION,
-	apply_delivery_option,
-	find_option,
-	get_quoted_options,
-	reprice_selected_option,
-)
+from commera.checkout.charges import DELIVERY_CHARGE_DESCRIPTION
+from commera.checkout.delivery import find_option, get_quoted_options
 from commera.checkout.delivery_settings import get_delivery_configuration
+from commera.checkout.totals import apply_delivery_option, reprice_selected_option
 from commera.shipping.providers import use_providers
 
 COMPANY = "Lifestyle Demo"

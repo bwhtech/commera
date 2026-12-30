@@ -6,22 +6,25 @@ from erpnext.accounts.doctype.tax_rule.tax_rule import get_tax_rule_party_detail
 from erpnext.accounts.party import get_address_tax_category
 from erpnext.setup.doctype.customer_group.customer_group import get_parent_customer_groups
 from frappe import _
-from frappe.model import child_table_fields, default_fields
 from frappe.query_builder import Criterion
 from frappe.query_builder.functions import Count, IfNull
 from frappe.utils.data import flt, nowdate
 from frappe.utils.nestedset import get_root_of
 
 from commera.checkout.charges import (
-	get_charge_summary,
+	TEMPLATE_DOCTYPE,
+	get_template_rows,
 	is_applied_template_row,
 	is_cart_charge,
 	keep_shipping_rule_last,
 	matches_tax_row,
 )
+from commera.checkout.summary import get_charge_summary
 from commera.localization.markets import Market
+from commera.platform.store_config import get_store_company
+from commera.storefront.cache import bump_prices_and_shop
+from commera.taxes.regional import india
 
-TEMPLATE_DOCTYPE = "Sales Taxes and Charges Template"
 SPECIFIC_RULE_FIELDS = ("customer", "customer_group", "tax_category", "billing_country", "shipping_country")
 
 
@@ -48,8 +51,6 @@ def count_store_tax_rules(company: str, date: str | None = None) -> int:
 
 
 def clear_tax_rules_cache(*_args, **_kwargs):
-	from commera.storefront.cache import bump_prices_and_shop
-
 	bump_prices_and_shop()
 
 
@@ -97,17 +98,11 @@ def set_market_taxes(quotation, market: Market | None, switched: bool):
 		set_tax_template(quotation, template, managed=True)
 
 
-def get_estimated_gst(quotation) -> dict | None:
-	from commera.checkout.prices import get_document_market
-	from commera.taxes.regional import india
+def get_estimated_gst(quotation, market: Market | None) -> dict | None:
 	from commera.taxes.service import india_templates
 
 	company = quotation.company
-	if (
-		quotation.taxes
-		or not is_primary(get_document_market(quotation))
-		or not india.is_gst_registered(company)
-	):
+	if quotation.taxes or not is_primary(market) or not india.is_gst_registered(company):
 		return None
 	templates = india_templates(company)
 	if not templates:
@@ -263,7 +258,6 @@ def get_rule_condition(rule, key: str, value):
 def get_market_country(market: Market | None) -> str | None:
 	"""Prefer the shopper's known country, including unclaimed countries in the primary market."""
 	from commera.localization.resolver import get_localization
-	from commera.platform.store_config import get_store_company
 
 	code = get_localization().country
 	if not code and market:
@@ -307,15 +301,6 @@ def set_tax_template(quotation, template: str | None, *, managed: bool = False):
 	keep_shipping_rule_last(quotation)
 	for index, row in enumerate(quotation.taxes, start=1):
 		row.idx = index
-
-
-def get_template_rows(template: str | None) -> list[dict]:
-	"""Read without the shopper's permission, like the rest of cart pricing."""
-	if not template:
-		return []
-	skipped = {*default_fields, *child_table_fields}
-	rows = frappe.get_cached_doc(TEMPLATE_DOCTYPE, template).taxes
-	return [{key: value for key, value in row.as_dict().items() if key not in skipped} for row in rows]
 
 
 def is_primary(market: Market | None) -> bool:

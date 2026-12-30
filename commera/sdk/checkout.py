@@ -4,40 +4,36 @@ from frappe.utils.data import cstr, flt
 
 from commera.abandoned_checkout.tracker import record_checkout_activity
 from commera.checkout.addresses import save_guest_cart, save_quotation_address
-from commera.checkout.charges import (
-	get_cart_shipping_options,
-	get_priced_checkout_summary,
-	save_locked_delivery_option,
+from commera.checkout.approval import (
+	REVIEWED_CHECKOUT_FIELD,
+	get_checkout_version,
+	get_cod_total_key,
+	validate_checkout_version,
 )
 from commera.checkout.cod import COD_PAYMENT_MODE, is_cod
+from commera.checkout.delivery import get_cart_shipping_options
+from commera.checkout.gateways import get_checkout_payment_methods
 from commera.checkout.guest import is_guest, validate_guest_checkout_enabled
-from commera.checkout.payments import (
-	drop_refused_gift_cards,
-	get_checkout_payment_methods,
-	open_checkout,
-	resolve_checkout_payment,
-)
+from commera.checkout.payments import open_checkout, resolve_checkout_payment
 from commera.checkout.quotation import get_open_cart_quotation_meta
-from commera.checkout.state import (
-	REVIEWED_CHECKOUT_FIELD,
-	CheckoutPriceChangedError,
+from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.checkout.review import drop_refused_gift_cards, keep_refreshed_gift_cards
+from commera.checkout.session import (
 	_generate_quotation_for_cart,
 	cart_needs_refresh,
 	checkout_payment_start_lock,
 	checkout_write_lock_by_name,
 	get_checkout_cart,
-	get_checkout_version,
-	get_cod_total_key,
 	get_open_gateway_payment_request,
 	get_quotation_for_cart,
 	rebuild_changed_checkout,
-	validate_checkout_version,
+	save_locked_delivery_option,
 )
+from commera.checkout.totals import get_priced_checkout_summary
 from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.customers.addresses import is_shoppers_address
 from commera.customers.party import get_user_email
 from commera.gift_cards.checkout import has_gift_card_items, is_digital_only_doc
-from commera.gift_cards.redemption import keep_refreshed_gift_cards
 from commera.orders.packages import payable_total
 from commera.sdk.cart import get_open_cart_quotation
 from commera.sdk.lines import LineProducts

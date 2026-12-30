@@ -5,17 +5,11 @@ from frappe.rate_limiter import rate_limit
 
 from commera.abandoned_checkout.tracker import record_checkout_activity
 from commera.checkout.addresses import save_guest_cart, save_quotation_address
-from commera.checkout.charges import (
-	clear_delivery_option,
-	get_cart_shipping_options,
-	get_priced_checkout_summary,
-	save_delivery_option,
-	set_charges,
-)
+from commera.checkout.delivery import get_cart_shipping_options
 from commera.checkout.guest import get_guest_cart_name, is_guest
 from commera.checkout.payments import open_checkout, resolve_checkout_payment
 from commera.checkout.quotation import get_cart_quotation
-from commera.checkout.state import (
+from commera.checkout.session import (
 	cart_write_lock,
 	checkout_payment_start_lock,
 	checkout_write_lock,
@@ -25,7 +19,9 @@ from commera.checkout.state import (
 	get_open_gateway_payment_request,
 	get_quotation_for_cart,
 	save_cart_quotation,
+	save_delivery_option,
 )
+from commera.checkout.totals import clear_delivery_option, get_priced_checkout_summary, set_charges
 from commera.customers.party import get_user_email
 from commera.localization.cart_currency import get_cart_delivery_configuration
 from commera.platform.db import retry_on_deadlock

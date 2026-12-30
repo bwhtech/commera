@@ -536,7 +536,7 @@ class TestB2BQuotes(IntegrationTestCase):
 		self.assertEqual(sent["grand_total"], 0)
 
 		frappe.set_user(buyer)
-		with patch("commera.checkout.payments.get_payment_modes_for_currency", side_effect=AssertionError):
+		with patch("commera.checkout.gateways.get_payment_modes_for_currency", side_effect=AssertionError):
 			detail = b2b_api.get_buyer_quote(sent["name"])
 			self.assertEqual(detail["checkout"]["payment_methods"], [])
 			session = b2b_api.start_quote_payment(

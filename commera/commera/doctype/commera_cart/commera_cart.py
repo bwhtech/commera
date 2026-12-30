@@ -5,7 +5,6 @@ from frappe.utils import create_batch
 from frappe.utils.data import add_days, cint, cstr, flt, get_datetime, now_datetime
 
 from commera.catalog.stock import get_available_stocks
-from commera.checkout.charges import get_charge_summary
 from commera.checkout.delivery_settings import get_free_delivery
 from commera.checkout.guest import (
 	clear_guest_cart_cookie,
@@ -14,8 +13,10 @@ from commera.checkout.guest import (
 	is_guest,
 	set_guest_cart_cookie,
 )
+from commera.checkout.prices import get_document_market
 from commera.checkout.quotation import get_open_cart_quotation_meta
 from commera.checkout.stock import MAX_CART_LINES, validate_stock_available
+from commera.checkout.summary import get_charge_summary
 from commera.checkout.taxes import get_estimated_gst
 from commera.discounts.allocations import get_allocations, get_price_discount_rows
 from commera.discounts.cart_context import get_cart_context
@@ -297,7 +298,7 @@ class CommeraCart(Document):
 				if inclusive
 				else {}
 			),
-			"estimated_tax": get_estimated_gst(quotation),
+			"estimated_tax": get_estimated_gst(quotation, get_document_market(quotation)),
 			**get_free_delivery(quotation),
 		}
 

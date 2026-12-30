@@ -15,10 +15,10 @@ from commera.checkout import payments as checkout_payments
 from commera.checkout.charges import get_charge_amount, get_order_charge_lines
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
-from commera.checkout.payments import place_cod_order, validate_invoice_currency
-from commera.checkout.state import (
+from commera.checkout.placement import get_order_shopper, place_cod_order
+from commera.checkout.review import validate_invoice_currency
+from commera.checkout.session import (
 	get_open_gateway_payment_request,
-	get_order_shopper,
 	save_cart_quotation,
 	validate_cart_is_not_in_checkout,
 )
@@ -578,13 +578,13 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		quotation = self.create_cart_quotation(currency=FOREIGN_CURRENCY, conversion_rate=3.75)
 		validate_invoice_currency(quotation)
 		with (
-			patch("commera.checkout.payments.get_rounding_account", return_value=None),
+			patch("commera.checkout.review.get_rounding_account", return_value=None),
 			self.assertRaisesRegex(frappe.ValidationError, "not available"),
 		):
 			validate_invoice_currency(quotation)
 
 	def test_company_currency_checkout_needs_no_rounding_account(self):
-		with patch("commera.checkout.payments.get_rounding_account", return_value=None):
+		with patch("commera.checkout.review.get_rounding_account", return_value=None):
 			validate_invoice_currency(self.quotation)
 
 	def create_fractional_invoice(self, rate, disabled, advance=0, rows=3, conversion_rate=3.75):
@@ -1255,7 +1255,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def test_only_saving_a_new_cart_quotation_reports_a_checkout(self):
 		quotation = frappe.copy_doc(self.quotation)
-		with patch("commera.checkout.state.telemetry.capture") as capture:
+		with patch("commera.checkout.session.telemetry.capture") as capture:
 			save_cart_quotation(quotation)
 			save_cart_quotation(quotation)
 
@@ -1279,13 +1279,13 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		capture.assert_not_called()
 
 	def test_a_paid_order_reports_its_gateway(self):
-		with patch("commera.checkout.payments.telemetry.capture") as capture:
+		with patch("commera.checkout.placement.telemetry.capture") as capture:
 			on_payment_request_update(self.payment_request)
 
 		capture.assert_called_once_with("order_received", {"payment_mode": "stripe"})
 
 	def test_a_cod_order_reports_cod(self):
-		with patch("commera.checkout.payments.telemetry.capture") as capture:
+		with patch("commera.checkout.placement.telemetry.capture") as capture:
 			self.place_cod_order_for_cart()
 
 		capture.assert_called_once_with("order_received", {"payment_mode": "cod"})
@@ -1293,7 +1293,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 	def test_a_refused_cod_order_reports_nothing(self):
 		frappe.db.set_single_value("Commera Settings", "cod_enabled", 0)
 		with (
-			patch("commera.checkout.payments.telemetry.capture") as capture,
+			patch("commera.checkout.placement.telemetry.capture") as capture,
 			self.assertRaises(frappe.ValidationError),
 		):
 			place_cod_order(self.quotation.name)

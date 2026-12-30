@@ -14,7 +14,7 @@ from werkzeug.wrappers import Request
 
 from commera.api.admin.theme import activate_theme
 from commera.catalog import grid as product_grid
-from commera.checkout.state import get_confirmation_url
+from commera.checkout.placement import get_confirmation_url
 from commera.commera.doctype.commera_menu.commera_menu import FOOTER, create_entry
 from commera.localization.routing import localize_request
 from commera.storefront.website_context import update_website_context

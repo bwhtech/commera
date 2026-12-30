@@ -23,24 +23,20 @@ from commera.api.storefront.browser_checkout import (
 )
 from commera.catalog.stock import get_available_stocks
 from commera.checkout import addresses as checkout_addresses
-from commera.checkout.addresses import update_delivery_charges
-from commera.checkout.charges import (
-	DELIVERY_CHARGE_DESCRIPTION,
-	apply_delivery_option,
-	get_cart_context,
-	get_checkout_summary,
-	get_order_charge_lines,
-)
+from commera.checkout.approval import get_cod_total_key
+from commera.checkout.charges import DELIVERY_CHARGE_DESCRIPTION, get_order_charge_lines
 from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.delivery import get_cart_context
 from commera.checkout.quotation import get_cart_quotation
-from commera.checkout.state import (
-	CheckoutPriceChangedError,
-	get_cod_total_key,
+from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.checkout.review import update_delivery_charges
+from commera.checkout.session import (
 	get_open_gateway_payment_request,
 	save_cart_quotation,
 	validate_cart_is_not_in_checkout,
 )
 from commera.checkout.stock import MAX_CART_LINES, get_stock_shortfalls, validate_stock_available
+from commera.checkout.totals import apply_delivery_option, get_checkout_summary
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.discounts.codes import add_code
 from commera.sdk import cart as cart_sdk
@@ -626,7 +622,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 	def quote_express(self, amount: float = 50.0):
 		return patch.multiple(
-			"commera.checkout.charges",
+			"commera.checkout.delivery",
 			has_delivery_options=Mock(return_value=True),
 			get_quoted_options=Mock(return_value=[{"title": "ZZ Express", "amount": amount}]),
 		)
@@ -706,7 +702,7 @@ class TestCartCheckout(IntegrationTestCase):
 		options = [{"title": "ZZ Courier", "amount": 10.0, "phone_required": True}]
 
 		with (
-			patch("commera.checkout.charges.get_quoted_options", return_value=options),
+			patch("commera.checkout.delivery.get_quoted_options", return_value=options),
 			self.assertRaisesRegex(frappe.ValidationError, "needs a phone number"),
 		):
 			set_delivery_option("ZZ Courier")

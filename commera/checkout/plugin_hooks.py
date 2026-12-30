@@ -1,17 +1,9 @@
 import math
 
 import frappe
-from frappe import _
 from frappe.utils.data import cstr, flt
 
-from commera.checkout.charges import (
-	PLUGIN_FEE_FIELD,
-	get_cart_charge_kind,
-	keep_shipping_rule_last,
-	reindex_taxes,
-)
 from commera.checkout.cod import get_charge_account_head
-from commera.discounts.shipping import apply_shipping_discounts
 from commera.plugins.hooks import get_handlers, handle_hook_error
 
 
@@ -24,25 +16,6 @@ def get_cart_refusal(quotation) -> str | None:
 		if reason:
 			return reason
 	return None
-
-
-def apply_plugin_fees(quotation):
-	"""Set quotation.flags.strict_plugin_fees at checkout: a failing fee hook then blocks it, while on a cart
-	edit the fee is only left out, so a broken app never stops a shopper changing their cart."""
-	keep_shipping_rule_last(quotation)
-	handlers = get_handlers("commera_hooks", "cart_fees")
-	if any(get_cart_charge_kind(row, quotation) == "plugin" for row in quotation.taxes):
-		# Dropped before the hooks run, so a fee priced on the grand total never compounds on its own last value.
-		quotation.taxes = [row for row in quotation.taxes if get_cart_charge_kind(row, quotation) != "plugin"]
-		reindex_taxes(quotation)
-		quotation.calculate_taxes_and_totals()
-	if not handlers:
-		return
-
-	for fee_row in get_plugin_fee_rows(quotation, handlers, strict=bool(quotation.flags.strict_plugin_fees)):
-		quotation.append("taxes", fee_row)
-	keep_shipping_rule_last(quotation)
-	quotation.calculate_taxes_and_totals()
 
 
 def get_plugin_fee_rows(quotation, handlers: list[str], strict: bool) -> list[dict]:
@@ -89,7 +62,7 @@ def apply_delivery_option_hooks(quotation, options: list[dict], strict: bool) ->
 		with handle_hook_error("delivery_options", handler, quotation, strict):
 			hooked_options = frappe.get_attr(handler)(quotation, [dict(option) for option in options])
 			options = get_hooked_delivery_options(options, hooked_options, precision)
-	return apply_shipping_discounts(quotation, options)
+	return options
 
 
 def get_hooked_delivery_options(options: list[dict], hooked_options, precision: int) -> list[dict]:
@@ -136,3 +109,6 @@ def filter_payment_methods(quotation, methods: list[str], strict: bool) -> list[
 				)
 			methods = [method for method in methods if method in kept_methods]
 	return methods
+
+
+PLUGIN_FEE_FIELD = "commera_plugin_fee"

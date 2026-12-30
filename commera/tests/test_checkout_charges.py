@@ -6,10 +6,11 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.storefront.browser_checkout import generate_quotation_for_cart
-from commera.checkout.charges import add_cod_charge, get_checkout_summary, get_cod_charge
+from commera.checkout.charges import add_cod_charge, get_cod_charge
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.quotation import get_cart_quotation
-from commera.checkout.state import save_cart_quotation
+from commera.checkout.session import save_cart_quotation
+from commera.checkout.totals import get_checkout_summary
 from commera.customers.party import get_party
 from commera.platform.store_config import get_store_company
 from commera.sdk import cart as cart_sdk
@@ -132,7 +133,7 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 		self.assertEqual([row.tax_amount for row in quotation.taxes], [COD_FEE, SHIPPING_AMOUNT])
 
 	def test_plugin_fees_stay_before_shipping_after_a_template_refresh(self):
-		from commera.checkout.plugin_hooks import apply_plugin_fees
+		from commera.checkout.charges import apply_plugin_fees
 		from commera.checkout.taxes import set_tax_template
 
 		self.fill_cart()
@@ -153,7 +154,7 @@ class TestCashOnDeliveryAccount(ShippingRuleTestCase):
 			"tax_amount": 3,
 			"included_in_print_rate": 0,
 		}
-		with patch("commera.checkout.taxes.get_template_rows", return_value=[template_row]):
+		with patch("commera.checkout.charges.get_template_rows", return_value=[template_row]):
 			set_tax_template(quotation, None)
 		quotation.calculate_taxes_and_totals()
 		self.assertEqual([row.tax_amount for row in quotation.taxes], [3, 7, COD_FEE, SHIPPING_AMOUNT])

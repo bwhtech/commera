@@ -14,12 +14,8 @@ from commera.b2b.quotes import (
 	submit_quote_request,
 )
 from commera.b2b.settings import get_wholesale_customer, get_wholesale_list, is_b2b_enabled
-from commera.checkout.state import (
-	checkout_write_lock,
-	get_checkout_version,
-	save_cart_quotation,
-	validate_checkout_version,
-)
+from commera.checkout.approval import get_checkout_version, validate_checkout_version
+from commera.checkout.session import checkout_write_lock, save_cart_quotation
 from commera.customers.party import get_existing_party_ref, get_party
 from commera.platform.db import retry_on_deadlock
 from commera.sdk.cart import get_open_cart_quotation

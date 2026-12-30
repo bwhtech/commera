@@ -5,14 +5,11 @@ from frappe import _
 from frappe.utils.data import cint, flt, fmt_money
 
 from commera.b2b.quotes import place_quote_paid_order
-from commera.checkout.payments import place_order
+from commera.checkout.placement import place_order
 from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE
 from commera.emails.notifications import send_payment_failed_email
-from commera.gift_cards.redemption import (
-	get_amount_due,
-	lock_for_placement,
-	release_holds_for_payment_request,
-)
+from commera.gift_cards.allocations import get_amount_due
+from commera.gift_cards.redemption import lock_for_placement, release_holds_for_payment_request
 from commera.platform import telemetry
 from commera.platform.db import latest_committed_reads
 

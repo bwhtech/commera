@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import getdate
 
 from commera.checkout.guest import get_guest_cart_name, is_guest, validate_guest_checkout_enabled
 from commera.customers.party import get_party, get_user_email
@@ -76,3 +77,10 @@ def new_cart_quotation(party, email: str, contact_person: str | None = None):
 	if sale_price_list := frappe.get_cached_value("Commera Settings", "Commera Settings", "sale_price_list"):
 		quotation_doc.selling_price_list = sale_price_list
 	return quotation_doc
+
+
+def fix_payment_schedule_dates(doc):
+	today = getdate()
+	for term in doc.get("payment_schedule", []):
+		if term.due_date and term.due_date < today:
+			term.due_date = today

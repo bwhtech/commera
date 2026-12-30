@@ -96,7 +96,7 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 			),
 		):
 			set_cart_context(context, frappe.get_cached_doc("Commera Settings"))
-			with patch("commera.checkout.state.get_session_cart", return_value=None):
+			with patch("commera.checkout.session.get_session_cart", return_value=None):
 				without_cart = frappe._dict()
 				set_cart_context(without_cart, frappe.get_cached_doc("Commera Settings"))
 				self.assertTrue(all(not item.get("default_price") for item in without_cart["items"]))

@@ -16,8 +16,9 @@ from werkzeug.wrappers import Request
 
 from commera.api.storefront import cart as cart_api
 from commera.api.storefront import checkout as checkout_api
+from commera.checkout.approval import get_checkout_version
 from commera.checkout.quotation import get_cart_quotation
-from commera.checkout.state import CheckoutPriceChangedError, get_checkout_version
+from commera.checkout.refusals import CheckoutPriceChangedError
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.customers.party import get_party
 from commera.discounts.codes import add_code

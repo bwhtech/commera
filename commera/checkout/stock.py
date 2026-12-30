@@ -3,6 +3,7 @@ from frappe import _
 from frappe.utils.data import cstr, flt
 
 from commera.catalog.stock import get_available_stocks
+from commera.checkout.prices import describe_items
 from commera.localization.market_prices import MarketPrices
 
 MAX_CART_LINES = 50
@@ -41,7 +42,6 @@ def get_cart_prices(
 def validate_items_listed(item_codes):
 	"""Refuse items no published product sells, such as an internal ERPNext item."""
 	from commera.catalog.variants import get_listed_items
-	from commera.checkout.prices import describe_items
 
 	item_codes = {cstr(item_code) for item_code in item_codes if item_code}
 	if unlisted := item_codes - get_listed_items(list(item_codes), sellable_only=True):

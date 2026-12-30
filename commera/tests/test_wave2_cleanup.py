@@ -52,7 +52,7 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 		self.assertTrue(callable(payment_request.on_payment_request_update))
 		self.assertFalse((REPO_ROOT / "commera/api/payment_hooks.py").exists())
 		imports = _imported_commera_modules("commera/doc_events/payment_request.py")
-		self.assertIn("commera.gift_cards.redemption.get_amount_due", imports)
+		self.assertIn("commera.gift_cards.allocations.get_amount_due", imports)
 		self.assertIn(
 			"commera.checkout.charges.get_charge_amount",
 			_imported_commera_modules("commera/gift_cards/redemption.py"),
@@ -106,7 +106,7 @@ class TestUpwardImportsAndWave1Leftovers(IntegrationTestCase):
 
 		wholesale_imports = _imported_commera_modules("commera/api/storefront/wholesale.py")
 		for symbol in ("checkout_write_lock", "save_cart_quotation"):
-			self.assertIn(f"commera.checkout.state.{symbol}", wholesale_imports)
+			self.assertIn(f"commera.checkout.session.{symbol}", wholesale_imports)
 		self.assertNotIn("commera.api.storefront.browser_checkout", wholesale_imports)
 
 		permalink_imports = _imported_commera_modules("commera/www/cart/permalink.py")

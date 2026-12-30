@@ -11,10 +11,12 @@ from bwh_payments_core.connectors.stripe.stub import StubStripeClient
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, add_to_date, cint, flt, now_datetime, today
 
-from commera.checkout.charges import get_charge_amount, get_checkout_summary
+from commera.checkout.approval import get_checkout_version
+from commera.checkout.charges import get_charge_amount
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.quotation import get_cart_quotation
-from commera.checkout.state import CheckoutPriceChangedError, get_checkout_version
+from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.checkout.totals import get_checkout_summary
 from commera.commera.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_session_cart,
@@ -398,7 +400,7 @@ def get_test_tax_account(company: str, label: str = "ZZ GC VAT") -> str:
 
 
 def add_exclusive_tax_to_quotation(quotation, rate: float = 18.0):
-	from commera.checkout.state import save_cart_quotation
+	from commera.checkout.session import save_cart_quotation
 
 	quotation.append(
 		"taxes",

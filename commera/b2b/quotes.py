@@ -18,11 +18,19 @@ from commera.b2b.settings import (
 	is_b2b_quotes_enabled,
 )
 from commera.catalog.images import get_item_images
+from commera.checkout.addresses import validate_store_pickup
+from commera.checkout.approval import (
+	COD_TOTAL_TTL_SECONDS,
+	REVIEWED_CHECKOUT_FIELD,
+	REVIEWED_TOTAL_FIELD,
+	get_checkout_version,
+	get_cod_total_key,
+	save_cod_review,
+)
 from commera.checkout.charges import (
 	CART_CHARGE_FIELD,
 	add_cod_charge,
 	get_charge_amount,
-	get_checkout_summary,
 	get_cod_charge,
 	keep_shipping_rule_last,
 )
@@ -35,32 +43,28 @@ from commera.checkout.paid_checkout import (
 	normalize,
 	note_checkout_changes,
 )
-from commera.checkout.prices import apply_market, get_document_market, price_regular_lines
-from commera.checkout.state import (
-	COD_TOTAL_TTL_SECONDS,
-	REVIEWED_CHECKOUT_FIELD,
-	REVIEWED_TOTAL_FIELD,
-	CheckoutPriceChangedError,
+from commera.checkout.placement import (
 	copy_purchase_order,
-	fix_payment_schedule_dates,
-	get_checkout_version,
-	get_cod_total_key,
 	get_confirmation_url,
 	get_order_shopper,
-	get_payable_total,
-	get_pending_cart_payment_requests,
-	recheck_cart_checkout,
-	refuse_paid_cart,
-	refuse_payment,
-	release_cart_payment_requests,
-	save_cod_review,
+	invoice_settled_order,
+	record_checkout_purchase,
 	set_delivery_date,
 	stamp_order_owner,
+)
+from commera.checkout.prices import apply_market, get_document_market, price_regular_lines
+from commera.checkout.quotation import fix_payment_schedule_dates
+from commera.checkout.refusals import CheckoutPriceChangedError, refuse_paid_cart, refuse_payment
+from commera.checkout.session import (
+	get_pending_cart_payment_requests,
+	recheck_cart_checkout,
+	release_cart_payment_requests,
 	validate_cart_is_not_in_checkout,
 	validate_store_gst_address,
 )
 from commera.checkout.stock import MAX_CART_LINES, validate_items_listed, validate_stock_available
 from commera.checkout.taxes import apply_market_taxes
+from commera.checkout.totals import get_checkout_summary, get_payable_total
 from commera.commera.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_max_line_quantity,
@@ -618,7 +622,7 @@ def get_buyer_quote_payment_context(quotation) -> dict:
 			"address_error": _("This address is no longer available. Ask the store for a revised quote."),
 		}
 
-	from commera.checkout.payments import get_checkout_payment_methods
+	from commera.checkout.gateways import get_checkout_payment_methods
 
 	methods = [] if get_charge_amount(quotation) == 0 else get_checkout_payment_methods(quotation)
 	payment_methods = []
@@ -1108,8 +1112,6 @@ def quote_charge_terms(quotation):
 def validate_quote_destination(quotation, billing_address=None, shipping_address=None) -> dict:
 	"""Only attach an address to a sent quote if its negotiated charges still hold. Returns the
 	address fields it set on `quotation`, for save_quote_fields."""
-	from commera.checkout.addresses import validate_store_pickup
-
 	if quotation.custom_is_store_pickup:
 		validate_store_pickup(quotation.custom_store)
 		return {}
@@ -1187,13 +1189,12 @@ def start_buyer_quote_payment(
 	billing_address: str | None = None,
 	shipping_address: str | None = None,
 ) -> dict:
-	from commera.checkout.payments import (
+	from commera.checkout.gateways import (
 		get_checkout_payment_methods,
 		get_gateway_customer,
-		validate_free_checkout,
-		validate_invoice_currency,
 		validate_mpesa_checkout,
 	)
+	from commera.checkout.review import validate_free_checkout, validate_invoice_currency
 
 	quotation, customer = load_buyer_quote(quote_name)
 	validate_quote_payable(quotation, customer)
@@ -1331,8 +1332,6 @@ def place_quote_paid_order(
 	gateway_request=None,
 ):
 	"""Convert a settled quote to an order once, including quotes with nothing due."""
-	from commera.checkout.payments import invoice_settled_order, record_checkout_purchase
-
 	if existing := quotation.get("commera_b2b_sales_order"):
 		return frappe.get_doc("Sales Order", existing)
 
@@ -1418,7 +1417,7 @@ def validate_quote_cod_order_total(quotation, sales_order):
 
 def place_quote_cod_order(quotation_name: str):
 	"""Place a COD Sales Order from a submitted quote, idempotent under row lock."""
-	from commera.checkout.payments import get_checkout_payment_methods
+	from commera.checkout.gateways import get_checkout_payment_methods
 
 	quotation, customer = load_buyer_quote(quotation_name, for_update=True)
 	if existing := quotation.get("commera_b2b_sales_order"):
