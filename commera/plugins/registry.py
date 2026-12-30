@@ -296,3 +296,8 @@ def add_module_url(entry: dict, version_error: str | None) -> dict:
 def get_asset_path(asset_dir: str, relative_path: str) -> str:
 	# The served copy, so a module built but never linked into sites/assets reads as not built.
 	return os.path.join(frappe.local.sites_path, "assets", asset_dir, relative_path)
+
+
+def print_plugin_problems():
+	for problem in get_registry()["problems"]:
+		print(f"{problem['app']} plugin skipped: {problem['message']}")

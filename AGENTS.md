@@ -25,7 +25,7 @@ Only `hooks.py` and `commands.py` sit at the root. Put every other module in the
 - `emails/`: customer emails.
 - `plugins/`: what plugins declare (hooks, fields, dashboard pages, and services) and the user they run as.
 - `importers/`: products from ERPNext items and from Webshop.
-- `setup/`: install, migrate, onboarding, and the demo store (`setup/demo/`).
+- `setup/`: install, migrate, onboarding, and the demo store (`setup/demo/`). `setup/migrate.py` only lists the steps in order. Each step lives in its own domain.
 - `api/`: the HTTP endpoints. `api/storefront/` serves shoppers and every theme, and `api/admin/` serves staff.
 - `platform/`: helpers with no domain, such as roles, store config, transactions, and version shims.
 

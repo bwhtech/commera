@@ -1,7 +1,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from commera.setup.mobile import get_oauth_client_name
+from commera.platform.phone_app import get_oauth_client_name
 from commera.storefront.access import get_store_name
 
 

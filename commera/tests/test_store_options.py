@@ -212,33 +212,9 @@ class TestStoreOptions(IntegrationTestCase):
 	def test_after_install_preseeds_color_and_guards_collection_root(self):
 		from commera.setup import migrate
 
-		for step in (
-			"sync_for",
-			"release_payment_gateways_module",
-			"create_customizations",
-			"ensure_performance_indexes",
-			"create_payment_modes",
-			"add_commera_roles",
-			"add_naming_series",
-			"seed_customer_emails",
-			"ensure_abandoned_checkout_flow",
-			"set_default_invoice_print_format",
-			"populate_search_settings",
-			"ensure_storefront_search_index",
-			"seed_default_storefront_language",
-			"setup_robots_txt",
-			"ensure_oauth_client",
-			"seed_default_routes",
-			"set_live_theme",
-			"seed_menu_when_empty",
-			"add_default_menus",
-			"seed_footer_when_empty",
-			"add_plugin_user",
-			"set_default_app",
-			"enable_commera_flow_skill",
-			"get_offline_profile",
-		):
-			self.enterContext(patch.object(migrate, step))
+		tested = (migrate.add_install_store_options, migrate.add_collections_parent)
+		steps = [step for step in migrate.STEPS if step.run in tested]
+		self.enterContext(patch.object(migrate, "STEPS", steps))
 
 		for attribute in ("Color", "Size"):
 			if frappe.db.exists("Item Attribute", attribute):

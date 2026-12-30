@@ -8,13 +8,13 @@ from frappe.website.utils import delete_page_cache
 
 from commera.discovery import llms_txt, seo
 from commera.discovery.llms_txt import LlmsTxt, link
-from commera.patches import clear_seeded_llms_txt
-from commera.setup.migrate import (
+from commera.discovery.robots import (
 	AI_SEARCH_CRAWLERS,
 	AI_TRAINING_CRAWLERS,
 	get_ai_crawler_rules,
 	setup_robots_txt,
 )
+from commera.patches import clear_seeded_llms_txt
 from commera.storefront.cache import bump_epochs, clear_all_storefront_caches
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_localization_urls import LocaleUrlTestCase

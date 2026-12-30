@@ -12,10 +12,10 @@ from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils import get_url
 
 from commera.discovery import seo
+from commera.discovery.robots import get_private_path_rules
 from commera.localization import Language, alternates
 from commera.localization.markets import StorefrontMarkets
 from commera.localization.urls import SiteLocales
-from commera.setup.migrate import get_private_path_rules
 from commera.storefront import website_context
 from commera.tests import get_test_configurator, get_test_item
 from commera.tests.test_localization import use_storefront_languages

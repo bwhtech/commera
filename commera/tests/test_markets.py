@@ -11,6 +11,7 @@ from commera.commera.doctype.commera_market_country.commera_market_country impor
 	UNIQUE_COUNTRY,
 )
 from commera.discovery import seo
+from commera.discovery.robots import get_private_path_rules
 from commera.localization import alternates, get_localization, resolve, switch_url, url
 from commera.localization.market_setup import MULTI_CURRENCY_FIELD
 from commera.localization.markets import (
@@ -20,7 +21,6 @@ from commera.localization.markets import (
 	is_market_language,
 )
 from commera.localization.urls import get_locale_roots
-from commera.setup.migrate import get_private_path_rules
 from commera.tests.test_localization import codes, use_storefront_languages
 from commera.tests.test_localization_routing import RoutingTestCase
 from commera.tests.test_localization_urls import LocaleUrlTestCase
