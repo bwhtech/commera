@@ -128,7 +128,7 @@ export const FEATURES = {
 		icon: 'gift',
 		title: 'Sell digital gift cards online',
 		headline: ['Gift cards.', 'No ', 'guesswork.'],
-		intro: 'Your customers know who else would love your store. A gift card lets friends and family find their own favorites.',
+		intro: 'Your customers know who else would love your store. A gift card lets friends and family find their own favourites.',
 		art: 'A cream gift card tied with an orange bow.',
 		og: {
 			subtitle: ['Sell a gift card today.', 'Let the recipient choose later.'],

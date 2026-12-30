@@ -7,16 +7,18 @@ interface Props {
 	alt: string;
 	height: number;
 	sizes: string;
+	label?: string;
 	mobileHeight?: number;
 }
 
-const { path, previewPath, alt, height, sizes, mobileHeight } = Astro.props;
+const { path, previewPath, alt, height, sizes, label, mobileHeight } = Astro.props;
 const mobilePreview = previewPath + '-mobile.webp';
 ---
 
 <a
 	class:list={['shot', { desktop: mobileHeight }]}
 	data-screenshot={mobileHeight ? 'wide' : 'compact'}
+	data-title={label}
 	href={path + '.webp'}
 	aria-label={'Expand screenshot. ' + alt}
 >
@@ -39,9 +41,10 @@ const mobilePreview = previewPath + '-mobile.webp';
 </a>
 
 {mobileHeight && (
-	<a class="shot phone" data-screenshot="phone" href={path + '-mobile.webp'} aria-label={'Expand screenshot. ' + alt}>
+	<a class="shot phone" data-screenshot="phone" data-title={label} href={path + '-mobile.webp'} aria-label={'Expand screenshot. ' + alt}>
 		<img
 			src={mobilePreview}
+			srcset={path + '-mobile.webp 2x'}
 			width="828" height={mobileHeight} alt={alt}
 			loading="lazy" decoding="async"
 		/>
