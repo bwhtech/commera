@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils.data import cint, cstr, flt
 
 from commera.catalog.stock import get_available_stocks, get_quantity_available
+from commera.catalog.variants import get_listed_items
 from commera.checkout.charges import get_priced_checkout_summary, reprice_shipping_discount
 from commera.checkout.guest import get_guest_cart_name, is_guest
 from commera.checkout.plugin_hooks import apply_plugin_fees
@@ -14,11 +15,11 @@ from commera.checkout.state import checkout_write_lock, save_cart_quotation
 from commera.checkout.stock import MAX_CART_LINES
 from commera.commera.doctype.commera_cart.commera_cart import CommeraCart, get_session_cart
 from commera.discounts.allocations import get_allocations
-from commera.events.plugin_events import get_listed_items, get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.gift_cards.redemption import apply_code as apply_cart_code
 from commera.gift_cards.redemption import remove_gift_card as remove_cart_gift_card
 from commera.localization import get_localization
 from commera.localization.market_prices import MarketPrices
+from commera.plugins.fields import get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import AppliedCodeCart, Cart, CheckoutSummary, NewCartLine, PricedCart
 

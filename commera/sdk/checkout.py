@@ -248,7 +248,7 @@ def set_shipping_option(option_id: str | None) -> CheckoutState:
 
 
 def list_payment_methods() -> list[PaymentMethod]:
-	from commera.events.plugin_events import get_handlers
+	from commera.plugins.hooks import get_handlers
 
 	quotation = None
 	if not get_handlers("commera_hooks", "payment_methods") and is_guest():

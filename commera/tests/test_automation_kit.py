@@ -25,7 +25,7 @@ from commera.automation.actions import (
 )
 from commera.automation.compat import FRAPPE_CHECKS_FLOW_AUTHORS
 from commera.automation.templates import TEMPLATE_CATALOG
-from commera.events.plugin_events import fire_event
+from commera.events.outbox import fire_event
 from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 from commera.sdk.shop import subscribe_to_newsletter
 from commera.tests import get_test_configurator
@@ -578,10 +578,10 @@ class TestAutomationKit(IntegrationTestCase):
 
 		with (
 			patch(
-				"commera.events.plugin_events.get_handlers", return_value=["commera.events.webhooks.deliver"]
+				"commera.events.outbox.get_event_handlers", return_value=["commera.events.webhooks.deliver"]
 			),
 			patch("frappe.automation_engine.emit", side_effect=fail_emit),
-			patch("commera.events.plugin_events.enqueue_app_deliveries") as mock_enqueue,
+			patch("commera.events.outbox.enqueue_app_deliveries") as mock_enqueue,
 		):
 			fire_event("order_paid", "Sales Order", order.name)
 			mock_enqueue.assert_called_once()
@@ -593,10 +593,10 @@ class TestAutomationKit(IntegrationTestCase):
 		_, order_init_fail = self.make_order("kit-init-fail@example.com", rate=300, submit=True)
 		with (
 			patch(
-				"commera.events.plugin_events.get_handlers", return_value=["commera.events.webhooks.deliver"]
+				"commera.events.outbox.get_event_handlers", return_value=["commera.events.webhooks.deliver"]
 			),
 			patch("frappe.automation_engine.is_enabled", side_effect=RuntimeError("settings unavailable")),
-			patch("commera.events.plugin_events.enqueue_app_deliveries") as mock_enqueue_init,
+			patch("commera.events.outbox.enqueue_app_deliveries") as mock_enqueue_init,
 		):
 			fire_event("order_paid", "Sales Order", order_init_fail.name)
 			mock_enqueue_init.assert_called_once()

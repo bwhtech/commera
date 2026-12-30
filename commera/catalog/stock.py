@@ -10,6 +10,8 @@ from commera.catalog.base_prices import get_sales_units
 from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.storefront.cache import bump_stock
 
+LOW_STOCK_THRESHOLD = 5
+
 
 def get_available_stock(item_code, warehouse):
 	return get_available_stocks([item_code], warehouse)[cstr(item_code)]
@@ -141,3 +143,23 @@ def stock_receipt_payload(received_quantities, valuation_rates):
 		{code: flt(value) for code, value in values.items()} if isinstance(values, dict) else values
 		for values in (frappe.parse_json(received_quantities), frappe.parse_json(valuation_rates or {}))
 	]
+
+
+def get_low_stock_levels(item_codes) -> dict:
+	"""The level each size is judged low at: Item.safety_stock where set, the store default otherwise."""
+	if not item_codes:
+		return {}
+
+	levels = {}
+	for item_code_chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
+		for row in frappe.get_all(
+			"Item", filters={"name": ["in", item_code_chunk]}, fields=["name", "safety_stock"]
+		):
+			levels[cstr(row.name)] = cint(row.safety_stock) or LOW_STOCK_THRESHOLD
+	return levels
+
+
+def get_shared_level(low_stock_levels: dict) -> int | None:
+	"""The level this product is called low at, or None when its sizes do not share one."""
+	levels = set(low_stock_levels.values())
+	return levels.pop() if len(levels) == 1 else None

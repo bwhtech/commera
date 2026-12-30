@@ -12,8 +12,7 @@ from pypika.terms import Field
 
 from commera.catalog.collections import build_collection_condition
 from commera.catalog.images import get_first_option_photos
-from commera.catalog.listing import LOW_STOCK_THRESHOLD
-from commera.catalog.stock import stock_receipt_payload
+from commera.catalog.stock import LOW_STOCK_THRESHOLD, stock_receipt_payload
 from commera.commera.doctype.style_attribute_variant.style_attribute_variant import (
 	ensure_stock_items,
 )
@@ -25,6 +24,7 @@ from commera.platform.list_query import (
 	parse_list_conditions,
 )
 from commera.platform.request_keys import run_once_per_request_key
+from commera.platform.store_config import get_ecommerce_warehouse
 
 PAGE_LENGTH = 50
 
@@ -226,10 +226,6 @@ def describe_availability(quantity, low_level: int = LOW_STOCK_THRESHOLD):
 	if quantity <= low_level:
 		return "Low"
 	return "In stock"
-
-
-def get_ecommerce_warehouse():
-	return frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
 
 
 @frappe.whitelist(methods=["POST"])

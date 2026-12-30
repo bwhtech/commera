@@ -40,11 +40,12 @@ from commera.customers.addresses import (
 from commera.customers.party import create_party, get_customer_contact, get_user_by_email
 from commera.customers.sign_in import get_placeholder_first_name, validate_single_email, validate_user_names
 from commera.discounts.pricing import refresh_code_discounts
-from commera.events.plugin_events import get_handlers, get_plugin_fieldnames
 from commera.localization.address_countries import AddressCountries
 from commera.localization.address_states import normalize_phone, normalize_state
 from commera.localization.digits import to_ascii_digits
 from commera.platform.session import system_user_session
+from commera.plugins.fields import get_plugin_fieldnames
+from commera.plugins.hooks import get_handlers
 from commera.shipping.pickup import get_pickup_addresses, get_pickup_warehouses
 from commera.taxes.business import set_billing_identity
 from commera.taxes.regional import india

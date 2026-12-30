@@ -3,7 +3,7 @@
 import frappe
 from frappe.query_builder import DocType
 
-from commera.events.plugin_events import get_transaction_batch
+from commera.platform.transaction_batch import get_transaction_batch
 from commera.search import price_seq
 from commera.search.build import enqueue_full_rebuild
 from commera.search.price_markets import fresh_price_markets, price_lists_of

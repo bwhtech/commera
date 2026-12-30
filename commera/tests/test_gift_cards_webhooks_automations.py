@@ -16,7 +16,8 @@ from frappe.utils import add_days, add_to_date, flt, today
 
 from commera.api.admin.refunds import create_order_refund
 from commera.automation.actions import SendStoreEmail
-from commera.events import plugin_events
+from commera.events.delivery import run_app_deliveries
+from commera.events.outbox import fire_event
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import (
 	ensure_gift_card_accounting,
@@ -187,9 +188,7 @@ class TestGiftCardWebhooks(IntegrationTestCase):
 			disable_gift_card(card_name, reason="Lost by customer")
 
 		delivery_enqueues = [
-			call
-			for call in enqueue_calls
-			if call["args"] and call["args"][0] is plugin_events.run_app_deliveries
+			call for call in enqueue_calls if call["args"] and call["args"][0] is run_app_deliveries
 		]
 		self.assertTrue(delivery_enqueues)
 		for call in delivery_enqueues:
@@ -756,7 +755,7 @@ class TestIssueGiftCardAutomationAction(IntegrationTestCase):
 
 		gl_before = get_gift_card_liability_gl_balance(COMPANY)
 		webhook = make_webhook(["gift_card_issued"])
-		plugin_events.fire_event("order_paid", "Sales Order", order.name)
+		fire_event("order_paid", "Sales Order", order.name)
 		queue_name = frappe.db.get_value(
 			"Automation Trigger Queue", {"automation": flow.name, "ref_name": order.name}, "name"
 		)

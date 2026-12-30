@@ -20,6 +20,7 @@ from commera.catalog.collections import (
 )
 from commera.catalog.images import get_first_option_photos, get_product_covers
 from commera.catalog.pricing import get_size_prices
+from commera.catalog.stock import LOW_STOCK_THRESHOLD, get_low_stock_levels
 from commera.catalog.variants import get_ecommerce_stock
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 from commera.platform.list_query import get_list_order_by, parse_list_conditions
@@ -27,7 +28,6 @@ from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE, get_store_curren
 
 PAGE_LENGTH = 20
 TOP_PRODUCTS_LIMIT = 4
-LOW_STOCK_THRESHOLD = 5
 
 # The Products list sorts these columns in SQL; stock and price aggregate across sizes after.
 PRODUCT_SORT_FIELDS = {"title": "item_name", "updated": "modified"}
@@ -635,23 +635,3 @@ def get_size_stock(item_codes) -> dict:
 		cstr(row.item_code): {"stock": flt(row.actual_qty), "committed": flt(row.reserved_qty)}
 		for row in rows
 	}
-
-
-def get_low_stock_levels(item_codes) -> dict:
-	"""The level each size is judged low at: Item.safety_stock where set, the store default otherwise."""
-	if not item_codes:
-		return {}
-
-	levels = {}
-	for item_code_chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
-		for row in frappe.get_all(
-			"Item", filters={"name": ["in", item_code_chunk]}, fields=["name", "safety_stock"]
-		):
-			levels[cstr(row.name)] = cint(row.safety_stock) or LOW_STOCK_THRESHOLD
-	return levels
-
-
-def get_shared_level(low_stock_levels: dict) -> int | None:
-	"""The level this product is called low at, or None when its sizes do not share one."""
-	levels = set(low_stock_levels.values())
-	return levels.pop() if len(levels) == 1 else None

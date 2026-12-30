@@ -7,8 +7,9 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.tests import IntegrationTestCase
 
 from commera.checkout.plugin_hooks import PLUGIN_FEE_FIELD
-from commera.events.plugin_events import PLUGINS_USER, get_order_snapshot
+from commera.orders.snapshot import get_order_snapshot
 from commera.orders.status import update_sales_order_ecommerce_status
+from commera.plugins.user import PLUGINS_USER
 from commera.sdk import STORE_ORDER_TYPE, as_plugin_user, cart, catalog, orders
 from commera.sdk.types import (
 	Address,

@@ -86,7 +86,7 @@ from commera.commera_payment_gateways.shopper_payment import get_checkout_paymen
 from commera.customers.party import get_user_email
 from commera.discounts.selection import get_discount_codes, get_unusable_code_reason
 from commera.discounts.usage import check_discount_capacity
-from commera.events.plugin_events import fire_event
+from commera.events.outbox import fire_event
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.checkout import has_gift_card_items
 from commera.gift_cards.recipient import validate_gift_card_line_attributes

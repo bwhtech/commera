@@ -10,7 +10,7 @@ from frappe.utils.data import strip_html
 
 from commera.checkout.guest import is_guest
 from commera.customers.party import get_party
-from commera.events.plugin_events import get_plugin_fieldnames
+from commera.plugins.fields import get_plugin_fieldnames
 
 
 def get_untranslated_address_name(address):

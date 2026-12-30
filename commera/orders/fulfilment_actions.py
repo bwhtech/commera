@@ -15,7 +15,7 @@ from commera.emails.notifications import (
 	is_customer_email_enabled,
 	send_order_email,
 )
-from commera.events.plugin_events import fire_event
+from commera.events.outbox import fire_event
 from commera.orders.invoicing import (
 	ensure_sales_invoice,
 	get_order_due,

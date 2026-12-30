@@ -31,7 +31,7 @@ from commera.discounts.selection import (
 	get_unusable_code_reason,
 	validate_new_discount_code,
 )
-from commera.events.plugin_events import fire_event, get_handlers
+from commera.events.outbox import fire_event, get_event_handlers
 from commera.localization.market_prices import MarketPrices
 from commera.platform.db import latest_committed_reads
 
@@ -107,7 +107,7 @@ class CommeraCart(Document):
 
 	def after_insert(self):
 		# Most guest carts never reach checkout, so the event is only logged when an app listens for it.
-		if get_handlers("commera_events", "cart_created"):
+		if get_event_handlers("cart_created"):
 			fire_event("cart_created", self.doctype, self.name, data={"user": self.user})
 
 	@property

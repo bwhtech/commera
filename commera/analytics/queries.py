@@ -11,6 +11,7 @@ from pypika.terms import PseudoColumn
 
 from commera.analytics import facebook, ga4
 from commera.orders.queries import is_webshop_order
+from commera.platform.store_config import get_ecommerce_warehouse
 
 KNOWN_PROVIDER_ERRORS = {
 	"meta": "Meta denied pixel stats — the token needs ads_read AND the pixel's connected ad account assigned to the system user",
@@ -29,10 +30,6 @@ TRAFFIC_SOURCES_LIMIT = 50
 ENGAGEMENT_CANDIDATE_LIMIT = 100
 ITEM_SOURCES_LIMIT = 10
 RECENT_ORDERS_LIMIT = 5
-
-
-def get_ecommerce_warehouse():
-	return frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
 
 
 def get_window(from_date, to_date):

@@ -21,7 +21,9 @@ Only `hooks.py` and `commands.py` sit at the root. Put every other module in the
 - `customers/`: the shopper's Customer, addresses, and sign-in.
 - `storefront/`: private-store access, the page cache, navigation data, URLs, and paging.
 - `discovery/`: SEO tags, sitemap, product feed, and `llms.txt`.
-- `events/` and `emails/`: the event outbox with its webhooks and push, and customer emails.
+- `events/`: the outbox, delivery with retries, the producers of each event, and the webhook and push channels. A new channel is one entry in `events/channels.py`.
+- `emails/`: customer emails.
+- `plugins/`: what plugins declare (hooks, fields, dashboard pages, and services) and the user they run as.
 - `importers/`: products from ERPNext items and from Webshop.
 - `setup/`: install, migrate, onboarding, and the demo store (`setup/demo/`).
 - `api/`: the HTTP endpoints. `api/storefront/` serves shoppers and every theme, and `api/admin/` serves staff.

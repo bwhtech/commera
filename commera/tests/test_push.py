@@ -7,7 +7,10 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 
 from commera.api.admin.mobile import register_device_token, unregister_device_token
-from commera.events import plugin_events, push
+from commera.events import push
+from commera.events.catalog_events import fire_low_stock
+from commera.events.delivery import RETRY_DELAYS_IN_MINUTES
+from commera.events.outbox import get_event_handlers
 from commera.orders.confirmation import get_handlers
 from commera.platform.roles import COMMERA_USER, add_commera_roles
 from commera.sdk.events import CommeraEvent
@@ -65,13 +68,13 @@ class TestPush(IntegrationTestCase):
 	def fire_low_stock(self, stock_qty: float, unlimited: int = 0) -> list[dict]:
 		stock = {"stock_qty": stock_qty, "in_stock": int(stock_qty > 0), "unlimited": unlimited}
 		with (
-			patch("commera.events.push.frappe.get_all", return_value=["ZZ-ITEM"]),
-			patch("commera.catalog.listing.get_low_stock_levels", return_value={"ZZ-ITEM": 5}),
-			patch("commera.events.plugin_events.get_ecommerce_warehouse", return_value="ZZ-WH"),
-			patch("commera.catalog.stock.get_available_stocks", return_value={"ZZ-ITEM": stock}),
-			patch("commera.events.plugin_events.fire_event") as fire_event,
+			patch("commera.events.catalog_events.frappe.get_all", return_value=["ZZ-ITEM"]),
+			patch("commera.events.catalog_events.get_low_stock_levels", return_value={"ZZ-ITEM": 5}),
+			patch("commera.events.catalog_events.get_ecommerce_warehouse", return_value="ZZ-WH"),
+			patch("commera.events.catalog_events.get_available_stocks", return_value={"ZZ-ITEM": stock}),
+			patch("commera.events.catalog_events.fire_event") as fire_event,
 		):
-			push.fire_low_stock("ZZ-SO-1")
+			fire_low_stock("ZZ-SO-1")
 		return fire_event.call_args_list
 
 	def send_and_retry_later(self):
@@ -139,9 +142,7 @@ class TestPush(IntegrationTestCase):
 
 			self.register("one")
 			push.schedule_low_stock_check("ZZ-SO-1")
-			enqueue.assert_called_once_with(
-				push.fire_low_stock, sales_order="ZZ-SO-1", enqueue_after_commit=True
-			)
+			enqueue.assert_called_once_with(fire_low_stock, sales_order="ZZ-SO-1", enqueue_after_commit=True)
 		self.assertIn("commera.events.push.schedule_low_stock_check", get_handlers())
 
 	def test_a_retry_only_reaches_the_phones_that_failed(self):
@@ -161,7 +162,7 @@ class TestPush(IntegrationTestCase):
 		self.register("one")
 		self.cloud.side_effect = requests.ConnectionError("refused")
 
-		for _attempt in plugin_events.RETRY_DELAYS_IN_MINUTES:
+		for _attempt in RETRY_DELAYS_IN_MINUTES:
 			self.send_and_retry_later()
 		self.assertEqual(self.get_statuses(), [("Retrying", 5)])
 
@@ -245,9 +246,9 @@ class TestPush(IntegrationTestCase):
 		self.cloud.assert_not_called()
 
 	def test_an_order_queues_a_push_only_when_a_phone_is_registered(self):
-		self.assertNotIn(push.HANDLER, plugin_events.get_handlers("commera_events", "order_placed"))
+		self.assertNotIn(push.HANDLER, get_event_handlers("order_placed"))
 		self.register("one")
-		self.assertIn(push.HANDLER, plugin_events.get_handlers("commera_events", "order_placed"))
+		self.assertIn(push.HANDLER, get_event_handlers("order_placed"))
 
 	def test_registering_again_moves_the_phone_to_the_signed_in_user(self):
 		self.register("one")

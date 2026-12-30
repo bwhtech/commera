@@ -18,7 +18,6 @@ from commera.commera.doctype.commera_settings.navbar.navbar_manager import (
 )
 from commera.commera_payment_gateways.connectors import get_available_payment_modes, validate_connectors
 from commera.emails.notifications import seed_customer_emails
-from commera.events.plugin_events import add_plugin_user, validate_plugins
 from commera.gift_cards.accounting import ensure_gift_card_accounting_if_enabled
 from commera.importers.webshop import release_payment_gateways_module
 from commera.localization import StorefrontLanguages
@@ -27,6 +26,8 @@ from commera.orders.print_views import set_default_invoice_print_format
 from commera.platform.compat import get_company_account
 from commera.platform.roles import add_commera_roles
 from commera.plugins.registry import get_registry
+from commera.plugins.user import add_plugin_user
+from commera.plugins.validation import validate_plugins
 from commera.search.build import ensure_index_built
 from commera.search.record_builder import DEFAULT_CONTENT_FIELDS
 from commera.search.result_card import DEFAULT_RESULT_FIELDS, RESULT_CARD_CATALOG

@@ -70,3 +70,7 @@ def _flush_selling_currencies_cache() -> None:
 def _reset_selling_currencies_dirty() -> None:
 	frappe.local._commera_selling_currencies_dirty = False
 	frappe.local._commera_selling_currencies_hooks = False
+
+
+def get_ecommerce_warehouse() -> str | None:
+	return frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
