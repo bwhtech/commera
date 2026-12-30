@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="460" viewBox="0 0 500 460">
+<title>A shopping bag beside a pallet of shipping cartons</title>
+<defs>
+ <g id="box">
+  <rect width="128" height="91" rx="6" fill="#ffbc74"/>
+  <path d="M49 0v32l15-8 15 8V0Z" fill="#ff771e"/>
+  <rect x="13" y="53" width="49" height="25" rx="3" fill="#fffdf7" stroke="none"/>
+  <path d="M20 59v13m10 0V59m6 0v13m9 0V59m10 0v13" stroke-width="2.8" stroke-linecap="butt"/>
+  <path d="M24 59v13m16 0V59m10 0v13" stroke-width="1.5" stroke-linecap="butt"/>
+  <path d="M93 73h21m-16-7V52l-5 5m5-5 5 5m7 9V52l-5 5m5-5 5 5" stroke-width="3"/>
+ </g>
+</defs>
+<g stroke="#452616" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M24 389h12m14 0h396m15 0h12"/>
+ <g transform="translate(177 75)">
+  <use href="#box"/><use href="#box" x="128"/>
+  <use href="#box" y="91"/><use href="#box" x="128" y="91"/>
+  <use href="#box" y="182"/><use href="#box" x="128" y="182"/>
+ </g>
+ <path d="M168 362h274v26H168z" fill="#c7773b"/>
+ <path d="M202 367h86v21h-86zm120 0h86v21h-86z" fill="#fff2e2"/>
+ <rect x="164" y="348" width="282" height="18" rx="4" fill="#ffce92"/>
+ <g transform="translate(-6)">
+ <path d="M77 213h119l30 15 18 151q1 10-9 10H91Z" fill="#e4550c"/>
+ <path d="M198 389l26-23 17 20m-17-20-13-143" stroke-width="4"/>
+ <path d="M76 211h118a5 5 0 0 1 5 5l13 163q1 10-9 10H68q-10 0-9-10l12-163a5 5 0 0 1 5-5Z" fill="#ff771e"/>
+ <g fill="#fffdf7"><circle cx="98" cy="231" r="7"/><circle cx="171" cy="231" r="7"/></g>
+ <path d="M98 231v-46a36.5 36.5 0 0 1 73 0v46" stroke-width="7"/>
+ <g transform="translate(92 266) scale(5.3)" stroke="#fffdf7">
+  <path stroke-width="1.5" d="M4.066 4.75H14.25l-1.566 5.088a2 2 0 0 1-1.911 1.412H6.55a2 2 0 0 1-1.99-1.79l-.623-5.92A2 2 0 0 0 1.95 1.75H1.75"/>
+  <path stroke-width="2.1" d="M6 14h.01M11 14h.01"/>
+ </g>
+ </g>
+ <path d="M99 62q4 28 28 32-24 4-28 32-4-28-28-32 24-4 28-32Z" fill="#ffca50" stroke-width="4.5"/>
+ <path d="M143 43q2 16 15 18-13 2-15 18-2-16-15-18 13-2 15-18Z" fill="#ff771e" stroke-width="4"/>
+</g>
+</svg>

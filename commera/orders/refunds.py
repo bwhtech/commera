@@ -28,6 +28,7 @@ from commera.gift_cards.refunds import (
 	credit_gift_card_for_refund,
 	get_expired_card_refund_message,
 	get_order_purchased_gift_card_context,
+	get_used_gift_cards_refusal,
 	issue_refund_gift_card,
 	read_gift_card_receipt_map,
 	read_order_gift_card_capture_entries,
@@ -1260,6 +1261,18 @@ def get_refund_status(
 		)
 		return {**refusal, "remaining_captured": remaining_captured, "gift_cards": gift_cards_summary}
 
+	purchased_context = get_order_purchased_gift_card_context(
+		order.name, total_refundable, currency=order.currency
+	)
+	if reason := get_used_gift_cards_refusal(purchased_context):
+		refusal = get_refund_refusal(order, reason, displayed_refunded, pending=pending)
+		return {
+			**refusal,
+			"remaining_captured": remaining_captured,
+			"gift_cards": gift_cards_summary,
+			"purchased_gift_cards": purchased_context["purchased_gift_cards"],
+		}
+
 	# Prefer gateway receipt first for default allocation and backward-compatible `receipt` key.
 	tenders = [*gateway_tenders, *gift_card_tenders]
 	payout_tenders = [*tenders, *reissue_tenders]
@@ -1320,10 +1333,6 @@ def get_refund_status(
 		)
 	)
 	only_charges = total_refunded >= flt(order.net_total, precision)
-	purchased_context = get_order_purchased_gift_card_context(
-		order.name, total_refundable, currency=order.currency
-	)
-
 	return {
 		"version": version,
 		"manual": is_manual,

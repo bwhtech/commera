@@ -1894,7 +1894,6 @@ Nothing to save,لا شيء للحفظ
 Draft saved,تم حفظ المسودة
 Already published,منشور بالفعل
 Published to your store,تم النشر في متجرك
-Published. Activate {0} to show it in your store.,تم النشر. فعّل {0} لعرضه في متجرك.
 Discard all unpublished changes?,تجاهل كل التغييرات غير المنشورة؟
 The layout goes back to what your store shows now.,يعود التخطيط إلى ما يعرضه متجرك الآن.
 Changes discarded,تم تجاهل التغييرات
@@ -4310,10 +4309,8 @@ Landing sessions,جلسات الوصول
 Landing sessions per page. The storefront doesn't record a separate page-view count.,جلسات الدخول لكل صفحة. لا تسجّل واجهة المتجر عدد مشاهدات منفصلًا للصفحات.
 Sessions appear once shoppers browse the storefront.,تظهر الجلسات عندما يتصفح المتسوقون واجهة المتجر.
 Publish theme changes?,هل تريد نشر تغييرات القالب؟
-This theme will stay inactive until you switch to it.,سيظل هذا القالب غير نشط إلى أن تختاره.
 Shoppers will see the new layout immediately.,سيرى المتسوقون التصميم الجديد فورًا.
 The layout will update. Your store will stay private.,سيتم تحديث التصميم. سيظل متجرك خاصًا.
-Publish theme,نشر القالب
 Theme updated. Store still private.,تم تحديث القالب. لا يزال المتجر خاصًا.
 Save draft,حفظ المسودة
 Editing,قيد التحرير
@@ -4570,6 +4567,7 @@ New category,فئة جديدة
 Add category,إضافة فئة
 Choose an HSN / SAC code to continue.,اختر رمز HSN / SAC للمتابعة.
 Choose an HSN / SAC code for this category.,اختر رمز HSN / SAC لهذه الفئة.
+Choose an HSN / SAC code from the list.,اختر رمز HSN / SAC من القائمة.
 Add 1 photo,إضافة صورة واحدة
 Add {0} photos,إضافة {0} صور
 Upload from device,رفع من الجهاز
@@ -4980,6 +4978,15 @@ Show an app from Studio. Its published pages become the plugin's pages.,اعرض
 {0} reads as Low stock at or below this number. Nobody is notified.,يظهر {0} كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
 Every variant of {0} reads as Low stock at or below this number. Nobody is notified.,كل متغيّر من {0} يظهر كمخزون منخفض عند هذا الرقم أو أقل. لا يُرسل أي تنبيه.
 Choose variants of this product.,اختر متغيّرات من هذا المنتج.
+About,حول
+What's new,ما الجديد
+Documentation,التوثيق
+Report an issue,الإبلاغ عن مشكلة
+Installed apps,التطبيقات المثبّتة
+Installed apps could not be loaded,تعذّر تحميل التطبيقات المثبّتة
+New in {0},جديد في {0}
+Copy {0} version,نسخ إصدار {0}
+Could not copy the version,تعذّر نسخ الإصدار
 "{0} must be a hex color, such as #b91c1c.",يجب أن يكون {0} رمزًا سداسيًا للون، مثل #b91c1c.
 "The payment was already captured, so this order keeps its discount past the limit: {0}",تم تحصيل الدفعة بالفعل، لذا يحتفظ هذا الطلب بخصمه رغم تجاوز الحد: {0}
 {0} couldn't run,تعذّر تشغيل {0}
@@ -5971,7 +5978,7 @@ The gift card email will be sent on {0}.,سيُرسل بريد بطاقة اله
 Email the code to {0},إرسال الرمز بالبريد الإلكتروني إلى {0}
 Email the code to the customer,إرسال الرمز بالبريد الإلكتروني إلى العميل
 Unredeemed balances,الأرصدة غير المستردة
-Search gift cards,البحث في بطاقات الهدايا
+Search last 4 characters,ابحث بآخر 4 أحرف
 Enter your code to see its balance and expiration date.,أدخل رمزك لعرض رصيده وتاريخ انتهاء صلاحيته.
 Expiration override in days (optional),تجاوز مدة انتهاء الصلاحية بالأيام (اختياري)
 Balance added,تمت إضافة رصيد
@@ -6382,3 +6389,16 @@ Live menus cannot be deleted.,لا يمكن حذف القوائم المعروض
 Pick in Theme,اختر في السمة
 "Hidden because ""{0}"" is hidden.","مخفي لأن ""{0}"" مخفي."
 "Show ""{0}""","إظهار ""{0}"""
+Previewing {0}. Shoppers still see {1}.,تتم معاينة {0}. ما زال المتسوقون يرون {1}.
+Exit preview,إنهاء المعاينة
+You have unsaved changes,لديك تغييرات غير محفوظة
+Do you want to publish them too?,هل تريد نشرها أيضًا؟
+Do you want to save and publish them?,هل تريد حفظها ونشرها؟
+Publish without them,النشر بدونها
+Each one sells for its amount. Add or remove amounts under Options.,يُباع كل منها بقيمته. أضف القيم أو أزلها من الخيارات.
+A gift card sells for its amount. Add or remove amounts under Options instead.,تُباع بطاقة الهدية بقيمتها. أضف القيم أو أزلها من الخيارات بدلًا من ذلك.
+Keep the {0} option. It holds the gift card's amounts.,أبقِ خيار {0}، فهو يحتوي على قيم بطاقة الهدية.
+{0} is not an amount. Enter a number above zero.,{0} ليس قيمة صالحة. أدخل رقمًا أكبر من الصفر.
+Edit photos,تعديل الصور
+No tax,بدون ضريبة
+Gift cards are sold without tax. Tax is charged when the card is spent.,تُباع بطاقات الهدايا بدون ضريبة. تُحتسب الضريبة عند استخدام البطاقة.

@@ -14,6 +14,7 @@ from commera.commera.doctype.commera_settings.navbar.navbar_manager import (
 	seed_menu_when_empty,
 )
 from commera.commera_payment_gateways.connectors import get_available_payment_modes, validate_connectors
+from commera.compat import get_company_account
 from commera.core import COD_PAYMENT_MODE
 from commera.customizations import create_customizations
 from commera.gift_cards.accounting import ensure_gift_card_accounting_if_enabled
@@ -185,7 +186,7 @@ def create_payment_modes():
 
 def get_payment_mode_account() -> tuple[str | None, str | None]:
 	company = get_shop_company()
-	default_cash_account = company and frappe.get_cached_value("Company", company, "default_cash_account")
+	default_cash_account = company and get_company_account(company, "default_cash_account")
 	return company, default_cash_account or None
 
 

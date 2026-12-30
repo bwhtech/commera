@@ -14,6 +14,7 @@ from commera.catalog.pricing import (
 	upsert_item_prices,
 )
 from commera.core import run_once_per_request_key, stock_receipt_payload
+from commera.gift_cards.products import check_price_is_editable
 from commera.product_options import MAX_PRODUCT_OPTIONS
 
 
@@ -179,6 +180,7 @@ class StyleAttributeVariant(Document):
 	def save_size_prices(self, size_prices: list | str):
 		frappe.has_permission("Item Price", ptype="write", throw=True)
 		frappe.has_permission("Item Price", ptype="create", throw=True)
+		check_price_is_editable(self.item_style)
 		size_prices = frappe.parse_json(size_prices)
 		default_price_list, sale_price_list = get_selling_price_lists()
 

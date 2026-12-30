@@ -27,6 +27,7 @@ from commera.catalog.variant_jobs import (
 	restore_or_release_job,
 )
 from commera.catalog.variants import get_combination_key, sync_variant_options
+from commera.gift_cards.checkout import is_gift_card_item
 from commera.plugin_events import add_changed_products
 from commera.product_options import (
 	DEFAULT_OPTION_ATTRIBUTE,
@@ -56,6 +57,8 @@ def save_product_options_for_template(
 	option_attribute: str | None = None,
 	options: list | str | None = None,
 ) -> dict:
+	from commera.gift_cards.products import get_amounts
+
 	reservation_id, displaced_failed_id, is_reentrant = reserve_variant_job(cstr(item_template))
 	mutated = False
 	try:
@@ -70,6 +73,8 @@ def save_product_options_for_template(
 
 		if not wanted:
 			frappe.throw(_("Keep at least one variant on sale. A product cannot sell with none."))
+		if is_gift_card_item(item_template):
+			get_amounts(attributes, wanted.values())
 
 		items_by_key = get_variant_items_by_combination(item_template, attributes)
 		new_count = sum(1 for key in wanted if key not in items_by_key)
@@ -362,6 +367,8 @@ def set_product_variants(
 	commit_chunk_size: int = 0,
 	allow_background_pricing: bool = True,
 ) -> dict:
+	from commera.gift_cards.products import price_added_amounts
+
 	if not wanted:
 		frappe.throw(_("Keep at least one variant on sale. A product cannot sell with none."))
 
@@ -402,6 +409,15 @@ def set_product_variants(
 				commit_in_chunks=bool(commit_chunk_size),
 				on_progress=on_pricing_progress,
 			)
+	elif is_gift_card_item(item_template):
+		price_added_amounts(
+			item_template,
+			attributes,
+			added_entries,
+			allow_background=allow_background_pricing,
+			commit_in_chunks=bool(commit_chunk_size),
+			on_progress=on_pricing_progress,
+		)
 	else:
 		price_new_variants(
 			item_template,
@@ -459,13 +475,18 @@ def add_variant_items(
 	on_progress=None,
 	commit_chunk_size: int = 0,
 ) -> list:
+	from commera.gift_cards.products import set_up_added_amount
+
 	title = frappe.db.get_value("Item", item_template, "item_name")
+	is_gift_card = is_gift_card_item(item_template)
 	missing = [(key, values) for key, values in wanted.items() if key not in item_code_by_key]
 	total = len(missing)
 	created_codes = []
 	for index, (key, values) in enumerate(missing, start=1):
 		variant_item = create_variant(item_template, dict(zip(attributes, values, strict=True)))
 		copy_template_tax_to_variant(item_template, variant_item)
+		if is_gift_card:
+			set_up_added_amount(item_template, variant_item)
 		variant_item.item_name = get_variant_title(title, values)
 		fit_variant_names(variant_item, item_template, title)
 		variant_item.insert()

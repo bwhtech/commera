@@ -499,16 +499,27 @@ def get_product_cards(cards: list[dict]) -> list[ProductCard]:
 	)
 	prices = MarketPrices.current()
 	# A size is for sale with both a market price and stock.
-	unpriced = prices.get_unavailable(item_codes)
-	sellable = {code for code in item_codes if code not in unpriced and stock.get(code, {}).get("in_stock")}
+	prices_paid = get_prices_paid(prices, item_codes)
+	sellable = {code for code in prices_paid if stock.get(code, {}).get("in_stock")}
 	units = get_sales_units(item_codes)
 	# utils.shape_product_cards titles every grid's cards; only a hand-built card lacks one.
 	set_product_titles([card for card in cards if "title" not in card])
-	return [get_product_card(card, sellable, prices, units, gift_card_codes) for card in cards]
+	return [get_product_card(card, prices_paid, sellable, prices, units, gift_card_codes) for card in cards]
+
+
+def get_prices_paid(prices: MarketPrices, item_codes: list[str]) -> dict[str, float]:
+	"""What a shopper pays per item. An item the market does not price is left out."""
+	sale, compare_at = prices.get_base_rates(item_codes)
+	return {code: prices.price(sale.get(code), compare_at.get(code)) for code in {**sale, **compare_at}}
+
+
+def has_varying_price(sizes: list[dict], prices_paid: dict[str, float]) -> bool:
+	return len({prices_paid[size["item_code"]] for size in sizes if size["item_code"] in prices_paid}) > 1
 
 
 def get_product_card(
 	card: dict,
+	prices_paid: dict[str, float],
 	sellable: set[str],
 	prices: MarketPrices,
 	units: dict[str, str],
@@ -534,6 +545,7 @@ def get_product_card(
 		"hover_image": card["hover_image"],
 		"currency": prices.currency,
 		"price": price,
+		"price_varies": has_varying_price(card["sizes"], prices_paid),
 		"compare_at_price": prices.compare_at(price, compare_at),
 		"unit": get_shared_unit(units.get(size["item_code"]) for size in card["sizes"]),
 		"available": price is not None and any(size["item_code"] in sellable for size in card["sizes"]),

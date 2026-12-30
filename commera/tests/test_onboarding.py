@@ -10,6 +10,7 @@ from commera import onboarding
 from commera.api.admin import onboarding as onboarding_api
 from commera.commera.doctype.shop_web_page.default_pages import DEFAULT_PAGES, add_default_pages
 from commera.commera.doctype.shop_web_page.shop_web_page import DOCTYPE
+from commera.compat import get_company_account
 from commera.install import SALE_PRICE_LIST, TEST_ABBR, TEST_COMPANY
 from commera.migrate import set_default_app
 from commera.roles import COMMERA_ADMIN
@@ -560,7 +561,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.addCleanup(frappe.db.rollback)
 		mode_name = f"Zz Fast Mode {frappe.generate_hash(length=6)}"
 		company = frappe.db.get_single_value(SETTINGS, "company") or TEST_COMPANY
-		cash_account = frappe.get_cached_value("Company", company, "default_cash_account")
+		cash_account = get_company_account(company, "default_cash_account")
 
 		add_payment_mode(mode_name, "Bank", account=(company, cash_account))
 
@@ -581,7 +582,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.addCleanup(frappe.db.rollback)
 		mode_name = f"Zz Race Mode {frappe.generate_hash(length=6)}"
 		company = frappe.db.get_single_value(SETTINGS, "company") or TEST_COMPANY
-		cash_account = frappe.get_cached_value("Company", company, "default_cash_account")
+		cash_account = get_company_account(company, "default_cash_account")
 
 		frappe.get_doc(
 			{"doctype": "Mode of Payment", "mode_of_payment": mode_name, "enabled": True, "type": "Bank"}

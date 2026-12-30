@@ -17,6 +17,7 @@ from commera.commera.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_session_cart,
 )
+from commera.compat import get_company_account
 from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.gift_cards import ledger
@@ -75,7 +76,7 @@ class GiftCardCheckoutBase(IntegrationTestCase):
 			frappe.get_doc(
 				{"doctype": "Mode of Payment", "mode_of_payment": TEST_GATEWAY, "enabled": 1, "type": "Bank"}
 			).insert(ignore_permissions=True)
-		cash_account = frappe.get_cached_value("Company", cls.company, "default_cash_account")
+		cash_account = get_company_account(cls.company, "default_cash_account")
 		mode = frappe.get_doc("Mode of Payment", TEST_GATEWAY)
 		if not any(row.company == cls.company for row in mode.accounts):
 			mode.append("accounts", {"company": cls.company, "default_account": cash_account})
@@ -1790,6 +1791,52 @@ class TestGiftCardRefundSafety(GiftCardCheckoutBase):
 			get_account_net_credit(self.company, accounts["liability_account"]),
 			-get_account_net_credit(self.company, accounts["promotional_expense_account"]),
 		)
+
+	def test_an_order_for_a_used_gift_card_has_nothing_to_refund_not_even_its_tax(self):
+		from commera.api.orders import get_sales_order_refund_status
+		from commera.gift_cards.ledger import debit as debit_gift_card
+
+		(gift_card_item,) = self.make_gift_card_items([100])
+		# Rates set on the product before this was refused left tax on the card's own line.
+		for name in (gift_card_item, frappe.db.get_value("Item", gift_card_item, "variant_of")):
+			frappe.db.delete("Item Tax", {"parenttype": "Item", "parent": name})
+			frappe.clear_document_cache("Item", name)
+		order, _request = self.place_split_order(item_code=gift_card_item, tax_rate=5.0)
+		self.assertEqual(flt(order.grand_total, 2), 105.0)
+
+		status = get_sales_order_refund_status(order.name)
+		self.assertIs(status["can_refund"], True)
+		self.assertEqual(status["non_gift_card_refundable"], 0)
+		self.assertEqual(status["purchased_gift_cards"][0]["amount"], 105)
+
+		card = frappe.db.get_value("Commera Gift Card", {"sales_order": order.name}, "name")
+		debit_gift_card(card, 35.0, transaction_type="Redeem", post_gl=0, note="Spent part")
+		status = get_sales_order_refund_status(order.name)
+		self.assertIs(status["can_refund"], False)
+		self.assertIn("35", status["reason"])
+		self.assertIs(status["purchased_gift_cards"][0]["is_used"], True)
+		for values in ({"amount": 5}, {"amount": 5, "sales_order_items": []}, {"refund_as_gift_card": 1}):
+			with self.subTest(**values), self.assertRaisesRegex(frappe.ValidationError, "35"):
+				self.refund(order.name, **values)
+
+	def test_a_used_gift_card_leaves_the_other_items_refundable(self):
+		from commera.api.orders import get_sales_order_refund_status
+		from commera.gift_cards.ledger import debit as debit_gift_card
+
+		(gift_card_item,) = self.make_gift_card_items([100])
+		shirt = self.create_item(sale_rate=50.0)
+		self.list_item(shirt)
+		order, _request = self.place_mixed_order(
+			[{"item_code": shirt, "qty": 1}, {"item_code": gift_card_item, "qty": 1}]
+		)
+		card = frappe.db.get_value("Commera Gift Card", {"sales_order": order.name}, "name")
+		debit_gift_card(card, 100.0, transaction_type="Redeem", post_gl=0, note="Spent")
+
+		status = get_sales_order_refund_status(order.name)
+		self.assertIs(status["can_refund"], True)
+		self.assertEqual(status["non_gift_card_refundable"], 50)
+		self.assertEqual(self.refund(order.name, amount=50, sales_order_items=[])["total_refunded"], 50)
+		self.assertIs(get_sales_order_refund_status(order.name)["can_refund"], False)
 
 	def test_a_refund_smaller_than_the_gift_cards_it_disables_is_refused(self):
 		(gift_card_item,) = self.make_gift_card_items([100])

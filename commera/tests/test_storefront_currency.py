@@ -47,6 +47,21 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 				self.assertEqual(html.count(expected), 2)
 				self.assertNotIn("<img", html)
 
+	def test_starter_price_reads_from_when_it_varies(self):
+		self.open_request("/en-ae/products")
+		for varies in (True, False):
+			with self.subTest(varies=varies):
+				html = frappe.render_template(
+					'{% from "themes/commera_standard/components/macros/price.html" import price with context %}'
+					"{{ price(product) }}",
+					{
+						"product": frappe._dict(price=10, price_varies=varies, currency="SAR"),
+						"commera": commera.sdk,
+					},
+				)
+				self.assertEqual("From " in html, varies)
+				self.assertIn('<span class="currency-sign" role="img"', html)
+
 	def set_symbol(self, symbol):
 		self.addCleanup(self.restore_symbol, frappe.db.get_value("Currency", PLAIN_CURRENCY, "symbol"))
 		frappe.db.set_value("Currency", PLAIN_CURRENCY, "symbol", symbol)

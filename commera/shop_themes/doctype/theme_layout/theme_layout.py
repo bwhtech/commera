@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context
+from commera.shop_themes.doctype.shop_theme.shop_theme import EDITOR_ROLES, build_theme_context
 from commera.shop_themes.section_text import is_overlay
 from commera.shop_themes.section_text_checks import prepare_theme_layout
 from commera.shop_themes.sections import validate_layout
@@ -23,7 +23,7 @@ class ThemeLayout(Document):
 
 	@frappe.whitelist()
 	def publish(self):
-		frappe.only_for(("Website Manager", "System Manager"))
+		frappe.only_for(EDITOR_ROLES)
 		if not self.draft_layout:
 			frappe.throw(_("There is no draft to publish."))
 		# The draft's source hashes go live with it, replacing the live ones and any translation overlay.

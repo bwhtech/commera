@@ -35,7 +35,8 @@ A gift card is money the store owes, never a discount. The card is a `Commera Gi
 | Pause and resume | `gift_cards.freeze_gift_card(name, reason)`, `gift_cards.unfreeze_gift_card(name)` |
 | Disable for good | `gift_cards.disable_gift_card(name, reason, recognize_breakage)` |
 | Send the email again | `gift_cards.resend_notification(name, target)`. `target` is recipient or customer. |
-| Sell gift cards in the store | `gift_cards.create_gift_card_product(title, denominations, category, collections, description, expiry_days, publish)` |
+| Sell gift cards in the store | `gift_cards.create_gift_card_product(title, denominations, category, collections, description, expiry_days, publish, gst_hsn_code)`. Leave `gst_hsn_code` out to use the category's code, or `999799`. Tell an Indian seller to check it with their accountant |
+| Change the amounts a gift card product sells | `catalog.save_product_options(item_template, options=[{"attribute": "Denomination", "values": ["500", "2500"]}])` with every amount to keep. Its prices cannot be edited: each variant sells for its amount |
 | Settings | `gift_cards.save_gift_card_settings(enabled, default_expiry_policy, default_expiry_value, default_expiry_unit, max_issue_amount, max_cards_per_order, liability_account, promotional_expense_account, breakage_income_account)` with only what changes |
 | Book unused balances as income | `gift_cards.recognize_breakage(gift_cards, as_of_date, note)` |
 

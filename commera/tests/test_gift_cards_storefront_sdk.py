@@ -18,6 +18,7 @@ from commera.api.storefront import cart as cart_api
 from commera.api.storefront import checkout as checkout_api
 from commera.checkout_state import CheckoutPriceChangedError, get_checkout_version
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
+from commera.compat import get_company_account
 from commera.core import get_cart_quotation, get_party
 from commera.discounts.codes import add_code
 from commera.gift_cards import ledger
@@ -725,7 +726,7 @@ class TestGiftCardPaymentStart(GiftCardStorefrontSdkBase):
 		"""A paid order links to the gateway's mode of payment, and books its receipt in that account."""
 		if frappe.db.exists("Mode of Payment", TEST_GATEWAY):
 			return
-		cash_account = frappe.get_cached_value("Company", self.company, "default_cash_account")
+		cash_account = get_company_account(self.company, "default_cash_account")
 		frappe.get_doc(
 			{
 				"doctype": "Mode of Payment",

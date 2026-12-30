@@ -102,6 +102,18 @@ class TestMarketCardPrices(CardPriceTestCase):
 				self.assertEqual(self.grid(names, sort_by="price_low"), [mixed, other])
 				self.assertEqual(self.grid(names, sort_by="price_high"), [other, mixed])
 
+	def test_the_card_price_varies_only_when_its_sizes_differ_in_price(self):
+		for label, rates_by_size, varies in (
+			("VARIES", MIXED_SIZES, True),
+			("SAMEPAID", {"M": (300, 400), "L": (None, 300)}, False),
+			("ONEPRICED", {"M": (300, None), "L": (None, None)}, False),
+			("UNPRICED", {"M": (None, None)}, False),
+		):
+			name, _item_codes = self.make_product(label, rates_by_size)
+			for market, context in self.in_each_market():
+				with self.subTest(label=label, market=market), context():
+					self.assertIs(catalog.get_product_cards_for([name])[0]["price_varies"], varies)
+
 	def test_unpriced_products_sort_last_for_both_price_directions(self):
 		mixed, _item_codes = self.make_product("SORTMIXED", MIXED_SIZES)
 		other, _item_codes = self.make_product("SORTOTHER", {"M": (260, None)})

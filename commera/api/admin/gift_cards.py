@@ -255,6 +255,13 @@ def disable_gift_card(
 	return ledger.disable(name, reason=reason, recognize_breakage=recognize_breakage)
 
 
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_gift_card_product_defaults() -> dict:
+	require_gift_card_admin(GIFT_CARD_DOCTYPE, "create")
+	return products.get_gift_card_product_defaults()
+
+
 @frappe.whitelist(methods=["POST"])
 def create_gift_card_product(
 	title: str,
@@ -265,6 +272,7 @@ def create_gift_card_product(
 	expiry_days: int | None = None,
 	template_suffix: str | None = None,
 	publish: int | bool = 0,
+	gst_hsn_code: str | None = None,
 ) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "create")
 	return products.create_gift_card_product(
@@ -276,6 +284,7 @@ def create_gift_card_product(
 		expiry_days=expiry_days,
 		template_suffix=template_suffix,
 		publish=publish,
+		gst_hsn_code=gst_hsn_code,
 	)
 
 

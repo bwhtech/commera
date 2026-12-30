@@ -112,6 +112,8 @@ def read_pricing_rows(
 
 	item = frappe.qb.DocType("Item")
 	item_filters = [["name", "in", product_names(templates_by_configurator.values(), collection)]]
+	# A gift card's price is its amount, so this screen has nothing to edit on it.
+	item_filters.append(["commera_is_gift_card", "=", 0])
 	item_filters += [build_collection_condition(item.name, *row[1:]) for row in conditions]
 	templates = frappe.get_all("Item", filters=item_filters, fields=["name", "item_name"])
 	if not templates:

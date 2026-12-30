@@ -7,9 +7,12 @@ from frappe.core.doctype.file.utils import decode_file_content
 from frappe.utils.data import sha256_hash
 
 from commera import telemetry
-from commera.api.admin.theme import build_theme_settings
-from commera.roles import COMMERA_ADMIN
-from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context, resolve_active_theme
+from commera.api.admin.theme import activate_theme, build_theme_settings
+from commera.shop_themes.doctype.shop_theme.shop_theme import (
+	EDITOR_ROLES,
+	get_theme_context,
+	resolve_active_theme,
+)
 from commera.shop_themes.preview_entries import PREVIEW_ENTRY_PAGES, list_entries, resolve_entry
 from commera.shop_themes.section_text import is_overlay, without_source_hashes
 from commera.shop_themes.sections import (
@@ -21,7 +24,6 @@ from commera.shop_themes.sections import (
 	resolve_inherited_layout,
 )
 
-EDITOR_ROLES = ("System Manager", "Website Manager", COMMERA_ADMIN)
 MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024
 THUMBNAIL_FIELDS = {"light": "thumbnail", "dark": "thumbnail_dark"}
 
@@ -233,6 +235,35 @@ def publish(theme: str, page: str, layout: str | dict, revision: str):
 	save_draft_layout(theme_context, page, layout, revision).publish()
 	telemetry.capture("theme_edited", {"theme": telemetry.get_theme(theme)}, interval="1d")
 	return build_layout_state(theme_context, page)
+
+
+def publish_saved_draft(theme_context, page):
+	if build_layout_state(theme_context, page)["has_unpublished_changes"]:
+		name = get_theme_layout_name(theme_context["theme_name"], page)
+		frappe.get_doc("Theme Layout", name, for_update=True).publish()
+
+
+def publish_saved_drafts(theme):
+	theme_context = get_editable_theme_context(theme)
+	pages = frappe.get_all(
+		"Theme Layout",
+		filters={
+			"theme": theme,
+			"page": ("in", get_pages(theme_context["dirs"])),
+			"draft_layout": ("is", "set"),
+		},
+		pluck="page",
+		order_by="name",
+	)
+	for page in pages:
+		publish_saved_draft(theme_context, page)
+
+
+@frappe.whitelist(methods=["POST"])
+def make_live(theme: str):
+	if frappe.db.get_value("Shop Theme", theme, "theme_type") == "Sections":
+		publish_saved_drafts(theme)
+	return activate_theme(theme)
 
 
 def detect_image_extension(content):
