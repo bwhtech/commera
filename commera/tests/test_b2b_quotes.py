@@ -19,6 +19,7 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gatew
 	GATEWAY,
 	configure_stripe_gateway,
 )
+from commera.compat import get_company_account
 from commera.core import COD_PAYMENT_MODE, get_party
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.sdk import cart as cart_sdk
@@ -454,7 +455,7 @@ class TestB2BQuotes(IntegrationTestCase):
 		configure_stripe_gateway()
 		gateway = GATEWAY
 		if not frappe.db.exists("Mode of Payment", gateway):
-			cash_account = frappe.get_cached_value("Company", self.company, "default_cash_account")
+			cash_account = get_company_account(self.company, "default_cash_account")
 			frappe.get_doc(
 				{
 					"doctype": "Mode of Payment",

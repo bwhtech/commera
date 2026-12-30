@@ -17,6 +17,7 @@ from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_session_cart,
 )
+from commera.compat import get_company_account
 from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.gift_cards import ledger
@@ -75,7 +76,7 @@ class GiftCardCheckoutBase(IntegrationTestCase):
 			frappe.get_doc(
 				{"doctype": "Mode of Payment", "mode_of_payment": TEST_GATEWAY, "enabled": 1, "type": "Bank"}
 			).insert(ignore_permissions=True)
-		cash_account = frappe.get_cached_value("Company", cls.company, "default_cash_account")
+		cash_account = get_company_account(cls.company, "default_cash_account")
 		mode = frappe.get_doc("Mode of Payment", TEST_GATEWAY)
 		if not any(row.company == cls.company for row in mode.accounts):
 			mode.append("accounts", {"company": cls.company, "default_account": cash_account})
