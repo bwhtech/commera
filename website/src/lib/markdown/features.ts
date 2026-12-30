@@ -1,7 +1,7 @@
 import { CUSTOMERS, CUSTOMER_SLIDES, PRICING, STEPS } from '../../data/business';
 import { MARKDOWN_STORIES as CUSTOMISATION_STORIES } from '../../data/customisations';
 import { MARKDOWN_STORIES as INDIA_STORIES } from '../../data/india';
-import { highlights, introduction, moreFeatures } from '../../data/feature-index';
+import { audiences, highlights, introduction, moreFeatures } from '../../data/feature-index';
 import { FEATURES, PRODUCT_PAGES } from '../../data/features';
 import { MARKDOWN_STORIES as AI_STORIES } from '../../data/ai-agents';
 import { MARKDOWN_STORIES as ACCOUNTING_STORIES } from '../../data/accounting';
@@ -48,7 +48,15 @@ export function renderFeature(name: keyof typeof PRODUCT_PAGES, site: URL): stri
 export const featureKeys = Object.keys(FEATURES) as (keyof typeof FEATURES)[];
 
 export function renderFeatureIndex(site: URL): string {
-	const items = [...highlights, ...moreFeatures];
-	const links = items.map(({ label, href, summary }) => `- [${label}](${new URL(href, site)}) — ${summary}`);
-	return `# Commera features\n\n${introduction}\n\n${links.join('\n')}\n`;
+	const links = (items: { label: string; href: string; summary: string }[]) =>
+		items.map(({ label, href, summary }) => `- [${label}](${new URL(href, site)}) — ${summary}`).join('\n');
+	return [
+		'# Commera features',
+		introduction,
+		links(highlights),
+		'## Who it’s for',
+		links(audiences),
+		'## More features',
+		links(moreFeatures),
+	].join('\n\n') + '\n';
 }

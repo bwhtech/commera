@@ -375,8 +375,8 @@ p {
 	transform-origin: top right;
 	opacity: 0;
 	transform: translateY(-6px) scale(0.96);
-	transition: opacity .12s ease-in, transform .12s ease-in,
-		overlay .12s allow-discrete, display .12s allow-discrete;
+	transition: opacity .15s var(--ease-out), transform .15s var(--ease-out),
+		overlay .15s allow-discrete, display .15s allow-discrete;
 }
 [popover]:popover-open {
 	opacity: 1;
@@ -393,12 +393,12 @@ p {
 [popover]::backdrop {
 	background: var(--scrim-soft);
 	opacity: 0;
-	transition: opacity .12s ease-in, overlay .12s allow-discrete,
-		display .12s allow-discrete;
+	transition: opacity .15s var(--ease-out), overlay .15s allow-discrete,
+		display .15s allow-discrete;
 }
 [popover]:popover-open::backdrop {
 	opacity: 1;
-	transition: opacity .18s ease-out, overlay .18s allow-discrete,
+	transition: opacity .18s var(--ease-out), overlay .18s allow-discrete,
 		display .18s allow-discrete;
 }
 @starting-style {
@@ -412,7 +412,7 @@ p {
 	gap: 12px;
 	align-items: center;
 	border-radius: 10px;
-	transition: background-color .15s ease-out, transform .15s ease-out;
+	transition: background-color .15s ease;
 }
 dialog {
 	width: min(520px, 92vw);
@@ -543,14 +543,22 @@ dialog p {
 		margin-right: -6px;
 		justify-content: center;
 		border-radius: 50%;
-		transition: transform .15s ease-out, background-color .15s ease-out;
+		transition: transform .16s var(--ease-out), background-color .15s ease;
 	}
-	#navigation:popover-open {
-		display: block;
-		inset: 68px 5% auto auto;
-		width: min(90%, 292px);
+	.mobile .icon:last-child { display: none; }
+	header:has(#navigation:popover-open) .mobile {
+		background: var(--fill);
+		.icon:first-child { display: none; }
+		.icon:last-child { display: block; }
+	}
+	#navigation::backdrop { inset-block-start: 76px; background: var(--scrim); }
+	#navigation:popover-open { display: block; }
+	#navigation {
+		--drawer-height: calc(100dvh - 84px - max(12px, env(safe-area-inset-bottom)));
+		inset: 84px 5% auto auto;
+		width: min(90%, 384px);
 		/* On a short landscape phone the menu scrolls inside the space below the header. */
-		max-height: calc(100dvh - 68px - max(12px, env(safe-area-inset-bottom)));
+		max-height: var(--drawer-height);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		font-size: 16px;
@@ -664,6 +672,19 @@ dialog p {
 	*::after {
 		transition: none !important;
 		animation: none !important;
+	}
+}
+
+header[data-keyboard] *,
+header[data-keyboard] #navigation::backdrop {
+	transition: none !important;
+}
+header[data-keyboard] details::details-content { transition: none !important; }
+header[data-keyboard] :is(.mobile, .header-cta):active { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+	header:not([data-keyboard]) #navigation {
+		transform: none;
+		transition: opacity .15s var(--ease-out), overlay .15s allow-discrete, display .15s allow-discrete !important;
 	}
 }
 

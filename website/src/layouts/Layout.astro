@@ -1,10 +1,10 @@
 ---
 import '../styles/base.css';
 import '../styles/landing.css';
-import FeatureMenu from '../components/FeatureMenu.astro';
+import Navigation from '../components/Navigation.astro';
 import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
-import { LINKS, NAV_LINKS } from '../data/landing';
+import { LINKS } from '../data/landing';
 import { ogImagePath } from '../data/og';
 
 interface Props {
@@ -154,27 +154,18 @@ const structuredData = {
 				<a class="brand" href="/" aria-label="Commera home">
 					<img src="/assets/commera.svg" width="36" height="36" alt="" />Commera
 				</a>
-				<nav aria-label="Main">
-					<FeatureMenu />
-					{NAV_LINKS.map((link) => (
-						<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
-					))}
-				</nav>
+				<Navigation current={canonicalPath} />
 				<div class="actions">
 					<a class="button header-cta" href={LINKS.signup} target="_blank" rel="noopener noreferrer" data-s-event="Get Started" data-s-event-props="location=header">
 						Get started <Icon id="arrow-up-right" size={16} />
 					</a>
-					<button type="button" class="mobile" popovertarget="navigation" aria-label="Open navigation">
+					<button type="button" class="mobile" popovertarget="navigation" aria-label="Navigation">
 						<Icon id="menu" size={24} />
+						<Icon id="x" size={24} />
 					</button>
 				</div>
 			</div>
-			<nav id="navigation" popover aria-label="Mobile">
-				<FeatureMenu />
-				{NAV_LINKS.map((link) => (
-					<a href={link.href} aria-current={canonicalPath === link.href ? "page" : undefined}>{link.label}</a>
-				))}
-			</nav>
+			<Navigation current={canonicalPath} mobile />
 		</header>
 		<main>
 			<slot />
@@ -203,20 +194,6 @@ const structuredData = {
 			import { configure } from 'onedollarstats';
 
 			configure();
-
-			const navigation = document.getElementById('navigation');
-			if (navigation && 'showPopover' in navigation) {
-				const close = () => {
-					if (navigation.matches(':popover-open')) navigation.hidePopover();
-				};
-				navigation.addEventListener('click', (event) => {
-					if ((event.target as Element).closest('a')) close();
-				});
-				// The desktop header hides the open menu without closing it, so close it here or it returns below 1011px.
-				window.matchMedia('(min-width: 1011px)').addEventListener('change', (event) => {
-					if (event.matches) close();
-				});
-			}
 		</script>
 	</body>
 </html>
