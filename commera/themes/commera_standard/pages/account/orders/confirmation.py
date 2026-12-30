@@ -45,7 +45,13 @@ def get_owned_order_summary(order_id):
 	if not order_id or order_access.get_order_access(order_id) != order_access.OWNER_ACCESS:
 		return None, None
 	raw = account.get_order(order_id)
-	so = frappe.get_cached_doc("Sales Order", raw["name"])
+	so = (
+		frappe.get_cached_doc("Sales Order", raw["name"])
+		if frappe.db.exists("Sales Order", raw["name"])
+		else None
+	)
+	is_digital_only = is_digital_only_doc(so) if so else bool(raw.get("is_digital_only"))
+	is_store_pickup = bool(cint(so.get("custom_is_store_pickup"))) if so else bool(raw.get("is_store_pickup"))
 	order = {
 		"name": raw["name"],
 		"link": f"{url('/account/orders/detail')}?{urlencode({'order_id': raw['name']})}",
@@ -68,8 +74,8 @@ def get_owned_order_summary(order_id):
 		"total": raw["total"],
 		"discounts": raw["discounts"],
 		"shipping": raw["shipping"],
-		"is_digital_only": is_digital_only_doc(so),
-		"is_store_pickup": bool(cint(so.get("custom_is_store_pickup"))),
+		"is_digital_only": is_digital_only,
+		"is_store_pickup": is_store_pickup,
 		"plugin_fees": raw["plugin_fees"],
 		"taxes": raw["taxes"],
 		"cod_charge": raw["cod_charge"],
