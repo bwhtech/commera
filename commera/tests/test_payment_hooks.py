@@ -26,7 +26,7 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gatew
 	configure_stripe_gateway,
 	remove_stripe_gateway,
 )
-from commera.compat import make_sales_invoice
+from commera.compat import get_company_account, make_sales_invoice
 from commera.core import COD_PAYMENT_MODE
 from commera.discounts.codes import add_code
 from commera.discounts.usage import DiscountLimitError, add_usage
@@ -611,9 +611,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 					"accounts": [
 						{"account": DEFAULT_CASH_ACCOUNT, "debit_in_account_currency": advance},
 						{
-							"account": frappe.get_cached_value(
-								"Company", COMPANY, "default_receivable_account"
-							),
+							"account": get_company_account(COMPANY, "default_receivable_account"),
 							"party_type": "Customer",
 							"party": self.customer,
 							"credit_in_account_currency": advance,
@@ -665,7 +663,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 				"party_type": "Customer",
 				"party": self.customer,
 				"paid_from": DEFAULT_CASH_ACCOUNT,
-				"paid_to": frappe.get_cached_value("Company", COMPANY, "default_receivable_account"),
+				"paid_to": get_company_account(COMPANY, "default_receivable_account"),
 				"paid_amount": amount,
 				"received_amount": amount,
 				"source_exchange_rate": 1,

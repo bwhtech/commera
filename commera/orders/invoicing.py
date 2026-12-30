@@ -13,7 +13,7 @@ from frappe.utils import getdate
 from frappe.utils.data import cint, cstr, flt
 
 from commera.cart_charges import get_charge_amount
-from commera.compat import make_sales_invoice
+from commera.compat import get_company_account, make_sales_invoice
 from commera.core import COD_PAYMENT_MODE, latest_committed_reads, system_user_session
 from commera.item_price_guard import skip_auto_item_price
 from commera.paid_checkout import keep_accepted_addresses
@@ -129,7 +129,9 @@ def add_rounding_deduction(payment_entry, amount):
 
 
 def get_rounding_account(company) -> str | None:
-	return company.exchange_gain_loss_account or company.round_off_account
+	return get_company_account(company.name, "exchange_gain_loss_account") or get_company_account(
+		company.name, "round_off_account"
+	)
 
 
 def convert_invoice_amount(sales_invoice, amount: float, currency: str | None) -> float | None:
