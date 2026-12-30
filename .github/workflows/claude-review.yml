@@ -64,6 +64,7 @@ jobs:
           ref: ${{ steps.pr.outputs.head }}
           path: pr
           persist-credentials: false
+          allow-unsafe-pr-checkout: true
 
       - uses: bwhtech/commera/.github/actions/add-claude-skills@develop
 
