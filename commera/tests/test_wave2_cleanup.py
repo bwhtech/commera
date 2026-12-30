@@ -63,7 +63,6 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 		from commera import hooks
 
 		target = "commera.platform.store_config.clear_selling_currencies_cache"
-		legacy = "commera.platform.store_config.clear_selling_currencies_cache"
 
 		settings_on_update = hooks.doc_events["Commera Settings"]["on_update"]
 		price_list_on_update = hooks.doc_events["Price List"]["on_update"]
@@ -71,7 +70,6 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 
 		for handlers in (settings_on_update, price_list_on_update, price_list_on_trash):
 			self.assertIn(target, handlers)
-			self.assertNotIn(legacy, handlers)
 
 
 class TestUpwardImportsAndWave1Leftovers(IntegrationTestCase):

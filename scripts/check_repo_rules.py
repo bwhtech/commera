@@ -19,7 +19,6 @@ PYTHON_RAW_SQL_BASELINE: dict[str, int] = {
 	"commera/commera/doctype/product_review/product_review.py": 3,
 	"commera/platform/db.py": 3,
 	"commera/checkout/item_price_guard.py": 1,
-	"commera/utils.py": 1,
 }
 
 PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {

@@ -1,5 +1,5 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
-# Tests for the storefront listing controller (commera/utils.py and commera/www/products/list.py):
+# Tests for the storefront listing controller (commera/catalog/grid.py and commera/www/products/list.py):
 # page size, and the ?category= a shopper can type. Real-DB, auto-rolled-back.
 
 import frappe

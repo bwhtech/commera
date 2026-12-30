@@ -7,7 +7,7 @@ from commera.localization.address_countries import AddressCountries, get_market_
 from commera.localization.address_states import get_address_format, get_phone_countries
 from commera.sdk import account, checkout, shop
 from commera.sdk.format import url
-from commera.taxes import get_store_tax_context
+from commera.taxes.service import get_store_tax_context
 from commera.www.cart.checkout import get_checkout_prefill
 
 no_cache = True

@@ -632,7 +632,7 @@ class TestCheckoutCopy(IntegrationTestCase):
 	def test_the_checkout_page_offers_business_details_only_with_taxes(self):
 		frappe.set_user("Guest")
 		self.addCleanup(frappe.set_user, "Administrator")
-		page = "commera.taxes.get_store_tax_context"
+		page = "commera.taxes.service.get_store_tax_context"
 		off = {"taxes_enabled": False, "tax_id_label": "Tax ID", "is_india_gst": False}
 		on = {"taxes_enabled": True, "tax_id_label": "GSTIN", "is_india_gst": True}
 

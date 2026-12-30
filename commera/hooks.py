@@ -672,7 +672,7 @@ jinja = {
 		"commera.localization.switch_url",
 		"commera.localization.url",
 		"commera.orders.print_views.get_commera_print_view",
-		"commera.taxes.get_store_tax_context",
+		"commera.taxes.service.get_store_tax_context",
 		"commera.shop_themes.theme_css.format_theme_css",
 		"commera.localization.currency_signs.get_currency_symbol",
 		"commera.search.result_card.get_search_result_fields",

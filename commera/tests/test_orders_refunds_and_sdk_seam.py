@@ -119,8 +119,8 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 
 		for rel_path in (
 			Path("shipping") / "tracking.py",
-			Path("order_access.py"),
-			Path("shopper_auth.py"),
+			Path("orders") / "access.py",
+			Path("customers") / "sign_in.py",
 		):
 			full_path = APP_ROOT / rel_path
 			self.assertEqual(_find_whitelisted_functions(full_path), [], f"{rel_path} has @whitelist")

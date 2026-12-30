@@ -20,7 +20,7 @@ MAX_REVIEW_TITLE_LENGTH = 140
 
 
 def find_qualifying_purchase(variant: str) -> dict | None:
-	"""Keyed on the shopper's orders, never Customer — core.py:105 mints a new Customer whenever the
+	"""Keyed on the shopper's orders, never Customer — customers/party.py mints a new Customer whenever the
 	Contact/Portal-User lookup misses, so a customer-keyed query under-reports."""
 	sales_order = frappe.qb.DocType("Sales Order")
 	sales_order_item = frappe.qb.DocType("Sales Order Item")
