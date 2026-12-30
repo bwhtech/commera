@@ -36,6 +36,21 @@ const TABS = [
   { label: __('Paused'), value: 'paused', counted: true },
 ]
 
+const EMPTY_TABS = {
+  enabled: {
+    title: __('No enabled automations'),
+    description: __('Turn on an automation to run it when store events happen.'),
+  },
+  disabled: {
+    title: __('No disabled automations'),
+    description: __('Automations you turn off show up here.'),
+  },
+  paused: {
+    title: __('No paused automations'),
+    description: __('Automations paused automatically after errors show up here.'),
+  },
+}
+
 const SORT_CHOICES = [
   { key: 'modified', direction: 'desc', label: __('Recently updated') },
   { key: 'created', direction: 'desc', label: __('Newest') },
@@ -98,7 +113,12 @@ const list = useResourceList({
   rowsKey: 'automations',
   rowKey: 'name',
   tabs: TABS,
-  emptyMessages: { filters: __('No automations match') },
+  emptyTabs: EMPTY_TABS,
+  emptyMessages: {
+    searchAll: (q) => __('No automations match "{0}"', [q]),
+    searchInTab: (q, tabLabel) => __('No automations match "{0}" in {1}', [q, tabLabel]),
+    filters: __('No automations match these filters'),
+  },
   defaultSort: { key: 'modified', direction: 'desc' },
   ascSortKeys: ['title'],
   filterFields: FILTER_FIELDS,
@@ -147,7 +167,11 @@ async function toggleEnabled(item, nextEnabled) {
     toggling[item.name] = false
   }
   if (!updated) return
-  toast.success(nextEnabled ? __('"{0}" enabled', [item.title]) : __('"{0}" disabled', [item.title]))
+  toast.success(
+    nextEnabled
+      ? __('"{0}" enabled', [item.title])
+      : __('"{0}" disabled. Runs already waiting will still finish.', [item.title]),
+  )
   list.reload()
 }
 
@@ -213,6 +237,8 @@ function rowActions(item) {
       :row-height="{ desktop: Math.max(ia.density, 56) }"
       list-class="sm:min-w-[44rem] lg:min-w-[52rem]"
       :search-placeholder="__('Search automations')"
+      :search-all-label="__('Search all automations')"
+      :error-title="__('Could not load automations')"
       filter-doctype="Automation Flow"
       :sort-choices="SORT_CHOICES"
       empty-icon="lucide-workflow"

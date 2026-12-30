@@ -80,6 +80,20 @@ def has_stock(warehouse):
 	)
 
 
+def has_brand(theme: str | None) -> bool:
+	if frappe.get_cached_doc("Website Settings").banner_image:
+		return True
+	if not theme:
+		return False
+	settings_doctype = get_theme_context(theme).get("settings_doctype")
+	if not settings_doctype or not frappe.db.exists("DocType", settings_doctype):
+		return False
+	meta = frappe.get_meta(settings_doctype)
+	if not meta.issingle or not meta.has_field("logo"):
+		return False
+	return bool(frappe.get_cached_doc(settings_doctype).get("logo"))
+
+
 def get_store_preview(theme: str | None) -> dict:
 	if not theme:
 		return {"image": None, "image_dark": None}
@@ -122,7 +136,7 @@ def get_home():
 			"products": has_published_product(),
 			"payments": has_online_payments(),
 			"shipping": has_shipping(settings),
-			"brand": bool(frappe.get_cached_doc("Website Settings").banner_image),
+			"brand": has_brand(theme),
 		},
 	}
 

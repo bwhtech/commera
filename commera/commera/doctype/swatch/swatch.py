@@ -46,7 +46,7 @@ class Swatch(Document):
 
 	def validate_has_something_to_show(self):
 		if not self.color and not self.image:
-			frappe.throw(_("Set a colour or an image — a swatch with neither has nothing to show."))
+			frappe.throw(_("Set a color or an image — a swatch with neither has nothing to show."))
 
 	def on_update(self):
 		previous = self.get_doc_before_save()

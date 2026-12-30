@@ -181,7 +181,11 @@ async function confirmBasis() {
         <SettingsRow
           v-if="!isRegional"
           :title="__('Enable taxes')"
-          :description="__('Charge tax on store orders and set a default tax for new products.')"
+          :description="
+            data.status === 'erp_rules' && !values.taxes_enabled
+              ? __('Off for the store rate, but ERPNext Tax Rules or market templates still charge tax.')
+              : __('Charge tax on store orders and set a default tax for new products.')
+          "
         >
           <Switch
             size="sm"

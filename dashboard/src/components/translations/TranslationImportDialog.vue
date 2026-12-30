@@ -102,7 +102,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="__('Import CSV')" size="md" :dismissible="!isImporting">
+  <Dialog
+    v-model:open="open"
+    :title="languages.length === 1 ? __('Import {0} translations', [languages[0].name]) : __('Import translations CSV')"
+    size="md"
+    :dismissible="!isImporting"
+  >
     <template #default>
       <div class="space-y-4">
         <FormControl
@@ -113,9 +118,16 @@ onBeforeUnmount(() => {
           :disabled="isImporting"
           :options="languages.map(({ code, name }) => ({ label: name, value: code }))"
         />
+        <p class="text-p-sm text-ink-gray-6">
+          {{
+            __(
+              'Upload a UTF-8 CSV exported from Commera (up to 10 MB and 10,000 rows). Non-empty translations overwrite existing ones for the selected language; blank rows are skipped. Import starts as soon as you choose a file.',
+            )
+          }}
+        </p>
         <input ref="fileInput" type="file" accept=".csv" class="hidden" @change="importFile" />
         <Button
-          :label="__('Choose CSV file')"
+          :label="__('Choose CSV and import')"
           icon-left="lucide-upload"
           :loading="isImporting"
           :disabled="!language || isImporting"
@@ -129,7 +141,7 @@ onBeforeUnmount(() => {
         <section v-if="report" class="rounded-5 border border-outline-gray-1 p-4">
           <p class="text-base text-ink-gray-8">
             {{
-              __('{0} updated, {1} unchanged, {2} skipped, {3} with errors', [
+              __('{0} updated, {1} unchanged, {2} skipped, {3} failed', [
                 report.updated,
                 report.unchanged,
                 report.skipped,

@@ -481,6 +481,32 @@ def build_package_revision(
 	return hashlib.sha256(encoded).hexdigest()[:16]
 
 
+def read_online_gateway_payment_ids(payments: list[dict]) -> set[str]:
+	"""Return Payment Entry names captured through an online gateway rather than manual or offline receipts."""
+	payment_ids = [cstr(payment["id"]) for payment in payments if payment.get("id")]
+	if not payment_ids:
+		return set()
+	from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE, get_available_payment_modes
+	from commera.orders.payments import PAYMENT_REMARK_PREFIX
+
+	gateway_modes = set(frappe.get_all(PROFILE_DOCTYPE, pluck="name")) | set(get_available_payment_modes())
+	if not gateway_modes:
+		return set()
+	entries = frappe.db.get_values(
+		"Payment Entry",
+		{"name": ["in", payment_ids]},
+		["name", "mode_of_payment", "remarks"],
+		as_dict=True,
+	)
+	return {
+		cstr(row.name)
+		for row in entries
+		if not cstr(row.remarks).strip().startswith(PAYMENT_REMARK_PREFIX)
+		and cstr(row.mode_of_payment).strip() != COD_PAYMENT_MODE
+		and cstr(row.mode_of_payment).strip() in gateway_modes
+	}
+
+
 def read_fulfilment_events(
 	sales_order: str,
 	order,
@@ -573,8 +599,9 @@ def read_fulfilment_events(
 					}
 				)
 
+	online_payment_ids = read_online_gateway_payment_ids(payments)
 	for payment in payments:
-		is_online = order.custom_ecommerce_payment_mode != COD_PAYMENT_MODE
+		is_online = cstr(payment.get("id")) in online_payment_ids
 		label = (
 			_("{0} paid online · {1}").format(
 				format_amount(payment["amount"], order.currency), payment["method"]

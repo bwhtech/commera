@@ -47,7 +47,7 @@ const isOn = computed(() => Boolean(props.option.enabled))
       <Dropdown
         :options="[
           {
-            label: __('Delete'),
+            label: __('Delete service'),
             icon: 'lucide-trash-2',
             theme: 'red',
             onClick: () => $emit('delete', option),

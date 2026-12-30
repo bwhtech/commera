@@ -375,7 +375,7 @@ class TestGiftCardCsvMigrationImport(GiftCardBulkBreakageBase):
 			first_card = get_gift_card(result["gift_cards"][0]["name"])
 			second_card = get_gift_card(result["gift_cards"][1]["name"])
 
-		self.assertEqual(first_card["source"], "Bulk Import")
+		self.assertEqual(first_card["source"], "Bulk import")
 		self.assertEqual(first_card["status"], "Active")
 		self.assertEqual(first_card["initial_value"], 100.0)
 		self.assertEqual(first_card["balance"], 60.50)
@@ -390,7 +390,7 @@ class TestGiftCardCsvMigrationImport(GiftCardBulkBreakageBase):
 		self.assertEqual(first_card["transactions"][0]["balance_after"], 60.50)
 		self.assertEqual(get_gift_card_secret_code(first_card["name"]), "SHOP-MIGR-1001-AAAA")
 
-		self.assertEqual(second_card["source"], "Bulk Import")
+		self.assertEqual(second_card["source"], "Bulk import")
 		self.assertEqual(second_card["initial_value"], 125.0)
 		self.assertEqual(second_card["balance"], 125.0)
 		self.assertEqual(second_card["currency"], self.currency)
@@ -579,7 +579,7 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 			je_name = recognized["journal_entry"]
 			self.assertTrue(je_name)
 
-			# Verify state transitions, zeroed balances, and immutable Breakage transactions.
+			# Verify state transitions, zeroed balances, and immutable Unredeemed balance transactions.
 			for card_name, expected_amount in (
 				(expired_one, -200.50),
 				(expired_two, -149.50),
@@ -590,7 +590,7 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 				self.assertEqual(detail["balance"], 0.0)
 				self.assertEqual(detail["breakage_journal_entry"], je_name)
 				last_tx = detail["transactions"][-1]
-				self.assertEqual(last_tx["transaction_type"], "Breakage")
+				self.assertEqual(last_tx["transaction_type"], "Unredeemed balance")
 				self.assertEqual(last_tx["amount"], expected_amount)
 				self.assertEqual(last_tx["balance_after"], 0.0)
 				self.assertEqual(last_tx["journal_entry"], je_name)

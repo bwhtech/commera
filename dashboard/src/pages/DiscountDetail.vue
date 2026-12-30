@@ -140,7 +140,7 @@ useUnsavedGuard({
   dirty: isDirty,
   title: __('Discard unsaved changes?'),
   message: __('The changes to this discount have not been saved.'),
-  confirmLabel: __('Discard'),
+  confirmLabel: __('Discard changes'),
   skipUpdate: (to) => Boolean(to.params.id && to.params.id === discount.value?.name),
 })
 
@@ -230,12 +230,15 @@ async function toggleEnabled(enabled) {
 }
 
 function remove() {
+  const generatedCodes = Number(saved.value.generated_codes || 0)
+  const parts = []
+  if (saved.value.status === 'Active') parts.push(__('Shoppers will no longer be able to use it.'))
+  if (generatedCodes === 1) parts.push(__('This also permanently deletes 1 unique code.'))
+  else if (generatedCodes > 1) parts.push(__('This also permanently deletes all {0} unique codes.', [count(generatedCodes)]))
+  parts.push(__("This can't be undone."))
   dialog.danger({
     title: __('Delete {0}?', [heading.value]),
-    message:
-      saved.value.status === 'Active'
-        ? __("Shoppers will no longer be able to use it. This can't be undone.")
-        : __("This can't be undone."),
+    message: parts.join(' '),
     confirmLabel: __('Delete discount'),
     onConfirm: async () => {
       if (!(await deleteDiscount(discount.value.name))) return
@@ -356,9 +359,9 @@ const isMissing = computed(() => loadError.value?.type === 'DoesNotExistError')
       </Dropdown>
       <Button v-if="isNew" :label="isMobile ? __('Create') : __('Create discount')" variant="solid" theme="gray" :loading="status === 'saving'" aria-describedby="discount-launch" @click="save" />
       <template v-else-if="isDirty">
-        <Button :label="__('Discard')" variant="subtle" theme="gray" :disabled="busy" @click="discard" />
+        <Button :label="__('Discard changes')" variant="subtle" theme="gray" :disabled="busy" @click="discard" />
         <Button
-          :label="__('Save')"
+          :label="__('Save discount')"
           variant="solid"
           theme="gray"
           :loading="status === 'saving'"
@@ -429,7 +432,13 @@ const isMissing = computed(() => loadError.value?.type === 'DoesNotExistError')
           <div class="space-y-5">
           <ReportStats v-if="wasUsed" :stats="stats" wide-from="lg" />
 
-          <CodeSection v-model:discount="discount" :errors="errors" :method-locked="methodLocked" @codes-created="onCodesCreated" />
+          <CodeSection
+            v-model:discount="discount"
+            :errors="errors"
+            :method-locked="methodLocked"
+            :saved-code="saved?.code || ''"
+            @codes-created="onCodesCreated"
+          />
           <ValueSection
             v-if="hasValue"
             v-model:discount="discount"

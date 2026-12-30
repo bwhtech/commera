@@ -121,7 +121,7 @@ async function backFromNew() {
       "
     >
       <template v-if="canBuildCustomPlugins" #actions>
-        <Button ref="addButton" variant="solid" theme="gray" icon-left="lucide-plus" :label="__('New plugin')" @click="addPlugin" />
+        <Button ref="addButton" variant="solid" theme="gray" icon-left="lucide-plus" :label="__('New custom plugin')" @click="addPlugin" />
       </template>
     </SettingsPanelHeader>
 

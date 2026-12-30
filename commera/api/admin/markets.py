@@ -204,7 +204,9 @@ def get_market_for_update(handle: str):
 	require_store_admin()
 	if handle == PRIMARY_MARKET:
 		frappe.throw(
-			_("The primary market is your store. Edit its prices in General and its languages in Languages."),
+			_(
+				"The primary market is your store. Edit its price lists in Advanced and its languages in Languages."
+			),
 			title=_("Primary Market"),
 		)
 	return frappe.get_doc(MARKET_DOCTYPE, handle, for_update=True)
@@ -240,4 +242,4 @@ def parse_list(value) -> list[str]:
 
 def require_store_admin():
 	if not is_commera_admin():
-		frappe.throw(_("Only store administrators can manage markets."), frappe.PermissionError)
+		frappe.throw(_("Only store admins can manage markets."), frappe.PermissionError)

@@ -1,9 +1,10 @@
 import { computed, effectScope, reactive, ref, watch } from 'vue'
 import { refDebounced } from '@vueuse/core'
+import { toast } from 'frappe-ui'
 import { createAdminCaller } from './adminCaller'
 import { storefrontLanguages } from './boot'
-import { useAdminAction, useAdminRead } from './api'
-import { isStaleWrite } from './errors'
+import { useAdminAction, useAdminRead, wasAborted } from './api'
+import { errorMessage, isStaleWrite } from './errors'
 import { __ } from './translation'
 import { rememberPreviewEntry, rememberedPreviewEntry } from '../ia/previewEntry'
 import { capturePage } from '../utils/capturePage'
@@ -176,6 +177,19 @@ export function createLayoutEditor(theme) {
   const hasUnpublishedChanges = computed(() => state.parts.some(isUnpublished))
   const hasDraftToPublish = computed(() => state.parts.some(hasUnpublishedDraft))
 
+  const scopeOf = (groups) => ({
+    page: !SECTION_GROUPS.includes(state.page) && groups.includes(state.page),
+    shared: groups.some((group) => SECTION_GROUPS.includes(group)),
+  })
+  const unpublishedGroups = computed(() => state.parts.filter(isUnpublished).map((part) => part.group))
+  const changedGroups = computed(() =>
+    state.parts.filter((part) => isUnsaved(part) || isUnpublished(part)).map((part) => part.group),
+  )
+  const publishScope = computed(() =>
+    scopeOf(unpublishedGroups.value.length ? unpublishedGroups.value : changedGroups.value),
+  )
+  const discardScope = computed(() => scopeOf(changedGroups.value))
+
   const busy = computed(() => layoutCaller.loading.value || themeCaller.loading.value)
 
   const isSwitchingPage = computed(() => state.loaded && !state.loadError && state.requestedPage !== state.page)
@@ -297,12 +311,19 @@ export function createLayoutEditor(theme) {
     for (const part of parts) {
       const params = { theme, page: part.group }
       if (getLayout) Object.assign(params, { layout: clone(getLayout(part)), revision: part.revision })
-      const { data, error } = await layoutCaller.attempt(method, params)
+      const { data, error } = await layoutCaller.attempt(method, params, { quiet: true })
       if (!data) {
-        // The wrapper already toasted why. A stale page reloads, since saving it again would fail
-        // the same way; otherwise parts before this one have landed and the preview must show them.
-        if (isStaleWrite(error)) await load(state.page)
-        else commit()
+        if (isStaleWrite(error)) {
+          // Reload immediately, since saving stale state again would fail the same way.
+          if (await load(state.page)) {
+            toast.error(
+              __('This page changed elsewhere, so the latest version was loaded. Your unsaved edits could not be saved.'),
+            )
+          }
+        } else {
+          if (!wasAborted(error)) toast.error(errorMessage(error))
+          commit()
+        }
         return false
       }
       const layout = part.layout
@@ -504,6 +525,8 @@ export function createLayoutEditor(theme) {
     hasUnsavedChanges,
     hasUnpublishedChanges,
     hasDraftToPublish,
+    publishScope,
+    discardScope,
     isSwitchingPage,
     busy,
     load,

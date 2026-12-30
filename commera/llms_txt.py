@@ -133,18 +133,17 @@ class LlmsTxt:
 			+ _(
 				"Product pages carry schema.org Product JSON-LD with the price and availability in the page's currency."
 			),
-			link(_("Full catalogue"), "/llms-full.txt", _("every product with its price and availability")),
+			link(_("Full catalog"), "/llms-full.txt", _("every product with its price and availability")),
 			link(
 				_("Product feed"),
 				FEED_PATH,
-				_("Google Merchant Center product data: every size with its price, stock and GTIN"),
+				_("Google Merchant Center product data: every size with its price, stock, and GTIN"),
 			),
 			f"- [{_('Sitemap')}]({get_url('/sitemap.xml')})",
 		]
 		if self.settings.enable_webmcp:
 			lines.append(
-				"- "
-				+ _("Storefront pages register WebMCP tools that search the catalogue and fill the cart.")
+				"- " + _("Storefront pages register WebMCP tools that search the catalog and fill the cart.")
 			)
 		return "\n".join([*lines, ""])
 
@@ -190,7 +189,10 @@ def product_line(product: dict) -> str:
 		details += [price, _("In stock") if product["available"] else _("Sold out")]
 	if product["rating"]["count"]:
 		rating = round(product["rating"]["average"], 1)
-		details.append(_("{0}/5 from {1} reviews").format(rating, product["rating"]["count"]))
+		if product["rating"]["count"] == 1:
+			details.append(_("{0}/5 from 1 review").format(rating))
+		else:
+			details.append(_("{0}/5 from {1} reviews").format(rating, product["rating"]["count"]))
 	path = SEGMENT_CONFIG["products"]["build_path"](quote(product["handle"]))
 	return link(product["title"], path, ", ".join(details))
 

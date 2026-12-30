@@ -2,9 +2,12 @@ from urllib.parse import urlencode
 
 import frappe
 from frappe import _
+from frappe.utils.data import cint
 
 from commera import order_access, seo
+from commera.gift_cards.checkout import is_digital_only_doc
 from commera.localization.resolver import get_request_path
+from commera.orders.payments import describe_payment_method
 from commera.sdk import account
 from commera.sdk.format import url
 
@@ -42,6 +45,13 @@ def get_owned_order_summary(order_id):
 	if not order_id or order_access.get_order_access(order_id) != order_access.OWNER_ACCESS:
 		return None, None
 	raw = account.get_order(order_id)
+	so = (
+		frappe.get_cached_doc("Sales Order", raw["name"])
+		if frappe.db.exists("Sales Order", raw["name"])
+		else None
+	)
+	is_digital_only = is_digital_only_doc(so) if so else bool(raw.get("is_digital_only"))
+	is_store_pickup = bool(cint(so.get("custom_is_store_pickup"))) if so else bool(raw.get("is_store_pickup"))
 	order = {
 		"name": raw["name"],
 		"link": f"{url('/account/orders/detail')}?{urlencode({'order_id': raw['name']})}",
@@ -64,11 +74,13 @@ def get_owned_order_summary(order_id):
 		"total": raw["total"],
 		"discounts": raw["discounts"],
 		"shipping": raw["shipping"],
+		"is_digital_only": is_digital_only,
+		"is_store_pickup": is_store_pickup,
 		"plugin_fees": raw["plugin_fees"],
 		"taxes": raw["taxes"],
 		"cod_charge": raw["cod_charge"],
 		"rounding_adjustment": raw["rounding_adjustment"],
-		"payment_mode": raw["payment_mode"],
+		"payment_mode": describe_payment_method(raw["payment_mode"]),
 		"payment_state": raw.get("payment_state"),
 		"payment_receipt": raw.get("payment_receipt"),
 		"payment_receipt_label": raw.get("payment_receipt_label"),

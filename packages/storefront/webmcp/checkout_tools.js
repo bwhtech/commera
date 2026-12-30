@@ -364,7 +364,14 @@ function get_order_review(
 		gift_card_total > 0
 			? t('Amount due: {0}', isolate(amount, direction))
 			: t('Total: {0}', isolate(amount, direction));
+	const action =
+		!method || method.is_cash_on_delivery
+			? 'place'
+			: method.collects_phone
+			  ? 'phone_prompt'
+			  : 'redirect';
 	return {
+		action,
 		lines: [
 			...state.items.map((item) => `${item.qty} × ${isolate(item.title)}`),
 			'',
@@ -402,6 +409,9 @@ function isolate(text, direction) {
 }
 
 function get_delivery_lines(state) {
+	if (state.digital_only) {
+		return [t('Delivery: Digital (by email)')];
+	}
 	if (state.is_store_pickup) {
 		return state.store ? [t('Pick up at: {0}', isolate(state.store))] : [];
 	}
@@ -413,6 +423,6 @@ function get_delivery_lines(state) {
 		address.state,
 		address.pincode,
 		address.country,
-	];
-	return [t('Deliver to: {0}', isolate(lines.filter(Boolean).join(', ')))];
+	].filter(Boolean);
+	return lines.length ? [t('Deliver to: {0}', isolate(lines.join(', ')))] : [];
 }

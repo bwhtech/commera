@@ -51,8 +51,8 @@ const summary = computed(() => {
   const parts = []
   if (added === 1) parts.push(__('1 variant will be added.'))
   else if (added) parts.push(__('{0} variants will be added.', [added]))
-  if (removed === 1) parts.push(__('1 will leave the store.'))
-  else if (removed) parts.push(__('{0} will leave the store.', [removed]))
+  if (removed === 1) parts.push(__('1 variant will be disabled.'))
+  else if (removed) parts.push(__('{0} variants will be disabled.', [removed]))
   return parts.join(' ')
 })
 
@@ -102,23 +102,31 @@ const currentStock = computed(() =>
 const replaceHint = computed(() => {
   if (!tracksStock.value) {
     return hasOptions.value
-      ? __('The current variants go off sale and keep their past orders.')
-      : __('The current item goes off sale and keeps its past orders.')
+      ? __(
+          'The current variants go off sale and keep their past orders. New variants start unpublished with no photos — add photos and publish them after saving.',
+        )
+      : __(
+          'The current item goes off sale and keeps its past orders. New variants start unpublished with no photos — add photos and publish them after saving.',
+        )
   }
   if (!hasOptions.value) {
     return currentStock.value
       ? __(
-          'The current item goes off sale and keeps its {0} in stock and its past orders. The new variants start with no stock: use Add stock after saving.',
+          'The current item goes off sale and keeps its {0} in stock and its past orders. New variants start unpublished with no stock or photos — add photos, restock, and publish them after saving.',
           [currentStock.value],
         )
-      : __('The current item goes off sale and keeps its past orders. The new variants start with no stock.')
+      : __(
+          'The current item goes off sale and keeps its past orders. New variants start unpublished with no stock or photos — add photos, restock, and publish them after saving.',
+        )
   }
   return currentStock.value
     ? __(
-        'The current variants go off sale and keep their {0} in stock and their past orders. The new variants start with no stock: use Add stock after saving.',
+        'The current variants go off sale and keep their {0} in stock and their past orders. New variants start unpublished with no stock or photos — add photos, restock, and publish them after saving.',
         [currentStock.value],
       )
-    : __('The current variants go off sale and keep their past orders. The new variants start with no stock.')
+    : __(
+        'The current variants go off sale and keep their past orders. New variants start unpublished with no stock or photos — add photos, restock, and publish them after saving.',
+      )
 })
 
 const saveAction = useAdminAction('catalog.save_product_options')
@@ -143,8 +151,8 @@ async function save() {
   const { created, disabled, restored } = result
   const parts = [
     created && __('{0} added', [created]),
-    restored && __('{0} back in the store', [restored]),
-    disabled && __('{0} taken out of the store', [disabled]),
+    restored && __('{0} restored', [restored]),
+    disabled && __('{0} disabled', [disabled]),
   ].filter(Boolean)
   toast.success(parts.length ? __('Variants updated: {0}', [parts.join(', ')]) : __('Product updated'))
   open.value = false
@@ -156,7 +164,7 @@ async function save() {
   <FormDialog
     v-model:open="open"
     :title="hasOptions ? __('Edit options') : __('Add options')"
-    :primary-label="__('Save changes')"
+    :primary-label="changes.replaces ? __('Replace variants') : __('Save options')"
     :primary-disabled="Boolean(blockedReason)"
     :reason="blockedReason"
     :loading="saveAction.loading"

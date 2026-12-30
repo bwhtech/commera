@@ -203,9 +203,15 @@ class TestArabicSurfaces(IntegrationTestCase):
 		for title, text, expected_title, expected_text in (
 			(
 				"Shipping & returns",
+				"Delivery options and shipping rates are shown at checkout.",
+				"الشحن والإرجاع",
+				"تُعرض خيارات التوصيل وأسعار الشحن عند إتمام الطلب.",
+			),
+			(
+				"Shipping & returns",
 				"Delivery and return options are shown at checkout.",
 				"الشحن والإرجاع",
-				"تُعرض خيارات التوصيل والإرجاع عند إتمام الطلب.",
+				"تُعرض خيارات التوصيل وأسعار الشحن عند إتمام الطلب.",
 			),
 			("Merchant title!", "Merchant terms!", "Merchant title!", "Merchant terms!"),
 		):

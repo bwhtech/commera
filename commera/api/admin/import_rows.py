@@ -25,7 +25,7 @@ THOUSANDS_SEPARATED = re.compile(r"^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$")
 
 TEMPLATE_HEADERS = [
 	"Product Title",
-	"Collection",
+	"Category",
 	"Color",
 	"Size",
 	"Price",
@@ -37,7 +37,7 @@ TEMPLATE_HEADERS = [
 # name; the rest are other spellings a file's header row is matched against (see suggest_mapping).
 FIELD_SYNONYMS = {
 	"title": ["product title", "title", "product name", "name"],
-	"collection": ["collection", "category", "item group"],
+	"collection": ["category", "collection", "item group"],
 	"color": ["color", "colour"],
 	"size": ["size"],
 	"sale_price": ["price", "selling price", "sale price", "discounted price"],
@@ -52,7 +52,7 @@ FIELD_SYNONYMS = {
 	"stock": ["stock", "quantity", "qty", "stock quantity", "qty on hand", "inventory"],
 }
 FIELD_LABELS = dict(zip(FIELD_SYNONYMS, TEMPLATE_HEADERS, strict=True))
-# Collection is required too, unless the merchant picks one collection for every row instead.
+# Category is required too, unless the merchant picks one category for every row instead.
 REQUIRED_FIELDS = ["title", "sale_price"]
 
 # Older Commera templates and many shops export "Price" next to a "Discounted price": there the plain
@@ -331,9 +331,9 @@ class RowChecker:
 		if not parsed["title"]:
 			return error(_("Product title is missing."))
 		if not parsed["collection"]:
-			return error(_("Collection is missing."))
+			return error(_("Category is missing."))
 		if not self.has_collection(parsed["collection"]):
-			return error(_('Collection "{0}" does not exist. Create it first.').format(parsed["collection"]))
+			return error(_('Category "{0}" does not exist.').format(parsed["collection"]))
 		if not self.text(row, "sale_price"):
 			return error(_("Price is missing."))
 		# The same rule, in the same words, as the Add product dialog.
@@ -389,7 +389,7 @@ class RowChecker:
 		key = (parsed["title"].casefold(), parsed["color"].casefold(), parsed["size"].casefold())
 		if key in self.seen_variants:
 			return error(
-				_("Repeats row {0}, with the same title, color and size.").format(self.seen_variants[key])
+				_("Repeats row {0}, with the same title, color, and size.").format(self.seen_variants[key])
 			)
 		self.seen_variants[key] = parsed["row"]
 
@@ -400,7 +400,7 @@ class RowChecker:
 		title, row = parsed["title"], first["row"]
 		if parsed["collection"] != first["collection"]:
 			return error(
-				_('Collection does not match row {0} of "{1}", which is in {2}.').format(
+				_('Category does not match row {0} of "{1}", which is in {2}.').format(
 					row, title, first["collection"]
 				)
 			)

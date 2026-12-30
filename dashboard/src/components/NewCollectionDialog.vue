@@ -62,9 +62,9 @@ async function save() {
   <FormDialog
     v-model:open="open"
     size="md"
-    :title="__('New collection')"
-    :description="__('Collections group products in your store, like {0} or {1}.', storeExamples.collections)"
-    :primary-label="__('Add collection')"
+    :title="__('New category')"
+    :description="__('Categories classify products in your store, like {0} or {1}.', storeExamples.collections)"
+    :primary-label="__('Add category')"
     :primary-disabled="!title.trim()"
     :reason="title.trim() ? '' : __('Enter a name to continue.')"
     :loading="createAction.loading"

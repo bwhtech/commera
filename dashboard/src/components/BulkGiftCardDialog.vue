@@ -112,6 +112,11 @@ const showCodePrefix = ref(false)
 const showExpirationDate = ref(false)
 const showInternalNote = ref(false)
 
+const journalEntries = computed(() => {
+  if (result.value?.journal_entries?.length) return result.value.journal_entries
+  return result.value?.journal_entry ? [result.value.journal_entry] : []
+})
+
 const dialogTitle = computed(() => {
   if (result.value?.status === 'completed') {
     return result.value.mode === 'import'
@@ -191,7 +196,7 @@ async function onCsvFilePicked(event) {
           hint
         />
         <p class="text-sm text-ink-gray-6">
-          {{ __('You can close this dialog while it runs and reopen Bulk issue anytime.') }}
+          {{ __('You can close this dialog while it runs and reopen Bulk issue or import CSV before refreshing or leaving this page.') }}
         </p>
       </div>
 
@@ -230,7 +235,11 @@ async function onCsvFilePicked(event) {
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-base-medium text-ink-gray-9">
-                {{ __('{0} gift cards generated', [count(result.created_count)]) }}
+                {{
+                  result.created_count === 1
+                    ? __('1 gift card generated')
+                    : __('{0} gift cards generated', [count(result.created_count)])
+                }}
               </p>
               <p class="mt-0.5 text-sm tabular-nums text-ink-gray-6">
                 {{ __('Total value: {0}', [moneyIn(result.total_amount, result.currency)]) }}
@@ -269,16 +278,20 @@ async function onCsvFilePicked(event) {
             <dt class="text-ink-gray-6">{{ __('Cards created') }}</dt>
             <dd class="font-medium tabular-nums text-ink-gray-9">{{ count(result.created_count) }}</dd>
           </div>
-          <div v-if="result.journal_entry" class="flex items-center justify-between gap-3 py-2.5">
-            <dt class="text-ink-gray-6">{{ __('Journal Entry') }}</dt>
-            <dd>
+          <div v-if="journalEntries.length" class="flex items-start justify-between gap-3 py-2.5">
+            <dt class="text-ink-gray-6">
+              {{ journalEntries.length === 1 ? __('Journal Entry') : __('Journal Entries') }}
+            </dt>
+            <dd class="flex flex-wrap justify-end gap-x-3 gap-y-1">
               <a
-                :href="erpnextLink('Journal Entry', result.journal_entry)"
+                v-for="entry in journalEntries"
+                :key="entry"
+                :href="erpnextLink('Journal Entry', entry)"
                 target="_blank"
                 rel="noopener"
                 class="inline-flex items-center gap-1 font-medium text-ink-gray-9 hover:underline"
               >
-                <span>{{ result.journal_entry }}</span>
+                <span>{{ entry }}</span>
                 <span class="lucide-arrow-up-right size-3.5 text-ink-gray-5" aria-hidden="true" />
               </a>
             </dd>
@@ -298,7 +311,7 @@ async function onCsvFilePicked(event) {
               variant="subtle"
               theme="red"
               size="sm"
-              :label="__('Discard and start new')"
+              :label="__('Clear CSV and start new')"
               :loading="clearingCsv"
               :disabled="downloading"
               @click="discardCsv"
@@ -340,19 +353,25 @@ async function onCsvFilePicked(event) {
         </div>
 
         <div
-          v-if="result.journal_entry"
-          class="flex items-center justify-between gap-3 rounded-5 border border-outline-gray-1 px-4 py-2.5 text-sm"
+          v-if="journalEntries.length"
+          class="flex items-start justify-between gap-3 rounded-5 border border-outline-gray-1 px-4 py-2.5 text-sm"
         >
-          <span class="text-ink-gray-6">{{ __('Opening Journal Entry') }}</span>
-          <a
-            :href="erpnextLink('Journal Entry', result.journal_entry)"
-            target="_blank"
-            rel="noopener"
-            class="inline-flex items-center gap-1 font-medium text-ink-gray-9 hover:underline"
-          >
-            <span>{{ result.journal_entry }}</span>
-            <span class="lucide-arrow-up-right size-3.5 text-ink-gray-5" aria-hidden="true" />
-          </a>
+          <span class="text-ink-gray-6">
+            {{ journalEntries.length === 1 ? __('Opening Journal Entry') : __('Opening Journal Entries') }}
+          </span>
+          <div class="flex flex-wrap justify-end gap-x-3 gap-y-1">
+            <a
+              v-for="entry in journalEntries"
+              :key="entry"
+              :href="erpnextLink('Journal Entry', entry)"
+              target="_blank"
+              rel="noopener"
+              class="inline-flex items-center gap-1 font-medium text-ink-gray-9 hover:underline"
+            >
+              <span>{{ entry }}</span>
+              <span class="lucide-arrow-up-right size-3.5 text-ink-gray-5" aria-hidden="true" />
+            </a>
+          </div>
         </div>
 
         <div v-if="result.errors?.length" class="overflow-hidden rounded-5 border border-outline-gray-2">
@@ -375,7 +394,11 @@ async function onCsvFilePicked(event) {
 
         <div v-if="result.gift_cards?.length" class="overflow-hidden rounded-5 border border-outline-gray-1">
           <div class="border-b border-outline-gray-1 bg-surface-gray-1 px-3.5 py-2 text-xs font-medium text-ink-gray-7">
-            {{ __('Imported gift cards') }}
+            {{
+              result.gift_cards.length > 20
+                ? __('First 20 of {0} imported gift cards', [count(result.gift_cards.length)])
+                : __('Imported gift cards')
+            }}
           </div>
           <div class="max-h-44 overflow-y-auto divide-y divide-outline-gray-1">
             <router-link
@@ -477,7 +500,7 @@ async function onCsvFilePicked(event) {
               theme="gray"
               size="sm"
               icon-left="lucide-plus"
-              :label="__('Code prefix')"
+              :label="__('Add code prefix')"
               @click="showCodePrefix = true"
             />
             <Button
@@ -486,7 +509,7 @@ async function onCsvFilePicked(event) {
               theme="gray"
               size="sm"
               icon-left="lucide-plus"
-              :label="__('Expiration date')"
+              :label="__('Add expiration date')"
               @click="showExpirationDate = true"
             />
             <Button
@@ -495,7 +518,7 @@ async function onCsvFilePicked(event) {
               theme="gray"
               size="sm"
               icon-left="lucide-plus"
-              :label="__('Internal note')"
+              :label="__('Add internal note')"
               @click="showInternalNote = true"
             />
           </div>
@@ -527,7 +550,7 @@ async function onCsvFilePicked(event) {
                 {{ importDraft.fileName || __('Upload a CSV file or paste rows below') }}
               </p>
               <p class="text-xs text-ink-gray-5">
-                {{ __('Required columns: code and balance. Optional: currency, initial_value, customer, recipient_email, recipient_name, expires_on, and note.') }}
+                {{ __('Required: code (8–32 letters or numbers) and balance. Optional: currency, initial_value, customer, recipient_email, recipient_name, expires_on (YYYY-MM-DD, blank never expires), and note. Imported cards do not send emails, and invalid rows are skipped.') }}
               </p>
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -551,7 +574,7 @@ async function onCsvFilePicked(event) {
                 theme="gray"
                 size="sm"
                 icon-left="lucide-file-down"
-                :label="__('Sample CSV')"
+                :label="__('Download sample CSV')"
                 @click="batch.downloadSampleCsv()"
               />
               <Button
@@ -559,7 +582,7 @@ async function onCsvFilePicked(event) {
                 variant="ghost"
                 theme="red"
                 size="sm"
-                :label="__('Clear')"
+                :label="__('Clear CSV')"
                 @click="batch.clearCsvFile()"
               />
             </div>
@@ -574,7 +597,9 @@ async function onCsvFilePicked(event) {
                 {{
                   csvPreview.missingColumns.length
                     ? __('Missing required columns: {0}', [csvPreview.missingColumns.join(', ')])
-                    : __('{0} rows detected', [count(csvPreview.rowCount)])
+                    : csvPreview.rowCount === 1
+                      ? __('1 row detected')
+                      : __('{0} rows detected', [count(csvPreview.rowCount)])
                 }}
               </span>
             </div>
@@ -711,7 +736,7 @@ async function onCsvFilePicked(event) {
           theme="gray"
           type="submit"
           form="bulk-gift-card-form"
-          :label="mode === 'import' ? __('Import gift cards') : __('Generate batch')"
+          :label="mode === 'import' ? __('Import gift cards') : __('Generate gift cards')"
           :loading="isBusy"
           :disabled="isBusy"
         />

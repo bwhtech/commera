@@ -83,10 +83,20 @@ test('a dirty dialog asks first, and stays open when the merchant keeps editing'
 })
 
 test('a dirty dialog closes once the merchant discards', async () => {
-  const { state, button } = render({ title: 'Add product', dirty: true }, { confirmLeave: async () => true })
+  const calls = []
+  const { state, button } = render(
+    { title: 'Add product', dirty: true },
+    {
+      confirmLeave: async (...args) => {
+        calls.push(args)
+        return true
+      },
+    },
+  )
   button('Cancel').props.onClick()
   await settle()
   assert.equal(state.open, false)
+  assert.deepEqual(calls, [['Discard changes?', 'Your unsaved changes will be lost.', 'Discard changes']])
 })
 
 test('a dirty sheet cannot be swiped or tapped away, because a swipe cannot be asked', () => {

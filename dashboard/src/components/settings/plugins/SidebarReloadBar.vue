@@ -34,7 +34,7 @@ function reloadPage() {
         class="flex items-center justify-between gap-4 border-t border-outline-gray-1 bg-surface-gray-1 px-4 py-2.5 sm:px-[4.4rem]"
       >
         <p class="text-p-base text-ink-gray-7">{{ __('Reload to update the sidebar.') }}</p>
-        <Button class="shrink-0" variant="outline" icon-left="lucide-rotate-cw" :label="__('Reload')" @click="reloadPage" />
+        <Button class="shrink-0" variant="outline" icon-left="lucide-rotate-cw" :label="__('Reload page')" @click="reloadPage" />
       </div>
     </Transition>
   </div>

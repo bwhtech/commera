@@ -67,16 +67,19 @@ function buildSuccessToast(result) {
   }
   const parts = []
   if (result?.gateway_payment_entry) {
-    parts.push(__('Payment Entry {0}', [result.gateway_payment_entry]))
+    parts.push(__('Reference {0}', [result.gateway_payment_entry]))
   }
   for (const gcRefund of result?.gift_card_refunds ?? []) {
     parts.push(__('{0} to {1}', [money(gcRefund.amount), gcRefund.masked_code || gcRefund.gift_card]))
   }
   if (!parts.length && result?.payment_entry) {
-    parts.push(__('Payment Entry {0} created.', [result.payment_entry]))
+    parts.push(__('Reference {0}', [result.payment_entry]))
   }
+  const isManualOnly = summary.value.manualRefundAmount > 0 && summary.value.giftCardsTotal === 0
   return {
-    title: __('Refund recorded for {0}', [money(refundedTotal)]),
+    title: isManualOnly
+      ? __('Recorded {0} refund', [money(refundedTotal)])
+      : __('Refund submitted for {0}', [money(refundedTotal)]),
     description: parts.join(' · '),
   }
 }
@@ -105,13 +108,17 @@ async function refund() {
 }
 
 const confirmLabel = computed(() => {
+  const total = money(summary.value.plannedTotal)
   if (refundAsGiftCard.value) {
-    return __('Issue {0} gift card', [money(summary.value.plannedTotal)])
+    return __('Issue {0} gift card', [total])
   }
-  if (status.manual && !summary.value.hasGiftCardTenders) {
-    return __('Record refund')
+  if (summary.value.manualRefundAmount > 0 && summary.value.giftCardsTotal === 0) {
+    return __('Record {0} refund', [total])
   }
-  return __('Refund {0}', [money(summary.value.plannedTotal)])
+  if (summary.value.manualRefundAmount > 0 && summary.value.giftCardsTotal > 0) {
+    return __('Record & credit {0}', [total])
+  }
+  return __('Refund {0}', [total])
 })
 </script>
 
@@ -119,8 +126,12 @@ const confirmLabel = computed(() => {
   <Dialog v-model:open="open" :title="__('Refund this order')" size="md" :dismissible="!refunding">
     <template #default>
       <div class="space-y-4">
-        <p v-if="!refundAsGiftCard && !showTenderInputs && !status.manual" class="text-p-base text-ink-gray-7">
-          {{ __('{0} goes back to the customer on {1}, the same way they paid. This cannot be undone from here.', [money(summary.totalCap), orderId]) }}
+        <p v-if="!refundAsGiftCard && summary.manualRefundAmount === 0 && summary.plannedTotal > 0" class="text-p-base text-ink-gray-7">
+          {{
+            showTenderInputs
+              ? __('Sends {0} back to the selected payment methods on {1}. Stock does not change, and this cannot be undone from here.', [money(summary.plannedTotal), orderId])
+              : __('{0} goes back to the customer on {1} via their original payment method. Stock does not change, and this cannot be undone from here.', [money(summary.plannedTotal), orderId])
+          }}
         </p>
         <p v-else-if="summary.manualRefundAmount > 0" class="text-p-base text-ink-gray-7">
           {{
@@ -183,7 +194,7 @@ const confirmLabel = computed(() => {
           <div class="min-w-0">
             <p class="text-sm font-medium text-ink-gray-8">{{ __('Refund as new gift card') }}</p>
             <p class="text-xs text-ink-gray-5">
-              {{ __('Issue a new active gift card to the customer instead of returning funds to the original payment method.') }}
+              {{ __('Issues a new active gift card and emails the code to the customer instead of refunding the original payment method. Stock does not change, and this cannot be undone from here.') }}
             </p>
           </div>
           <Switch

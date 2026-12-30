@@ -39,8 +39,8 @@ export const CREATE_COMMANDS = [
   { id: 'new-menu', label: __('Add new menu'), keywords: ['navigation', 'header', 'footer', 'links'], to: createRoute('/storefront/menus') },
   { id: 'new-page', label: __('Add new info page'), keywords: ['about', 'policy', 'terms', 'privacy', 'content'], to: '/storefront/pages/new' },
   { id: 'new-theme', label: __('Add new theme'), keywords: ['design', 'builder', 'template'], to: createRoute('/storefront/theme') },
-  { id: 'new-language', label: __('Add new language'), keywords: ['translation', 'locale', 'arabic', 'rtl'], run: () => openSettings('languages') },
+  { id: 'new-language', label: __('Manage languages'), keywords: ['translation', 'locale', 'arabic', 'rtl'], run: () => openSettings('languages') },
   ...(canBuildCustomPlugins
-    ? [{ id: 'new-plugin', label: __('Add new plugin'), keywords: ['custom plugin', 'studio', 'app', 'tool'], run: () => openSettings('plugins') }]
+    ? [{ id: 'new-plugin', label: __('Manage custom plugins'), keywords: ['custom plugin', 'studio', 'app', 'tool'], run: () => openSettings('plugins') }]
     : []),
 ].map((command) => ({ icon: 'lucide-plus', ...command, keywords: [...CREATE_KEYWORDS, ...command.keywords] }))

@@ -58,27 +58,35 @@ function submit() {
             : __('No tracking on this package')
         }}
       </p>
-      <p class="text-base text-ink-gray-8">
-        {{ __('Did {0} pay the {1} cash on delivery?', [first, money(due)]) }}
-      </p>
-      <p v-if="cod.split" class="text-p-sm text-ink-gray-6">{{ __('Split COD order · suggested amount for this package') }}</p>
-      <TabButtons v-model="collected" :options="options" />
-      <template v-if="collected !== 'no'">
-        <TextInput
-          v-model="amount"
-          type="number"
-          :label="__('Amount collected')"
-          :aria-invalid="Boolean(error)"
-          aria-describedby="collection-hint"
-          :disabled="loading"
-        />
-        <Button v-if="cod.split" :label="__('Collect full order balance')" @click="amount = String(orderDueAmount(order))" />
+      <template v-if="canCollect">
+        <p class="text-base text-ink-gray-8">
+          {{ __('Did {0} pay {1} on delivery?', [first, money(due)]) }}
+        </p>
+        <p v-if="cod.split" class="text-p-sm text-ink-gray-6">{{ __('Split COD order · suggested amount for this package') }}</p>
+        <TabButtons v-model="collected" :options="options" />
+        <template v-if="collected !== 'no'">
+          <TextInput
+            v-model="amount"
+            type="number"
+            :label="__('Amount collected')"
+            :aria-invalid="Boolean(error)"
+            aria-describedby="collection-hint"
+            :disabled="loading"
+          />
+          <Button v-if="cod.split" :label="__('Use full order balance')" @click="amount = String(orderDueAmount(order))" />
+        </template>
+        <p id="collection-hint" class="text-p-sm tabular-nums" aria-live="polite" :class="error ? 'text-ink-red-4' : 'text-ink-gray-7'">
+          <template v-if="error">{{ error }}</template>
+          <template v-else-if="collected === 'no'">{{ __('It stays due. Record it later on the payment card.') }}</template>
+          <template v-else-if="balance - Number(amount) <= 0">{{ __('Records {0} · Paid in full', [money(Number(amount))]) }}</template>
+          <template v-else>{{ __('Records {0} · {1} left due', [money(Number(amount)), money(balance - Number(amount))]) }}</template>
+        </p>
       </template>
-      <p id="collection-hint" class="text-p-sm tabular-nums" aria-live="polite" :class="error ? 'text-ink-red-4' : 'text-ink-gray-7'">
-        <template v-if="error">{{ error }}</template>
-        <template v-else-if="balance <= 0">{{ __('Paid in full') }}</template>
-        <template v-else-if="collected === 'no'">{{ __('It stays due. Record it later on the payment card.') }}</template>
-        <template v-else>{{ __('Collect {0} now · {1} left', [money(Number(amount)), money(balance - Number(amount))]) }}</template>
+      <p v-else-if="balance > 0" class="text-base text-ink-gray-8">
+        {{ __('{0} is still due on delivery. You do not have permission to record payments — someone with payment access can record it after delivery.', [money(balance)]) }}
+      </p>
+      <p v-else class="text-p-sm text-ink-gray-7">
+        {{ __('Paid in full') }}
       </p>
     </div>
     <template #actions>

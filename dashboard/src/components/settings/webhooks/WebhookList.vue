@@ -4,6 +4,7 @@ import SettingsPanelHeader from '../SettingsPanelHeader.vue'
 import SettingsSkeleton from '../SettingsSkeleton.vue'
 import EmptyState from '../../EmptyState.vue'
 import WebhookHealthBadge from './WebhookHealthBadge.vue'
+import { errorMessage } from '../../../data/errors'
 import { __ } from '../../../data/translation'
 import { hostOf, pathOf, webhookStore } from '../../../data/webhooks'
 
@@ -32,14 +33,30 @@ function eventCount(webhook) {
   </SettingsPanelHeader>
 
   <SettingsBody v-scroll-fade>
-    <!-- The refusal itself is already toasted by useAdminRead. This says why the panel is empty. -->
+    <!-- The refusal itself is already toasted by useAdminRead. Only a permission refusal is about the role. -->
     <EmptyState
-      v-if="listRequest.error && !listRequest.data"
+      v-if="listRequest.error?.type === 'PermissionError' && !listRequest.data"
       compact
       icon="lucide-lock"
       :title="__('Hidden from your role')"
       :description="__('Webhooks are only listed for a role that can read them.')"
     />
+    <EmptyState
+      v-else-if="listRequest.error && !listRequest.data"
+      compact
+      icon="lucide-triangle-alert"
+      :title="__('Webhooks could not be loaded')"
+      :description="errorMessage(listRequest.error)"
+    >
+      <Button
+        class="mt-1.5"
+        variant="subtle"
+        theme="gray"
+        :label="__('Try again')"
+        :loading="listRequest.loading"
+        @click="webhookStore.reload()"
+      />
+    </EmptyState>
 
     <SettingsSkeleton v-else-if="!listRequest.data" class="mt-2" :rows="3" />
 
@@ -72,7 +89,7 @@ function eventCount(webhook) {
         </li>
       </ul>
       <p class="mt-4 text-p-sm text-ink-gray-5">
-        {{ __("Each request is signed with the webhook's secret. Failed deliveries retry after 1, 5, 30, 120 and 360 minutes. After 10 failed attempts within 24 hours, Commera turns the webhook off.") }}
+        {{ __("Each request is signed with the webhook's secret. Failed deliveries retry after 1, 5, 30, 120, and 360 minutes. After 10 failed attempts within 24 hours, Commera turns the webhook off.") }}
       </p>
     </template>
 
@@ -80,7 +97,7 @@ function eventCount(webhook) {
       v-else
       icon="lucide-webhook"
       :title="__('No webhooks yet')"
-      :description="__('Add one to tell a headless storefront or another app when products, stock or orders change.')"
+      :description="__('Add one to tell a headless storefront or another app when products, stock, or orders change.')"
     >
       <Button class="mt-2" variant="solid" theme="gray" icon-left="lucide-plus" :label="__('Add webhook')" @click="emit('add')" />
     </EmptyState>

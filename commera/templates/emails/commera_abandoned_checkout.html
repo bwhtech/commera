@@ -9,7 +9,7 @@
 {%- call email.card() %}
 {{ email.item_list(_("Items in your cart"), cart.line_items, cart.currency) }}
 {%- if remaining_products_count %}
-{{ email.paragraph(_("And {0} more item(s) in your cart.").format(remaining_products_count), margin_top=12) }}
+{{ email.paragraph(_("And 1 more item in your cart.") if remaining_products_count == 1 else _("And {0} more items in your cart.").format(remaining_products_count), margin_top=12) }}
 {%- endif %}
 {{ email.totals(cart.totals, cart.currency) }}
 {%- endcall %}

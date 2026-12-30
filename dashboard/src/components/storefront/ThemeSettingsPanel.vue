@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Button, FormLabel, ScrollArea } from 'frappe-ui'
 import SettingsFieldControl from '../settings/SettingsFieldControl.vue'
+import { isStorefrontPublished } from '../../data/storefront'
 import { normalize } from '../../data/useSettingsAutosave'
 
 const props = defineProps({
@@ -66,7 +67,7 @@ function plainText(html) {
 
     <ScrollArea class="min-h-0 flex-1" viewport-class="p-4">
       <p v-if="!state.live" class="mb-6 text-p-sm text-ink-gray-5">
-        {{ __('Activate {0} to change its settings.', [state.theme]) }}
+        {{ __('Switch to {0} to edit its theme settings.', [state.theme]) }}
       </p>
       <p v-if="!state.settings.groups?.length" class="text-p-sm text-ink-gray-5">
         {{ __('This theme ships no settings of its own.') }}
@@ -98,7 +99,10 @@ function plainText(html) {
     </ScrollArea>
 
     <div class="touch-bar shrink-0 border-t border-outline-gray-2 p-4">
-      <Button class="w-full" variant="solid" :label="__('Save and publish')" :disabled="!isDirty || saving" :loading="saving" @click="save" />
+      <p v-if="state.live && isStorefrontPublished" class="mb-2 text-p-sm text-ink-gray-5">
+        {{ __('Applies to your live store immediately. Layout drafts are not published.') }}
+      </p>
+      <Button class="w-full" variant="solid" :label="__('Save theme settings')" :disabled="!isDirty || saving" :loading="saving" @click="save" />
     </div>
   </div>
 </template>

@@ -309,7 +309,7 @@ class TestReturnWindow(IntegrationTestCase):
 	def test_the_delivered_email_states_each_open_date(self):
 		self.ship(qty=1, delivered_at="2026-01-03 09:00:00")
 		with self.freeze_time("2026-01-09 16:00:00"):
-			self.assertIn("you can return it until January 10, 2026.", self.render_email())
+			self.assertIn("you can return eligible items until January 10, 2026.", self.render_email())
 			self.assertIn("10 يناير 2026", self.render_email("ar"))
 			self.ship(qty=1, delivered_at=DELIVERED)
 			html = self.render_email()
@@ -320,7 +320,7 @@ class TestReturnWindow(IntegrationTestCase):
 		self.assertIn("10 يناير 2026", arabic)
 		self.assertIn("16 يناير 2026", arabic)
 		with self.freeze_time("2026-02-09 16:00:00"):
-			self.assertNotIn("Start a return", self.render_email())
+			self.assertNotIn("View order and return options", self.render_email())
 
 	def render_email(self, language="en"):
 		with print_language(language):

@@ -291,7 +291,7 @@ useEventListener(window, 'beforeunload', (event) => {
             theme="red"
             icon-left="lucide-trash-2"
             class="-ms-2 max-lg:h-11 [@media(pointer:coarse)]:h-11"
-            :label="__('Delete')"
+            :label="__('Delete entry')"
             @click="emit('remove', selected)"
           />
           <div class="flex items-center gap-2">
@@ -311,7 +311,7 @@ useEventListener(window, 'beforeunload', (event) => {
               variant="solid"
               theme="gray"
               class="max-lg:h-11 [@media(pointer:coarse)]:h-11"
-              :label="__('Save')"
+              :label="__('Save entry')"
               :disabled="!dirty"
               :loading="saving"
             />

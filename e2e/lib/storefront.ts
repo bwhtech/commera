@@ -166,7 +166,7 @@ export async function saveAddress(page: Page, address: Address) {
 			.getByRole('textbox', { name: label, exact: true })
 			.fill(address[field]);
 	const options = page.waitForResponse(/checkout\.list_shipping_options/);
-	await main.getByRole('button', { name: 'Continue' }).click();
+	await main.getByRole('button', { name: /^Continue to / }).click();
 	await options;
 	await expect(main.getByText(address.full_address).first()).toBeVisible();
 }
