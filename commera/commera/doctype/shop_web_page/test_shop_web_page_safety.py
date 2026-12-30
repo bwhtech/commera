@@ -4,7 +4,6 @@
 from html.parser import HTMLParser
 
 import frappe
-from frappe.website.serve import get_response_content
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
@@ -16,20 +15,15 @@ from commera.commera.doctype.shop_web_page.test_shop_web_page import (
 	ShopWebPageTestCase,
 )
 from commera.localization import CURRENT, MISSING, register
-from commera.localization.routing import localize_request
 from commera.sdk import shop
-from commera.shop_themes.doctype.shop_theme.shop_theme import (
-	BASE_THEME,
-	build_theme_context,
-	render_theme_context,
-)
+from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
 from commera.shop_themes.theme_resolver import ThemePageRenderer
 from commera.tests.test_content_translation import use_storefront_language
 
 UNSAFE_BODY = "<p>مرحبا</p><img src=x onerror=alert(1)><script>steal()</script>"
 TAG_INJECTION = "</title><script>alert(1)</script>"
 ATTRIBUTE_INJECTION = '" onmouseover="alert(1)'
-THEMES = (BASE_THEME, "Commera Standard")
+STARTER = "Commera Standard"
 
 
 class TestShopWebPageBodySanitizing(ShopWebPageTestCase):
@@ -101,14 +95,12 @@ class TestShopWebPageEscaping(ShopWebPageTestCase):
 		html = frappe.render_template("www/shop_web_page/index.html", context)
 		self.assert_escaped(html)
 
-	def test_titles_and_seo_text_are_escaped_in_each_bundled_theme(self):
-		for theme in THEMES:
-			with self.subTest(theme=theme):
-				self.assert_escaped(self.render_theme(theme))
+	def test_titles_and_seo_text_are_escaped_in_the_starter_theme(self):
+		self.assert_escaped(self.render_theme(STARTER))
 
 	def test_the_starter_heading_matches_the_sdk_title(self):
 		register(PAGE, self.page.name, "title", "ar", "سياسة الإرجاع")
-		html = self.render_theme("Commera Standard")
+		html = self.render_theme(STARTER)
 		self.assertIn("سياسة الإرجاع</bdi></h1>", html)
 
 	def test_the_sdk_keeps_plain_text_unescaped(self):
@@ -125,10 +117,6 @@ class TestShopWebPageEscaping(ShopWebPageTestCase):
 		frappe.local.request = Request(EnvironBuilder(path=path).get_environ())
 		frappe.local.form_dict = frappe._dict(route=self.page.route)
 		theme_context = build_theme_context(theme)
-		if theme == BASE_THEME:
-			with render_theme_context(theme_context):
-				localize_request()
-				return get_response_content(frappe.local.request.path)
 		with render_theme_context(theme_context):
 			renderer = ThemePageRenderer(path.strip("/"))
 			renderer.theme_dirs = theme_context["dirs"]

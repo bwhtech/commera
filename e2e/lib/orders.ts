@@ -65,13 +65,13 @@ async function prepareCheckout(
 	address: Address,
 ) {
 	const { api } = shopper;
-	await api.post('commera.api.server_cart.sync_server_cart', {
+	await api.post('commera.api.storefront.browser_cart.sync_server_cart', {
 		items: [{ item_code: itemCode, qty: 1, selected: 1 }],
 	});
-	await api.post('commera.api.payments.generate_quotation_for_cart', {
+	await api.post('commera.api.storefront.browser_checkout.generate_quotation_for_cart', {
 		cart: { items: [{ variant: { item_code: itemCode }, qty: 1 }] },
 	});
-	await api.post('commera.api.payments.update_quotation_address', {
+	await api.post('commera.api.storefront.browser_checkout.update_quotation_address', {
 		address: {
 			is_store_pickup: false,
 			billing_address: {
@@ -92,14 +92,14 @@ async function prepareCheckout(
 	const quote = await api.post<{
 		options?: { title: string; amount: number }[];
 		selected?: string;
-	}>('commera.api.shipping.get_shipping_options');
+	}>('commera.api.storefront.browser_checkout.get_shipping_options');
 	const options = quote.options || [];
 	if (!options.length) return null;
 	const cheapest = options.reduce((best, option) =>
 		option.amount < best.amount ? option : best,
 	);
 	const deliveryOption = quote.selected || cheapest.title;
-	await api.post('commera.api.shipping.set_delivery_option', {
+	await api.post('commera.api.storefront.browser_checkout.set_delivery_option', {
 		delivery_option: deliveryOption,
 	});
 	return deliveryOption;
@@ -111,7 +111,7 @@ async function confirmOrder(
 	paymentMode?: string,
 ) {
 	const summary = await shopper.api.post<{ order_name: string }>(
-		'commera.api.payments.confirm_payment',
+		'commera.api.storefront.browser_checkout.confirm_payment',
 		{ reference_id: referenceId, payment_mode: paymentMode },
 	);
 	return summary.order_name;
@@ -124,7 +124,7 @@ export async function placeCodOrder(shopper: Shopper, itemCode: string) {
 		makeAddress(shopper.email),
 	);
 	const checkout = await shopper.api.post<Checkout>(
-		'commera.api.payments.initiate_checkout_with_mode',
+		'commera.api.storefront.browser_checkout.initiate_checkout_with_mode',
 		{ payment_mode: 'COD', delivery_option: deliveryOption },
 	);
 	const referenceId = new URL(checkout.order_url, 'http://x').searchParams.get(

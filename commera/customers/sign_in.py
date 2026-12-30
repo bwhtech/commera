@@ -3,7 +3,6 @@
 
 import hmac
 import pickle
-from urllib.parse import urljoin
 
 import frappe
 from frappe import _
@@ -98,9 +97,7 @@ def validate_single_email(email: str):
 		frappe.throw(_("Please enter a single valid email address."), frappe.InvalidEmailAddressError)
 
 
-def enqueue_shopper_otp(
-	email: str, *, signup: bool, purpose: str | None = None, sign_in_existing: bool = False
-):
+def enqueue_shopper_otp(email: str, *, signup: bool, purpose: str):
 	frappe.enqueue(
 		deliver_shopper_otp,
 		queue="short",
@@ -109,35 +106,27 @@ def enqueue_shopper_otp(
 		language=frappe.local.lang,
 		origin=get_order_email_origin(),
 		purpose=purpose,
-		sign_in_existing=sign_in_existing,
 	)
 
 
-def deliver_shopper_otp(
-	email: str,
-	signup: bool,
-	language: str,
-	origin: str,
-	purpose: str | None = None,
-	sign_in_existing: bool = False,
-):
-	# SDK signup can also sign in an existing shopper, so it sends that shopper a code.
-	user = None if signup and sign_in_existing else get_user_by_email(email)
+def deliver_shopper_otp(email: str, signup: bool, language: str, origin: str, purpose: str):
+	# Signup also signs in a shopper who has an account, so it always sends a code.
+	if not signup and not is_active_shopper(email):
+		return
 	with print_language(language):
-		if signup and user:
-			from commera.emails.notifications import send_account_exists_email
+		try:
+			send_otp(email, purpose, send_in_developer_mode=True, origin=origin)
+			return
+		except Exception as error:
+			error_type = type(error).__name__
 
-			login_url = urljoin(origin, "/storefront-login" if is_shopper_account(user) else "/login")
-			send_account_exists_email(email, login_url, origin=origin)
-		elif signup or (user and frappe.db.get_value("User", user, "enabled") and is_shopper_account(user)):
-			try:
-				send_otp(email, purpose, send_in_developer_mode=True, origin=origin)
-				return
-			except Exception as error:
-				error_type = type(error).__name__
+		# Frappe can log traceback locals in developer mode, including the code.
+		raise RuntimeError(f"Shopper OTP delivery failed ({error_type})")
 
-			# Frappe can log traceback locals in developer mode, including the code.
-			raise RuntimeError(f"Shopper OTP delivery failed ({error_type})")
+
+def is_active_shopper(email: str) -> bool:
+	user = get_user_by_email(email)
+	return bool(user and frappe.db.get_value("User", user, "enabled") and is_shopper_account(user))
 
 
 def create_shopper_user(email: str, first_name: str, last_name: str | None = None) -> str:
@@ -157,8 +146,7 @@ def create_shopper_user(email: str, first_name: str, last_name: str | None = Non
 
 def can_receive_otp(email: str) -> bool:
 	"""False for a disabled account or a staff account: OTP sign-in is for shoppers only."""
-	user = get_user_by_email(email)
-	return not user or bool(frappe.db.get_value("User", user, "enabled") and is_shopper_account(user))
+	return not get_user_by_email(email) or is_active_shopper(email)
 
 
 def get_placeholder_first_name(email: str) -> str:

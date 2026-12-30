@@ -107,7 +107,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 	def test_split_cod_refund_is_counted_once_per_entry(self):
 		from commera.api.admin.analytics import get_refund_totals_by_order
 		from commera.api.admin.customers import get_customer
-		from commera.api.orders import create_order_refund
+		from commera.api.admin.refunds import create_order_refund
 
 		order = make_multi_item_order(is_cod=True)
 		dn = fulfil_items(order.name)["delivery_note"]

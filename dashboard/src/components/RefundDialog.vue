@@ -49,7 +49,7 @@ const refundAsGiftCard = computed({
   },
 })
 
-const refundAction = useMethodAction('commera.api.orders.create_order_refund')
+const refundAction = useMethodAction('commera.api.admin.refunds.create_order_refund')
 // Block double clicks even before the request enters its loading state.
 const refunding = ref(false)
 

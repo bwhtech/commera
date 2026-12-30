@@ -9,14 +9,15 @@ from frappe.deferred_insert import queue_prefix
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.orders import get_order_charges
-from commera.api.checkout import apply_shipping_rule
-from commera.api.payments import (
+from commera.api.storefront.browser_checkout import (
+	apply_shipping_rule,
 	confirm_payment,
 	generate_quotation_for_cart,
+	get_shipping_options,
 	initiate_checkout_with_mode,
+	set_delivery_option,
 	update_quotation_address,
 )
-from commera.api.shipping import get_shipping_options, set_delivery_option
 from commera.checkout.charges import get_checkout_summary, get_order_charge_lines
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.quotation import get_cart_quotation

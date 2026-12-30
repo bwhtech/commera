@@ -967,7 +967,7 @@ function checkout(config, wholesale = {}) {
 			this.last_captured_email = email || '__signed_in__';
 			try {
 				const response = await fetch(
-					'/api/v2/method/commera.api.checkout.capture_checkout_email',
+					'/api/v2/method/commera.api.storefront.abandoned_checkout.capture_checkout_email',
 					{
 						method: 'POST',
 						credentials: 'same-origin',

@@ -5,7 +5,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.payments import generate_quotation_for_cart
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart
 from commera.checkout.charges import add_cod_charge, get_checkout_summary, get_cod_charge
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.quotation import get_cart_quotation

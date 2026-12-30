@@ -13,7 +13,7 @@ async function getStoreSettings(doctype) {
 		// Through the form's doctype: not every user who edits the form may read Commera Settings.
 		storeSettingsPromises.set(
 			doctype,
-			frappe.xcall('commera.api.utils.get_form_settings', { doctype }, 'GET'),
+			frappe.xcall('commera.api.admin.desk_forms.get_form_settings', { doctype }, 'GET'),
 		);
 	}
 

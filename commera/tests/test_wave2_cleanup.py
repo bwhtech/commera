@@ -57,7 +57,6 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 			"commera.checkout.charges.get_charge_amount",
 			_imported_commera_modules("commera/gift_cards/redemption.py"),
 		)
-		self.assertNotIn("commera.api.payments.get_charge_amount", imports)
 
 	def test_hooks_selling_currencies_cache_points_to_store_config(self):
 		from commera import hooks
@@ -98,21 +97,21 @@ class TestUpwardImportsAndWave1Leftovers(IntegrationTestCase):
 		for symbol in ("get_default_rates", "get_item_templates_by_item_code", "get_selling_price_lists"):
 			self.assertIn(f"commera.catalog.pricing.{symbol}", analytics_imports)
 		self.assertNotIn("commera.api.admin.catalog", analytics_imports)
-		self.assertNotIn("commera.api.variant_pricing", analytics_imports)
+		self.assertNotIn("commera.api.admin.variant_pricing", analytics_imports)
 
 		discounts_imports = _imported_commera_modules("commera/api/admin/discounts.py")
 		for symbol in ("add_cod_charge", "get_charge_amount", "get_cod_charge", "set_delivery_charge_row"):
 			self.assertIn(f"commera.checkout.charges.{symbol}", discounts_imports)
-		self.assertNotIn("commera.api.shipping", discounts_imports)
+		self.assertNotIn("commera.api.storefront.browser_checkout", discounts_imports)
 
 		wholesale_imports = _imported_commera_modules("commera/api/storefront/wholesale.py")
 		for symbol in ("checkout_write_lock", "save_cart_quotation"):
 			self.assertIn(f"commera.checkout.state.{symbol}", wholesale_imports)
-		self.assertNotIn("commera.api.payments", wholesale_imports)
+		self.assertNotIn("commera.api.storefront.browser_checkout", wholesale_imports)
 
 		permalink_imports = _imported_commera_modules("commera/www/cart/permalink.py")
 		self.assertIn("commera.checkout.stock.get_cart_prices", permalink_imports)
-		self.assertNotIn("commera.api.cart", permalink_imports)
+		self.assertNotIn("commera.api.storefront.browser_cart", permalink_imports)
 
 
 class TestGetCartQuotationRename(IntegrationTestCase):

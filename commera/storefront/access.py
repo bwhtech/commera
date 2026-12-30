@@ -33,29 +33,14 @@ STOREFRONT_SEGMENTS = frozenset(
 )
 
 # The guest APIs that serve the storefront. A private store answers them for staff only.
-STOREFRONT_API_PREFIXES = (
-	"commera.api.storefront.",
-	"commera.api.cart.",
-	"commera.api.search.",
-	"commera.api.server_cart.",
-	"commera.api.payments.",
-	"commera.api.checkout.",
-	"commera.api.shipping.",
-	"commera.api.signup.",
-	"commera.api.reviews.",
-)
-STOREFRONT_API_METHODS = frozenset(
-	{"commera.api.utils.notify_user_product", "commera.api.utils.get_search_results"}
-)
+STOREFRONT_API_PREFIX = "commera.api.storefront."
 # Staff sign in to preview the store, and a shopper who paid before it closed sees the payment land.
 OPEN_STOREFRONT_API_METHODS = frozenset(
 	{
 		"commera.api.storefront.auth.send_login_code",
 		"commera.api.storefront.auth.log_in",
 		"commera.api.storefront.auth.log_out",
-		"commera.api.signup.send_login_otp",
-		"commera.api.signup.verify_login_otp",
-		"commera.api.payments.confirm_payment",
+		"commera.api.storefront.browser_checkout.confirm_payment",
 	}
 )
 
@@ -88,9 +73,7 @@ def is_storefront_hidden() -> bool:
 
 
 def is_storefront_api(method: str) -> bool:
-	if method in OPEN_STOREFRONT_API_METHODS:
-		return False
-	return method in STOREFRONT_API_METHODS or method.startswith(STOREFRONT_API_PREFIXES)
+	return method.startswith(STOREFRONT_API_PREFIX) and method not in OPEN_STOREFRONT_API_METHODS
 
 
 def block_private_storefront_api():

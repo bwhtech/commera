@@ -4,7 +4,6 @@ from unittest.mock import patch
 
 import frappe
 
-from commera.api.utils import get_search_results
 from commera.catalog import grid as product_grid
 from commera.localization import register
 from commera.search import query as search_query
@@ -176,7 +175,7 @@ class RemoteEngineTests(SearchCatalogue):
 			grid = product_grid.get_product_list({"search": "zzw"}, sort_by="price_low")
 			self.assertEqual([card["name"] for card in grid], [self.red, self.green, self.blue])
 			self.assertEqual(product_grid.get_total_product_count({"search": "zzw"}), 3)
-			self.assertEqual(len(get_search_results("zzw")), 3)
+			self.assertEqual(len(get_typeahead("zzw")["products"]), 3)
 
 	def test_typeahead_ranks_short_terms_and_links_categories(self):
 		frappe.local.commera_storefront_menu = None

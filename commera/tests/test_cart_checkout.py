@@ -7,20 +7,20 @@ import frappe
 from frappe.model.document import Document
 from frappe.tests import IntegrationTestCase
 
-from commera.api.cart import (
+from commera.api.storefront.browser_cart import (
 	get_detail_for_cart_items,
+	sync_server_cart,
 	update_variant,
 	validate_cart_stock,
 )
-from commera.api.checkout import apply_shipping_rule
-from commera.api.payments import (
+from commera.api.storefront.browser_checkout import (
+	apply_shipping_rule,
 	confirm_payment,
 	generate_quotation_for_cart,
 	initiate_checkout_with_mode,
+	set_delivery_option,
 	update_quotation_address,
 )
-from commera.api.server_cart import sync_server_cart
-from commera.api.shipping import set_delivery_option
 from commera.catalog.stock import get_available_stocks
 from commera.checkout import addresses as checkout_addresses
 from commera.checkout.addresses import update_delivery_charges
@@ -306,7 +306,7 @@ class TestCartCheckout(IntegrationTestCase):
 		snapshot = self.stale_cart_snapshot()
 		modified_before = frappe.db.get_value("Quotation", snapshot.name, "modified")
 
-		with patch("commera.api.shipping.get_cart_quotation", return_value=snapshot):
+		with patch("commera.api.storefront.browser_checkout.get_cart_quotation", return_value=snapshot):
 			set_delivery_option()
 
 		self.assertGreater(frappe.db.get_value("Quotation", snapshot.name, "modified"), modified_before)
@@ -318,7 +318,7 @@ class TestCartCheckout(IntegrationTestCase):
 		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
 		snapshot = self.stale_cart_snapshot()
 
-		with patch("commera.api.payments.get_cart_quotation", return_value=snapshot):
+		with patch("commera.api.storefront.browser_checkout.get_cart_quotation", return_value=snapshot):
 			checkout = initiate_checkout_with_mode(COD_PAYMENT_MODE)
 
 		self.assertIn(snapshot.name, checkout["order_url"])

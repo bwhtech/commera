@@ -3,7 +3,7 @@ from frappe.tests import IntegrationTestCase
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api.order_link import send_order_link
+from commera.api.storefront.orders import send_order_link
 
 
 class TestRateLimits(IntegrationTestCase):

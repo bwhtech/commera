@@ -4,7 +4,7 @@ from unittest.mock import patch
 import frappe
 
 import commera.sdk
-from commera.api.checkout import apply_shipping_rule
+from commera.api.storefront.browser_checkout import apply_shipping_rule
 from commera.catalog.product_page import get_product_detail
 from commera.localization.cart_currency import CartCurrency, get_cart_delivery_configuration
 from commera.tests.test_cart_currency import CartCurrencyTestCase
@@ -182,8 +182,11 @@ class TestProductPageCurrency(CartCurrencyTestCase):
 		quotation = self.checkout_quotation("/en-ae/cart/checkout")
 		quotation.db_set("conversion_rate", 25)
 		with (
-			patch("commera.api.checkout.get_cart_quotation", return_value=quotation),
-			patch("commera.api.checkout.get_open_gateway_payment_request", return_value="paying"),
+			patch("commera.api.storefront.browser_checkout.get_cart_quotation", return_value=quotation),
+			patch(
+				"commera.api.storefront.browser_checkout.get_open_gateway_payment_request",
+				return_value="paying",
+			),
 			patch("commera.checkout.delivery_settings.get_delivery_configuration", return_value=(500, 5000)),
 		):
 			self.assertEqual(apply_shipping_rule(), (20, 200))

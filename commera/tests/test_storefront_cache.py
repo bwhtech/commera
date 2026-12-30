@@ -806,15 +806,15 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 
 	def test_analytics_capture_row_loads_through_get_doc(self):
 		"""Minor: raw SQL INSERT in analytics.capture must produce a valid Storefront Analytics Event doc."""
-		from commera.api.analytics import capture
+		from commera.api.storefront.analytics import capture
 
 		session_id = f"zz-sess-{frappe.generate_hash(length=8)}"
 		frappe.set_user("Guest")
 		frappe.local.request_ip = "127.0.0.1"
 		with (
-			patch("commera.api.analytics.events.is_first_party_enabled", return_value=True),
+			patch("commera.api.storefront.analytics.events.is_first_party_enabled", return_value=True),
 			patch(
-				"commera.api.analytics.get_capture_payload",
+				"commera.api.storefront.analytics.get_capture_payload",
 				return_value={"event": "page_view", "session_id": session_id, "path": "/products"},
 			),
 		):

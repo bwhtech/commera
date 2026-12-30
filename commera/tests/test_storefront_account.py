@@ -4,7 +4,7 @@ import random
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.orders import create_order_refund
+from commera.api.admin.refunds import create_order_refund
 from commera.api.storefront import account, checkout
 from commera.checkout.addresses import add_customer_address
 from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request

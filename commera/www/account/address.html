@@ -56,8 +56,8 @@
     async function delete_doc(element, doctype, doc_name) {
         element.disabled = true;
         try {
-            const url = `/api/v2/method/commera.api.users.delete_user_address`
-            let response = await frappe_call(url, { address_id: doc_name });
+            const url = `/api/v2/method/commera.api.storefront.account.delete_address`
+            let response = await frappe_call(url, { name: doc_name });
             const message = commera.t("Address deleted successfully")
             toast(message, { type: "success" })
             window.location.reload()

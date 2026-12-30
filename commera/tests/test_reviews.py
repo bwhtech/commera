@@ -1,12 +1,12 @@
 # Copyright (c) 2026, ivend and Contributors
-# Tests for the storefront review endpoints (commera/api/reviews.py). Real-DB, auto-rolled-back.
+# Tests for the storefront review endpoints (commera/api/storefront/reviews.py). Real-DB, auto-rolled-back.
 
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.reviews import get_reviews, submit_review, update_review
+from commera.api.storefront.reviews import get_reviews, submit_review, update_review
 from commera.tests import get_test_configurator
 
 

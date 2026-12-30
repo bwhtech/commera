@@ -5,7 +5,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.variant_pricing import set_variant_prices
+from commera.api.admin.variant_pricing import set_variant_prices
 from commera.catalog.base_prices import memoize_public_rates
 from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
@@ -123,7 +123,7 @@ class TestCatalogPricingSeam(ProductOnboardingTestCase):
 			self.assertEqual(get_selling_rates([first])[first], 140.0)
 
 	def test_set_variant_prices_and_save_size_prices_share_upsert_and_clear_cache(self):
-		from commera.api import variant_pricing
+		from commera.api.admin import variant_pricing
 		from commera.catalog import pricing
 		from commera.catalog.base_prices import clear_template_price_cache
 

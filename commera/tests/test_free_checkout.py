@@ -3,8 +3,8 @@ from unittest.mock import patch
 import frappe
 
 from commera.api.admin.orders import get_orders
-from commera.api.payments import initiate_checkout_with_mode
 from commera.api.storefront import checkout as checkout_api
+from commera.api.storefront.browser_checkout import initiate_checkout_with_mode
 from commera.checkout.addresses import get_address_saved_response
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.quotation import get_cart_quotation

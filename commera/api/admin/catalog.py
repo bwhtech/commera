@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt
 
-from commera.api.variant_pricing import set_variant_prices
+from commera.api.admin.variant_pricing import set_variant_prices
 from commera.catalog.attributes import (
 	add_attribute_value_record,
 	create_attribute_record,

@@ -8,7 +8,6 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import set_request
 from frappe.website.serve import get_response
 
-from commera.api.permission import has_app_permission
 from commera.patches import (
 	add_commera_admin_to_item_writers,
 	grant_commera_admin_delivery_note_cancel_delete,
@@ -21,6 +20,7 @@ from commera.platform.roles import (
 	COMMERA_USER,
 	add_admin_permission,
 	add_commera_roles,
+	has_app_permission,
 	remove_commera_permissions,
 	save_commera_default_app,
 )

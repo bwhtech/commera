@@ -8,7 +8,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
 from commera.api.admin.orders import confirm_order
-from commera.api.payments import generate_quotation_for_cart
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart
 from commera.checkout.charges import get_charge_lines, get_charge_summary
 from commera.orders.confirmation import on_sales_order_submit, run_handler
 from commera.taxes.billing import get_billing_identity

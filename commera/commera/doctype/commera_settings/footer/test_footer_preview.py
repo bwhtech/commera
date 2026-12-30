@@ -1,6 +1,8 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # See license.txt
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -255,23 +257,21 @@ class TestFooterEditor(IntegrationTestCase):
 			update_footer_link("Help", row_name, "Privacy Policy", "javascript:alert(1)")
 
 	def test_get_context_rejects_unsafe_url_and_escapes_text(self):
-		original_form_dict = frappe.local.form_dict
-		frappe.local.form_dict = frappe._dict(
+		html = self.render_base_footer(
 			footer_logo="javascript:alert(1)",
 			copyright_text="<script>alert(2)</script>",
 			footer_bg_color="#fff};x:expression(1)",
 		)
-		try:
-			context = frappe._dict()
-			get_context(context)
-			html = context.rendered_html
-		finally:
-			frappe.local.form_dict = original_form_dict
 
 		self.assertNotIn("javascript:alert", html.lower())
 		self.assertNotIn("expression(1)", html)
 		self.assertNotIn("<script>alert(2)", html)
 		self.assertIn("&lt;script&gt;alert(2)", html)
+
+	def render_base_footer(self, **overrides):
+		"""The footer a store sees when no theme is active."""
+		with patch("commera.www.footer_editor_preview.render_chrome_preview", return_value=None):
+			return self.render_preview(**overrides)
 
 	def render_preview(self, **overrides):
 		original_form_dict = frappe.local.form_dict
@@ -304,18 +304,11 @@ class TestFooterEditor(IntegrationTestCase):
 		self.assertEqual(html.count("<div"), html.count("</div>"))
 
 	def test_get_context_applies_accepted_overrides(self):
-		original_form_dict = frappe.local.form_dict
-		frappe.local.form_dict = frappe._dict(
+		html = self.render_base_footer(
 			footer_logo="/files/preview-logo.png",
 			copyright_text="Preview Copyright Line",
 			footer_bg_color="#123456",
 		)
-		try:
-			context = frappe._dict()
-			get_context(context)
-			html = context.rendered_html
-		finally:
-			frappe.local.form_dict = original_form_dict
 
 		self.assertIn("/files/preview-logo.png", html)
 		self.assertIn("Preview Copyright Line", html)

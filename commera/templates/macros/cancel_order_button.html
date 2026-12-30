@@ -15,8 +15,8 @@ cursor-pointer ' + classes %}
         if (state.cancel_status !== 'idle') return;
         state.cancel_status = 'saving';
         try {
-            await frappe_call('/api/v2/method/commera.api.orders.cancel_order', {
-                order_id
+            await frappe_call('/api/v2/method/commera.api.storefront.orders.cancel_order', {
+                name: order_id
             });
         } catch (error) {
             // frappe_call has shown the error; the button is ready for another try.

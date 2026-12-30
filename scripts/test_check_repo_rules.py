@@ -283,10 +283,10 @@ class TestCheckRepoRules(unittest.TestCase):
 	def test_blocks_upward_api_and_www_imports_from_domain_modules(self):
 		root = self.make_repo(
 			{
-				"commera/orders/bad.py": "from commera.api.payments import place_order\n",
+				"commera/orders/bad.py": "from commera.api.storefront.browser_checkout import place_order\n",
 				"commera/sdk/bad_www.py": "from commera.www.cart.checkout import cart_needs_refresh\n",
-				"commera/api/good.py": "from commera.api.orders import cancel_order\n",
-				"commera/www/good.py": "from commera.api.cart import update_variant\n",
+				"commera/api/good.py": "from commera.api.storefront.orders import cancel_order\n",
+				"commera/www/good.py": "from commera.api.storefront.browser_cart import update_variant\n",
 				"commera/themes/starter/pages/index.py": "from commera.www.index import set_home_seo\n",
 			}
 		)
@@ -303,6 +303,14 @@ class TestCheckRepoRules(unittest.TestCase):
 		errors = rules.check_root_modules(root)
 		self.assertEqual(len(errors), 1)
 		self.assertIn("commera/helpers.py: [python-no-root-module]", errors[0])
+
+	def test_blocks_new_modules_at_the_api_root(self):
+		root = self.make_repo(
+			{"commera/api/mobile.py": "", "commera/api/cart.py": "", "commera/api/storefront/cart.py": ""}
+		)
+		errors = rules.check_api_root_modules(root)
+		self.assertEqual(len(errors), 1)
+		self.assertIn("commera/api/cart.py: [python-no-api-root-module]", errors[0])
 
 	def test_blocks_raw_frappe_ui_call_cached_resource_and_ia_product_actions(self):
 		root = self.make_repo(

@@ -28,7 +28,6 @@ APP = Path(frappe.get_app_path("commera"))
 SURFACES = (
 	"templates",
 	"www",
-	"api/payments.py",
 	"api/storefront",
 )
 SKIPPED: set[str] = set()
@@ -38,7 +37,6 @@ THEMES = ("Shop Base Theme",)
 ARABIC_TITLE = "قميص كتان"
 # Product cards bind the producer's title in every language; a bare item_name drops it.
 CARD_TITLES = {
-	("Shop Base Theme", "/"): 'x-text="product.title || product.item_name"',
 	("Shop Base Theme", "/account/wishlist"): 'x-text="item.title||item.item_name"',
 	("Shop Base Theme", "/account/dashboard"): 'x-text="item.title || item.item_name"',
 }
@@ -89,7 +87,7 @@ class TestLegacyLocalizedLinks(ProductDetailPriceTestCase):
 	def test_every_internal_link_carries_the_page_language(self):
 		for theme in THEMES:
 			activate_theme(theme)
-			for path in ("/ar", f"/ar/products/{self.route}", "/ar/products"):
+			for path in (f"/ar/products/{self.route}", "/ar/products"):
 				with self.subTest(theme=theme, path=path):
 					links = page_links(self.render_page(path))
 					self.assertIn("/ar/page/shipping", links)

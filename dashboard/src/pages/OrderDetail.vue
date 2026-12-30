@@ -53,7 +53,7 @@ const orderRequest = useAdminRead('orders.get_order', {
 })
 const order = computed(() => orderRequest.data)
 
-const refundStatusRequest = useMethodRead('commera.api.orders.get_sales_order_refund_status', {
+const refundStatusRequest = useMethodRead('commera.api.admin.refunds.get_sales_order_refund_status', {
   params: () => ({ order_id: route.params.id }),
   refetch: true,
 })

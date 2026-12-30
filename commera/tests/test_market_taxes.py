@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 import frappe
 from frappe.utils.data import flt
 
-from commera.api.payments import generate_quotation_for_cart
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart
 from commera.checkout.charges import DELIVERY_CHARGE_DESCRIPTION, get_charge_amount
 from commera.checkout.state import save_cart_quotation
 from commera.checkout.taxes import TEMPLATE_DOCTYPE, apply_market_taxes, set_tax_template

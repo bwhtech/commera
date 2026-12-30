@@ -3,7 +3,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.signup import verify_checkout_otp, verify_signup_otp
+from commera.api.storefront.auth import sign_in_at_checkout, sign_up
 from commera.customers.one_time_codes import get_otp_key
 from commera.customers.sign_in import CHECKOUT, SIGNUP
 
@@ -62,13 +62,13 @@ class TestHeadlessOAuthClient(IntegrationTestCase):
 		)
 		self.addCleanup(frappe.set_user, "Administrator")
 
-		for purpose, sign_up in (
-			(SIGNUP, lambda email: verify_signup_otp(email, "Otp", "Shopper", "123456")),
-			(CHECKOUT, lambda email: verify_checkout_otp(email, "123456")),
+		for purpose, create_account in (
+			(SIGNUP, lambda email: sign_up(email, "Otp", "123456", "Shopper")),
+			(CHECKOUT, lambda email: sign_in_at_checkout(email, "123456")),
 		):
 			email = f"zz-oauth-{frappe.generate_hash(length=8)}@example.com"
 			frappe.cache.set_value(get_otp_key(email, purpose), "123456", expires_in_sec=60)
 			with self.subTest(email), patch.object(frappe.local, "login_manager", create=True):
-				sign_up(email)
+				create_account(email)
 				frappe.set_user(email)
 				self.assertTrue(client.user_has_allowed_role())

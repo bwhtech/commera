@@ -48,21 +48,18 @@ class TestOrdersSeamArchitecture(IntegrationTestCase):
 	def test_orders_api_modules_do_not_form_import_triangle(self):
 		admin_orders_imports = collect_imports(APP_ROOT / "api" / "admin" / "orders.py")
 		admin_fulfilment_imports = collect_imports(APP_ROOT / "api" / "admin" / "fulfilment.py")
-		orders_api_imports = collect_imports(APP_ROOT / "api" / "orders.py")
+		refunds_api_imports = collect_imports(APP_ROOT / "api" / "admin" / "refunds.py")
 
-		self.assertNotIn("commera.api.orders", admin_orders_imports)
+		self.assertNotIn("commera.api.admin.refunds", admin_orders_imports)
 		self.assertNotIn("commera.api.admin.orders", admin_fulfilment_imports)
-		self.assertNotIn("commera.api.orders", admin_fulfilment_imports)
-		self.assertNotIn("commera.api.admin.fulfilment", orders_api_imports)
-		self.assertNotIn("commera.api.admin.orders", orders_api_imports)
+		self.assertNotIn("commera.api.admin.refunds", admin_fulfilment_imports)
+		self.assertNotIn("commera.api.admin.fulfilment", refunds_api_imports)
+		self.assertNotIn("commera.api.admin.orders", refunds_api_imports)
 
 	def test_no_importlib_workaround_for_returns_in_sdk_or_portal(self):
 		for rel_path in (Path("sdk") / "account.py", Path("www") / "account" / "orders" / "index.py"):
 			source = (APP_ROOT / rel_path).read_text()
 			self.assertNotIn("importlib", source, f"{rel_path} should import commera.orders.returns directly")
-			self.assertNotIn(
-				"commera.api.return", source, f"{rel_path} should not reference commera.api.return"
-			)
 
 
 class TestOrdersReadModelSeam(IntegrationTestCase):

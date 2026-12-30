@@ -138,29 +138,29 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 
 		account_imports = _collect_imported_modules(APP_ROOT / "sdk" / "account.py")
 		for forbidden in (
-			"commera.api.order_link",
-			"commera.api.orders",
-			"commera.api.shipping",
-			"commera.api.signup",
+			"commera.api.storefront.orders",
+			"commera.api.storefront.auth",
 		):
 			self.assertNotIn(forbidden, account_imports)
 
 		customer_payments_imports = _collect_imported_modules(
 			APP_ROOT / "api" / "admin" / "customer_payments.py"
 		)
-		self.assertNotIn("commera.api.orders", customer_payments_imports)
+		self.assertNotIn("commera.api.admin.refunds", customer_payments_imports)
 		self.assertIn("commera.orders.payments", customer_payments_imports)
 
 	def test_thinned_api_modules_are_thin_and_have_no_unused_imports(self):
-		orders_api_path = APP_ROOT / "api" / "orders.py"
+		orders_api_path = APP_ROOT / "api" / "admin" / "refunds.py"
 		line_count = len(orders_api_path.read_text(encoding="utf-8").splitlines())
-		self.assertLess(line_count, 80, f"commera/api/orders.py should be thin (<80L), got {line_count}L")
+		self.assertLess(
+			line_count, 80, f"commera/api/admin/refunds.py should be thin (<80L), got {line_count}L"
+		)
 		self.assertEqual(
 			sorted(_find_whitelisted_functions(orders_api_path)),
 			[
-				"cancel_order",
 				"create_order_refund",
 				"get_sales_order_refund_status",
+				"return_items",
 			],
 		)
 
@@ -240,7 +240,7 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 		self.assertNotEqual(new_key, "old-key")
 
 	def test_verify_checkout_otp_allows_only_post(self):
-		from commera.api.signup import verify_checkout_otp
+		from commera.api.storefront.auth import sign_in_at_checkout as verify_checkout_otp
 
 		self.assertEqual(
 			tuple(frappe.allowed_http_methods_for_whitelisted_func.get(verify_checkout_otp) or ()),

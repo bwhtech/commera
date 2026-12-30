@@ -5,7 +5,7 @@ import frappe
 from erpnext.stock import get_item_details
 from frappe.utils.data import add_days, today
 
-from commera.api.payments import confirm_payment, generate_quotation_for_cart
+from commera.api.storefront.browser_checkout import confirm_payment, generate_quotation_for_cart
 from commera.checkout import item_price_guard
 from commera.checkout.charges import get_charge_amount
 from commera.checkout.cod import COD_PAYMENT_MODE
