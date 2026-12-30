@@ -85,3 +85,15 @@ except ImportError:
 
 	def set_payment_schedule(doc):
 		doc.set_payment_schedule()
+
+
+try:
+	from erpnext.accounts.default_accounts import get_default_account, get_purpose_by_fieldname
+
+	def get_company_account(company: str | None, fieldname: str) -> str | None:
+		return get_default_account(company, get_purpose_by_fieldname(fieldname))
+
+except ImportError:
+
+	def get_company_account(company: str | None, fieldname: str) -> str | None:
+		return frappe.get_cached_value("Company", company, fieldname)

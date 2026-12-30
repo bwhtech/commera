@@ -25,7 +25,7 @@ from commera.builder_themes.pages import (
 from commera.builder_themes.recipes import get_recipes
 from commera.builder_themes.renderer import BuilderThemePageRenderer
 from commera.builder_themes.theme import create_builder_theme
-from commera.compat import make_sales_invoice
+from commera.compat import get_company_account, make_sales_invoice
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import ensure_gift_card_accounting
 from commera.gift_cards.fulfillment import fulfill_order_gift_cards
@@ -282,7 +282,7 @@ class TestGiftCardRevenueAnalytics(IntegrationTestCase):
 		revoke_purchased_gift_cards_for_refund(gc_order.name, cards, reverse_invoice_gl=True)
 
 		# Post the cash refund Payment Entry against the invoice.
-		cash_account = frappe.get_cached_value("Company", self.company, "default_cash_account")
+		cash_account = get_company_account(self.company, "default_cash_account")
 		refund_pe = frappe.get_doc(
 			{
 				"doctype": "Payment Entry",

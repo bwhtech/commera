@@ -1,6 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from commera.compat import get_company_account
 from commera.invoice_currency import get_invoice_currency_error
 
 MULTI_CURRENCY_FIELD = "allow_multi_currency_invoices_against_single_party_account"
@@ -59,7 +60,7 @@ class TestInvoiceCurrency(IntegrationTestCase):
 		return frappe.get_doc(customer).insert(ignore_permissions=True).name
 
 	def make_receivable_account(self):
-		default_receivable = frappe.get_cached_value("Company", self.company, "default_receivable_account")
+		default_receivable = get_company_account(self.company, "default_receivable_account")
 		account = {
 			"doctype": "Account",
 			"account_name": f"ZZ Debtors {self.currency} {frappe.generate_hash(length=6)}",

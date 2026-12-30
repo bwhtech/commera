@@ -63,7 +63,7 @@ from commera.commera_payment_gateways.connectors import (
 	is_phone_collected,
 	resolve_payment_mode,
 )
-from commera.compat import _make_sales_order
+from commera.compat import _make_sales_order, get_company_account
 from commera.core import (
 	COD_PAYMENT_MODE,
 	get_user_email,
@@ -248,7 +248,7 @@ def get_quote_shipping_account(company: str) -> str:
 	)
 	if account:
 		return account
-	account = frappe.get_cached_value("Company", company, "default_income_account")
+	account = get_company_account(company, "default_income_account")
 	return account or get_charge_account_head()
 
 
