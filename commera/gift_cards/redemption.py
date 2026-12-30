@@ -11,16 +11,16 @@ from dataclasses import dataclass, field
 from typing import Literal, NoReturn, TypeVar
 
 import frappe
-from bwh_payments_core.currency import get_minor_unit_exponent
 from frappe import _
 from frappe.utils.data import add_to_date, cint, cstr, flt, get_datetime, now_datetime
 
 from commera.checkout.charges import get_charge_amount
-from commera.checkout.state import CheckoutPriceChangedError
+from commera.checkout.refusals import CheckoutPriceChangedError
 from commera.commera_payment_gateways.late_payments import alert_store_owners
 from commera.discounts.codes import get_code_discount, normalize_code
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE
+from commera.gift_cards.allocations import get_doc_precision, get_gift_card_allocations, get_gift_card_amount
 from commera.gift_cards.checkout import has_gift_card_items
 from commera.gift_cards.codes import find_gift_card_by_code, mask_gift_card_code
 from commera.gift_cards.ledger import get_currency_precision
@@ -253,41 +253,6 @@ def allocate_gift_cards_on_quotation(
 	return allocations, dropped
 
 
-def refresh_quotation_gift_cards(quotation, *, persist: bool = True) -> list[dict]:
-	"""Recompute allocations from live balances; returns any cards dropped as ineligible.
-	A saved change sets `flags.gift_cards_refreshed` for `keep_refreshed_gift_cards`."""
-	card_ids = get_cart_gift_card_ids(quotation)
-	if not card_ids:
-		return []
-	precision = get_doc_precision(quotation)
-	previous_allocations = get_gift_card_allocations(quotation)
-	previous_amount = flt(quotation.get("commera_gift_card_amount"), precision)
-	allocations, dropped = allocate_gift_cards_on_quotation(quotation, card_ids)
-	changed = (
-		bool(dropped)
-		or allocations != previous_allocations
-		or flt(quotation.get("commera_gift_card_amount"), precision) != previous_amount
-	)
-	if changed and persist and not quotation.is_new():
-		from commera.checkout.state import save_cart_quotation
-
-		save_cart_quotation(quotation)
-		_prune_session_cart_gift_cards(dropped)
-		quotation.flags.gift_cards_refreshed = True
-	return dropped
-
-
-@contextmanager
-def keep_refreshed_gift_cards(quotation) -> Iterator[None]:
-	"""Keep a saved gift card refresh past a refused checkout, or every retry would refuse again."""
-	try:
-		yield
-	except CheckoutPriceChangedError:
-		if quotation.flags.pop("gift_cards_refreshed", False):
-			frappe.db.commit()  # nosemgrep: frappe-manual-commit
-		raise
-
-
 def reserve_for_gateway(
 	quotation,
 	gateway: str,
@@ -425,33 +390,6 @@ def get_cod_refusal_reason(doc) -> str | None:
 	return None
 
 
-def get_gift_card_allocations(doc) -> list[dict]:
-	if not doc:
-		return []
-	raw = doc.get("commera_gift_card_allocations")
-	if not raw:
-		return []
-	parsed = frappe.parse_json(raw) if isinstance(raw, str) else raw
-	return [row for row in parsed if isinstance(row, dict)] if isinstance(parsed, list) else []
-
-
-def get_gift_card_amount(doc) -> float:
-	if not doc:
-		return 0.0
-	precision = get_doc_precision(doc)
-	if stored := flt(doc.get("commera_gift_card_amount"), precision):
-		return stored
-	allocations = get_gift_card_allocations(doc)
-	return flt(sum(flt(row.get("amount"), precision) for row in allocations), precision)
-
-
-def get_amount_due(doc) -> float:
-	if not doc:
-		return 0.0
-	precision = get_doc_precision(doc)
-	return max(flt(get_charge_amount(doc) - get_gift_card_amount(doc), precision), 0.0)
-
-
 def get_cart_gift_card_ids(doc) -> list[str]:
 	if not doc:
 		return []
@@ -465,21 +403,6 @@ def get_cart_gift_card_ids(doc) -> list[str]:
 def get_max_cards_per_order(settings=None) -> int:
 	resolved = settings or frappe.get_cached_doc(SETTINGS_DOCTYPE)
 	return cint(resolved.max_cards_per_order) or DEFAULT_MAX_CARDS_PER_ORDER
-
-
-def get_doc_precision(doc) -> int:
-	currency = doc.get("currency") if doc else None
-	doc_precision = 0
-	if doc and hasattr(doc, "precision"):
-		try:
-			doc_precision = cint(doc.precision("grand_total"))
-		except Exception:
-			pass
-	if not doc_precision:
-		doc_precision = cint(frappe.get_precision("Quotation", "grand_total", currency))
-	if currency:
-		return max(doc_precision or 2, cint(get_minor_unit_exponent(currency)))
-	return doc_precision or 2
 
 
 def deduplicate_ids(values) -> list[str]:
@@ -795,16 +718,6 @@ def _get_own_reserved_amounts(quotation, precision: int) -> dict[str, float]:
 		card_name = cstr(row.gift_card)
 		reserved[card_name] = flt(reserved.get(card_name, 0.0) + flt(row.amount, precision), precision)
 	return reserved
-
-
-def _prune_session_cart_gift_cards(dropped: Sequence[dict]) -> None:
-	if not dropped:
-		return
-	from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
-
-	server_cart = get_session_cart()
-	if server_cart and prune_cart_gift_cards(server_cart, dropped):
-		server_cart.save(ignore_permissions=True)
 
 
 def _get_ineligible_state_reason(

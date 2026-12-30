@@ -4,9 +4,9 @@ import frappe
 from frappe.utils.data import flt
 
 from commera.api.storefront.browser_checkout import generate_quotation_for_cart
-from commera.checkout.charges import DELIVERY_CHARGE_DESCRIPTION, get_charge_amount
-from commera.checkout.state import save_cart_quotation
-from commera.checkout.taxes import TEMPLATE_DOCTYPE, apply_market_taxes, set_tax_template
+from commera.checkout.charges import DELIVERY_CHARGE_DESCRIPTION, TEMPLATE_DOCTYPE, get_charge_amount
+from commera.checkout.session import save_cart_quotation
+from commera.checkout.taxes import apply_market_taxes, set_tax_template
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.localization import pin_localization, resolve
@@ -299,7 +299,8 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 		self.assertEqual(quotation.grand_total, 337)
 
 	def test_shipping_rule_keeps_a_template_levy_on_the_same_account(self):
-		from commera.checkout.charges import clear_pickup_charges, set_charges
+		from commera.checkout.charges import clear_pickup_charges
+		from commera.checkout.totals import set_charges
 
 		charge_account = make_tax_account(self.company)
 		template = self.make_template(10)
@@ -386,9 +387,8 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 		self.assertEqual(quotation.grand_total, 315)
 
 	def test_unmarked_plugin_and_cod_fees_use_the_shared_charge_rule(self):
-		from commera.checkout.charges import add_cod_charge, clear_pickup_charges
+		from commera.checkout.charges import add_cod_charge, apply_plugin_fees, clear_pickup_charges
 		from commera.checkout.cod import COD_CHARGE_DESCRIPTION
-		from commera.checkout.plugin_hooks import apply_plugin_fees
 
 		self.set_market_template(self.make_template(10))
 		fee_account = make_tax_account(self.company)
@@ -405,8 +405,8 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 		quotation.append("taxes", {**fee, "commera_plugin_fee": 0})
 		quotation.append("taxes", {**fee, "description": COD_CHARGE_DESCRIPTION, "commera_plugin_fee": 0})
 		with (
-			patch("commera.checkout.plugin_hooks.get_plugin_fee_rows", return_value=[fee]),
-			patch("commera.checkout.plugin_hooks.get_handlers", return_value=["test_fee"]),
+			patch("commera.checkout.charges.get_plugin_fee_rows", return_value=[fee]),
+			patch("commera.checkout.charges.get_handlers", return_value=["test_fee"]),
 		):
 			apply_market_taxes(quotation, StorefrontMarkets.load().find("gulf"), switched=False)
 			add_cod_charge(quotation, 5, fee_account)
@@ -545,7 +545,7 @@ class TestMarketOrderRecords(MarketTaxTestCase):
 		)
 		payment_request.db_set = Mock()
 		# Billing needs a gateway Mode of Payment; placement is what this tests.
-		with patch("commera.checkout.payments.create_sales_invoice"):
+		with patch("commera.checkout.placement.create_sales_invoice"):
 			on_payment_request_update(payment_request)
 		return frappe.get_doc("Sales Order", payment_request.db_set.call_args.args[0]["ref_docname"])
 

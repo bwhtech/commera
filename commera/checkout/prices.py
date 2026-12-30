@@ -11,6 +11,7 @@ from commera.checkout.taxes import apply_market_taxes
 from commera.localization.market_prices import MarketPrices
 from commera.localization.markets import PRIMARY_MARKET, Market, StorefrontMarkets
 from commera.localization.resolver import get_localization
+from commera.sdk.lines import LineProducts
 
 MARKET_FIELD = "commera_market"
 
@@ -250,8 +251,5 @@ def validate_available(prices: MarketPrices, item_codes: list[str], message: str
 
 
 def describe_items(item_codes: set[str]) -> str:
-	# Imported here: the catalog behind the line titles imports the cart, which imports this module.
-	from commera.sdk.lines import LineProducts
-
 	products = LineProducts(list(item_codes))
 	return ", ".join(sorted(products.get_label(item_code) for item_code in item_codes))

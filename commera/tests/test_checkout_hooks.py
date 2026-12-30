@@ -18,10 +18,11 @@ from commera.api.storefront.browser_checkout import (
 	set_delivery_option,
 	update_quotation_address,
 )
-from commera.checkout.charges import get_checkout_summary, get_order_charge_lines
+from commera.checkout.charges import get_order_charge_lines
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.quotation import get_cart_quotation
-from commera.checkout.state import CheckoutPriceChangedError
+from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.checkout.totals import get_checkout_summary
 from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
@@ -426,7 +427,7 @@ class TestCheckoutHooks(IntegrationTestCase):
 
 	def quote_delivery_options(self):
 		quote_patch = patch.multiple(
-			"commera.checkout.charges",
+			"commera.checkout.delivery",
 			has_delivery_options=Mock(return_value=True),
 			get_quoted_options=Mock(return_value=QUOTED_OPTIONS),
 		)

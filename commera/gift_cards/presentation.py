@@ -10,9 +10,9 @@ from frappe import _
 from frappe.utils.data import cstr, flt
 
 from commera.checkout.charges import get_charge_amount
+from commera.gift_cards.allocations import get_doc_precision, get_gift_card_allocations
 from commera.gift_cards.codes import mask_gift_card_code
 from commera.gift_cards.recipient import is_truthy_flag
-from commera.gift_cards.redemption import get_doc_precision, get_gift_card_allocations
 from commera.sdk import format as format_sdk
 
 PRIVATE_CARD_RESPONSE_HEADERS = {

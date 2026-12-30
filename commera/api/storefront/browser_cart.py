@@ -7,7 +7,6 @@ from frappe.utils.data import cint, cstr
 
 from commera.catalog.product_page import get_available_sizes
 from commera.catalog.stock import get_available_stocks
-from commera.checkout.charges import get_priced_checkout_summary
 from commera.checkout.stock import (
 	get_cart_item_codes,
 	get_cart_price,
@@ -15,6 +14,7 @@ from commera.checkout.stock import (
 	get_stock_shortfalls,
 	validate_items_listed,
 )
+from commera.checkout.totals import get_priced_checkout_summary
 from commera.commera.doctype.commera_cart.commera_cart import (
 	MAX_CART_LINES,
 	CommeraCart,

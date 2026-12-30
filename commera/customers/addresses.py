@@ -191,3 +191,19 @@ def get_recipient_name(address, party=None) -> str | None:
 			return party.get("customer_name") or party.name
 		return title.removeprefix(prefix)
 	return title or None
+
+
+def is_party_address(party_name: str | None, address_name: str | None) -> bool:
+	if not party_name or not address_name:
+		return False
+	return bool(
+		frappe.db.exists(
+			"Dynamic Link",
+			{
+				"parenttype": "Address",
+				"parent": address_name,
+				"link_doctype": "Customer",
+				"link_name": party_name,
+			},
+		)
+	)

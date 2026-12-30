@@ -784,17 +784,19 @@ class TestGiftCardCheckoutShippingCodAndFulfillment(IntegrationTestCase):
 		return rule
 
 	def test_digital_only_and_mixed_cart_flags_shipping_and_cod_suppression(self):
-		from commera.checkout.charges import (
+		from commera.checkout.charges import get_cod_charge
+		from commera.checkout.cod import COD_PAYMENT_MODE
+		from commera.checkout.delivery import (
 			get_cart_context,
 			get_cart_shipping_options,
-			get_charge_summary,
-			get_cod_charge,
 			is_delivery_unavailable,
-			set_charges,
 		)
-		from commera.checkout.cod import COD_PAYMENT_MODE
 		from commera.checkout.delivery_settings import get_free_delivery
-		from commera.checkout.payments import get_checkout_payment_methods, open_checkout, place_cod_order
+		from commera.checkout.gateways import get_checkout_payment_methods
+		from commera.checkout.payments import open_checkout
+		from commera.checkout.placement import place_cod_order
+		from commera.checkout.summary import get_charge_summary
+		from commera.checkout.totals import set_charges
 
 		gc_item = self.make_gift_card_item(amount=500.0)
 		physical_item = self.make_physical_item(rate=100.0, weight=1.5)

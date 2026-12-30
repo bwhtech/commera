@@ -7,8 +7,9 @@ from werkzeug.wrappers import Request
 
 from commera.api.storefront.browser_checkout import generate_quotation_for_cart, update_quotation_address
 from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.gateways import get_checkout_payment_methods
 from commera.checkout.guest import get_guest_cart_name
-from commera.checkout.payments import get_checkout_payment_methods, open_checkout
+from commera.checkout.payments import open_checkout
 from commera.localization import resolve
 from commera.sdk import checkout as checkout_sdk
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context

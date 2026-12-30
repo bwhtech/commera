@@ -87,14 +87,13 @@ class TestCartChargesSeam(IntegrationTestCase):
 			get_cart_charge_kind,
 			get_charge_amount,
 			get_charge_lines,
-			get_checkout_summary,
 			get_order_charge_lines,
-			get_priced_checkout_summary,
 			is_cart_charge,
 			keep_shipping_rule_last,
 			read_order_taxes,
 		)
 		from commera.checkout.cod import COD_PAYMENT_MODE
+		from commera.checkout.totals import get_checkout_summary, get_priced_checkout_summary
 
 		frappe.set_user(self.shopper)
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
@@ -175,11 +174,11 @@ class TestCartChargesSeam(IntegrationTestCase):
 			validate_stock_available(too_many)
 
 	def test_checkout_state_seam_locks_refreshes_and_versions_checkout(self):
-		from commera.checkout.state import (
-			CheckoutPriceChangedError,
+		from commera.checkout.approval import get_checkout_version
+		from commera.checkout.refusals import CheckoutPriceChangedError
+		from commera.checkout.session import (
 			cart_needs_refresh,
-			checkout_write_lock,
-			get_checkout_version,
+			lock_for_edit,
 			rebuild_changed_checkout,
 			save_cart_quotation,
 			validate_cart_is_not_in_checkout,
@@ -194,9 +193,8 @@ class TestCartChargesSeam(IntegrationTestCase):
 
 		self.assertFalse(cart_needs_refresh(quotation))
 		self.assertEqual(validate_cart_is_not_in_checkout(quotation.name), set())
-		with checkout_write_lock(quotation) as locked:
-			self.assertEqual(locked.name, quotation.name)
-			save_cart_quotation(locked)
+		self.assertIs(lock_for_edit(quotation), quotation)
+		save_cart_quotation(quotation)
 
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
 		self.assertTrue(cart_needs_refresh(quotation))
