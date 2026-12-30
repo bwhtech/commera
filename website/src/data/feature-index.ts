@@ -32,6 +32,7 @@ export const highlights = [
 ];
 
 export const moreFeatures = [
+	{ ...FEATURES.business, summary: 'Give approved buyers their own prices and quote larger orders.' },
 	{ label: 'Themes', icon: 'panels-top-left', href: '/#themes', summary: 'Build a theme from a prompt or by hand.' },
 	{ label: 'Global markets', icon: 'globe', href: '/#markets', summary: 'Offer local prices, currencies, and languages.' },
 	{ label: 'Payments & shipping', icon: 'truck', href: '/#integrations', summary: 'Connect payment providers and couriers.' },

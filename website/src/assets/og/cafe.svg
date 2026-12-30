@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="460" viewBox="0 0 500 460">
+<title>A coffee delivery outside a café with a striped awning</title>
+<g stroke="#452616" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+	<path d="M338 114h124m-51 0v25m38-25v25"/>
+	<rect x="391" y="137" width="80" height="80" rx="15" fill="#ff771e"/>
+	<g stroke="#fffdf7" stroke-width="4">
+		<path d="M443 172h5a7 7 0 0 1 0 14h-9m-19-22q-5-3 0-8m9 8q-5-4 0-9m9 9q-5-3 0-8m-30 41h44"/>
+		<path fill="#fffdf7" d="M411 172h33q0 20-16 20t-17-20Z"/>
+	</g>
+	<rect x="65" y="77" width="291" height="310" rx="7" fill="#ffbc74"/>
+	<rect x="56" y="69" width="309" height="34" rx="8" fill="#fffdf7"/>
+	<path fill="#ff771e" d="M65 103h291v14H65z"/>
+	<path fill="#fffdf7" d="M85 208h151v116H85zm170 0h82v173h-82z"/>
+	<path fill="#ffe3bf" d="M94 217h133v94H94zm170 0h64v107h-64z"/>
+	<path stroke="#fff" stroke-width="8" d="m134 252 21-22m-4 26 13-14m117 6 16-18"/>
+	<path fill="#ff771e" d="M255 325h82v58h-82z"/>
+	<path stroke-width="7" d="M270 276v21"/>
+	<path fill="#fffdf7" d="M78 311h166v14H78zM54 375h317v13H54z"/>
+	<path d="M30 389h437"/>
+	<path fill="#fffdf7" d="M65 117h291l25 52a19 19 0 0 1-38 0 19 19 0 0 1-38 0 19 19 0 0 1-38 0 19 19 0 0 1-38 0 19 19 0 0 1-38 0 19 19 0 0 1-38 0 19 19 0 0 1-38 0 19 19 0 0 1-38 0 19 19 0 0 1-38 0Z"/>
+	<path fill="#ff771e" d="M65 117h32l-20 52a19 19 0 0 1-38 0zm64 0h33l-9 52a19 19 0 0 1-38 0zm65 0h32l3 52a19 19 0 0 1-38 0zm64 0h33l14 52a19 19 0 0 1-38 0zm65 0h33l25 52a19 19 0 0 1-38 0z"/>
+	<g stroke-width="4">
+		<rect x="106" y="266" width="29" height="44" rx="5" fill="#ff771e"/>
+		<rect x="146" y="266" width="29" height="44" rx="5" fill="#fffdf7"/>
+		<rect x="186" y="266" width="29" height="44" rx="5" fill="#ff771e"/>
+		<path d="M107 277h27m13 0h27m13 0h27"/>
+		<path fill="#fffdf7" d="M116 288h9v9h-9zm40 0h9v9h-9zm40 0h9v9h-9z"/>
+	</g>
+	<path stroke-width="9" d="M347 283v-31q0-12 12-12h44q12 0 12 12v105"/>
+	<rect x="326" y="264" width="106" height="50" rx="5" fill="#ffbc74"/>
+	<rect x="326" y="314" width="106" height="50" rx="5" fill="#ffbc74"/>
+	<path fill="#fffdf7" d="M369 264h20v16h-20zm0 50h20v16h-20z"/>
+	<path d="M394 292h21m-21 10h12m-12 40h21m-21 10h12" stroke-width="4"/>
+	<path fill="#ff771e" d="M317 364h125v13H317z"/>
+	<circle cx="428" cy="374" r="16" fill="#98532b"/>
+	<circle cx="428" cy="374" r="5" fill="#ffe3bf" stroke="none"/>
+</g>
+</svg>
