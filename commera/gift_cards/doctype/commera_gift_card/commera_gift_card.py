@@ -9,7 +9,7 @@ from frappe.utils.data import flt
 from commera.gift_cards.queries import get_currency_precision
 
 VALID_STATUSES = ("Active", "Scheduled", "Frozen", "Exhausted", "Expired", "Disabled")
-VALID_SOURCES = ("Purchased", "Manual", "Refund", "Bulk Import", "Automation")
+VALID_SOURCES = ("Purchased", "Manual", "Refund", "Bulk import", "Automation")
 
 
 class CommeraGiftCard(Document):

@@ -300,18 +300,27 @@ def get_active_variant_job(item_template: str) -> dict | None:
 	return resolved
 
 
+def fallback_failure_message(can_retry: bool) -> str:
+	if can_retry:
+		return _("Could not finish updating variants. Completed changes were kept — retry to finish.")
+	return _(
+		"Could not finish updating variants. Completed changes were kept. Open Edit options to try again."
+	)
+
+
 def resolve_public_status(job_id: str, progress: dict) -> dict:
 	item_template = progress.get("item_template")
 	if progress["status"] == "reserving":
 		if get_cached_value(active_job_key(cstr(item_template))) == job_id:
 			return public_progress({**progress, "status": "queued", "stage": "queued", "can_retry": False})
+		can_retry = is_job_retryable(job_id, item_template)
 		return public_progress(
 			{
 				**progress,
 				"status": "failed",
 				"stage": "failed",
-				"can_retry": is_job_retryable(job_id, item_template),
-				"error": _("Variant creation stopped unexpectedly. Please try again."),
+				"can_retry": can_retry,
+				"error": fallback_failure_message(can_retry),
 			}
 		)
 
@@ -320,18 +329,23 @@ def resolve_public_status(job_id: str, progress: dict) -> dict:
 		latest = get_cached_value(status_key(job_id))
 		if latest and latest["status"] not in ("queued", "running", "reserving"):
 			return resolve_public_status(job_id, latest)
+		can_retry = is_job_retryable(job_id, item_template)
 		return public_progress(
 			{
 				**progress,
 				"status": "failed",
 				"stage": "failed",
-				"can_retry": is_job_retryable(job_id, item_template),
-				"error": _("Variant creation stopped unexpectedly. Please try again."),
+				"can_retry": can_retry,
+				"error": fallback_failure_message(can_retry),
 			}
 		)
 
 	if progress["status"] == "failed":
-		return public_progress({**progress, "can_retry": is_job_retryable(job_id, item_template)})
+		can_retry = is_job_retryable(job_id, item_template)
+		error = progress.get("error")
+		if not can_retry and error == fallback_failure_message(True):
+			error = fallback_failure_message(False)
+		return public_progress({**progress, "can_retry": can_retry, "error": error})
 
 	return public_progress({**progress, "can_retry": False})
 
@@ -443,10 +457,11 @@ def run_product_variants_job(
 	except Exception as exc:
 		frappe.db.rollback()
 		frappe.log_error(title=f"Commera variant job failed: {item_template}")
+		can_retry = bool(get_cached_value(payload_key(variant_job_id)))
 		error_text = (
 			cstr(exc)
 			if isinstance(exc, frappe.ValidationError) and cstr(exc)
-			else _("Could not finish creating variants. Please try again.")
+			else fallback_failure_message(can_retry)
 		)
 		return fail_job(variant_job_id, item_template, progress, error_text)
 

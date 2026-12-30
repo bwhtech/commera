@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  filterFields,
   nextSort,
   PRODUCT_TABS,
   productException,
@@ -70,10 +71,13 @@ test('the sort button starts on the newest edits', () => {
 })
 
 test('the Filter’s stock labels reach the server as status keys', () => {
+  const stockField = filterFields([]).find((field) => field.fieldname === 'stock_status')
+  assert.equal(stockField.options, 'In stock\nLow stock\nOut of stock')
+
   const wire = [
     ['collection', '=', 'Outerwear'],
-    ['stock_status', '=', 'Running low'],
-    ['stock_status', 'not in', ['Sold out', 'In stock']],
+    ['stock_status', '=', 'Low stock'],
+    ['stock_status', 'not in', ['Out of stock', 'In stock']],
     ['stock_status', 'is', 'set'],
   ]
   assert.deepEqual(toServerConditions(wire), [
@@ -81,6 +85,17 @@ test('the Filter’s stock labels reach the server as status keys', () => {
     ['stock_status', '=', 'low'],
     ['stock_status', 'not in', ['out', 'in_stock']],
     ['stock_status', 'is', 'set'],
+  ])
+})
+
+test('legacy stock filter labels from bookmarked URLs still map to status keys', () => {
+  const wire = [
+    ['stock_status', '=', 'Running low'],
+    ['stock_status', 'not in', ['Sold out', 'Running low']],
+  ]
+  assert.deepEqual(toServerConditions(wire), [
+    ['stock_status', '=', 'low'],
+    ['stock_status', 'not in', ['out', 'low']],
   ])
 })
 

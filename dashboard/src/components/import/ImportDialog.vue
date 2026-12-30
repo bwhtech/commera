@@ -117,7 +117,7 @@ function mapStepBlocker() {
   if (imp.phase === 'checking') return __('Checking your columns…')
   if (imp.checkError) return __('Your columns could not be checked. Try again.')
   const missing = stillNeeded(imp.mapping, imp.defaultCollection, isMappingChecked.value ? imp.missing : [])
-  if (missing.includes('collection') && missing.length === 1) return __('Pick a collection for your products.')
+  if (missing.includes('collection') && missing.length === 1) return __('Pick a category for your products.')
   if (missing.length) return __('Match a column to {0} to continue.', [missing.map(fieldLabel).join(', ')])
   if (!isMappingChecked.value) return __('Checking your columns…')
   if (!imp.counts.total) return __('Your file has no product rows. Add some and upload it again.')

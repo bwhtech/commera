@@ -623,7 +623,7 @@ def get_address_fields(values: dict) -> dict:
 		for key in GST_ADDRESS_FIELDS
 	}
 	if not all(fields.values()):
-		frappe.throw(_("Fill in the address, city, state and PIN code."))
+		frappe.throw(_("Fill in the address, city, state, and PIN code."))
 	return fields
 
 

@@ -116,7 +116,7 @@ onKeyStroke('Escape', (event) => {
       <Button
         variant="ghost"
         :icon="maximised ? 'lucide-minimize-2' : 'lucide-maximize-2'"
-        :aria-label="maximised ? __('Restore panels') : __('Maximise preview')"
+        :aria-label="maximised ? __('Restore panels') : __('Maximize preview')"
         :aria-pressed="maximised"
         @click="emit('toggle-maximise')"
       />

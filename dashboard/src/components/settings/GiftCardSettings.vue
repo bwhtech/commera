@@ -147,7 +147,7 @@ async function commitMaxIssueAmount() {
     <div v-else class="divide-y divide-outline-gray-1">
       <SettingsRow
         :title="__('Enable gift cards')"
-        :description="__('Allow selling, issuing, and redeeming digital gift cards. Provisions default ERPNext liability accounting automatically.')"
+        :description="__('Allow selling, issuing, and redeeming digital gift cards, and set up default liability accounts automatically. Turning this off blocks redemptions and hides the storefront balance checker.')"
       >
         <Switch
           size="sm"
@@ -283,12 +283,12 @@ async function commitMaxIssueAmount() {
         </SettingsRow>
 
         <SettingsRow
-          :title="__('Post journal entry on manual issue')"
-          :description="__('Debit Promotional Expense and credit Gift Card Liability automatically when staff issue free gift cards.')"
+          :title="__('Post journal entries on manual issue and adjustments')"
+          :description="__('Automatically post accounting entries for manually issued cards, balance adjustments, and automation-issued cards, and use this as the default for bulk batches.')"
         >
           <Switch
             size="sm"
-            :aria-label="__('Post journal entry on manual issue')"
+            :aria-label="__('Post journal entries on manual issue and adjustments')"
             :model-value="Boolean(values.post_gl_on_manual_issue)"
             :disabled="isSaving('post_gl_on_manual_issue')"
             @update:model-value="commitField('post_gl_on_manual_issue', $event ? 1 : 0, __('Manual issue accounting'))"
@@ -297,7 +297,7 @@ async function commitMaxIssueAmount() {
 
         <SettingsRow
           :title="__('Enable public balance checker')"
-          :description="__('Allow shoppers to check remaining gift card balances and expiration dates on the storefront.')"
+          :description="__('Let anyone with a gift card code check its remaining balance and expiry date without signing in.')"
         >
           <Switch
             size="sm"

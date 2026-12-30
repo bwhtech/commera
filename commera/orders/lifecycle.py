@@ -233,7 +233,7 @@ def describe_state(order, lifecycle=None, payment_state: dict | None = None):
 	key = pick_stage(order, lifecycle)
 	# A confirmed order still waiting for its money sits in the Unpaid tab, so it is not "To ship".
 	if key == "to_fulfil" and (payment_state or {}).get("key") == "pending":
-		return {"key": "awaiting_payment", "label": _("On hold")}
+		return {"key": "awaiting_payment", "label": _("Awaiting payment")}
 	label = STAGE_LABELS.get(key)
 	return {"key": key, "label": _(label) if label else cstr(order.status)}
 

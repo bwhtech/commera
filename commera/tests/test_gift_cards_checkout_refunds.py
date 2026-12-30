@@ -1867,6 +1867,22 @@ class TestGiftCardRefundSafety(GiftCardCheckoutBase):
 		covered = self.refund(mixed_order.name, amount=100, sales_order_items=[detail])
 		self.assertEqual(len(covered["disabled_purchased_cards"]), 1)
 
+	def test_refund_cap_error_uses_singular_and_plural_gift_card_item_copy(self):
+		from commera.gift_cards.refunds import _format_refund_cap_error
+
+		self.assertEqual(
+			_format_refund_cap_error("₹50.00", untargeted_items=1, untargeted_cards=1),
+			"Refund amount exceeds the ₹50.00 refundable without disabling an additional purchased gift card. Include the purchased gift card item to refund more.",
+		)
+		self.assertEqual(
+			_format_refund_cap_error("₹50.00", untargeted_items=1, untargeted_cards=2),
+			"Refund amount exceeds the ₹50.00 refundable without disabling additional purchased gift cards. Include the purchased gift card item to refund more.",
+		)
+		self.assertEqual(
+			_format_refund_cap_error("₹50.00", untargeted_items=2, untargeted_cards=2),
+			"Refund amount exceeds the ₹50.00 refundable without disabling additional purchased gift cards. Include the purchased gift card items to refund more.",
+		)
+
 	def test_an_expired_card_takes_no_refund_and_its_share_goes_to_a_new_card(self):
 		from commera.api.orders import get_sales_order_refund_status
 		from commera.gift_cards.refunds import credit_gift_card_for_refund

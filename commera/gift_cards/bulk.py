@@ -345,7 +345,7 @@ def _execute_bulk_batch(job_token: str, mode: str, payload: dict) -> dict:
 		batch = issue_batch(
 			valid_rows,
 			company=company,
-			source="Bulk Import",
+			source="Bulk import",
 			post_gl=1 if should_post_gl else 0,
 			offset_account=resolved_offset,
 			gl_remark_prefix="Gift card CSV migration import",

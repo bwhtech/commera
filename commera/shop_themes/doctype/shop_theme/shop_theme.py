@@ -111,7 +111,7 @@ class ShopTheme(Document):
 		"""Builder themes keep their pages in Frappe Builder: no folder, and a file theme to inherit the rest from."""
 		if not self.parent_theme:
 			frappe.throw(
-				frappe._("A Builder theme needs a parent theme for its cart, checkout and account pages")
+				frappe._("A Builder theme needs a starter theme for its cart, checkout, and account pages")
 			)
 		if self.use_as_starter:
 			frappe.throw(frappe._("A Builder theme cannot be used as a starter"))

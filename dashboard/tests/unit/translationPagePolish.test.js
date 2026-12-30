@@ -27,9 +27,17 @@ async function renderTemplate(path, state) {
     props: ['status'],
     render() { return Vue.h('i', { 'data-dot': this.status }) },
   })
-  for (const name of ['TextInput', 'TabButtons', 'FormControl', 'RichTextField', 'StatusBadge', 'Thumb', 'Progress', 'Editor', 'EditorContent']) {
+  app.component('EmptyState', {
+    props: ['title', 'description'],
+    render() { return Vue.h('section', [Vue.h('h2', this.title), this.description && Vue.h('p', this.description), this.$slots.default?.()]) },
+  })
+  for (const name of ['AppPageHeader', 'PageBody', 'ScrollArea']) {
+    app.component(name, { render() { return Vue.h('div', [this.$slots.title?.(), this.$slots.actions?.(), this.$slots.default?.()]) } })
+  }
+  for (const name of ['Badge', 'LoadingText', 'RouterLink', 'Skeleton', 'TranslationCounts', 'TranslationImportDialog', 'TranslationItemPicker', 'TranslationRecord', 'TextInput', 'TabButtons', 'FormControl', 'RichTextField', 'StatusBadge', 'Thumb', 'Progress', 'Editor', 'EditorContent']) {
     app.component(name, { render: () => null })
   }
+  app.directive('scroll-fade', {})
   // Vue's fragment and v-if markers say nothing about what the merchant sees.
   return (await renderToString(app)).replace(/<!--[\s\S]*?-->/g, '')
 }
@@ -58,6 +66,9 @@ const picker = {
   resourceMenu: [],
   searchText: '',
   results: [],
+  searching: false,
+  searchError: false,
+  retrySearch: () => {},
   filter: 'todo',
   matchingCount: 0,
   total: 0,
@@ -104,7 +115,72 @@ test('a resource with no records says there is nothing to translate', async () =
   const empty = await renderTemplate('components/translations/TranslationItemPicker', picker)
   assert.match(empty, /Nothing to translate here/)
   const finished = await renderTemplate('components/translations/TranslationItemPicker', { ...picker, total: 4 })
-  assert.match(finished, /Products are up to date in Arabic/)
+  assert.match(finished, /Everything in Products is up to date in Arabic\./)
+})
+
+test('Translations overview error offers Try again', async () => {
+  const html = await renderTemplate('pages/storefront/Translations', {
+    loading: false,
+    reloading: false,
+    overview: null,
+    overviewError: new Error('offline'),
+    languages: [],
+    resources: [],
+    totals: {},
+    csvLanguages: [],
+    csvMenu: [],
+    isImportOpen: false,
+    reload: () => {},
+    loadOverview: () => {},
+    errorMessage: (error) => error.message,
+  })
+  assert.match(html, /Could not load translations/)
+  assert.match(html, />Try again<\/button>/)
+})
+
+test('TranslationEditor distinguishes missing language, resource, and record', async () => {
+  const base = {
+    overviewLoaded: true,
+    overview: { languages: [], resources: [], source: { name: 'English' } },
+    language: { code: 'ar', name: 'Arabic', published: true },
+    resource: { type: 'product', one: 'Product' },
+    resourceGroups: [],
+    resourceType: 'product',
+    languageMenu: [],
+    busy: false,
+    saving: false,
+    dirtyCount: 0,
+    isMobile: false,
+    filter: 'todo',
+    pending: {},
+    selectedName: '',
+    selectedItem: null,
+    unknownName: '',
+    recordError: null,
+    failedName: '',
+    list: { items: { value: [] }, total: { value: 0 }, toDoCount: { value: 0 }, nextCursor: { value: null }, loading: { value: false }, loaded: { value: true }, loadError: { value: null } },
+    select: () => {},
+  }
+
+  const missingLanguage = await renderTemplate('pages/storefront/TranslationEditor', { ...base, language: null })
+  assert.match(missingLanguage, /Language not found/)
+  assert.match(missingLanguage, /This language is not set up for your storefront\./)
+  assert.match(missingLanguage, /Back to translations/)
+
+  const missingResource = await renderTemplate('pages/storefront/TranslationEditor', { ...base, resource: null })
+  assert.match(missingResource, /Resource not found/)
+  assert.match(missingResource, /This content type cannot be translated here\./)
+  assert.match(missingResource, /Back to translations/)
+
+  const missingRecord = await renderTemplate('pages/storefront/TranslationEditor', {
+    ...base,
+    isMobile: true,
+    selectedName: 'deleted-item',
+    unknownName: 'deleted-item',
+  })
+  assert.match(missingRecord, /Record not found/)
+  assert.match(missingRecord, /It may have been deleted\./)
+  assert.match(missingRecord, />Back to list<\/button>/)
 })
 
 test('a record with unsaved edits shows the unsaved dot and what is left to do', async () => {

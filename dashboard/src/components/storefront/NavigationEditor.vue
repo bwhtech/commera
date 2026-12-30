@@ -23,6 +23,7 @@ const {
   menu,
   menuName,
   menuType,
+  menuLive,
   expandedKeys,
   loaded,
   ready,
@@ -133,7 +134,7 @@ const errorDetails = computed(() => {
   }
   return {
     title: __('Could not load this menu'),
-    description: errorMessage(err, ''),
+    description: errorMessage(err, __('Check your connection and try again.')),
     retryable: true,
   }
 })
@@ -437,14 +438,23 @@ async function removeEntry(node) {
   }
   if (!preview) return
 
+  const message =
+    preview.count === 1
+      ? menuLive.value
+        ? __('Removes this entry and 1 nested entry from your store straight away. Linked collections, products, and pages are not deleted.')
+        : __('Removes this entry and 1 nested entry. Linked collections, products, and pages are not deleted.')
+      : preview.count
+        ? menuLive.value
+          ? __('Removes this entry and {0} nested entries from your store straight away. Linked collections, products, and pages are not deleted.', [preview.count])
+          : __('Removes this entry and {0} nested entries. Linked collections, products, and pages are not deleted.', [preview.count])
+        : menuLive.value
+          ? __('Removes this entry from the menu on your store straight away. Linked collections, products, and pages are not deleted.')
+          : __('Removes this entry from the menu. Linked collections, products, and pages are not deleted.')
+
   dialog.danger({
     title: __('Delete "{0}"?', [preview.label]),
-    message:
-      preview.count === 1
-        ? __('This also removes 1 entry nested inside it. Products are not deleted.')
-        : preview.count
-          ? __('This also removes {0} entries nested inside it. Products are not deleted.', [preview.count])
-          : __('Products are not deleted, only this menu entry.'),
+    message,
+    confirmLabel: preview.count ? __('Delete entries') : __('Delete entry'),
     onConfirm: async () => {
       if (await mutate('delete_node', { name: node.name })) toast.success(__('Menu entry deleted'))
     },

@@ -134,7 +134,7 @@ async function commitField(fieldname, value, label) {
       compact
       icon="lucide-lock"
       :title="__('Hidden from your role')"
-      :description="__('These credentials are only visible to a System Manager.')"
+      :description="__('These credentials are only visible to a site admin.')"
     />
     <EmptyState
       v-else-if="analytics.error"

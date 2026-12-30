@@ -85,10 +85,13 @@ function onboardingStep(page: Page, key: string) {
 	return page.locator(`[data-onboarding-step="${key}"]`);
 }
 
-async function pressContinue(page: Page, from: string, to: string) {
-	await onboardingStep(page, from)
-		.getByRole('button', { name: 'Continue' })
-		.click();
+async function pressContinue(
+	page: Page,
+	from: string,
+	to: string,
+	label = 'Continue',
+) {
+	await onboardingStep(page, from).getByRole('button', { name: label }).click();
 	await expect(onboardingStep(page, to)).toBeVisible();
 }
 
@@ -133,7 +136,7 @@ function withoutAbortedRequests(problems: string[]) {
 }
 
 async function finishOnboarding(page: Page, api: Api) {
-	const failed = page.getByText('Your store could not be set up');
+	const failed = page.getByText('Store setup stopped');
 	const onboarding = page.locator('[data-onboarding]');
 	await expect
 		.poll(
@@ -317,7 +320,7 @@ test.describe(() => {
 		await expect(
 			onboardingStep(page, 'store').getByLabel('Store name'),
 		).toHaveValue(storeName);
-		await pressContinue(page, 'store', 'done');
+		await pressContinue(page, 'store', 'done', 'Create store');
 		await finishOnboarding(page, api);
 
 		const addProduct = page.getByRole('button', {
@@ -403,7 +406,7 @@ test('an ERPNext site onboards onto its own company, price list and warehouse', 
 		await accounting.click();
 	await store.getByRole('button', { name: 'Price list' }).click();
 	await page.getByRole('option', { name: priceListName }).click();
-	await pressContinue(page, 'store', 'done');
+	await pressContinue(page, 'store', 'done', 'Connect store');
 	await finishOnboarding(page, api);
 
 	const saved = await readSettings(api);
@@ -610,7 +613,7 @@ test('the owner adds a collection, an attribute and a product from the option an
 	await attributeInputs.nth(1).fill('Linen, Denim');
 	await page
 		.getByRole('dialog')
-		.getByRole('button', { name: 'Submit' })
+		.getByRole('button', { name: 'Create option' })
 		.click();
 	await expect
 		.poll(async () => {

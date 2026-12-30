@@ -36,7 +36,7 @@ def get_sample_products():
 def load_sample_products():
 	frappe.has_permission("Item", ptype="create", throw=True)
 	if get_sample_product_names():
-		frappe.throw(_("Demo products are already in your catalogue."))
+		frappe.throw(_("Demo products are already in your catalog."))
 
 	ensure_sample_collection()
 	profile = get_price_profile()

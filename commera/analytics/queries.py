@@ -274,7 +274,9 @@ def get_gift_card_window_summary(start, end) -> dict:
 				"redeemed"
 			),
 			Sum(
-				Case().when(transaction.transaction_type == "Breakage", Abs(transaction.amount)).else_(0)
+				Case()
+				.when(transaction.transaction_type == "Unredeemed balance", Abs(transaction.amount))
+				.else_(0)
 			).as_("recognized_breakage"),
 		)
 		.where(in_window(transaction.processed_at, start, end))

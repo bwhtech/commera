@@ -7,6 +7,7 @@ import EmptyState from '../../components/EmptyState.vue'
 import RefundsCard from '../../components/RefundsCard.vue'
 import { INSIGHTS_DASHBOARDS, toMenuOptions } from '../../data/analytics'
 import { currentUser, hasInsights, isSystemManager, language } from '../../data/boot'
+import { errorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
 import { REPORTS } from '../../ia/navItems'
 
@@ -24,6 +25,10 @@ watch(dashboard, () => {
   actions.value = []
   error.value = ''
 })
+
+function reload() {
+  window.location.reload()
+}
 </script>
 
 <template>
@@ -46,7 +51,7 @@ watch(dashboard, () => {
       :description="
         isSystemManager
           ? __('Install or update the Insights app on this site. Your sales, storefront, inventory, and customer dashboards then show here.')
-          : __('Ask your site administrator to install or update the Insights app. Your dashboards then show here.')
+          : __('Ask a site admin to install or update the Insights app. Your dashboards then show here.')
       "
     />
     <EmptyState
@@ -54,7 +59,9 @@ watch(dashboard, () => {
       icon="lucide-triangle-alert"
       :title="__('This dashboard did not load')"
       :description="error"
-    />
+    >
+      <Button variant="solid" :label="__('Reload')" @click="reload" />
+    </EmptyState>
     <!-- The island scrolls inside itself, so it needs a bounded height. -->
     <div v-else class="flex min-h-0 flex-1 flex-col">
       <RefundsCard v-if="report === 'sales'" class="mx-4 mt-4 shrink-0" />
@@ -65,7 +72,7 @@ watch(dashboard, () => {
         :dashboard="dashboard"
         :context="hostContext"
         @actions="actions = $event"
-        @error="error = $event.message"
+        @error="error = errorMessage($event, __('Check your connection, then reload this page.'))"
       />
     </div>
   </div>

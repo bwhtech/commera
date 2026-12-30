@@ -162,7 +162,7 @@ def get_revision(theme_context, page, rows) -> str:
 def check_revision(theme_context, page, rows, revision):
 	if revision != get_revision(theme_context, page, rows):
 		frappe.throw(
-			_("This page changed elsewhere. Reload to continue."),
+			_("This page changed elsewhere since you opened it."),
 			frappe.TimestampMismatchError,
 			title=_("Page changed"),
 		)

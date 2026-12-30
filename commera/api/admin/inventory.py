@@ -298,7 +298,7 @@ def set_stock(counts: list | str):
 	frappe.has_permission("Stock Entry", ptype="create", throw=True)
 	counts = frappe.parse_json(counts)
 	if not isinstance(counts, list) or not counts:
-		frappe.throw(_("counts must list item_code, quantity and expected_quantity"))
+		frappe.throw(_("counts must list item_code, quantity, and expected_quantity"))
 
 	warehouse = get_ecommerce_warehouse()
 	if not warehouse:

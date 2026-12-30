@@ -158,4 +158,4 @@ def name_of(code: str) -> str:
 
 def require_store_admin():
 	if not is_commera_admin():
-		frappe.throw(_("Only store administrators can manage storefront languages."), frappe.PermissionError)
+		frappe.throw(_("Only store admins can manage storefront languages."), frappe.PermissionError)

@@ -5,6 +5,7 @@ import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import EmptyState from '../EmptyState.vue'
 import IntegrationCard from './IntegrationCard.vue'
 import IntegrationConfig from './IntegrationConfig.vue'
+import { errorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
 import { captureEvent } from '../../telemetry'
 
@@ -14,6 +15,23 @@ const props = defineProps({
   // Opening the dialog should fetch; switching away and back should not.
   active: { type: Boolean, default: false },
 })
+
+const isPayment = computed(() => props.store.kind === 'payment')
+const permissionDescription = computed(() =>
+  isPayment.value
+    ? __('Payment gateways are only managed by a site admin.')
+    : __('Delivery providers are only managed by a site admin.'),
+)
+const loadErrorTitle = computed(() =>
+  isPayment.value
+    ? __('Payment providers could not be loaded')
+    : __('Delivery providers could not be loaded'),
+)
+const emptyDescription = computed(() =>
+  isPayment.value
+    ? __('Install a payment gateway app to see it here.')
+    : __('Install a delivery app to see it here.'),
+)
 
 // A model: the host panel has to know a takeover screen is open to give it a bounded height.
 const configuring = defineModel('configuring', { type: String, default: null })
@@ -80,10 +98,22 @@ async function saveCurrent(values) {
     </SettingsPanelHeader>
     <SettingsBody v-scroll-fade>
       <!-- A refused read must not read as "this store has no providers". -->
-      <div v-if="store.loadError.value" class="py-6 text-base text-ink-gray-5">
-        {{ __('These could not be loaded.') }}
-        <Button :label="__('Try again')" variant="ghost" @click="store.load()" />
-      </div>
+      <EmptyState
+        v-if="store.loadError.value?.type === 'PermissionError'"
+        compact
+        icon="lucide-lock"
+        :title="__('Hidden from your role')"
+        :description="permissionDescription"
+      />
+      <EmptyState
+        v-else-if="store.loadError.value"
+        compact
+        icon="lucide-triangle-alert"
+        :title="loadErrorTitle"
+        :description="errorMessage(store.loadError.value)"
+      >
+        <Button :label="__('Try again')" variant="subtle" theme="gray" :loading="store.loading.value" @click="store.load()" />
+      </EmptyState>
       <!-- Shaped like IntegrationCard's row so the list does not shift. First load only: a
            save keeps `cards` populated and must not blank the list under the switch. -->
       <div
@@ -104,7 +134,7 @@ async function saveCurrent(values) {
         compact
         icon="lucide-plug"
         :title="__('No integrations available')"
-        :description="__('Install a payments or delivery app to see it here.')"
+        :description="emptyDescription"
       />
       <div v-else class="divide-y divide-outline-gray-1">
         <IntegrationCard

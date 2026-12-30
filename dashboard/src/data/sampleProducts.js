@@ -15,7 +15,10 @@ export async function loadSampleProducts() {
   sampleProductsChanged.value += 1
   const count = loadSampleProductsAction.data.created.length
   toast.success(count === 1 ? __('1 demo product added') : __('{0} demo products added', [count]), {
-    description: __('Remove them from Products when you add your own.'),
+    description:
+      count === 1
+        ? __('Remove it from Products when you add your own.')
+        : __('Remove them from Products when you add your own.'),
   })
 }
 
@@ -31,7 +34,15 @@ export async function confirmRemoveSampleProducts() {
   sampleProductsChanged.value += 1
   const { removed, kept } = removeSampleProductsAction.data
   if (kept.length) {
-    toast.warning(__('{0} demo products removed. {1} kept because they have orders or views', [removed.length, kept.length]))
+    const message =
+      removed.length === 1
+        ? kept.length === 1
+          ? __('1 demo product removed. 1 kept because it has orders or views')
+          : __('1 demo product removed. {0} kept because they have orders or views', [kept.length])
+        : kept.length === 1
+          ? __('{0} demo products removed. 1 kept because it has orders or views', [removed.length])
+          : __('{0} demo products removed. {1} kept because they have orders or views', [removed.length, kept.length])
+    toast.warning(message)
     return
   }
   toast.success(__('Demo products removed'))

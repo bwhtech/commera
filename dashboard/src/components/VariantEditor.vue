@@ -25,7 +25,9 @@ import { askLowStockLevel } from '../ia/productActions'
 import { exactMoney } from '../data/format'
 import {
   PLACEHOLDER_ATTRIBUTE,
+  formatNameList,
   hasPrice,
+  isOriginalPriceValid,
   originalPriceError,
   priceInputRates,
   priceInputs,
@@ -193,9 +195,21 @@ const swatches = computed(() =>
 // Quiet: a refusal is shown once, under the inline price input, which stays open to retype it.
 const priceAction = useAdminAction('catalog.set_variant_price', { quiet: true })
 
-function repricingError(variant, price) {
+function repricingError(variant, price, { bulk = false } = {}) {
   if (!hasPrice(price)) return __('Enter a price above zero.')
-  return originalPriceError({ ...priceInputs(variant.sizes[0]), price })
+  const { originalPrice } = priceInputs(variant.sizes[0])
+  if (isOriginalPriceValid({ price, originalPrice })) return ''
+  const label = colorLabel(variant)
+  if (bulk) {
+    return label
+      ? __("Must be lower than {0}'s regular price ({1}).", [label, exactMoney(originalPrice)])
+      : __('Must be lower than the regular price ({0}).', [exactMoney(originalPrice)])
+  }
+  const target = label || __('the variant')
+  return __('Must be lower than the regular price ({0}). Open {1} to change or remove the discount.', [
+    exactMoney(originalPrice),
+    target,
+  ])
 }
 
 function repriced(variant, price) {
@@ -238,6 +252,16 @@ const bulkOriginalError = computed(() =>
 const bulkPriceReason = computed(() =>
   bulkPriceChanged.value ? bulkPriceError.value || bulkOriginalError.value : __('Nothing has changed yet.'),
 )
+const bulkPriceDescription = computed(() => {
+  const count = bulkSelected.value.reduce((sum, variant) => sum + variant.sizes.length, 0)
+  const colors = formatNameList(bulkSelected.value.map(colorLabel))
+  const base =
+    count === 1
+      ? __('Changes 1 variant in {0}. Saves right away.', [colors])
+      : __('Changes {0} variants across {1}. Saves right away.', [count, colors])
+  if (!bulkShared.value.varies.includes('originalPrice')) return base
+  return `${base} ${__("Leave Price blank to keep each variant's current regular price.")}`
+})
 
 function openBulkPrice() {
   bulkPrice.value = bulkShared.value.values.price
@@ -251,13 +275,13 @@ async function bulkSetPrice() {
   const price = Number(bulkPrice.value)
   const originalPrice = bulkOriginalPrice.value
   const keepsOriginals = bulkShared.value.varies.includes('originalPrice') && !hasPrice(originalPrice)
-  const names = bulkSelected.value.map(colorLabel).join(', ')
+  const names = formatNameList(bulkSelected.value.map(colorLabel))
   bulkPriceOpen.value = false
   await runBulk(
     'Set price',
     bulkSelected.value,
     (variant) => {
-      const error = keepsOriginals ? repricingError(variant, price) : ''
+      const error = keepsOriginals ? repricingError(variant, price, { bulk: true }) : ''
       if (error) return Promise.reject(new Error(error))
       const rates = keepsOriginals ? repriced(variant, price) : priceInputRates({ price, originalPrice })
       return bulkPriceAction.submit({ style_attribute_variant: variant.name, ...rates })
@@ -265,7 +289,7 @@ async function bulkSetPrice() {
     {
       sentences: {
         all: () => __('Price updated for {0}', [names]),
-        some: (done, total, failed) => __('Price updated for {0} of {1}. {2} failed', [done, total, failed]),
+        some: (done, total, failed) => __('Price updated for {0} of {1} selected. {2} failed', [done, total, failed]),
       },
       after: ({ failed }) => {
         selection.value = failed.map(({ item }) => item.name)
@@ -663,7 +687,7 @@ const sizeColumns = computed(() => ({
                 </span>
               </ListCell>
               <ListCell v-if="showsStatus">
-                <Badge v-if="item.is_published" :label="__('Live')" theme="green" variant="subtle" />
+                <Badge v-if="item.is_published" :label="__('Published')" theme="green" variant="subtle" />
                 <Tooltip v-else-if="item.blockers?.length" :text="item.blockers.join(', ')">
                   <Badge :label="__('Not published')" theme="gray" variant="subtle">
                     <template #suffix><span class="lucide-info size-3" aria-hidden="true" /></template>
@@ -733,6 +757,7 @@ const sizeColumns = computed(() => ({
     v-model:open="bulkPriceOpen"
     size="md"
     :title="__('Set price')"
+    :description="bulkPriceDescription"
     :primary-label="__('Set price')"
     :primary-disabled="Boolean(bulkPriceReason)"
     :reason="bulkPriceReason"

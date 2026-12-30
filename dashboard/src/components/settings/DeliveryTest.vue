@@ -38,7 +38,7 @@ async function check() {
   <details class="mb-4 rounded-4 border border-outline-gray-2 px-3 py-2">
     <summary class="cursor-pointer text-base font-medium text-ink-gray-8">{{ __('Test delivery rate') }}</summary>
     <p class="mt-2 text-p-sm text-ink-gray-6">
-      {{ __('Saved local rates by country. Excludes carrier quotes, discounts and tax.') }}
+      {{ __('Saved local rates by country. Excludes carrier quotes, discounts, and tax.') }}
     </p>
     <form class="mt-3 flex flex-wrap items-end gap-2" @submit.prevent="check">
       <FormControl v-model="destination" class="min-w-28 flex-1" :label="__('Country')" required />

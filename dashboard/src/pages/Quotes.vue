@@ -156,13 +156,17 @@ function unitCount(value) {
         >
           <div class="min-w-0">
             <p class="text-base-medium text-ink-gray-8">
-              {{ !b2bEnabled ? __('Wholesale is off') : __('Quote requests are off') }}
+              {{ !b2bEnabled ? __('Wholesale is off') : __('Wholesale quotes are off') }}
             </p>
             <p class="text-sm text-ink-gray-6">
-              {{ __("Buyers can't request quotes.") }}
+              {{
+                !b2bEnabled
+                  ? __('Buyers cannot see wholesale prices, request quotes, or pay existing quotes.')
+                  : __('Buyers cannot request new quotes or pay existing open quotes, and reminders are paused.')
+              }}
             </p>
           </div>
-          <Button :label="__('Open settings')" variant="subtle" theme="gray" @click="openSettings('wholesale')" />
+          <Button :label="__('Open wholesale settings')" variant="subtle" theme="gray" @click="openSettings('wholesale')" />
         </div>
       </template>
 

@@ -92,7 +92,9 @@ def send_test_email(email: str) -> dict:
 		frappe.throw(_("Place a test order on your store first. This email shows an order."))
 	language = sales_order.language if sales_order else None
 	with print_language(language):
-		deliver_customer_email(email, [recipient], get_preview_args(email, sales_order), language=language)
+		deliver_customer_email(
+			email, [recipient], get_preview_args(email, sales_order), language=language, now=True
+		)
 	return {"recipient": recipient}
 
 

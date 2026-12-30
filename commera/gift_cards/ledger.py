@@ -907,7 +907,7 @@ def disable(
 		_append_transaction(
 			card.name,
 			card.currency,
-			transaction_type="Breakage",
+			transaction_type="Unredeemed balance",
 			amount=-remaining_balance,
 			balance_after=0.0,
 			journal_entry=journal_entry,
@@ -1028,7 +1028,7 @@ def close_breakage(
 			breakage_tx = _append_transaction(
 				card.name,
 				card.currency,
-				transaction_type="Breakage",
+				transaction_type="Unredeemed balance",
 				amount=-remaining,
 				balance_after=0.0,
 				journal_entry=journal_entry,
@@ -1402,7 +1402,7 @@ def _resolve_delivery_schedule(
 def _should_post_issue_gl(source: str, post_gl: int | bool | None, settings) -> bool:
 	if post_gl is not None:
 		return bool(cint(post_gl))
-	return source in ("Manual", "Automation", "Bulk Import") and bool(cint(settings.post_gl_on_manual_issue))
+	return source in ("Manual", "Automation", "Bulk import") and bool(cint(settings.post_gl_on_manual_issue))
 
 
 def _should_post_adjustment_gl(transaction_type: str, post_gl: int | bool | None, settings) -> bool:

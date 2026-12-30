@@ -161,7 +161,7 @@ async function useCurrentLocation() {
   >
     <template #actions>
       <Button
-        :label="__('Save')"
+        :label="__('Save address')"
         type="submit"
         :form="formId"
         variant="solid"

@@ -50,6 +50,6 @@ def check_flow_author(doc, method: str | None = None, *args) -> None:
 	if COMMERA_ADMIN not in roles or "System Manager" in roles:
 		return
 	frappe.throw(
-		_("Only a System Manager can create or change automations on this version of Frappe."),
+		_("Only a site admin can create or change automations on this version of Frappe."),
 		frappe.PermissionError,
 	)

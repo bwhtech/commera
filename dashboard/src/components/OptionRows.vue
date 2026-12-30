@@ -157,7 +157,7 @@ const limitError = computed(() => variantLimitError(rows.value))
 <template>
   <div :class="rows.length ? 'space-y-4' : 'space-y-3'">
     <p v-if="!rows.length" class="text-p-sm text-ink-gray-6">
-      {{ __('Sold as one item. Add an option if it comes in more than one color, size or style.') }}
+      {{ __('Sold as one item. Add an option if it comes in more than one color, size, or style.') }}
     </p>
     <div v-else>
       <Transition
