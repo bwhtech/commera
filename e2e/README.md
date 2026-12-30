@@ -27,5 +27,6 @@ COMMERA_BASE=http://e2e.localhost:8001 npx playwright test --project smoke
 - **Never point at `commera-demo.localhost`** — journeys mutate gateway and store settings.
 - **Test-only helpers**: `commera/tests/e2e_support.py` refuses to run unless `allow_tests` is enabled in site config.
 - **Cleanup contract**: Name created rows `E2E-<runid>-...` via `e2eName()` and register `useCleanup()`. Archive products (`disabled: 1`) instead of deleting; move items out of collections before deleting; disable shopper `User`s instead of deleting (deleting cascades `Contact` and `Customer`).
+- **Fulfilment helpers**: `lib/fulfilment.ts` fulfils an order the way ERPNext does (Delivery Note from the Sales Order), waits for the status a background job sets, finds return notes, credit notes and refunds, and `retireOrder` cancels them in dependency order.
 - **Env overrides**: `COMMERA_BASE`, `COMMERA_FRESH_BASE`, `COMMERA_SITE`, `COMMERA_BENCH`, `COMMERA_ADMIN_PASSWORD`, `COMMERA_MERCHANT_EMAIL`, `COMMERA_MERCHANT_PASSWORD`, `COMMERA_RUN_ID`.
 - **CI**: `.github/workflows/e2e.yml` runs nightly at 03:00 IST on `develop`, on PRs with the `e2e` label or `e2e/` edits, and via `workflow_dispatch`. Inspect traces with `npx playwright show-trace`.
