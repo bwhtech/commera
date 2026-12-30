@@ -469,9 +469,9 @@ def walk_upward_api_imports(
 
 
 def check_root_modules(root: Path) -> list[str]:
+	message = "[python-no-root-module] Put the module in the package of its domain (AGENTS.md lists them)."
 	return [
-		f"commera/{path.name}: [python-no-root-module] Put the module in the package of its domain, "
-		"such as commera/catalog or commera/checkout (AGENTS.md lists them)."
+		f"commera/{path.name}: {message}"
 		for path in sorted((root / "commera").glob("*.py"))
 		if path.name not in ROOT_MODULES
 	]

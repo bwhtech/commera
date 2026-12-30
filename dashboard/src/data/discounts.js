@@ -51,7 +51,11 @@ export const statusKey = (status) => status.toLowerCase().replaceAll(' ', '_')
 export function discountHeading(discount) {
   if (discount.method === 'Automatic') return discount.title || __('Untitled discount')
   if (discount.code) return discount.code
-  return discount.generated_codes ? __('{0} unique codes', [discount.generated_codes]) : discount.title || __('No code yet')
+  return discount.generated_codes
+    ? discount.generated_codes === 1
+      ? __('1 unique code')
+      : __('{0} unique codes', [discount.generated_codes])
+    : discount.title || __('No code yet')
 }
 
 export const SCOPE_TARGETS = {
@@ -201,10 +205,14 @@ function buyXGetYProductLines(discount) {
   const buys = targetNames(discount, 'Buys')
   const gets = targetNames(discount, 'Gets')
   const uses = Number(discount.uses_per_order)
+  const perOrder =
+    discount.buy_requirement === 'Amount'
+      ? __('Once per order')
+      : uses && (uses === 1 ? __('Once per order') : __('Up to {0} times per order', [count(uses)]))
   return [
     buys && __('Buys: {0}', [buys]),
     gets && __('Gets: {0}', [gets]),
-    uses && (uses === 1 ? __('Once per order') : __('Up to {0} times per order', [count(uses)])),
+    perOrder,
   ]
 }
 
@@ -223,7 +231,9 @@ export function minimumLine(discount) {
     return __('Orders from {0}', [moneyIn(discount.minimum_subtotal, discount.currency)])
   }
   if (discount.minimum_requirement === 'Quantity' && Number(discount.minimum_quantity)) {
-    return __('At least {0} items', [count(discount.minimum_quantity)])
+    return Number(discount.minimum_quantity) === 1
+      ? __('At least 1 item')
+      : __('At least {0} items', [count(discount.minimum_quantity)])
   }
   return null
 }
@@ -257,7 +267,9 @@ export function combinationLine(discount) {
 
 export function limitLines(discount) {
   return [
-    Number(discount.usage_limit) >= 1 && __('{0} uses in total', [count(discount.usage_limit)]),
+    Number(discount.usage_limit) === 1
+      ? __('1 use in total')
+      : Number(discount.usage_limit) > 1 && __('{0} uses in total', [count(discount.usage_limit)]),
     discount.once_per_customer && __('Once per customer'),
     Number(discount.budget) && __('Stops after {0} of discounts', [moneyIn(discount.budget, discount.currency)]),
   ].filter(Boolean)
@@ -330,7 +342,7 @@ function offerProblems(discount) {
       buy_value: discount.buy_requirement === 'Quantity' ? quantityProblem(discount.buy_value) : Number(discount.buy_value) > 0 ? null : __('Enter an amount.'),
       buys: hasTarget(discount, 'Buys') ? null : __('Choose the products to buy.'),
       get_quantity: quantityProblem(discount.get_quantity),
-      uses_per_order: usesProblem(discount.uses_per_order),
+      uses_per_order: discount.buy_requirement === 'Amount' ? null : usesProblem(discount.uses_per_order),
       gets: hasTarget(discount, 'Gets') ? null : __('Choose the products they get.'),
       get_value: discount.get_value_type === 'Free' ? null : valueProblem(discount.get_value_type, discount.get_value),
     }

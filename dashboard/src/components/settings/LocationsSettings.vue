@@ -106,8 +106,8 @@ async function saveAddress(values) {
           v-if="pickupEnabled && !warehouses.length"
           compact
           icon="lucide-warehouse"
-          :title="__('No locations yet')"
-          :description="__('Add a location in your books, and it shows up here.')"
+          :title="__('No pickup warehouses yet')"
+          :description="__('Add a warehouse in ERPNext, and it shows up here.')"
         />
 
         <div v-else-if="pickupEnabled" class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">

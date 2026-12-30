@@ -82,7 +82,10 @@ export function factsOf(record, formatDate) {
   const facts = []
   if (record.first_order) facts.push({ label: __('First order'), value: formatDate(record.first_order) })
   if (record.days_between_orders) {
-    facts.push({ label: __('Orders about every'), value: __('{0} days', [record.days_between_orders]) })
+    facts.push({
+      label: __('Orders about every'),
+      value: record.days_between_orders === 1 ? __('1 day') : __('{0} days', [record.days_between_orders]),
+    })
   }
   if (record.payment_mode) facts.push({ label: __('Usually pays by'), value: record.payment_mode })
   if (record.acquisition?.source) {

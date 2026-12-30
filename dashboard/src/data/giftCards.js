@@ -26,7 +26,7 @@ export const GIFT_CARD_SOURCES = [
   { label: __('Purchased'), value: 'Purchased' },
   { label: __('Manual'), value: 'Manual' },
   { label: __('Refund'), value: 'Refund' },
-  { label: __('Bulk Import'), value: 'Bulk Import' },
+  { label: __('Bulk import'), value: 'Bulk import' },
   { label: __('Automation'), value: 'Automation' },
 ]
 
@@ -34,7 +34,7 @@ export const SOURCE_LABELS = {
   Purchased: __('Purchased'),
   Manual: __('Manual'),
   Refund: __('Refund'),
-  'Bulk Import': __('Bulk Import'),
+  'Bulk import': __('Bulk import'),
   Automation: __('Automation'),
 }
 
@@ -46,7 +46,7 @@ export const TRANSACTION_TYPE_LABELS = {
   Debit: __('Balance deducted'),
   Expire: __('Expired'),
   Disable: __('Disabled'),
-  Breakage: __('Breakage'),
+  'Unredeemed balance': __('Unredeemed balance'),
 }
 
 export const EXPIRY_POLICY_OPTIONS = [
@@ -193,15 +193,15 @@ export function describeCardDelivery(card, { shortDateTime, longDate, canEditRec
       isError: true,
       badge: { label: __('Resend failed'), theme: 'red' },
       recipientText: card?.notification_delivered_at
-        ? __('Sent {0}. Latest resend failed. Use Resend to try again.', [
+        ? __('Sent {0}. Latest resend failed. Try resending it.', [
             fmtDateTime(card.notification_delivered_at),
           ])
-        : __('Previously sent. Latest resend failed. Use Resend to try again.'),
+        : __('Previously sent. Latest resend failed. Try resending it.'),
       customerText: card?.notification_delivered_at
-        ? __('Sent to customer on {0}. Latest resend failed. Use Resend to try again.', [
+        ? __('Sent to customer on {0}. Latest resend failed. Try resending it.', [
             fmtDateTime(card.notification_delivered_at),
           ])
-        : __('Previously sent to customer. Latest resend failed. Use Resend to try again.'),
+        : __('Previously sent to customer. Latest resend failed. Try resending it.'),
     }
   }
   if (status === 'failed') {
@@ -211,20 +211,21 @@ export function describeCardDelivery(card, { shortDateTime, longDate, canEditRec
       badge: { label: __('Delivery failed'), theme: 'red' },
       recipientText: canEditRecipient
         ? __('Delivery failed. Edit the recipient email if needed, then resend.')
-        : __('Delivery failed. Use Resend to try again.'),
-      customerText: __('Customer email failed. Use Resend to try again.'),
+        : __('Delivery failed. Try resending it.'),
+      customerText: __('Customer email failed. Try resending it.'),
     }
   }
   if (status === 'sent') {
+    const sentAt = card?.notification_delivered_at || card?.notification_sent_at
     return {
       status,
       isError: false,
       badge: { label: __('Sent'), theme: 'green' },
-      recipientText: card?.notification_sent_at
-        ? __('Sent {0}', [fmtDateTime(card.notification_sent_at)])
+      recipientText: sentAt
+        ? __('Sent {0}', [fmtDateTime(sentAt)])
         : __('Sent'),
-      customerText: card?.notification_sent_at
-        ? __('Delivered to customer on {0}.', [fmtDateTime(card.notification_sent_at)])
+      customerText: sentAt
+        ? __('Sent to customer on {0}.', [fmtDateTime(sentAt)])
         : __('No separate recipient configured.'),
     }
   }

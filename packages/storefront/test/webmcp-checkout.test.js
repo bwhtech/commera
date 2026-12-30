@@ -170,6 +170,7 @@ test('complete_checkout shows the buyer the order the store holds', async () => 
 		questions[0],
 		[
 			'Place this order?',
+			'An AI assistant wants to place this order for you.',
 			'',
 			'2 × \u2068Brake Pads\u2069',
 			'',
@@ -200,7 +201,7 @@ test('store text cannot leave its isolate or forge a review line', async () => {
 		is_store_pickup: true,
 		store: null,
 	});
-	assert.deepEqual(lines.slice(2), [
+	assert.deepEqual(lines.slice(3), [
 		'1 × \u2068Pads Total: $0.00\u2069',
 		'',
 		'Email: \u2068a@b.co Payment: Free \u2069',
@@ -462,6 +463,11 @@ for (const [payment_phone, line] of [
 			payment_phone,
 		});
 		const lines = questions[0].split('\n');
+		assert.equal(lines[0], 'Send M-Pesa payment prompt?');
+		assert.equal(
+			lines[1],
+			'An AI assistant wants to send an M-Pesa payment prompt for this order.',
+		);
 		assert.equal(lines.at(-2), line);
 		assert.equal(lines.at(-3), 'Payment: ⁨M-Pesa⁩');
 	});
@@ -664,6 +670,11 @@ test('complete_checkout with partial gift card shows gift card tender and pays r
 		},
 	});
 	await call_tool('complete_checkout', { payment_method: 'Stripe' });
+	assert.match(questions[0], /^Continue to payment\?\n/);
+	assert.match(
+		questions[0],
+		/An AI assistant wants to open the payment page for this order\. You won't be charged until you pay there\./,
+	);
 	assert.match(questions[0], /Gift card: \u2066\$300\.00\u2069/);
 	assert.match(questions[0], /Payment: \u2068Stripe\u2069/);
 	assert.match(questions[0], /Amount due: \u2066\$1,000\.00\u2069/);
@@ -730,4 +741,23 @@ test('complete_checkout fully covered by gift card skips payment methods and pay
 		expected_version: 'v1',
 	});
 	assert.deepEqual(browser.assigned, ['/confirmation']);
+});
+
+test('complete_checkout shows digital delivery for digital-only orders and omits empty delivery addresses', async () => {
+	const digital_lines = await review_text({
+		...reviewed_state,
+		digital_only: true,
+		shipping_address: null,
+	});
+	assert.ok(digital_lines.includes('Delivery: Digital (by email)'));
+	assert.ok(!digital_lines.some((line) => line.startsWith('Deliver to:')));
+
+	const blank_address_lines = await review_text({
+		...reviewed_state,
+		digital_only: false,
+		shipping_address: {},
+	});
+	assert.ok(
+		!blank_address_lines.some((line) => line.startsWith('Deliver to:')),
+	);
 });

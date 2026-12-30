@@ -136,7 +136,7 @@ class CommeraMarket(Document):
 	def validate_handle(self):
 		if not HANDLE_PATTERN.match(self.handle or "") or self.handle == PRIMARY_MARKET:
 			frappe.throw(
-				_("Handle {0} must use lowercase letters, digits and hyphens, and not be {1}.").format(
+				_("Handle {0} must use lowercase letters, digits, and hyphens, and not be {1}.").format(
 					frappe.bold(self.handle or ""), frappe.bold(PRIMARY_MARKET)
 				),
 				title=_("Invalid Handle"),

@@ -454,14 +454,14 @@ async function saveDigitalBillingAddress(page: Page, address: Address) {
 			.fill(address[field]);
 	}
 	const methodsLoaded = page.waitForResponse(/checkout\.list_payment_methods/);
-	await main.getByRole('button', { name: 'Continue' }).click();
+	await main.getByRole('button', { name: /^Continue to / }).click();
 	await methodsLoaded;
 	await expect(main.getByText(address.full_address).first()).toBeVisible();
 }
 
 async function saveOrReuseShippingAddress(page: Page, address: Address) {
 	const main = page.getByRole('main');
-	const continueButton = main.getByRole('button', { name: 'Continue' });
+	const continueButton = main.getByRole('button', { name: /^Continue to / });
 	if (!(await continueButton.isVisible())) return;
 
 	const firstName = main.getByRole('textbox', { name: 'First name' });

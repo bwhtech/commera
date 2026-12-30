@@ -11,6 +11,7 @@ import ListSkeleton from '../ListSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import { useAdminRead } from '../../data/api'
 import { hasValues } from '../../data/analytics'
+import { errorMessage } from '../../data/errors'
 import { compactMoney, count, initialOf, money, shortDate } from '../../data/format'
 import { __ } from '../../data/translation'
 import { ia } from '../../ia/store'
@@ -74,7 +75,7 @@ const attention = computed(() => {
           ? __('1 product needs attention')
           : __('{0} products need attention', [needsAttentionCount]),
       note: __('Missing a size before it can publish'),
-      action: __('Open catalogue'),
+      action: __('Open catalog'),
       to: '/products',
     },
   ].filter((row) => Number(row.count) !== 0)
@@ -143,6 +144,16 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
       </div>
       <Skeleton v-if="revenueRequest.loading && !revenueByMonth.length" class="h-72 w-full rounded-4" />
       <EmptyState
+        v-else-if="revenueRequest.error && !revenueRequest.data"
+        class="h-72"
+        icon="lucide-triangle-alert"
+        :title="__('Could not load revenue')"
+        :description="errorMessage(revenueRequest.error)"
+        compact
+      >
+        <Button :label="__('Try again')" variant="subtle" theme="gray" :loading="revenueRequest.loading" @click="revenueRequest.reload()" />
+      </EmptyState>
+      <EmptyState
         v-else-if="!hasValues(revenueByMonth, 'revenue')"
         class="h-72"
         icon="lucide-chart-line"
@@ -210,6 +221,16 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
 
       <div v-if="!overviewRequest.loading && !recentOrders.length" class="grid min-h-48 place-items-center">
         <EmptyState
+          v-if="overviewRequest.error && !overviewRequest.data"
+          icon="lucide-triangle-alert"
+          :title="__('Could not load recent orders')"
+          :description="errorMessage(overviewRequest.error)"
+          compact
+        >
+          <Button :label="__('Try again')" variant="subtle" theme="gray" :loading="overviewRequest.loading" @click="overviewRequest.reload()" />
+        </EmptyState>
+        <EmptyState
+          v-else
           icon="lucide-shopping-bag"
           :title="__('No orders yet')"
           compact
@@ -259,6 +280,16 @@ const revenueByMonth = computed(() => revenueRequest.data?.months ?? [])
         <!-- Holds most of the skeleton's height, so the section below barely moves for a store with no sales. -->
         <div v-else class="grid min-h-52 place-items-center">
           <EmptyState
+            v-if="topProductsRequest.error && !topProductsRequest.data"
+            icon="lucide-triangle-alert"
+            :title="__('Could not load top products')"
+            :description="errorMessage(topProductsRequest.error)"
+            compact
+          >
+            <Button :label="__('Try again')" variant="subtle" theme="gray" :loading="topProductsRequest.loading" @click="topProductsRequest.reload()" />
+          </EmptyState>
+          <EmptyState
+            v-else
             icon="lucide-package"
             :title="__('No sales yet')"
             compact

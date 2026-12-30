@@ -10,6 +10,7 @@ from pypika import CustomFunction, Order
 
 from commera.localization import url
 from commera.orders.access import get_shopper_order_condition
+from commera.orders.payments import describe_payment_method
 from commera.orders.returns import get_return_state
 from commera.orders.totals import get_rounded_or_grand_total
 from commera.sdk.lines import LineProducts
@@ -155,6 +156,7 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 	orders = paginated_query.run(as_dict=True)
 	for order in orders:
 		order.payable_total = get_rounded_or_grand_total(order)
+		order.payment_method = describe_payment_method(order.custom_ecommerce_payment_mode)
 	add_pickup_addresses(orders)
 	add_line_titles(orders)
 	return total_count, orders

@@ -1,5 +1,15 @@
 import { computed, unref } from 'vue'
+import { language } from './boot.js'
 import { __ } from './translation.js'
+
+const LIST_FORMAT = new Intl.ListFormat([language, 'en'], { type: 'conjunction' })
+
+export function formatNameList(names, max = 3) {
+  const clean = names.filter(Boolean)
+  if (!clean.length) return ''
+  if (clean.length <= max) return LIST_FORMAT.format(clean)
+  return LIST_FORMAT.format([...clean.slice(0, max), __('{0} more', [clean.length - max])])
+}
 
 // An Item's code and name are 140-character columns, and a product is named after its title, so a
 // longer title is refused by the server in ERPNext's words. Say it on the field first.
@@ -101,21 +111,6 @@ export function originalPriceError(inputs) {
 export function priceInputRates({ price, originalPrice }) {
   const charged = Number(price)
   return { default_rate: hasPrice(originalPrice) ? Number(originalPrice) : charged, sale_rate: charged }
-}
-
-// ponytail: the pre-rename shape ({ price: crossed-out, discountedPrice: charged }) for the screens
-// not yet moved to priceInputs; delete these three once nothing imports them.
-export function priceFields(rated) {
-  const inputs = priceInputs(rated)
-  return { price: inputs.originalPrice, discountedPrice: inputs.price }
-}
-
-export function isPriceValid({ price, discountedPrice }) {
-  return isOriginalPriceValid({ price: discountedPrice, originalPrice: price })
-}
-
-export function priceRates({ price, discountedPrice }) {
-  return priceInputRates({ price: discountedPrice, originalPrice: price })
 }
 
 // One wording for a stock count on every product screen, zero included: "0 in stock" is honest and

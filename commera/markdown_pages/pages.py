@@ -135,7 +135,9 @@ class ProductListPage(MarkdownPage):
 		return [
 			f"# {inline_text(collection['title'] if collection else _('All products'))}",
 			inline_text(collection["description"]) if collection else "",
-			_("{0} products. Page {1} of {2}.").format(listing["total"], page, pages),
+			_("1 product. Page {0} of {1}.").format(page, pages)
+			if listing["total"] == 1
+			else _("{0} products. Page {1} of {2}.").format(listing["total"], page, pages),
 			"\n".join(products) or _("No products on this page."),
 			self.get_page_links(page, pages),
 		]
@@ -243,12 +245,16 @@ def availability_text(available: bool) -> str:
 def rating_text(rating: dict) -> str | None:
 	if not rating["count"]:
 		return None
+	if rating["count"] == 1:
+		return _("{0}/5 from 1 review").format(f"{rating['average']:.1f}")
 	return _("{0}/5 from {1} reviews").format(f"{rating['average']:.1f}", rating["count"])
 
 
 def return_period_text() -> str | None:
 	days = cint(frappe.get_cached_doc("Commera Settings").return_period)
-	return _("{0} days").format(days) if days else None
+	if not days:
+		return None
+	return _("1 day") if days == 1 else _("{0} days").format(days)
 
 
 def section(heading: str, lines: list[str]) -> str:

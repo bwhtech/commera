@@ -67,7 +67,7 @@ class BulkImageUpload(Document):
 		)
 		if not variant:
 			frappe.throw(
-				frappe._("Folder {0} has no matching colour {1} for product {2}.").format(
+				frappe._("Folder {0} has no matching color {1} for product {2}.").format(
 					f"{style_name}/{color_name}/", color_name, style_name
 				)
 			)

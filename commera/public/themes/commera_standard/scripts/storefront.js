@@ -1802,6 +1802,12 @@ function order_confirmation(config = {}) {
 			);
 		},
 
+		get payment_mode_label() {
+			const mode = this.details?.payment_mode;
+			if (!mode) return '';
+			return mode === 'COD' ? commera.t('Cash on delivery') : mode;
+		},
+
 		async check_again() {
 			if (!this.reference_id) {
 				return;
@@ -2498,6 +2504,7 @@ document.addEventListener('alpine:init', () => {
 		addresses,
 		default_country: default_country ?? '',
 		form: null,
+		confirming_delete: null,
 
 		init() {
 			this.form = take_market_draft('address_book', this.switches.draft_scope);
@@ -2506,6 +2513,7 @@ document.addEventListener('alpine:init', () => {
 		edit(address = {}) {
 			this.error = '';
 			this.market_offer = null;
+			this.confirming_delete = null;
 			this.form = { country: this.default_country, ...address };
 		},
 
@@ -2513,6 +2521,15 @@ document.addEventListener('alpine:init', () => {
 			this.error = '';
 			this.market_offer = null;
 			this.form = null;
+		},
+
+		ask_remove(address) {
+			this.error = '';
+			this.confirming_delete = address.name;
+		},
+
+		cancel_remove() {
+			this.confirming_delete = null;
 		},
 
 		choose_country(event) {
@@ -2534,12 +2551,16 @@ document.addEventListener('alpine:init', () => {
 		},
 
 		async remove(address) {
-			await this.submit(async () => {
-				await commera.account.delete_address(address.name);
-				this.addresses = this.addresses.filter(
-					(entry) => entry.name !== address.name,
-				);
-			}, `remove:${address.name}`);
+			try {
+				await this.submit(async () => {
+					await commera.account.delete_address(address.name);
+					this.addresses = this.addresses.filter(
+						(entry) => entry.name !== address.name,
+					);
+				}, `remove:${address.name}`);
+			} finally {
+				this.confirming_delete = null;
+			}
 		},
 	}));
 

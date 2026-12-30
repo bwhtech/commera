@@ -142,10 +142,15 @@ async function resend(target) {
   try {
     const ok = await trySubmit(resendAction, { name: card.value.name, target })
     if (!ok) return
+    const isBuyerReceipt =
+      resendAction.data?.email === 'gift_card_buyer_receipt' ||
+      Boolean(card.value.send_to_recipient && card.value.recipient_email)
     toast.success(
       target === 'recipient'
-        ? __('Gift card email resent to recipient')
-        : __('Gift card email resent to customer'),
+        ? __('Gift card email queued for recipient')
+        : isBuyerReceipt
+          ? __('Buyer receipt queued for customer')
+          : __('Gift card email queued for customer'),
     )
     await cardRequest.reload()
   } finally {
@@ -186,7 +191,7 @@ const moreActions = computed(() => {
       hideLabel: true,
       options: [
         {
-          label: __('Disable permanently'),
+          label: __('Disable gift card'),
           icon: 'lucide-ban',
           theme: 'red',
           onClick: openDisableDialog,
@@ -403,7 +408,7 @@ const loadFailure = computed(() =>
                   theme="gray"
                   size="sm"
                   icon-left="lucide-send"
-                  :label="__('Resend to customer')"
+                  :label="card.send_to_recipient && card.recipient_email ? __('Resend receipt to customer') : __('Resend code to customer')"
                   :loading="resendingTarget === 'customer'"
                   :disabled="Boolean(resendingTarget)"
                   @click="resend('customer')"
@@ -456,7 +461,13 @@ const loadFailure = computed(() =>
                 theme="gray"
                 size="sm"
                 icon-left="lucide-mail"
-                :label="__('Resend')"
+                :label="
+                  quickResendTarget === 'recipient'
+                    ? __('Resend to recipient')
+                    : hasRecipientInfo && card.recipient_email
+                      ? __('Resend receipt')
+                      : __('Resend to customer')
+                "
                 :loading="resendingTarget === quickResendTarget"
                 :disabled="Boolean(resendingTarget)"
                 @click="resend(quickResendTarget)"
@@ -492,8 +503,16 @@ const loadFailure = computed(() =>
                   :rows="2"
                   :label="__('Personal message')"
                 />
-                <div class="sm:w-56">
-                  <DatePicker v-model="recipientDraft.sendOn" :label="__('Scheduled send date')" />
+                <div class="sm:w-72">
+                  <DatePicker
+                    v-model="recipientDraft.sendOn"
+                    :label="__('Scheduled send date')"
+                    :description="
+                      card.status === 'Scheduled'
+                        ? __('Leave blank or pick today to activate the card and email the recipient right away.')
+                        : __('Pick a future date to schedule delivery and hold activation until then.')
+                    "
+                  />
                 </div>
                 <div class="flex justify-end gap-2">
                   <Button
@@ -509,7 +528,7 @@ const loadFailure = computed(() =>
                     theme="gray"
                     size="sm"
                     type="submit"
-                    :label="__('Apply')"
+                    :label="__('Save recipient')"
                     :loading="updateAction.loading"
                   />
                 </div>
@@ -601,7 +620,7 @@ const loadFailure = computed(() =>
                     theme="gray"
                     size="sm"
                     icon-left="lucide-send"
-                    :label="__('Resend to customer')"
+                    :label="card.send_to_recipient && card.recipient_email ? __('Resend receipt to customer') : __('Resend code to customer')"
                     :loading="resendingTarget === 'customer'"
                     :disabled="Boolean(resendingTarget)"
                     @click="resend('customer')"
@@ -780,7 +799,11 @@ const loadFailure = computed(() =>
           <Alert
             theme="red"
             :title="__('This cannot be undone')"
-            :description="__('Once disabled, this gift card can never be re-enabled or redeemed again.')"
+            :description="
+              card.status === 'Scheduled'
+                ? __('Once disabled, this gift card cannot be re-enabled or redeemed, and its scheduled email will not be sent.')
+                : __('Once disabled, this gift card cannot be re-enabled or redeemed.')
+            "
           />
           <FormControl
             v-model="disableReason"
@@ -792,6 +815,7 @@ const loadFailure = computed(() =>
             v-if="Number(card.balance || 0) > 0"
             v-model="recognizeBreakage"
             :label="__('Recognize remaining {0} as breakage income', [moneyIn(card.balance, card.currency)])"
+            :description="__('Zeros the balance and records breakage income now. Leave unchecked to keep the balance open in your accounts until you recognize breakage later.')"
           />
         </div>
       </template>
@@ -810,7 +834,7 @@ const loadFailure = computed(() =>
             class="w-full sm:w-auto"
             variant="solid"
             theme="red"
-            :label="__('Disable permanently')"
+            :label="__('Disable gift card permanently')"
             :loading="disableAction.loading"
             @click="confirmDisable"
           />

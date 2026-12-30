@@ -37,8 +37,8 @@ link='cart',
 </template>
 
 <a href="{{ url('/cart') | e }}">
-    <div x-show="$store.cart.items.length > 0" class="text-center text-xs text-gray-500  hover:text-gray-700 capitalize">
-        {{_('checkout')}}
+    <div x-show="$store.cart.items.length > 0" class="text-center text-xs text-gray-500  hover:text-gray-700">
+        {{ _("View cart") }}
     </div>
 </a>
 

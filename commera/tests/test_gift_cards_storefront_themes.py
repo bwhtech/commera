@@ -223,7 +223,7 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		self.assertNotIn("Check balance", html)
 		self.assertNotIn("Check another balance", html)
 		self.assertIn('href="/products" class="button-primary w-full sm:w-auto sm:min-w-48"', html)
-		self.assertIn("Scan or enter this code at checkout.", html)
+		self.assertIn("Enter this code at checkout, or scan to copy it on another device.", html)
 		self.assertLess(html.index("Shop now"), html.index('aria-label="Gift card QR code"'))
 		self.assertNotIn("Add to Wallet", html)
 
@@ -366,7 +366,7 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		self.assertNotIn("Copy code", card_html)
 		self.assertNotIn("window.print()", card_html)
 		self.assertNotIn('aria-label="Gift card QR code"', card_html)
-		self.assertNotIn("Scan or enter this code at checkout.", card_html)
+		self.assertNotIn("Enter this code at checkout, or scan to copy it on another device.", card_html)
 		self.assertNotIn("Add to Wallet", card_html)
 		self.assertIn(f'•••• <span class="font-mono tabular">{last_four}</span>', card_html)
 		self.assertIn("Gift card reference", card_html)
@@ -498,7 +498,11 @@ class TestGiftCardBalanceCheckerAndAccountWallet(GiftCardThemeRenderBase):
 		self.assertIn('enterkeyhint="go"', html)
 		self.assertIn("formatted_expires_on", html)
 		self.assertIn('data-template="Expires {0}"', html)
-		self.assertIn("format_expiry($el.dataset.template)", html)
+		self.assertIn('data-expired-template="Expired {0}"', html)
+		self.assertIn(
+			"format_expiry((result?.expired || result?.status === 'Expired') ? $el.dataset.expiredTemplate : $el.dataset.template)",
+			html,
+		)
 		self.assertIn("Never expires", html)
 		self.assertNotIn("No expiration date", html)
 		self.assertIn("gc-balance-error", html)
@@ -538,6 +542,7 @@ class TestGiftCardBalanceCheckerAndAccountWallet(GiftCardThemeRenderBase):
 
 		self.assertEqual(get_transaction_type_label("Credit"), "Balance added")
 		self.assertEqual(get_transaction_type_label("Debit"), "Balance deducted")
+		self.assertEqual(get_transaction_type_label("Unredeemed balance"), "Unredeemed balance")
 
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.Redirect):

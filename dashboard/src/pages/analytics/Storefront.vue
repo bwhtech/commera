@@ -104,6 +104,7 @@ const stats = computed(() => {
     </div>
 
     <ReportStats
+      v-if="!(reportRequest.error && !report)"
       class="mt-5"
       :stats="stats"
       :compare="compare"
@@ -150,8 +151,8 @@ const stats = computed(() => {
             class="h-64"
             compact
             icon="lucide-chart-pie"
-            :title="__('No traffic sources yet')"
-            :description="__('Channels appear once shoppers reach the storefront.')"
+            :title="__('No traffic sources in this period')"
+            :description="__('Try a wider date range.')"
           />
           <div v-else class="h-64">
             <DonutChart :data="channels" category="channel" value="sessions" />
@@ -165,8 +166,8 @@ const stats = computed(() => {
             class="h-64"
             compact
             icon="lucide-filter"
-            :title="__('No checkout activity yet')"
-            :description="__('The funnel fills in once shoppers start browsing.')"
+            :title="__('No checkout activity in this period')"
+            :description="__('Try a wider date range.')"
           />
           <div v-else class="h-64">
             <FunnelChart :data="funnel" category="stage" value="count" />
@@ -177,7 +178,7 @@ const stats = computed(() => {
       <section class="mt-6 rounded-5 border border-outline-gray-1">
         <h2 class="px-4 py-3 text-lg-semibold text-ink-gray-8">{{ __('Top pages') }}</h2>
         <p class="px-4 text-sm text-ink-gray-5">
-          {{ __("Landing sessions per page. The storefront doesn't record a separate page-view count.") }}
+          {{ __('Landing sessions per page. Separate page views are not tracked.') }}
         </p>
         <div class="px-2 pb-2">
           <List :columns="['minmax(0,1fr)', '8rem', '8rem']" :row-height="Math.max(ia.density, 44)">
@@ -199,8 +200,8 @@ const stats = computed(() => {
             v-if="!reportRequest.loading && !topPages.length"
             compact
             icon="lucide-file-text"
-            :title="__('No page views yet')"
-            :description="__('Sessions appear once shoppers browse the storefront.')"
+            :title="__('No landing sessions in this period')"
+            :description="__('Try a wider date range.')"
           />
         </div>
       </section>

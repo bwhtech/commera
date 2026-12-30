@@ -34,6 +34,7 @@ from commera.api.admin.orders import (
 )
 from commera.b2b.settings import is_b2b_enabled
 from commera.orders.packages import payable_total
+from commera.orders.payments import describe_payment_method
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 from commera.platform.list_query import get_list_order_by, parse_list_conditions
 
@@ -557,7 +558,9 @@ def get_customer_spending(customer: str, lifetime_orders: list, paid_orders: dic
 	)
 	return {
 		"spent": spent,
-		"payment_mode": payment_modes.most_common(1)[0][0] if payment_modes else None,
+		"payment_mode": (
+			describe_payment_method(payment_modes.most_common(1)[0][0]) if payment_modes else None
+		),
 		**get_most_bought(paid),
 		"partly_paid_orders": sum(
 			describe_payment_state(row, paid_orders)["key"] == "partially_paid" for row in lifetime_orders

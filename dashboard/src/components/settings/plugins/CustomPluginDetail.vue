@@ -61,7 +61,11 @@ const pagesHelp = computed(() => {
 })
 // A published app stays open in Studio, so "off" must not read as closed to everyone.
 const enabledHelp = computed(() => {
-  if (values.value.enabled) return __('While this is off, nobody sees it here.')
+  if (values.value.enabled) {
+    return props.plugin.pages.length
+      ? __('Turning this off hides it from the dashboard, but its Studio link still works.')
+      : __('While this is off, nobody sees it in the dashboard.')
+  }
   return props.plugin.pages.length ? __('Nobody sees it here, but its Studio link still works.') : __('Nobody sees it here.')
 })
 

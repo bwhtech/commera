@@ -52,3 +52,71 @@ test('the theme library leaves out the live theme and the base theme', async () 
   assert.doesNotMatch(html, /data-theme="Shop Base Theme"/)
   assert.match(html, /data-store-themes[^]*data-theme="new-year"/)
 })
+
+test('theme switch and delete dialogs reflect storefront privacy, Builder fallback, and theme source', async () => {
+  const dialogs = []
+  const toasts = []
+  const isStorefrontPublished = ref(true)
+  globalThis.themeStoreTest = {
+    isStorefrontPublished,
+    dialog: {
+      confirm: (options) => dialogs.push({ kind: 'confirm', ...options }),
+      danger: (options) => dialogs.push({ kind: 'danger', ...options }),
+    },
+    toast: {
+      dismiss() {},
+      success: (message) => toasts.push(message),
+    },
+    caller: {
+      loading: ref(false),
+      attempt: async () => ({
+        data: { themes: [{ name: 'Commera Standard', theme_name: 'Commera Standard', live: true }] },
+        error: null,
+      }),
+      call: async () => ({ themes: [] }),
+    },
+  }
+  const themeSource = await readFile(new URL('../../src/data/theme.js', import.meta.url), 'utf8')
+  const imports = {
+    vue: `export { computed, ref } from '${vueUrl}'`,
+    'frappe-ui': 'export const dialog = globalThis.themeStoreTest.dialog; export const toast = globalThis.themeStoreTest.toast',
+    './adminCaller': 'export const createAdminCaller = () => globalThis.themeStoreTest.caller',
+    './storefront': 'export const isStorefrontPublished = globalThis.themeStoreTest.isStorefrontPublished',
+    './translation': 'export const __ = (text, args = []) => text.replace(/\\{(\\d+)\\}/g, (_, index) => args[index])',
+  }
+  let transformed = themeSource
+  for (const [path, stub] of Object.entries(imports)) {
+    transformed = transformed.replace(`'${path}'`, `'${moduleUrl(stub)}'`)
+  }
+  const { useTheme } = await import(moduleUrl(transformed))
+  const store = useTheme()
+  await store.load()
+
+  store.confirmSwitch({ name: 'Autumn', theme_name: 'Autumn', theme_type: 'Builder' })
+  assert.match(dialogs.at(-1).message, /Shoppers see Autumn straight away\. Commera Standard moves to the theme library/)
+  assert.match(dialogs.at(-1).message, /Any unpublished Builder pages fall back to the starter theme\./)
+  await dialogs.at(-1).onConfirm()
+  assert.equal(toasts.at(-1), 'Autumn is now the live theme')
+
+  await store.load()
+  isStorefrontPublished.value = false
+  store.confirmSwitch({ name: 'Winter', theme_name: 'Winter', theme_type: 'Sections' })
+  assert.equal(
+    dialogs.at(-1).message,
+    'Winter becomes your current theme while your store stays private. Commera Standard moves to the theme library and keeps all its changes.',
+  )
+  await dialogs.at(-1).onConfirm()
+  assert.equal(toasts.at(-1), 'Winter is now the current theme')
+
+  store.confirmDelete({ name: 'Winter', theme_name: 'Winter', marketplace_theme: 'winter' })
+  assert.equal(
+    dialogs.at(-1).message,
+    'Removes Winter, its layouts, and its custom files. You can reinstall a fresh copy from More themes later.',
+  )
+
+  store.confirmDelete({ name: 'Custom', theme_name: 'Custom', marketplace_theme: null })
+  assert.equal(
+    dialogs.at(-1).message,
+    'Permanently deletes Custom, its layouts, and all its files. This cannot be undone.',
+  )
+})

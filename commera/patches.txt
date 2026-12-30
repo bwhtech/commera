@@ -84,4 +84,5 @@ commera.patches.enable_merchant_flow_skills
 commera.patches.enable_customers_and_reports_flow_skill
 commera.patches.set_commera_standard_description
 commera.patches.remove_tax_from_gift_card_products
+commera.patches.rename_gift_card_select_values
 commera.patches.remove_shop_default_theme

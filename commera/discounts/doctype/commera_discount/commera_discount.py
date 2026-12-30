@@ -63,7 +63,7 @@ class CommeraDiscount(Document):
 	def on_trash(self):
 		if frappe.db.exists("Commera Discount Use", {"discount": self.name}):
 			frappe.throw(
-				_("Orders used this discount, so it is kept for their records. Switch it off instead.")
+				_("Orders used this discount, so it is kept for their records. Deactivate it instead.")
 			)
 		for code in frappe.get_all("Commera Discount Code", filters={"discount": self.name}, pluck="name"):
 			frappe.delete_doc("Commera Discount Code", code, ignore_permissions=True)
@@ -178,8 +178,11 @@ class CommeraDiscount(Document):
 				self.title,
 			)
 		eligible_quantity = cart.get_eligible_quantity(self)
-		if self.minimum_requirement == "Quantity" and eligible_quantity < cint(self.minimum_quantity):
-			return _("{0} needs at least {1} items.").format(self.title, cint(self.minimum_quantity))
+		minimum_quantity = cint(self.minimum_quantity)
+		if self.minimum_requirement == "Quantity" and eligible_quantity < minimum_quantity:
+			if minimum_quantity == 1:
+				return _("{0} needs at least 1 item.").format(self.title)
+			return _("{0} needs at least {1} items.").format(self.title, minimum_quantity)
 		return None
 
 	def gives_anything(self, cart) -> bool:

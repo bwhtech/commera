@@ -34,5 +34,5 @@
 {{ email.address_block(_("Shipping to"), order.shipping, [order.contact_mobile]) }}
 {%- endcall %}
 {%- endif %}
-{{ email.footer(brand, _("You're receiving this because you placed an order at {0}.").format(brand.name), _("Not home on the day? The courier will try again the next working day."), order.links) }}
+{{ email.footer(brand, _("You're receiving this because you placed an order at {0}.").format(brand.name), _("Need help with delivery? Reply to this email and we'll look into it."), order.links) }}
 {%- endcall -%}

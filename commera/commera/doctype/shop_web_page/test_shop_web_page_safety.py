@@ -16,6 +16,7 @@ from commera.commera.doctype.shop_web_page.test_shop_web_page import (
 	ShopWebPageTestCase,
 )
 from commera.localization import CURRENT, MISSING, register
+from commera.localization.routing import localize_request
 from commera.sdk import shop
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	BASE_THEME,
@@ -126,7 +127,8 @@ class TestShopWebPageEscaping(ShopWebPageTestCase):
 		theme_context = build_theme_context(theme)
 		if theme == BASE_THEME:
 			with render_theme_context(theme_context):
-				return get_response_content(path)
+				localize_request()
+				return get_response_content(frappe.local.request.path)
 		with render_theme_context(theme_context):
 			renderer = ThemePageRenderer(path.strip("/"))
 			renderer.theme_dirs = theme_context["dirs"]

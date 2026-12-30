@@ -175,7 +175,7 @@ class TestMarketPaymentMethods(MarketCartTestCase):
 		self.set_single("Accounts Settings", "allow_multi_currency_invoices_against_single_party_account", 0)
 		with self.in_market():
 			quotation = generate_quotation_for_cart({})
-			with self.assertRaisesRegex(frappe.ValidationError, "not available for this store yet"):
+			with self.assertRaisesRegex(frappe.ValidationError, "not available for this store right now"):
 				open_checkout(quotation, ANY_CURRENCY_GATEWAY)
 
 		self.assertFalse(frappe.db.exists("Gateway Payment Request", {"ref_docname": quotation.name}))

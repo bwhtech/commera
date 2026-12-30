@@ -146,7 +146,7 @@ function rotateSecret() {
   dialog.confirm({
     title: __('Rotate the signing secret?'),
     message: __(
-      'Requests are signed with the new secret straight away. Update the receiving app first, or it will reject every event until you do.',
+      'The current secret stops working right away, and the new secret is shown once rotated. Update the receiving app immediately afterward, or events sent in between will fail signature verification.',
     ),
     confirmLabel: __('Rotate secret'),
     onConfirm: async () => {
@@ -163,7 +163,9 @@ function rotateSecret() {
 function deleteWebhook() {
   dialog.danger({
     title: __('Delete the webhook to {0}?', [host.value]),
-    message: __('Commera stops sending events to this URL. Events that are waiting to retry are dropped.'),
+    message: __(
+      'Commera stops sending events to this URL, drops events waiting to retry, and permanently deletes all delivery logs.',
+    ),
     confirmLabel: __('Delete webhook'),
     onConfirm: async () => {
       const { error } = await webhookActions.attempt('delete_webhook', { name: props.name })
@@ -255,7 +257,7 @@ const menu = [
             <p class="text-p-sm text-ink-gray-5">
               {{
                 __(
-                  'While off, Commera does not record or send events for this webhook. It turns a webhook off itself after {0} failed attempts within 24 hours.',
+                  'While off, pending retries stop and Commera does not record or send new events. Commera turns this webhook off automatically after {0} failed attempts in 24 hours.',
                   [webhook.failure_limit],
                 )
               }}

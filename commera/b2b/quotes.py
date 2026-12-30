@@ -623,7 +623,7 @@ def get_buyer_quote_payment_context(quotation) -> dict:
 	methods = [] if get_charge_amount(quotation) == 0 else get_checkout_payment_methods(quotation)
 	payment_methods = []
 	for mode in methods:
-		title = _("Cash on delivery") if is_cod(mode) else mode
+		title = _("Cash on delivery") if is_cod(mode) else _(mode)
 		payment_methods.append(
 			{
 				"id": mode,
@@ -977,17 +977,20 @@ def send_admin_quote(
 		quotation.save()
 		quotation.submit()
 
+	emailed = False
 	try:
-		from commera.emails.notifications import send_quote_ready_email
+		from commera.emails.notifications import is_customer_email_enabled, send_quote_ready_email
 
-		send_quote_ready_email(quotation)
+		if quotation.contact_email and is_customer_email_enabled("quote_ready"):
+			send_quote_ready_email(quotation)
+			emailed = True
 	except Exception:
 		frappe.log_error(
 			title="Could not send the quote_ready email",
 			reference_doctype="Quotation",
 			reference_name=quotation.name,
 		)
-	return format_quote_detail(quotation, for_buyer=False)
+	return {**format_quote_detail(quotation, for_buyer=False), "emailed": emailed}
 
 
 def revise_admin_quote(quote_name: str) -> dict:

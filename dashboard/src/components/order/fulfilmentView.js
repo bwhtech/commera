@@ -178,7 +178,7 @@ export function deriveOrderPaymentBadge(order) {
   }
   if (key === 'partially_paid') return { label: __('Partly paid'), theme: 'amber' }
   if (order?.is_cod || key === 'cod') return { label: __('Cash on delivery'), theme: 'amber' }
-  return { label: __('Payment due'), theme: 'amber' }
+  return { label: __('Payment pending'), theme: 'amber' }
 }
 
 /** Reserve an item-value share for each courier; the final package collects the balance. */

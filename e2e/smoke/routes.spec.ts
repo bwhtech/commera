@@ -6,7 +6,7 @@ const ROUTES = [
 	['/products', 'Add product'],
 	['/collections', 'Create collection'],
 	['/attributes', 'New option'],
-	['/inventory', 'Add stock'],
+	['/inventory', 'Select items to add stock'],
 	['/inventory/adjustments', 'Reason'],
 	['/pricing', 'Edit prices'],
 	['/discounts', 'Create discount'],

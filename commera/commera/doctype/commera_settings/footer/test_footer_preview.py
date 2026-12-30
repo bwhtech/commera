@@ -21,7 +21,6 @@ from commera.commera.doctype.commera_settings.footer.footer_preview import (
 	reorder_footer_sections,
 	update_footer_link,
 )
-from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context, resolve_active_theme
 from commera.storefront.frame import get_storefront_footer
 from commera.tests import pick_test_menu
 from commera.www.footer_editor_preview import COLOR_PATTERN, get_context
@@ -36,7 +35,7 @@ class TestFooterEditor(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		activate_theme("Shop Base Theme")
+		activate_theme("Commera Standard")
 
 	def setUp(self):
 		self.remove_test_documents()
@@ -288,11 +287,7 @@ class TestFooterEditor(IntegrationTestCase):
 		"""The base template hardcodes columns the board does not manage, so a fallback disagrees with it."""
 		html = self.render_preview()
 
-		theme_name = resolve_active_theme()
-		if not get_theme_context(theme_name)["dirs"]:
-			self.skipTest("no theme active on this site")
-
-		self.assertIn("theme-shop-default", html)
+		self.assertIn("themes/commera_standard", html)
 
 	def test_preview_hides_every_chrome_but_the_footer(self):
 		html = self.render_preview()

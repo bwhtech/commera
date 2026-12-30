@@ -506,7 +506,7 @@ class TestGiftCardLifecycleAndAdjustments(IntegrationTestCase):
 		self.assertEqual(disabled["balance"], 0.0)
 		self.assertTrue(disabled["breakage_journal_entry"])
 		tx_types = [tx["transaction_type"] for tx in disabled["transactions"]]
-		self.assertEqual(tx_types, ["Issue", "Disable", "Breakage"])
+		self.assertEqual(tx_types, ["Issue", "Disable", "Unredeemed balance"])
 
 		with self.assertRaises(frappe.ValidationError):
 			unfreeze_gift_card(card_name)

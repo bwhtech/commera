@@ -600,7 +600,7 @@ def fit_variant_names(size_item, item_template: str, title: str):
 def parse_option_size_pairs(pairs: list | str | None) -> list:
 	rows = frappe.parse_json(pairs) if pairs else []
 	if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
-		frappe.throw(_("Colours and sizes could not be read"))
+		frappe.throw(_("Colors and sizes could not be read"))
 
 	parsed = []
 	for row in rows:

@@ -4119,7 +4119,7 @@
     {
      "data_type": "Decimal",
      "expression": {
-      "expression": "if_else(transaction_type == 'Breakage', if_else(amount < 0, -amount, amount), 0)",
+      "expression": "if_else(transaction_type == 'Unredeemed balance', if_else(amount < 0, -amount, amount), 0)",
       "type": "expression"
      },
      "new_name": "recognized_breakage",

@@ -48,7 +48,7 @@
         {% endfor %}
         <div class="flex justify-between text-gray-500 text-base" x-show=" delivery_option === 'home_delivery'"
             x-transition>
-            <span class="capitalize">{{ _('non-refundable delivery charge') }}</span>
+            <span>{{ _('Delivery') }}</span>
             <span class="font-medium" x-show="!is_free_delivery"
                 x-transition>
                 {% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}{% if not cart_currency.is_sign %} {% endif %}<span x-text="commera.format.amount(delivery_charge, {{ cart_currency.config | tojson | forceescape }})"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}

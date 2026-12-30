@@ -59,7 +59,7 @@ const hasSales = computed(() => props.stats.unitsSold > 0 || props.stats.orderCo
           <p class="mt-0.5 text-sm text-ink-gray-6">{{ __('revenue') }}</p>
         </div>
       </div>
-      <p v-else class="mt-2 text-p-sm text-ink-gray-6">{{ __('No sales yet.') }}</p>
+      <p v-else class="mt-2 text-p-sm text-ink-gray-6">{{ __('No sales in the last 30 days.') }}</p>
     </section>
 
     <ProductNeedsStock v-if="isLive && tracksStock" class="px-4 py-4" :product="product" @open="$emit('open-stock', $event)" />

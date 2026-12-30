@@ -164,7 +164,7 @@
     async function add_pickup_address(state, refs) {
         const store_pickup_warehouse = document.getElementById("store_pickup_addresses_combo").value
         if (!store_pickup_warehouse) {
-            state.errors.push('Please select a store pickup location.');
+            state.errors.push(commera.t('Please select a store pickup location.'));
             state.address_loading = false;
             return;
         }
@@ -193,33 +193,33 @@
         const data = form_to_object(refs.checkout_form);
         if (data.billing_tab === 'saved_address') {
             if (!data.billing_combo) {
-                state.errors.push('Please select an address from saved billing addresses.');
+                state.errors.push(commera.t('Please select an address from saved billing addresses.'));
             }
         }
 
         if (data.billing_tab === 'new_address') {
             if (!data.billing_country) {
-                state.errors.push('Please select a valid country in billing address.');
+                state.errors.push(commera.t('Please select a valid country in billing address.'));
             }
 
             if (!data.billing_phone_number || !is_valid_phone(data.billing_phone_number)) {
-                state.errors.push('Please enter a valid billing phone number.');
+                state.errors.push(commera.t('Please enter a valid billing phone number.'));
             }
         }
         if (!data.shipping_address_same_as_billing_address) {
             if (data.shipping_tab === 'saved_address') {
                 if (!data.shipping_combo) {
-                    state.errors.push('Please select an address from saved shipping addresses.');
+                    state.errors.push(commera.t('Please select an address from saved shipping addresses.'));
                 }
             }
 
             if (data.shipping_tab === 'new_address') {
                 if (!data.shipping_country) {
-                    state.errors.push('Please select a valid country in shipping address.');
+                    state.errors.push(commera.t('Please select a valid country in shipping address.'));
                 }
 
                 if (!data.shipping_phone_number || !is_valid_phone(data.shipping_phone_number)) {
-                    state.errors.push('Please enter a valid shipping phone number.');
+                    state.errors.push(commera.t('Please enter a valid shipping phone number.'));
                 }
             }
         }
@@ -312,8 +312,8 @@
         </span>{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}{% if not cart_currency.is_sign %} {% endif %}<span x-text="commera.format.amount(checkout_total, {{ cart_currency.config | tojson | forceescape }})"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}
         </h2>
         <div>
-            {% call modal.modal(button_text='View Items',button_classes='text-sm text-accent font-semibold ms-2',
-            modal_header='Your Cart') %}
+            {% call modal.modal(button_text=_('View Items'),button_classes='text-sm text-accent font-semibold ms-2',
+            modal_header=_('Your Cart')) %}
             <div class="p-6">
                 {% include 'templates/components/checkout_product_details.html' %}
             </div>
@@ -360,8 +360,8 @@
                     x-transition:enter-start="opacity-0 transform -translate-y-4"
                     x-transition:enter-end="opacity-100 transform translate-y-0" x-cloak>
                     <div class="flex justify-between items-center border-b border-gray-200 pb-4 mt-6">
-                        <h2 class="text-lg font-semibold text-secondary-accent capitalize">
-                            {{ _('billing details') }}
+                        <h2 class="text-lg font-semibold text-secondary-accent">
+                            {{ _('Pickup location') }}
                         </h2>
                         <h3 class="text-sm text-secondary-accent hover:text-accent font-semibold ms-2 cursor-pointer"
                             x-show="!show_pickup_state" x-cloak @click="show_pickup_state = true;
@@ -401,7 +401,7 @@
                     <button type="submit"
                         class="w-full flex items-center justify-center rounded-md bg-accent px-6 py-3 font-normal text-white opacity-90 hover:opacity-100 focus:ring-2 focus:ring-focus focus:outline-none cursor-pointer text-center disabled:opacity-70 disabled:cursor-not-allowed"
                         :disabled="address_loading">
-                        {{_('Continue')}}
+                        {{ _('Continue to payment') }}
                         <div class="animate-spin inline-block size-5 border-3 border-current border-t-transparent rounded-full ms-2"
                             role="status" aria-label="loading" x-show="address_loading" x-cloak>
                         </div>
@@ -443,12 +443,10 @@
                                 </span>
                             </div>
                             {% if cod_charge_applicable_below > cart_payable_total and cod_charge %}
+                            {% set formatted_cod_charge = ('<bdi dir="ltr">' if cart_currency.is_sign else '') ~ (cart_currency.symbol | e) ~ ('' if cart_currency.is_sign else ' ') ~ (cart_currency.amount(cod_charge) | e) ~ (cart_currency.symbol_after | e) ~ ('</bdi>' if cart_currency.is_sign else '') %}
                             <div class="text-red-600 rounded-lg relative mt-4">
                                 <p class="text-sm">
-                                    ({{ _('Additional cash on delivery charge of')}}  {% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}{{ cart_currency.amount(cod_charge) }}{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %} {{_('will apply')}})
-                                </p>
-                                <p class="text-sm">
-                                    ({{ _('Non refundable fee of')}} {% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}{% if not cart_currency.is_sign %} {% endif %}{{ cart_currency.amount(cod_charge) }}{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %} {{_('will apply')}})
+                                    {{ _("A cash on delivery fee of {0} applies.").format(formatted_cod_charge) }}
                                 </p>
                             </div>
                             {% endif %}
@@ -458,8 +456,8 @@
                     <button @click="pay()" :disabled="payment_status !== 'idle'"
                         class="w-full items-center justify-center rounded-md bg-accent px-6 py-3 font-normal text-white opacity-90 hover:opacity-100 focus:ring-2 focus:ring-focus focus:outline-none cursor-pointer text-center mb-5 flex disabled:opacity-75" id="render_payment_gateway_btn">
                        
-                        <span x-show="no_payment_due">{{ _("Place order") }}</span>
-                        <span x-show="!no_payment_due">{{ _("Proceed to pay") }}</span>
+                        <span x-show="no_payment_due || payment_mode === COD_PAYMENT_MODE">{{ _("Place order") }}</span>
+                        <span x-show="!no_payment_due && payment_mode !== COD_PAYMENT_MODE">{{ _("Continue to payment") }}</span>
                          <div class="animate-spin  size-5 border-3 border-current border-t-transparent rounded-full ms-2"
 								role="status" aria-label="loading" x-show="payment_status !== 'idle'" x-cloak>
 							</div>

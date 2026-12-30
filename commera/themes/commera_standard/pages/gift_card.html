@@ -197,14 +197,14 @@
 					<div class="inline-flex rounded-xl border border-outline-gray-2 bg-white p-2.5 [&_svg]:size-28 sm:[&_svg]:size-32">
 						{{ card.qr_svg | safe }}
 					</div>
-					<p class="text-xs text-ink-gray-6">{{ _("Scan or enter this code at checkout.") }}</p>
+					<p class="text-xs text-ink-gray-6">{{ _("Enter this code at checkout, or scan to copy it on another device.") }}</p>
 				</div>
 				{% endif %}
 
 				<div class="mt-6 border-t border-outline-gray-2 pt-4 text-center text-sm text-ink-gray-6">
 					<span>
 						{% if card.formatted_expires_on %}
-						{{ _("Expires {0}").format("<bdi>" ~ (card.formatted_expires_on | e) ~ "</bdi>") }}
+						{{ (_("Expired {0}") if (card.expired or card.status == "Expired") else _("Expires {0}")).format("<bdi>" ~ (card.formatted_expires_on | e) ~ "</bdi>") }}
 						{% else %}
 						{{ _("Never expires") }}
 						{% endif %}

@@ -34,7 +34,7 @@
 			{% else %}
 			<h1 class="text-2xl font-semibold tracking-tight break-words text-balance">{{ _("Join {0}").format(brand.name) | e }}</h1>
 			<p class="mt-2 text-sm leading-6 text-neutral-600">
-				{{ _("{0} invited you to the store dashboard.").format(invite.inviter) | e }}
+				{{ _("{0} invited you as a store admin. You will be able to manage orders, products, customers, and settings.").format(invite.inviter) | e }}
 			</p>
 
 			{% if needs_login %}
@@ -57,9 +57,11 @@
 				<input id="email" type="email" readonly autocomplete="username" value="{{ invite.email | e }}"
 					class="mt-1.5 h-11 w-full truncate rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-base text-neutral-600 outline-none sm:text-sm">
 
+				{% if needs_name %}
 				<label for="full-name" class="mt-4 block text-sm font-medium">{{ _("Your name") }}</label>
 				<input id="full-name" x-model="fullName" type="text" required autofocus autocomplete="name" maxlength="140" @input="error = ''"
 					class="mt-1.5 h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-base outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 sm:text-sm">
+				{% endif %}
 
 				{% if needs_password %}
 				<label for="password" class="mt-4 block text-sm font-medium">{{ _("Choose a password") }}</label>
@@ -78,7 +80,7 @@
 
 				<p id="join-error" role="alert" x-show="error" x-cloak x-text="error" class="mt-2 text-sm leading-5 text-red-700"></p>
 				<button type="submit" :disabled="joining" class="{{ button_class }} mt-5">
-					<span x-text="joining ? {{ _('Joining') | tojson | forceescape }} : {{ _('Join store') | tojson | forceescape }}">{{ _("Join store") }}</span>
+					<span x-text="joining ? {{ _('Joining…') | tojson | forceescape }} : {{ _('Join store') | tojson | forceescape }}">{{ _("Join store") }}</span>
 				</button>
 			</form>
 			{% endif %}

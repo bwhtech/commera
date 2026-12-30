@@ -109,7 +109,8 @@
 							<span
 								x-show="result?.formatted_expires_on || result?.expires_on"
 								data-template="{{ _('Expires {0}') | e }}"
-								x-text="format_expiry($el.dataset.template)"
+								data-expired-template="{{ _('Expired {0}') | e }}"
+								x-text="format_expiry((result?.expired || result?.status === 'Expired') ? $el.dataset.expiredTemplate : $el.dataset.template)"
 							></span>
 							<span x-show="!result?.formatted_expires_on && !result?.expires_on">{{ _("Never expires") }}</span>
 						</span>

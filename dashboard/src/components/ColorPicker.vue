@@ -263,7 +263,7 @@ defineExpose({ focus: () => hexInput.value?.focus() })
         v-if="canPickFromScreen"
         icon="lucide-pipette"
         variant="subtle"
-        :aria-label="__('Pick a colour from the screen')"
+        :aria-label="__('Pick a color from the screen')"
         @click="pickColorFromScreen"
       />
     </div>
