@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.signup import verify_checkout_otp, verify_signup_otp
-from commera.core import get_otp_key
+from commera.customers.one_time_codes import get_otp_key
 from commera.customers.sign_in import CHECKOUT, SIGNUP
 
 

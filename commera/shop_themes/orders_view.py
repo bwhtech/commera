@@ -30,8 +30,8 @@ from commera.orders.return_window import get_next_return_by, get_return_coverage
 from commera.orders.returns import read_return_windows
 from commera.sdk import account as shopper_account
 from commera.sdk.orders import read_order_results
+from commera.shipping.pickup import get_directions_url, get_pickup_addresses
 from commera.shipping.tracking import read_delivered_scans
-from commera.utils import get_directions_url, get_pickup_addresses
 
 # By what one date can say about the units left to return: see get_return_coverage.
 RETURN_SUMMARIES = {

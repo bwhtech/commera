@@ -4,7 +4,9 @@ from frappe.model.document import Document
 from frappe.utils import create_batch
 from frappe.utils.data import add_days, cint, cstr, flt, get_datetime, now_datetime
 
+from commera.catalog.stock import get_available_stocks
 from commera.checkout.charges import get_charge_summary
+from commera.checkout.delivery_settings import get_free_delivery
 from commera.checkout.guest import (
 	clear_guest_cart_cookie,
 	get_guest_cart_key,
@@ -12,9 +14,9 @@ from commera.checkout.guest import (
 	is_guest,
 	set_guest_cart_cookie,
 )
+from commera.checkout.quotation import get_open_cart_quotation_meta
 from commera.checkout.stock import MAX_CART_LINES, validate_stock_available
 from commera.checkout.taxes import get_estimated_gst
-from commera.core import get_open_cart_quotation_meta, latest_committed_reads
 from commera.discounts.allocations import get_allocations, get_price_discount_rows
 from commera.discounts.cart_context import get_cart_context
 from commera.discounts.codes import get_code_discount, normalize_code
@@ -31,7 +33,7 @@ from commera.discounts.selection import (
 )
 from commera.events.plugin_events import fire_event, get_handlers
 from commera.localization.market_prices import MarketPrices
-from commera.utils import get_available_stocks, get_free_delivery
+from commera.platform.db import latest_committed_reads
 
 # Discount pricing slows down with every unit, so even an item that never runs out has a limit.
 MAX_LINE_QUANTITY = 100

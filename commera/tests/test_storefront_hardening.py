@@ -15,6 +15,7 @@ from commera.analytics import events, queries
 from commera.api.admin import inventory, settings
 from commera.builder_themes.page_data import get_page_seo
 from commera.builder_themes.pages import PRODUCT_DETAIL
+from commera.catalog.grid import get_product_list
 from commera.catalog.option_rules import DEFAULT_OPTION_ATTRIBUTE
 from commera.catalog.product_page import get_product_detail
 from commera.checkout import guest
@@ -22,7 +23,6 @@ from commera.events import webhooks
 from commera.importers.erpnext_items import add_product, get_option_attribute
 from commera.shipping.base_class import get_header
 from commera.tests.test_product_details import ProductDetailPriceTestCase
-from commera.utils import get_product_list
 
 ANALYTICS_DAY = "2031-03-03"
 NO_ROLE_USER = "zz-hardening-no-role@example.com"

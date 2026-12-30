@@ -11,6 +11,21 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 - Dashboard build (required before browser/e2e verification): `npm --prefix dashboard run build`
 - Missing Arabic translations: `bench commera check-translations` (`commera/translations/ar.csv`)
 
+## Python packages (`commera/`)
+
+Only `hooks.py` and `commands.py` sit at the root. Put every other module in the package of its domain:
+
+- `catalog/`: products, options, collections, categories, prices, stock, photos, reviews, and the product grid.
+- `checkout/`: the cart quotation, its charges, taxes, stock checks, addresses, and payments.
+- `orders/`, `taxes/`, `discounts/`, `gift_cards/`, `shipping/`, and `b2b/`: what their names say.
+- `customers/`: the shopper's Customer, addresses, and sign-in.
+- `storefront/`: private-store access, the page cache, navigation data, URLs, and paging.
+- `discovery/`: SEO tags, sitemap, product feed, and `llms.txt`.
+- `events/` and `emails/`: the event outbox with its webhooks and push, and customer emails.
+- `importers/`: products from ERPNext items and from Webshop.
+- `setup/`: install, migrate, onboarding, and the demo store (`setup/demo/`).
+- `platform/`: helpers with no domain, such as roles, store config, transactions, and version shims.
+
 ## Domain pointers (read only when touching that area)
 
 - **Domain terms**: `GLOSSARY.md`. Use its words in code, UI text, and docs.

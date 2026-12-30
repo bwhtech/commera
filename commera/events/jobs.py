@@ -1,6 +1,7 @@
 import frappe
 from frappe.utils import add_to_date, flt, get_url, now_datetime
 
+from commera.catalog.stock import get_available_stocks
 from commera.emails.notifications import (
 	get_back_in_stock_context,
 	is_customer_email_enabled,
@@ -8,7 +9,6 @@ from commera.emails.notifications import (
 )
 from commera.events.plugin_events import get_transaction_batch
 from commera.localization import StorefrontLanguages
-from commera.utils import get_available_stocks
 
 RESTOCK_VOUCHER_TYPES = ("Stock Entry", "Purchase Receipt", "Stock Reconciliation")
 RESTOCKED_ITEMS_FLAG = "commera_restocked_items"

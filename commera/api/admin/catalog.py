@@ -50,9 +50,9 @@ from commera.catalog.products import (
 	update_product_doc,
 )
 from commera.catalog.publish import get_publish_blockers
+from commera.catalog.stock import stock_receipt_payload
 from commera.catalog.variant_jobs import get_variant_job_status as read_variant_job_status
 from commera.catalog.variant_jobs import retry_variant_job_run
-from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
 from commera.data.product_taxonomy import (
 	find_category,
 	get_category_options,
@@ -61,6 +61,8 @@ from commera.data.product_taxonomy import (
 	search_categories,
 )
 from commera.platform import telemetry
+from commera.platform.db import retry_on_deadlock
+from commera.platform.request_keys import run_once_per_request_key
 from commera.shipping.item_specs import save_package_specs
 
 MAX_CATEGORY_RESULTS = 100

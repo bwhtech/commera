@@ -14,8 +14,9 @@ from commera.catalog.pricing import (
 	get_selling_price_lists,
 	upsert_item_prices,
 )
-from commera.core import run_once_per_request_key, stock_receipt_payload
+from commera.catalog.stock import stock_receipt_payload
 from commera.gift_cards.products import check_price_is_editable
+from commera.platform.request_keys import run_once_per_request_key
 
 
 class StyleAttributeVariant(Document):

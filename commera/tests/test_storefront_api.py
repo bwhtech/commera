@@ -3,7 +3,6 @@ from urllib.parse import parse_qsl, urlsplit
 
 import frappe
 
-from commera import utils
 from commera.api.storefront.collections import get_collection, get_collections
 from commera.api.storefront.products import get_product, get_products
 from commera.api.storefront.shop import (
@@ -15,6 +14,7 @@ from commera.api.storefront.shop import (
 	list_countries,
 	list_pages,
 )
+from commera.catalog import grid as product_grid
 from commera.catalog.collection_products import add_category_collection, add_collection_products
 from commera.commera.doctype.commera_menu.commera_menu import create_entry
 from commera.localization import register
@@ -221,7 +221,7 @@ class TestStorefrontApi(ProductDetailPriceTestCase):
 		sql = frappe.db.sql
 		for sort_by in catalog.SORT_KEYS:
 			with self.subTest(sort_by=sort_by), patch.object(frappe.db, "sql", wraps=sql) as run:
-				utils.get_product_list_qb(page_length=2, sort_by=sort_by)
+				product_grid.get_product_list_qb(page_length=2, sort_by=sort_by)
 				listing = 'FROM "tabStyle Attribute Variant" LEFT JOIN "tabItem"'
 				query = next(
 					str(call.args[0]).replace("`", '"')

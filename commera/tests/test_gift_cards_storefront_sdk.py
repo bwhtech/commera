@@ -16,9 +16,10 @@ from werkzeug.wrappers import Request
 
 from commera.api.storefront import cart as cart_api
 from commera.api.storefront import checkout as checkout_api
+from commera.checkout.quotation import get_cart_quotation
 from commera.checkout.state import CheckoutPriceChangedError, get_checkout_version
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
-from commera.core import get_cart_quotation, get_party
+from commera.customers.party import get_party
 from commera.discounts.codes import add_code
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import ensure_gift_card_accounting
@@ -930,9 +931,9 @@ class TestGiftCardPaymentStart(GiftCardStorefrontSdkBase):
 
 class TestGiftCardCartTotals(GiftCardStorefrontSdkBase):
 	def test_the_cart_amount_due_includes_tax_added_on_top(self):
-		from commera.core import system_user_session
 		from commera.discounts.preview import get_preview_quotation
 		from commera.gift_cards.redemption import allocate_gift_cards_on_quotation
+		from commera.platform.session import system_user_session
 
 		tax_account = frappe.db.get_value(
 			"Account", {"company": self.company, "root_type": "Liability", "is_group": 0}, "name"

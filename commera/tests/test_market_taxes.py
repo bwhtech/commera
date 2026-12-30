@@ -12,11 +12,11 @@ from commera.doc_events.payment_request import on_payment_request_update
 from commera.localization import pin_localization, resolve
 from commera.localization.market_setup import validate_markets_for_store
 from commera.localization.markets import StorefrontMarkets
+from commera.platform.store_config import get_store_company
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_market_cart import MarketCartTestCase
 from commera.tests.test_market_orders import use_company_warehouse
 from commera.tests.test_store_demo import get_test_company
-from commera.utils import get_store_company
 
 GATEWAY = "ZZ Market Tax Gateway"
 
@@ -363,7 +363,7 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 
 	def test_identical_unmarked_cod_fee_does_not_claim_a_template_row(self):
 		from commera.checkout.charges import add_cod_charge, clear_pickup_charges
-		from commera.utils import COD_CHARGE_DESCRIPTION
+		from commera.checkout.cod import COD_CHARGE_DESCRIPTION
 
 		template = self.make_template(0)
 		doc = frappe.get_doc(TEMPLATE_DOCTYPE, template)
@@ -387,8 +387,8 @@ class TestMarketTaxTemplate(MarketTaxTestCase):
 
 	def test_unmarked_plugin_and_cod_fees_use_the_shared_charge_rule(self):
 		from commera.checkout.charges import add_cod_charge, clear_pickup_charges
+		from commera.checkout.cod import COD_CHARGE_DESCRIPTION
 		from commera.checkout.plugin_hooks import apply_plugin_fees
-		from commera.utils import COD_CHARGE_DESCRIPTION
 
 		self.set_market_template(self.make_template(10))
 		fee_account = make_tax_account(self.company)

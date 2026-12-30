@@ -5,9 +5,10 @@ from frappe.utils.data import flt
 
 from commera.checkout.item_price_guard import skip_auto_item_price
 from commera.checkout.prices import apply_market, price_regular_lines
-from commera.core import get_cached_portal_customer, get_user_email, system_user_session
+from commera.customers.party import get_cached_portal_customer, get_user_email
 from commera.discounts.pricing import apply_code_discounts
 from commera.localization.market_prices import MarketPrices
+from commera.platform.session import system_user_session
 from commera.storefront.cache import bump_catalog_and_prices, bump_prices, get_epoch_cached
 
 

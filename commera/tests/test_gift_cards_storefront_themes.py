@@ -168,7 +168,7 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		self.assertIn(".field[aria-invalid=true]", css)
 
 	def test_hosted_gift_card_page_renders_live_card_qr_security_headers_and_print_controls(self):
-		from commera.core import get_party
+		from commera.customers.party import get_party
 
 		shopper = self.create_shopper()
 		frappe.set_user(shopper)
@@ -533,7 +533,7 @@ class TestGiftCardBalanceCheckerAndAccountWallet(GiftCardThemeRenderBase):
 		self.assertIn("Gift card balance lookup is currently unavailable.", disabled_html)
 
 	def test_account_gift_cards_redirects_guest_and_renders_shopper_wallet_and_nav_link(self):
-		from commera.core import get_party
+		from commera.customers.party import get_party
 		from commera.gift_cards.ledger import debit as debit_gift_card
 		from commera.gift_cards.presentation import get_transaction_type_label
 
@@ -672,7 +672,7 @@ class TestGiftCardProductAndRecipientSubtitles(GiftCardThemeRenderBase):
 		self.assertNotIn("aspect-[1.586/1]", regular_html)
 
 	def test_recipient_summary_renders_across_cart_checkout_confirmation_and_order_detail(self):
-		from commera.core import get_party
+		from commera.customers.party import get_party
 
 		created = create_gift_card_product(
 			title=f"ZZ Recipient Gift Card {frappe.generate_hash(length=6)}",
@@ -782,7 +782,7 @@ class TestGiftCardUnifiedCheckoutAndOrderBreakdown(GiftCardThemeRenderBase):
 		self.assertEqual(checkout_html.count('@click="open_code_input()"'), 1)
 
 	def test_split_tender_order_renders_gift_card_and_gateway_breakdown_on_confirmation_and_detail(self):
-		from commera.core import get_party
+		from commera.customers.party import get_party
 		from commera.gift_cards.codes import mask_gift_card_code
 
 		shopper = self.create_shopper()
@@ -855,7 +855,7 @@ class TestGiftCardUnifiedCheckoutAndOrderBreakdown(GiftCardThemeRenderBase):
 		self.assertNotIn('writeText("', html)
 
 	def test_older_checkout_charges_the_amount_due_and_can_remove_the_card(self):
-		from commera.core import get_cart_quotation
+		from commera.checkout.quotation import get_cart_quotation
 		from commera.sdk import cart as cart_sdk
 		from commera.sdk import checkout as checkout_sdk
 		from commera.tests.test_sdk_checkout import BILLING_ADDRESS

@@ -14,6 +14,7 @@ from commera.api.orders import cancel_order
 from commera.api.payments import confirm_payment
 from commera.checkout import payments as checkout_payments
 from commera.checkout.charges import get_charge_amount, get_order_charge_lines
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.payments import place_cod_order, validate_invoice_currency
 from commera.checkout.state import (
 	get_open_gateway_payment_request,
@@ -26,7 +27,6 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gatew
 	configure_stripe_gateway,
 	remove_stripe_gateway,
 )
-from commera.core import COD_PAYMENT_MODE
 from commera.discounts.codes import add_code
 from commera.discounts.usage import DiscountLimitError, add_usage
 from commera.doc_events.payment_request import on_payment_request_update

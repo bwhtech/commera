@@ -2,7 +2,7 @@ no_cache = True
 
 import frappe
 
-from commera.utils import get_login_url_for_current_page
+from commera.storefront.urls import get_login_url_for_current_page
 
 
 def get_context(context):

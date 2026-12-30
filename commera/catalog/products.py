@@ -39,8 +39,9 @@ from commera.catalog.pricing import apply_variant_prices, require_variant_pricin
 from commera.catalog.publish import get_publish_blockers
 from commera.catalog.variant_jobs import ASYNC_VARIANT_THRESHOLD, enqueue_product_variants
 from commera.catalog.variants import get_category
-from commera.core import get_unreserved_name
+from commera.customers.party import get_unreserved_name
 from commera.gift_cards.checkout import is_gift_card_item
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE, get_store_company
 from commera.storefront.cache import bump_catalog
 from commera.taxes.service import (
 	apply_product_tax,
@@ -49,7 +50,6 @@ from commera.taxes.service import (
 	set_new_product_tax,
 	sync_variants,
 )
-from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_store_company
 
 # Every doctype that makes a product historical, in the order a merchant would recognise. Storefront
 # Analytics Event is a plain Link to Item that hooks.py deliberately does not ignore on delete.

@@ -12,8 +12,8 @@ from frappe.website.serve import get_response_content
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera import utils
 from commera.api.admin.theme import activate_theme
+from commera.catalog import grid as product_grid
 from commera.checkout.state import get_confirmation_url
 from commera.commera.doctype.commera_menu.commera_menu import FOOTER, create_entry
 from commera.localization.routing import localize_request
@@ -132,7 +132,7 @@ class TestLegacyLocalizedLinks(ProductDetailPriceTestCase):
 		use_storefront_languages(self, "ar", published=("ar", "en"))
 		product = frappe.db.get_value("Style Attribute Variant", {"route": self.route})
 		frappe.db.set_value("Style Attribute Variant", product, "display_name", ARABIC_TITLE)
-		[card] = utils.get_product_list(product_list=[product], page_length=1)
+		[card] = product_grid.get_product_list(product_list=[product], page_length=1)
 		self.assertEqual(card["title"], ARABIC_TITLE)
 
 		user = make_website_user()

@@ -4,13 +4,13 @@ from pathlib import Path
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.core import get_cart_quotation
+from commera.checkout.quotation import get_cart_quotation
+from commera.platform.store_config import get_store_company
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout
 from commera.tests import test_cart_checkout, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_sdk_checkout import BILLING_ADDRESS
-from commera.utils import get_store_company
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -94,7 +94,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 			keep_shipping_rule_last,
 			read_order_taxes,
 		)
-		from commera.core import COD_PAYMENT_MODE
+		from commera.checkout.cod import COD_PAYMENT_MODE
 
 		frappe.set_user(self.shopper)
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
@@ -263,7 +263,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 
 		self.assertEqual(connectors.get_available_payment_modes(), before)
 
-	def test_payments_cleanup_and_core_direct_imports(self):
+	def test_payments_cleanup_and_direct_imports(self):
 		from commera.api import payments
 
 		self.assertFalse(hasattr(payments, "update_quotation_payment_terms_due_date"))
@@ -276,7 +276,6 @@ class TestCartChargesSeam(IntegrationTestCase):
 			with self.subTest(module=rel_path):
 				modules = imported_modules(rel_path)
 				self.assertNotIn("commera.api.payments", modules)
-				self.assertIn("commera.core", modules)
 
 	def test_set_gst_details_does_not_redundantly_call_set_charges(self):
 		from unittest.mock import patch

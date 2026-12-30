@@ -43,7 +43,7 @@ def get_matched_products(filters, sort_by="default"):
 
 def build_product_cards(product_names):
 	"""Product cards from the index, in rank order, priced in the request's market."""
-	from commera.utils import shape_product_cards
+	from commera.catalog.grid import shape_product_cards
 
 	if not product_names:
 		return []

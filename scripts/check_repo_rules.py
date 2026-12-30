@@ -17,7 +17,7 @@ from pathlib import Path
 PYTHON_RAW_SQL_BASELINE: dict[str, int] = {
 	"commera/api/analytics.py": 1,
 	"commera/commera/doctype/product_review/product_review.py": 3,
-	"commera/core.py": 3,
+	"commera/platform/db.py": 3,
 	"commera/checkout/item_price_guard.py": 1,
 	"commera/utils.py": 1,
 }
@@ -29,7 +29,7 @@ PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {
 	"commera/builder_themes/editor.py": 1,
 	"commera/commera/doctype/commera_menu/commera_menu.py": 1,
 	"commera/commera/doctype/commera_settings/navbar/navbar_manager.py": 1,
-	"commera/core.py": 1,
+	"commera/customers/party.py": 1,
 	"commera/discounts/usage.py": 1,
 	"commera/setup/demo/fashion.py": 1,
 	"commera/events/jobs.py": 1,
@@ -60,6 +60,9 @@ PYTHON_SUCCESS_ENVELOPE_BASELINE: dict[str, int] = {
 }
 
 PYTHON_UPWARD_API_IMPORT_BASELINE: dict[str, int] = {}
+
+# Frappe loads these from the app root. Every other module belongs to a domain package.
+ROOT_MODULES = frozenset({"__init__.py", "commands.py", "hooks.py", "uninstall.py"})
 
 DASHBOARD_FETCH_ALLOWLIST: set[str] = {
 	"dashboard/src/data/api.js",
@@ -464,6 +467,15 @@ def walk_upward_api_imports(
 				if alias.name == "commera.api" or alias.name.startswith(("commera.api.", "commera.www.")):
 					counts[rel] += 1
 					locations.setdefault(rel, []).append(node.lineno)
+
+
+def check_root_modules(root: Path) -> list[str]:
+	return [
+		f"commera/{path.name}: [python-no-root-module] Put the module in the package of its domain, "
+		"such as commera/catalog or commera/checkout (AGENTS.md lists them)."
+		for path in sorted((root / "commera").glob("*.py"))
+		if path.name not in ROOT_MODULES
+	]
 
 
 def check_custom_field_prefix(rel: str, tree: ast.Module) -> list[str]:
@@ -947,6 +959,7 @@ def list_repo_files(root: Path) -> list[str]:
 def run_all_checks(root: Path) -> list[str]:
 	errors: list[str] = []
 	errors.extend(check_no_tracked_plans_or_pr_media(root))
+	errors.extend(check_root_modules(root))
 	errors.extend(check_python_rules(root))
 	errors.extend(check_custom_field_fixtures(root))
 	errors.extend(check_dashboard_rules(root))

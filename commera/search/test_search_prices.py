@@ -5,7 +5,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import CallbackManager
 
-from commera import utils
+from commera.catalog import grid as product_grid
 from commera.localization import pin_localization, resolve
 from commera.localization.content import SHOP_WIDE
 from commera.localization.markets import CACHE_KEY as MARKETS_CACHE_KEY
@@ -112,7 +112,7 @@ class SearchPriceTestCase(MarketPriceTestCase):
 
 	def qb_grid(self, sort_by="default", **filters):
 		names = list(self.products.values())
-		return [card["name"] for card in utils.get_product_list_qb(filters, names, sort_by=sort_by)]
+		return [card["name"] for card in product_grid.get_product_list_qb(filters, names, sort_by=sort_by)]
 
 	def in_each_market(self):
 		return {"primary": nullcontext, "gulf": self.in_market}.items()
@@ -146,7 +146,7 @@ class TestSearchMarketPrices(SearchPriceTestCase):
 			self.assertEqual(self.grid("price_low"), [self.discounted, self.mixed, self.other])
 			self.assertEqual(self.grid("price_high"), [self.other, self.mixed, self.discounted])
 			self.assertEqual(self.grid("discount")[0], self.discounted)
-			listed = utils.get_product_list({"search": TOKEN}, sort_by="price_low")
+			listed = product_grid.get_product_list({"search": TOKEN}, sort_by="price_low")
 			self.assertEqual([card["name"] for card in listed], [self.discounted, self.mixed, self.other])
 
 	def test_a_secondary_market_filters_by_its_card_prices(self):
@@ -192,7 +192,7 @@ class TestSearchMarketPrices(SearchPriceTestCase):
 			with self.subTest(filters=filters):
 				self.assertEqual(set(self.grid(**filters)), set(self.qb_grid(**filters)))
 		index_card = self.cards([self.mixed])[self.mixed]
-		qb_card = utils.get_product_list_qb(product_list=[self.mixed])[0]
+		qb_card = product_grid.get_product_list_qb(product_list=[self.mixed])[0]
 		for column in ("effective_price", "sale_price", "default_price", "has_discount", "discount_percent"):
 			self.assertEqual(index_card[column], qb_card[column], column)
 
@@ -576,13 +576,13 @@ class TestUnpricedSearchFallback(SearchPriceTestCase):
 		self.addCleanup(patcher.stop)
 
 	def listed(self):
-		return [card["name"] for card in utils.get_product_list({"search": TOKEN}, page_length=100)]
+		return [card["name"] for card in product_grid.get_product_list({"search": TOKEN}, page_length=100)]
 
 	def test_a_search_in_a_secondary_market_leaves_out_unpriced_products(self):
 		with self.in_market():
 			self.assertTrue(search_query.use_qb_fallback({"search": TOKEN}))
 			self.assertEqual(set(self.listed()), {self.mixed, self.other, self.discounted})
-			self.assertEqual(utils.get_total_product_count({"search": TOKEN}), 3)
+			self.assertEqual(product_grid.get_total_product_count({"search": TOKEN}), 3)
 			self.assertEqual(get_listing_facet_counts({"search": TOKEN})["sizes"], {"M": 3, "L": 1})
 			typeahead = [card["name"] for card in get_typeahead(TOKEN, limit=10)["products"]]
 			self.assertEqual(set(typeahead), {self.mixed, self.other, self.discounted})
@@ -595,10 +595,10 @@ class TestUnpricedSearchFallback(SearchPriceTestCase):
 		# The class's earlier tests leave their products: the store prices them all.
 		listed = self.listed()
 		self.assertIn(self.unpriced, listed)
-		self.assertEqual(utils.get_total_product_count({"search": TOKEN}), len(listed))
+		self.assertEqual(product_grid.get_total_product_count({"search": TOKEN}), len(listed))
 
 	def cards_qb(self, names):
-		return utils.get_product_list_qb(product_list=names)
+		return product_grid.get_product_list_qb(product_list=names)
 
 
 class TestSearchIndexFreshness(SearchPriceTestCase):

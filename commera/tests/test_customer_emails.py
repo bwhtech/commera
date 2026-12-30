@@ -10,7 +10,7 @@ from frappe.utils import add_days, now_datetime
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.core import send_otp
+from commera.customers.one_time_codes import send_otp
 from commera.emails.notifications import (
 	get_back_in_stock_context,
 	get_customer_email_setting,

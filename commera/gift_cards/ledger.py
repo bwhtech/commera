@@ -26,7 +26,6 @@ from frappe.utils.data import (
 	today,
 )
 
-from commera.core import latest_committed_reads
 from commera.gift_cards.accounting import (
 	SETTINGS_DOCTYPE,
 	ensure_gift_card_accounting,
@@ -61,6 +60,7 @@ from commera.gift_cards.recipient import (
 	now_utc,
 	parse_timezone_offset,
 )
+from commera.platform.db import latest_committed_reads
 from commera.platform.store_config import get_store_company, get_store_currency
 
 STATUS_ACTIVE = "Active"

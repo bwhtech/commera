@@ -263,7 +263,7 @@ def get_rule_condition(rule, key: str, value):
 def get_market_country(market: Market | None) -> str | None:
 	"""Prefer the shopper's known country, including unclaimed countries in the primary market."""
 	from commera.localization.resolver import get_localization
-	from commera.utils import get_store_company
+	from commera.platform.store_config import get_store_company
 
 	code = get_localization().country
 	if not code and market:

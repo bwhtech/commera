@@ -13,8 +13,10 @@ from commera.api import payments
 from commera.api.storefront import checkout as checkout_api
 from commera.checkout import addresses as checkout_addresses
 from commera.checkout.charges import get_charge_amount
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.guest import CART_TOKEN_HEADER
 from commera.checkout.payments import get_gateway_payment_request, resolve_checkout_payment
+from commera.checkout.quotation import get_cart_quotation
 from commera.checkout.state import (
 	CheckoutPriceChangedError,
 	get_cod_total_key,
@@ -22,7 +24,6 @@ from commera.checkout.state import (
 	validate_cart_is_not_in_checkout,
 )
 from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout

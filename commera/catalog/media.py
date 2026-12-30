@@ -8,7 +8,7 @@ from frappe import _
 from frappe.utils import create_batch
 
 from commera.commera.doctype.commera_settings.editor_input import parse_list
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 
 
 def parse_image_urls(file_urls: list | str) -> list[str]:

@@ -8,13 +8,13 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.data import cint, flt, today
 
 from commera.catalog.pricing import upsert_item_prices
+from commera.catalog.stock import get_available_stocks
 from commera.checkout.stock import validate_stock_available
 from commera.gift_cards.products import get_active_item_price_rate
 from commera.platform.roles import COMMERA_ADMIN, COMMERA_USER
 from commera.sdk import catalog
 from commera.sdk.types import CatalogItem, Product, ProductCard
 from commera.tests.test_order_access import make_staff_user
-from commera.utils import get_available_stocks
 
 
 class TestGiftCardProductsAndCatalog(IntegrationTestCase):
@@ -416,7 +416,7 @@ class TestGiftCardDiscountsAndPurchaseGL(IntegrationTestCase):
 		return item_code
 
 	def make_cart_quotation(self, items: list[dict], *, discount_codes: str | None = None):
-		from commera.core import new_cart_quotation
+		from commera.checkout.quotation import new_cart_quotation
 		from commera.tests.test_admin_customers import make_customer
 
 		settings = frappe.get_cached_doc("Commera Settings")
@@ -731,7 +731,7 @@ class TestGiftCardCheckoutShippingCodAndFulfillment(IntegrationTestCase):
 
 	def make_cart_quotation(self, items: list[dict], *, with_address: bool = False):
 		from commera.checkout.addresses import add_customer_address
-		from commera.core import new_cart_quotation
+		from commera.checkout.quotation import new_cart_quotation
 		from commera.tests.test_admin_customers import make_customer
 
 		settings = frappe.get_cached_doc("Commera Settings")
@@ -792,9 +792,9 @@ class TestGiftCardCheckoutShippingCodAndFulfillment(IntegrationTestCase):
 			is_delivery_unavailable,
 			set_charges,
 		)
+		from commera.checkout.cod import COD_PAYMENT_MODE
+		from commera.checkout.delivery_settings import get_free_delivery
 		from commera.checkout.payments import get_checkout_payment_methods, open_checkout, place_cod_order
-		from commera.core import COD_PAYMENT_MODE
-		from commera.utils import get_free_delivery
 
 		gc_item = self.make_gift_card_item(amount=500.0)
 		physical_item = self.make_physical_item(rate=100.0, weight=1.5)
@@ -974,7 +974,7 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 		buyer_email: str = "buyer-gc@example.com",
 		language: str | None = None,
 	):
-		from commera.core import new_cart_quotation
+		from commera.checkout.quotation import new_cart_quotation
 		from commera.orders.invoicing import create_sales_invoice
 		from commera.platform.compat import _make_sales_order
 		from commera.tests.test_admin_customers import make_customer

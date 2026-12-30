@@ -10,9 +10,9 @@ from commera.checkout.charges import (
 	keep_shipping_rule_last,
 	reindex_taxes,
 )
+from commera.checkout.cod import get_charge_account_head
 from commera.discounts.shipping import apply_shipping_discounts
 from commera.events.plugin_events import get_handlers, handle_hook_error
-from commera.utils import get_charge_account_head
 
 
 def get_cart_refusal(quotation) -> str | None:

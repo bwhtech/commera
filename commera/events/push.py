@@ -57,8 +57,8 @@ def fire_low_stock(sales_order: str):
 	"""Fire stock_low for the order's items that are low or sold out, once a day for each item and state."""
 	# Imported here: these modules import this one.
 	from commera.catalog.listing import get_low_stock_levels
+	from commera.catalog.stock import get_available_stocks
 	from commera.events.plugin_events import fire_event, get_ecommerce_warehouse
-	from commera.utils import get_available_stocks
 
 	item_codes = frappe.get_all(
 		"Sales Order Item", filters={"parent": sales_order}, pluck="item_code", distinct=True

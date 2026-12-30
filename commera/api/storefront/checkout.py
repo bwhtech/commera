@@ -3,7 +3,7 @@ from frappe import _
 from frappe.utils.data import cstr, flt
 
 from commera.api.storefront import rate_limited_guest_api
-from commera.core import retry_on_deadlock
+from commera.platform.db import retry_on_deadlock
 from commera.sdk import checkout
 from commera.sdk.types import (
 	CheckoutResult,
@@ -17,7 +17,7 @@ from commera.sdk.types import (
 
 @rate_limited_guest_api("GET", limit=1200, seconds=60 * 60)
 def get() -> CheckoutState | None:
-	from commera.core import get_open_cart_quotation_meta
+	from commera.checkout.quotation import get_open_cart_quotation_meta
 	from commera.events.plugin_events import get_handlers
 	from commera.storefront.cache import cached_checkout_response, is_cache_enabled
 

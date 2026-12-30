@@ -10,9 +10,9 @@ from commera.catalog.collection_products import variant_in_collections
 from commera.catalog.option_rules import DEFAULT_OPTION_VALUE
 from commera.catalog.pricing import get_buyable_rates
 from commera.events.plugin_events import add_changed_products, get_handlers
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.search.sync import enqueue_upsert_many
 from commera.storefront.cache import bump_catalog
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
 

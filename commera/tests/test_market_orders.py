@@ -8,9 +8,9 @@ from frappe.utils.data import add_days, today
 from commera.api.payments import confirm_payment, generate_quotation_for_cart
 from commera.checkout import item_price_guard
 from commera.checkout.charges import get_charge_amount
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.item_price_guard import install_guard, skip_auto_item_price
 from commera.checkout.state import CheckoutPriceChangedError
-from commera.core import COD_PAYMENT_MODE
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.localization.markets import delete_cached_rows
 from commera.platform.compat import _make_sales_order, make_delivery_note, make_sales_invoice

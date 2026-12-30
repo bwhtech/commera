@@ -10,8 +10,8 @@ from frappe.utils import create_batch, nowdate
 from pypika.analytics import RowNumber
 from pypika.terms import ValueWrapper
 
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.storefront.cache import bump_catalog_and_prices, get_epoch_cached
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 PRICE_FLAG_DOMAINS = ("prices", "catalog")
 

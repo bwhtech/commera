@@ -246,7 +246,7 @@ class TestMarketRepairs(MarketSetupTestCase):
 			validate_markets_for_store(settings)
 
 	def test_party_group_and_company_receivable_currency_routes(self):
-		from commera.core import get_default_customer_group
+		from commera.customers.party import get_default_customer_group
 		from commera.localization.market_setup import get_receivable_currencies
 
 		allow_multi_currency_invoices(self, 0)

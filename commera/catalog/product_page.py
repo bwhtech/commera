@@ -3,15 +3,15 @@ from frappe import _
 from frappe.utils import cstr, flt
 
 from commera.catalog.base_prices import get_sales_units
+from commera.catalog.card_prices import get_discount_percent
 from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	SIZE_ATTRIBUTE,
-	SIZE_ORDER,
 	get_variant_options,
 	size_sort_key,
 )
+from commera.catalog.stock import get_available_stocks
 from commera.localization.market_prices import MarketPrices
-from commera.utils import get_available_stocks, get_discount_percent
 
 DEFAULT_PRODUCT_IMAGE = "/assets/commera/images/no-image.svg"
 

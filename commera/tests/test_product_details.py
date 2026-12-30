@@ -5,9 +5,9 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from commera.catalog.card_prices import get_discount_percent
 from commera.catalog.product_page import DEFAULT_PRODUCT_IMAGE, get_product_detail
 from commera.tests import make_test_configurator
-from commera.utils import get_discount_percent
 from commera.www.products import details
 
 

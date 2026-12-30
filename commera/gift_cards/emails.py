@@ -29,9 +29,8 @@ from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
 from commera.localization import Language, StorefrontLanguages
 from commera.localization.formatter import NO_BREAK_SPACE, Formatter, email_money
 from commera.orders.access import get_order_email_origin, get_order_link, set_order_access_key
-from commera.platform.store_config import get_store_company, get_store_currency
+from commera.platform.store_config import CURRENCY_SIGNS, get_store_company, get_store_currency
 from commera.storefront.access import get_store_name
-from commera.utils import CURRENCY_SIGNS
 
 EMAIL_ISSUED = "gift_card_issued"
 EMAIL_RECEIVED = "gift_card_received"

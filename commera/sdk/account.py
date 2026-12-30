@@ -9,13 +9,8 @@ from pypika import Order
 
 from commera.checkout.addresses import add_customer_address, delete_shopper_address
 from commera.checkout.guest import is_guest
-from commera.core import (
-	get_address_docs,
-	get_party,
-	get_recipient_name,
-	is_shoppers_address,
-	retry_on_deadlock,
-)
+from commera.customers.addresses import get_address_docs, get_recipient_name, is_shoppers_address
+from commera.customers.party import get_party
 from commera.customers.sign_in import validate_user_names
 from commera.events.plugin_events import get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.orders.access import (
@@ -25,11 +20,13 @@ from commera.orders.access import (
 	email_order_link,
 	get_order_access,
 	get_shopper_order_condition,
+	validate_document_access,
 )
 from commera.orders.invoicing import read_order_invoices
 from commera.orders.refunds import cancel_shopper_order
 from commera.orders.return_window import get_next_return_by
 from commera.orders.returns import get_returned_items_map, read_return_windows, return_items
+from commera.platform.db import retry_on_deadlock
 from commera.sdk.orders import read_order_results
 from commera.sdk.types import (
 	CustomerAddress,
@@ -41,7 +38,6 @@ from commera.sdk.types import (
 	ShopperOrderPage,
 )
 from commera.shipping.tracking import read_order_tracking
-from commera.utils import validate_document_access
 
 __all__ = [
 	"cancel_order",

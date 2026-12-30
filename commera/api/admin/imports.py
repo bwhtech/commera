@@ -29,7 +29,7 @@ from commera.catalog.products import save_product
 from commera.catalog.publish import publish_drafts
 from commera.commera.doctype.commera_settings.editor_input import parse_list
 from commera.platform import telemetry
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 
 # Products with a color use this store's own Color attribute.
 OPTION_ATTRIBUTE = "Color"

@@ -19,11 +19,11 @@ from commera.commera.doctype.commera_cart.commera_cart import (
 	get_session_cart,
 	set_guest_cart_key,
 )
-from commera.core import retry_on_deadlock
 from commera.localization import get_localization, url
+from commera.platform.db import retry_on_deadlock
 from commera.sdk import cart as cart_sdk
 from commera.sdk.types import AppliedCodeCart, PricedCart
-from commera.utils import get_next_url
+from commera.storefront.urls import get_next_url
 
 CHECKOUT_CODE_PREFIX = "commera:storefront_checkout:"
 CHECKOUT_CODE_SECONDS = 5 * 60

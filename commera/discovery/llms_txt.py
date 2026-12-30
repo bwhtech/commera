@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import cstr, flt, get_url, nowdate
 
 from commera.catalog.base_prices import memoize_public_rates
+from commera.catalog.grid import get_product_list
 from commera.commera.doctype.shop_web_page.shop_web_page import translate_pages
 from commera.discovery.merchant_feed import FEED_PATH
 from commera.discovery.seo import default_store_description, truncate_description
@@ -14,11 +15,11 @@ from commera.localization.languages import Language
 from commera.localization.markets import Market, StorefrontMarkets
 from commera.localization.urls import url as localized_url
 from commera.markdown_pages.pages import inline_text
+from commera.platform.store_config import get_store_currency
 from commera.sdk import catalog
 from commera.sdk.shop import get_shop_name
 from commera.storefront.cache import CATALOG_READ_DOMAINS, get_or_compute
 from commera.storefront.frame import get_shop_details
-from commera.utils import get_product_list, get_store_currency
 
 SETTINGS_DOCTYPE = "Commera Settings"
 INDEX_DOMAINS = ("catalog", "shop")

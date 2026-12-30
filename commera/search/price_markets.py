@@ -12,7 +12,7 @@ from commera.localization.languages import StorefrontLanguages
 from commera.localization.market_prices import MarketPrices
 from commera.localization.markets import PRIMARY_MARKET, Market, StorefrontMarkets, fetch_market_rows
 from commera.localization.resolver import get_localization
-from commera.utils import get_store_currency
+from commera.platform.store_config import get_store_currency
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
 # The card price columns each market row holds.

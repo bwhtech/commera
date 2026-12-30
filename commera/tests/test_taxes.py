@@ -14,7 +14,7 @@ from commera.api.admin.catalog import create_product, update_product
 from commera.api.payments import generate_quotation_for_cart
 from commera.api.storefront import checkout as checkout_api
 from commera.checkout.charges import get_charge_summary
-from commera.core import get_cart_quotation
+from commera.checkout.quotation import get_cart_quotation
 from commera.orders.print_views import get_invoice_document, get_invoice_taxes
 from commera.platform.compat import make_sales_invoice
 from commera.shop_themes.tests import test_commera_standard_checkout

@@ -9,8 +9,10 @@ from frappe.translate import print_language
 from frappe.utils import add_to_date, cint, flt, formatdate, get_url, now_datetime, strip_html
 from frappe.utils.jinja import get_email_from_template
 
+from commera.catalog.images import get_item_images
 from commera.checkout.charges import get_charge_amount
-from commera.core import COD_PAYMENT_MODE, get_user_email
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.customers.party import get_user_email
 from commera.discounts.allocations import get_price_discount_rows
 from commera.localization import Language, StorefrontLanguages
 from commera.localization.formatter import Formatter
@@ -18,7 +20,6 @@ from commera.localization.market_prices import MarketPrices
 from commera.orders.access import get_order_email_origin, get_order_link, set_order_access_key
 from commera.storefront.access import get_store_name
 from commera.storefront.branding import get_configured_brand_assets
-from commera.utils import get_item_images
 
 EMAIL_SUBJECTS = {
 	"order_confirmation": _lt("Order {order_number} confirmed"),

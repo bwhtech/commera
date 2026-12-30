@@ -86,3 +86,8 @@ def save_output(theme_name, css):
 	if old_url and old_url != file_url:
 		for old_file in frappe.get_all("File", {"file_url": old_url}, pluck="name"):
 			frappe.delete_doc("File", old_file)
+
+
+def format_theme_css():
+	# jinja's safe globals return documents as plain dicts, so controller methods are unreachable from templates
+	return frappe.get_cached_doc("Commera Settings", "Commera Settings").generate_theme_css()

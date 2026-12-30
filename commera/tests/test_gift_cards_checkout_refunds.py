@@ -12,12 +12,13 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, add_to_date, cint, flt, now_datetime, today
 
 from commera.checkout.charges import get_charge_amount, get_checkout_summary
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.quotation import get_cart_quotation
 from commera.checkout.state import CheckoutPriceChangedError, get_checkout_version
 from commera.commera.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_session_cart,
 )
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import ensure_gift_card_accounting

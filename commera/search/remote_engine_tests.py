@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import frappe
 
-from commera import utils
 from commera.api.utils import get_search_results
+from commera.catalog import grid as product_grid
 from commera.localization import register
 from commera.search import query as search_query
 from commera.search.catalogue_fixtures import (
@@ -173,9 +173,9 @@ class RemoteEngineTests(SearchCatalogue):
 	def test_storefront_uses_the_engine_for_short_terms(self):
 		with patch("commera.search.engine_cache.new_search_engine", return_value=self.engine):
 			self.assertFalse(search_query.use_qb_fallback({"search": "zz"}))
-			grid = utils.get_product_list({"search": "zzw"}, sort_by="price_low")
+			grid = product_grid.get_product_list({"search": "zzw"}, sort_by="price_low")
 			self.assertEqual([card["name"] for card in grid], [self.red, self.green, self.blue])
-			self.assertEqual(utils.get_total_product_count({"search": "zzw"}), 3)
+			self.assertEqual(product_grid.get_total_product_count({"search": "zzw"}), 3)
 			self.assertEqual(len(get_search_results("zzw")), 3)
 
 	def test_typeahead_ranks_short_terms_and_links_categories(self):
@@ -225,7 +225,7 @@ class RemoteEngineTests(SearchCatalogue):
 		self.addCleanup(frappe.cache.delete_value, down.client.down_key)
 		with patch("commera.search.engine_cache.new_search_engine", return_value=down):
 			self.assertTrue(search_query.use_qb_fallback({"search": SEARCH_TOKEN}))
-			self.assertIsInstance(utils.get_product_list({"search": SEARCH_TOKEN}), list)
+			self.assertIsInstance(product_grid.get_product_list({"search": SEARCH_TOKEN}), list)
 
 		# Later requests trust the down marker instead of trying again.
 		frappe.cache.delete_value(down.ready_key)
@@ -242,9 +242,10 @@ class RemoteEngineTests(SearchCatalogue):
 		with patch("commera.search.engine_cache.new_search_engine", return_value=down):
 			filters = {"search": SEARCH_TOKEN}
 			self.assertEqual(
-				{card["name"] for card in utils.get_product_list(filters)}, {self.red, self.blue, self.green}
+				{card["name"] for card in product_grid.get_product_list(filters)},
+				{self.red, self.blue, self.green},
 			)
-			self.assertEqual(utils.get_total_product_count(filters), 3)
+			self.assertEqual(product_grid.get_total_product_count(filters), 3)
 			self.assertIsNone(search_query.listing_facets(filters))
 			self.assertEqual(len(get_typeahead(SEARCH_TOKEN)["products"]), 3)
 

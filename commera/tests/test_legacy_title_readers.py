@@ -7,8 +7,8 @@ from frappe.website.serve import get_response_content
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera import utils
 from commera.api.admin.theme import activate_theme
+from commera.catalog import grid as product_grid
 from commera.localization import register
 from commera.localization.routing import localize_request
 from commera.search import record_builder
@@ -87,7 +87,7 @@ class TestLegacyTitleReaders(ProductDetailPriceTestCase):
 		self.assertIn('_lang: "en",', english)
 
 	def card(self):
-		return utils.get_product_list(product_list=[self.product.name], page_length=1)[0]
+		return product_grid.get_product_list(product_list=[self.product.name], page_length=1)[0]
 
 
 def render_page(test, path):

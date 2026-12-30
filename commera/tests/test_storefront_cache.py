@@ -689,7 +689,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 	def test_signed_in_checkout_get_never_returns_guest_checkout(self):
 		"""B2: a guest checkout booked with a shopper's email must never be returned to that signed-in shopper."""
 		from commera.api.storefront import checkout as checkout_api
-		from commera.core import create_party
+		from commera.customers.party import create_party
 
 		suffix = frappe.generate_hash(length=6).lower()
 		email = f"zz-iso-{suffix}@example.com"
@@ -740,9 +740,10 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 
 	def test_open_checkout_reevaluates_disabled_automatic_discount(self):
 		"""B3: disabling an automatic discount after address step must update total and fail expected_total."""
+		from commera.checkout.cod import COD_PAYMENT_MODE
 		from commera.checkout.payments import open_checkout
 		from commera.checkout.state import CheckoutPriceChangedError, save_cart_quotation
-		from commera.core import COD_PAYMENT_MODE, create_party
+		from commera.customers.party import create_party
 
 		suffix = frappe.generate_hash(length=6).upper()
 		settings = frappe.get_doc("Commera Settings")
@@ -877,7 +878,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 
 	def test_get_party_resolves_uncached_on_stale_cached_reference(self):
 		"""R2-3: stale cached Customer ref must fall back to uncached resolution, never create a duplicate."""
-		from commera.core import create_party, get_party
+		from commera.customers.party import create_party, get_party
 
 		suffix = frappe.generate_hash(length=6).lower()
 		email = f"zz-party-{suffix}@example.com"
@@ -900,7 +901,7 @@ class TestStorefrontCacheIntegration(IntegrationTestCase):
 				"commera.storefront.cache.get_epoch_cached",
 				return_value=["Customer", "NON-EXISTENT-CUST", False],
 			),
-			patch("commera.core._create_party_for_user") as mock_create,
+			patch("commera.customers.party._create_party_for_user") as mock_create,
 		):
 			resolved = get_party(user=email, create=True)
 		self.assertEqual(resolved.name, customer.name)

@@ -110,7 +110,7 @@ def keep_empty_values(counts: dict[str, int], page_counts: dict[str, int]) -> di
 def count_options(
 	filters: dict, product_names: list[str] | None, options: dict[str, list[str]]
 ) -> dict[str, dict[str, int]]:
-	from commera.utils import get_product_base_query
+	from commera.catalog.grid import get_product_base_query
 
 	if product_names == []:
 		return {}

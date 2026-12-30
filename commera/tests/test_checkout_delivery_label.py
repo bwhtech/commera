@@ -6,7 +6,7 @@ from commera.api.payments import update_quotation_address
 from commera.api.shipping import get_shipping_options
 from commera.checkout.addresses import update_delivery_charges
 from commera.checkout.charges import get_checkout_summary
-from commera.core import get_cart_quotation
+from commera.checkout.quotation import get_cart_quotation
 from commera.sdk import checkout
 from commera.tests.test_cart_currency import CartCurrencyTestCase
 from commera.tests.test_delivery_option_charges import make_store_rule, set_store_rule

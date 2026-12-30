@@ -173,3 +173,11 @@ def card_discount_percent(card):
 		)
 		.else_(0)
 	)
+
+
+def get_discount_percent(default_price, sale_price):
+	"""Calculate the discount percentage."""
+	# A missing sale price is "not on sale", not "100% off" — only a real row may discount to zero.
+	if not default_price or sale_price is None or sale_price >= default_price:
+		return 0
+	return ((default_price - sale_price) / default_price) * 100

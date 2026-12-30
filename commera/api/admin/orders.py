@@ -14,7 +14,6 @@ from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
 from commera.catalog.publish import get_unpublishable_options
 from commera.checkout.charges import get_order_charge_lines
-from commera.core import latest_committed_reads, retry_on_deadlock
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
 from commera.emails.notifications import get_invoice_print_format
 from commera.gift_cards.codes import mask_gift_card_code
@@ -60,6 +59,7 @@ from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 from commera.orders.status import get_lines_the_store_ships
 from commera.platform import telemetry
 from commera.platform.compat import make_delivery_note
+from commera.platform.db import latest_committed_reads, retry_on_deadlock
 from commera.platform.list_query import get_list_order_by, parse_list_conditions
 from commera.platform.store_config import get_store_currency
 

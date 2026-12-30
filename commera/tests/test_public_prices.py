@@ -6,7 +6,7 @@ from frappe.utils import add_days, getdate, today
 
 from commera.catalog.pricing import get_default_rates, get_selling_rates, get_size_prices
 from commera.catalog.product_page import get_product_detail
-from commera.core import get_party
+from commera.customers.party import get_party
 from commera.discounts.preview import get_preview_quotation
 from commera.localization.content import SHOP_WIDE
 from commera.localization.market_prices import MarketPrices

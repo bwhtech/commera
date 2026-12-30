@@ -10,13 +10,14 @@ from commera.api.payments import (
 	update_quotation_address,
 )
 from commera.checkout.charges import get_checkout_summary
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.quotation import get_cart_quotation
 from commera.checkout.state import (
 	CheckoutPriceChangedError,
 	get_cod_total_key,
 	save_cart_quotation,
 )
 from commera.checkout.taxes import set_tax_template
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.tests import test_cart_checkout, test_market_taxes
 from commera.tests.test_checkout_hooks import GIFT_WRAP, GIFT_WRAP_FEE
 from commera.tests.test_market_taxes import GATEWAY

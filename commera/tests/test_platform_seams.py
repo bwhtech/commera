@@ -48,14 +48,12 @@ class TestStoreConfigSeam(IntegrationTestCase):
 		store_config.clear_selling_currencies_cache(None, "on_update")
 		store_config.clear_selling_currencies_cache(None, "after_rename", "old", "new", False)
 
-	def test_core_exposes_get_cart_quotation_and_uses_store_config_company(self):
-		from commera import core
-
-		self.assertTrue(callable(core.get_cart_quotation))
-
-		core_source = (REPO_ROOT / "commera/core.py").read_text(encoding="utf-8")
-		self.assertIn("commera.platform.store_config", _imported_commera_modules("commera/core.py"))
-		self.assertNotIn('"Global Defaults", "Global Defaults", "default_company"', core_source)
+	def test_cart_quotation_reads_the_company_from_store_config(self):
+		source = (REPO_ROOT / "commera/checkout/quotation.py").read_text(encoding="utf-8")
+		self.assertIn(
+			"commera.platform.store_config", _imported_commera_modules("commera/checkout/quotation.py")
+		)
+		self.assertNotIn('"Global Defaults", "Global Defaults", "default_company"', source)
 
 
 class TestAnalyticsQueriesSeam(IntegrationTestCase):

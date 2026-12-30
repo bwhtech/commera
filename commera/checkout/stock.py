@@ -2,8 +2,8 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr, flt
 
+from commera.catalog.stock import get_available_stocks
 from commera.localization.market_prices import MarketPrices
-from commera.utils import get_available_stocks
 
 MAX_CART_LINES = 50
 

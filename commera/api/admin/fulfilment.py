@@ -5,7 +5,6 @@
 import frappe
 from frappe.utils.data import cstr, flt
 
-from commera.core import retry_on_deadlock, run_once_per_request_key
 from commera.orders.fulfilment_actions import (
 	add_items_to_package,
 	cancel_shipped_package,
@@ -25,6 +24,8 @@ from commera.orders.fulfilment_actions import (
 from commera.orders.invoicing import book_order_payment
 from commera.orders.payments import require_payment_permission
 from commera.platform import telemetry
+from commera.platform.db import retry_on_deadlock
+from commera.platform.request_keys import run_once_per_request_key
 
 
 @frappe.whitelist(methods=["POST"])

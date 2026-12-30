@@ -4,10 +4,10 @@ from frappe.query_builder.functions import Count, Sum
 from frappe.utils import escape_html
 from frappe.utils.data import cint, flt
 
-from commera.core import latest_committed_reads
 from commera.discounts.allocations import get_allocations
 from commera.discounts.cart_context import get_cart_context
 from commera.events.plugin_events import fire_event
+from commera.platform.db import latest_committed_reads
 
 
 class DiscountLimitError(frappe.ValidationError):

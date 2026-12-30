@@ -63,7 +63,7 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 		from commera import hooks
 
 		target = "commera.platform.store_config.clear_selling_currencies_cache"
-		legacy = "commera.utils.clear_selling_currencies_cache"
+		legacy = "commera.platform.store_config.clear_selling_currencies_cache"
 
 		settings_on_update = hooks.doc_events["Commera Settings"]["on_update"]
 		price_list_on_update = hooks.doc_events["Price List"]["on_update"]
@@ -117,39 +117,12 @@ class TestUpwardImportsAndWave1Leftovers(IntegrationTestCase):
 		self.assertNotIn("commera.api.cart", permalink_imports)
 
 
-class TestUtilsDelegationAndGetCartQuotationRename(IntegrationTestCase):
-	def test_utils_delegates_store_config_leaf_symbols(self):
-		from commera import utils
-		from commera.platform import store_config
-
-		for symbol in (
-			"IN_CLAUSE_CHUNK_SIZE",
-			"CURRENCY_SIGNS",
-			"CURRENCY_TEXT_SYMBOLS",
-			"get_store_company",
-			"get_store_currency",
-			"get_selling_currencies",
-			"clear_selling_currencies_cache",
-		):
-			self.assertIs(
-				getattr(utils, symbol), getattr(store_config, symbol), f"utils.{symbol} is duplicated"
-			)
-
-		tree = ast.parse((REPO_ROOT / "commera/utils.py").read_text(encoding="utf-8"))
-		defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
-		for fn in (
-			"get_store_company",
-			"get_store_currency",
-			"get_selling_currencies",
-			"clear_selling_currencies_cache",
-		):
-			self.assertNotIn(fn, defined, f"utils.py should delegate {fn} instead of redefining it")
-
+class TestGetCartQuotationRename(IntegrationTestCase):
 	def test_core_drops_private_get_cart_quotation_alias_and_callers_use_public_name(self):
-		from commera import core
+		from commera.checkout import quotation
 
-		self.assertTrue(callable(core.get_cart_quotation))
-		self.assertFalse(hasattr(core, "_get_cart_quotation"))
+		self.assertTrue(callable(quotation.get_cart_quotation))
+		self.assertFalse(hasattr(quotation, "_get_cart_quotation"))
 
 		stale_files = []
 		pattern = re.compile(r"\b_get_cart_quotation\b")

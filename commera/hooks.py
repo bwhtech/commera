@@ -255,10 +255,10 @@ doc_events = {
 		"on_update": "commera.storefront.cache.bump_shop",
 	},
 	"Address": {
-		"validate": "commera.core.validate_address_links",
+		"validate": "commera.customers.addresses.validate_address_links",
 	},
 	"Item Group": {
-		"before_validate": "commera.utils.set_item_group_displayname",
+		"before_validate": "commera.catalog.category_tree.set_item_group_displayname",
 		"on_update": [
 			"commera.catalog.collection_products.on_item_group_update",
 			"commera.events.plugin_events.on_item_group_change",
@@ -339,12 +339,12 @@ doc_events = {
 		"on_trash": "commera.discounts.preview.clear_item_tax_cache",
 	},
 	"Customer": {
-		"on_update": "commera.core.clear_user_party_cache",
-		"on_trash": "commera.core.clear_user_party_cache",
+		"on_update": "commera.customers.party.clear_user_party_cache",
+		"on_trash": "commera.customers.party.clear_user_party_cache",
 	},
 	"Contact": {
-		"on_update": "commera.core.clear_user_party_cache",
-		"on_trash": "commera.core.clear_user_party_cache",
+		"on_update": "commera.customers.party.clear_user_party_cache",
+		"on_trash": "commera.customers.party.clear_user_party_cache",
 	},
 	"Sales Taxes and Charges Template": {
 		"validate": "commera.localization.market_setup.validate_tax_template",
@@ -481,9 +481,9 @@ doc_events = {
 		],
 	},
 	"POS Invoice": {
-		"on_submit": "commera.utils.clear_pos_invoice_cache",
-		"on_cancel": "commera.utils.clear_pos_invoice_cache",
-		"on_update_after_submit": "commera.utils.clear_pos_invoice_cache",
+		"on_submit": "commera.catalog.stock.clear_pos_invoice_cache",
+		"on_cancel": "commera.catalog.stock.clear_pos_invoice_cache",
+		"on_update_after_submit": "commera.catalog.stock.clear_pos_invoice_cache",
 	},
 	"Commera Discount": {
 		"on_update": [
@@ -655,7 +655,7 @@ doc_events = {
 }
 
 jinja = {
-	"filters": ["commera.utils.can_return"],
+	"filters": ["commera.orders.returns.can_return"],
 	"methods": [
 		"commera.analytics.ai_referrers.get_ai_assistant_sources",
 		"commera.b2b.settings.get_b2b_context",
@@ -673,8 +673,8 @@ jinja = {
 		"commera.localization.url",
 		"commera.orders.print_views.get_commera_print_view",
 		"commera.taxes.get_store_tax_context",
-		"commera.utils.format_theme_css",
-		"commera.utils.get_currency_symbol",
+		"commera.shop_themes.theme_css.format_theme_css",
+		"commera.localization.currency_signs.get_currency_symbol",
 		"commera.search.result_card.get_search_result_fields",
 		"commera.search.typeahead.get_typeahead",
 		"commera.sdk.format.product_url",

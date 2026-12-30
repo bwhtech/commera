@@ -18,6 +18,7 @@ from commera.localization.languages import (
 )
 from commera.localization.market_setup import validate_markets_for_store, validate_store_tax_template
 from commera.localization.markets import clear_market_cache, find_market_by_prefix
+from commera.platform.store_config import get_store_currency
 from commera.search.build import enqueue_full_rebuild
 from commera.search.engine_cache import clear_search_engine, get_engine_class
 from commera.search.http_client import SearchServerError
@@ -34,7 +35,6 @@ from commera.search.sync import enqueue_upsert_many
 from commera.search.translations import search_languages_changed
 from commera.storefront.cache import bump_catalog, bump_prices_and_shop
 from commera.storefront.plugins import clear_storefront_plugin_cache, get_enabled_storefront_apps
-from commera.utils import get_store_currency
 
 # Theme colors land inside a <style> block, where HTML escaping is no defence: only a hex value is safe.
 HEX_COLOR = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")

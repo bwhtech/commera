@@ -6,9 +6,9 @@ from frappe import _
 from frappe.utils import cint, cstr, flt
 
 from commera.checkout.taxes import count_store_tax_rules
+from commera.platform.store_config import get_store_company, get_store_currency
 from commera.storefront.cache import get_epoch_cached
 from commera.taxes.regional import india
-from commera.utils import get_store_company, get_store_currency
 
 SETTINGS_DOCTYPE = "Commera Settings"
 SALES_TEMPLATE = "Sales Taxes and Charges Template"

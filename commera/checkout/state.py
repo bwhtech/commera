@@ -16,9 +16,11 @@ from commera.checkout.charges import (
 	get_checkout_summary,
 	set_charges,
 )
+from commera.checkout.cod import is_cod
 from commera.checkout.guest import is_guest
 from commera.checkout.item_price_guard import skip_auto_item_price
 from commera.checkout.prices import apply_market, is_priced_in, price_regular_lines
+from commera.checkout.quotation import get_cart_quotation
 from commera.checkout.stock import validate_items_listed, validate_stock_available
 from commera.commera.doctype.commera_cart.commera_cart import (
 	get_max_line_quantity,
@@ -27,10 +29,11 @@ from commera.commera.doctype.commera_cart.commera_cart import (
 	parse_attributes,
 )
 from commera.commera_payment_gateways.connectors import is_phone_collected
-from commera.core import get_cart_quotation, get_user_by_email, is_cod, system_user_session
+from commera.customers.party import get_user_by_email
 from commera.localization import url
 from commera.localization.market_prices import MarketPrices
 from commera.platform import telemetry
+from commera.platform.session import system_user_session
 from commera.sdk.format import isolate_left_to_right
 from commera.taxes.business import NAME_FIELD as BILLING_NAME_FIELD
 from commera.taxes.business import TAX_ID_FIELD as BILLING_TAX_ID_FIELD

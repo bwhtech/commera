@@ -625,7 +625,7 @@ class SetupStatusAcrossRequestsTestCase(IntegrationTestCase):
 		frappe.db.commit()
 
 	def get_status_after_the_job_commits(self, status, error=None):
-		from commera.core import retry_on_deadlock
+		from commera.platform.db import retry_on_deadlock
 
 		self.assertEqual(frappe.db.get_single_value(SETTINGS, "store_setup_status", cache=False), "running")
 		run_in_another_request(lambda: onboarding.set_setup_status(status, error))

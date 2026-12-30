@@ -11,10 +11,10 @@ from frappe.utils.data import cint, cstr, flt, getdate
 from pypika import Table
 from pypika.terms import Criterion, ExistsCriterion, Function, Term
 
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	read_gateway_refunds,
 )
-from commera.core import COD_PAYMENT_MODE
 from commera.doc_events.payment_entry import is_manual_refund_gateway, read_gateway_requests
 from commera.orders.packages import locking_reads, payable_total
 from commera.platform.roles import is_commera_admin

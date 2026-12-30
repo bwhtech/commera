@@ -20,7 +20,8 @@ from commera.checkout.state import (
 	save_cart_quotation,
 	validate_checkout_version,
 )
-from commera.core import get_existing_party_ref, get_party, retry_on_deadlock
+from commera.customers.party import get_existing_party_ref, get_party
+from commera.platform.db import retry_on_deadlock
 from commera.sdk.cart import get_open_cart_quotation
 
 

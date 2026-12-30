@@ -2,9 +2,10 @@ import frappe
 from frappe.utils.data import cint
 
 from commera.localization import Localization, get_localization
+from commera.localization.currency_signs import get_currency_symbols
 from commera.localization.formatter import Formatter
 from commera.localization.ui_strings import get_ui_strings_version
-from commera.utils import get_currency_symbols, get_store_currency
+from commera.platform.store_config import get_store_currency
 
 
 def render_storefront_header(localization: Localization | None = None, webmcp: bool = True) -> str:

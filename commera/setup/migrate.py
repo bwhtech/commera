@@ -8,6 +8,7 @@ from frappe.website.utils import delete_page_cache
 from commera.automation.reference_flows import ensure_abandoned_checkout_flow
 from commera.catalog.collection_products import add_store_collections_parent
 from commera.catalog.store_options import add_install_store_options
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.commera.doctype.commera_menu.legacy_menus import (
 	add_default_menus,
 	seed_footer_when_empty,
@@ -16,7 +17,6 @@ from commera.commera.doctype.commera_settings.navbar.navbar_manager import (
 	seed_menu_when_empty,
 )
 from commera.commera_payment_gateways.connectors import get_available_payment_modes, validate_connectors
-from commera.core import COD_PAYMENT_MODE
 from commera.emails.notifications import seed_customer_emails
 from commera.events.plugin_events import add_plugin_user, validate_plugins
 from commera.gift_cards.accounting import ensure_gift_card_accounting_if_enabled

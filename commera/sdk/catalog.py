@@ -10,6 +10,11 @@ from commera.catalog.collection_products import (
 	get_subcategory_collections,
 	product_in_collection,
 )
+from commera.catalog.grid import (
+	get_product_list,
+	get_product_list_with_total,
+	get_total_product_count,
+)
 from commera.catalog.option_filters import (
 	get_option_facets,
 	has_shopper_filters,
@@ -25,10 +30,12 @@ from commera.catalog.option_rules import (
 )
 from commera.catalog.product_page import get_product_detail
 from commera.catalog.recommendations import get_recommended_products
+from commera.catalog.stock import get_available_stocks, get_quantity_available
 from commera.catalog.swatches import get_swatch_map
 from commera.events.plugin_events import get_ecommerce_warehouse, get_listed_items
 from commera.localization import get_localization, translate
 from commera.localization.market_prices import MarketPrices
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.sdk.types import (
 	CatalogItem,
 	Collection,
@@ -46,13 +53,6 @@ from commera.search.price_markets import rates_by_item_code
 from commera.search.record_builder import sizes_for_variants
 from commera.search.typeahead import get_typeahead as get_search_typeahead
 from commera.storefront.shop_data import translate_categories
-from commera.utils import (
-	IN_CLAUSE_CHUNK_SIZE,
-	get_available_stocks,
-	get_product_list,
-	get_quantity_available,
-	get_total_product_count,
-)
 
 __all__ = [
 	"SORT_KEYS",
@@ -182,9 +182,7 @@ def list_products(
 	}
 
 	with memoize_public_rates():
-		from commera import utils as commera_utils
-
-		cards, total = commera_utils.get_product_list_with_total(
+		cards, total = get_product_list_with_total(
 			filters=filters, page=page, page_length=page_size, sort_by=sort, include_total=include_facets
 		)
 		if include_facets and total is None:

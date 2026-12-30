@@ -19,9 +19,9 @@ from commera.catalog.pricing import get_size_prices
 from commera.catalog.publish import get_publish_blockers
 from commera.catalog.variant_jobs import get_active_variant_job
 from commera.orders.queries import get_permitted_orders_query
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.shipping.item_specs import SPEC_KEYS, get_shipping_specs
 from commera.taxes.service import read_product_tax
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 
 def build_product_detail(item_template: str) -> dict:

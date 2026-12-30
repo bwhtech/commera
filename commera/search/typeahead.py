@@ -46,7 +46,7 @@ def get_typeahead(query: str, limit: int = DEFAULT_LIMIT) -> Typeahead:
 			return {"query": query, **ranked}
 
 	# SQLite skips short terms and unindexed Arabic, and a failing server ranks nothing: list frappe.qb matches.
-	from commera.utils import get_product_list
+	from commera.catalog.grid import get_product_list
 
 	result["products"] = get_product_list(filters={"search": query}, page_length=limit)
 	return result

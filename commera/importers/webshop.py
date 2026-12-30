@@ -14,8 +14,9 @@ from commera.commera.doctype.product_review.product_review import (
 	get_review_name,
 	write_variant_rating,
 )
+from commera.platform.db import get_rows
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.storefront.access import is_storefront_path
-from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_rows
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
 WEBSHOP_DOCTYPES = ("Website Item", "Item Review", "Wishlist")

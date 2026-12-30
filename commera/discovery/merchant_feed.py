@@ -15,6 +15,7 @@ from redis.exceptions import LockError
 
 from commera.catalog.collection_products import get_first_collections
 from commera.catalog.option_rules import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_SIZE_VALUE
+from commera.catalog.stock import get_available_stocks
 from commera.discovery import product_schema
 from commera.discovery.seo import (
 	absolute_url,
@@ -30,10 +31,10 @@ from commera.localization import get_localization
 from commera.localization.formatter import get_fraction_precision
 from commera.localization.market_prices import MarketPrices
 from commera.localization.urls import url as localized_url
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.sdk import catalog
 from commera.search.record_builder import sizes_for_variants
 from commera.storefront.cache import epoch_stamp, is_cache_enabled, is_domain_dirty
-from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_available_stocks
 
 FEED_PATH = "/feeds/google-merchant.xml"
 GOOGLE_NAMESPACE = "http://base.google.com/ns/1.0"

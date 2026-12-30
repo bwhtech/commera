@@ -21,6 +21,7 @@ from commera.api.payments import (
 )
 from commera.api.server_cart import sync_server_cart
 from commera.api.shipping import set_delivery_option
+from commera.catalog.stock import get_available_stocks
 from commera.checkout import addresses as checkout_addresses
 from commera.checkout.addresses import update_delivery_charges
 from commera.checkout.charges import (
@@ -30,6 +31,8 @@ from commera.checkout.charges import (
 	get_checkout_summary,
 	get_order_charge_lines,
 )
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.quotation import get_cart_quotation
 from commera.checkout.state import (
 	CheckoutPriceChangedError,
 	get_cod_total_key,
@@ -39,13 +42,12 @@ from commera.checkout.state import (
 )
 from commera.checkout.stock import MAX_CART_LINES, get_stock_shortfalls, validate_stock_available
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.sdk import cart as cart_sdk
+from commera.shipping.pickup import get_pickup_addresses
 from commera.shipping.rates import get_rate_request, get_request_fingerprint
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_server_cart import commit_on_other_connection
-from commera.utils import get_available_stocks, get_pickup_addresses
 from commera.www.cart.checkout import get_context as get_checkout_context
 from commera.www.cart.checkout import get_store_pickup_addresses
 
@@ -90,7 +92,7 @@ def roll_back_retries_to_a_savepoint(test_case, save_point: str = "deadlock_retr
 	rollback = frappe.db.rollback
 	for patcher in (
 		patch.object(frappe.db, "rollback", side_effect=lambda: rollback(save_point=save_point)),
-		patch("commera.core.time.sleep"),
+		patch("commera.platform.db.time.sleep"),
 	):
 		patcher.start()
 		test_case.addCleanup(patcher.stop)
@@ -180,7 +182,7 @@ class TestCartCheckout(IntegrationTestCase):
 				}
 			).insert(ignore_permissions=True)
 
-		# Bin is how commera.utils.get_available_stocks reads sellable qty; erpnext creates it the same way.
+		# Bin is how commera.catalog.stock.get_available_stocks reads sellable qty; erpnext creates it the same way.
 		frappe.get_doc(
 			{
 				"doctype": "Bin",

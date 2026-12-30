@@ -8,7 +8,7 @@ import frappe
 
 from commera.commera.doctype.commera_settings.editor_input import require_safe_url
 from commera.localization import url
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 
 ITEM_GROUP_LINK_DOCTYPE = "Commera Collection Item Group"
 TARGET_LINK_TYPES = ("Collection", "Product", "Page")

@@ -4,7 +4,8 @@ from pathlib import Path
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.core import COD_PAYMENT_MODE, get_party
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.customers.party import get_party
 from commera.tests.test_order_access import make_website_user
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

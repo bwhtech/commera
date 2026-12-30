@@ -8,7 +8,6 @@ from __future__ import annotations
 import frappe
 from frappe.utils.data import add_days, cint, cstr, flt, today
 
-from commera.core import latest_committed_reads, system_user_session
 from commera.emails.notifications import get_order_recipient
 from commera.gift_cards import ledger
 from commera.gift_cards.checkout import get_gift_card_item_codes
@@ -16,6 +15,8 @@ from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
 from commera.gift_cards.recipient import validate_recipient_attributes
 from commera.orders.invoicing import get_order_due
 from commera.orders.status import update_sales_order_ecommerce_status
+from commera.platform.db import latest_committed_reads
+from commera.platform.session import system_user_session
 
 
 def is_order_paid_for_gift_cards(sales_order) -> bool:

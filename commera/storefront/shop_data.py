@@ -10,9 +10,9 @@ from commera.commera.doctype.commera_menu.commera_menu import (
 	translate_menu,
 )
 from commera.localization import Localization, get_pinned_localization, translate
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.storefront.branding import get_brand_assets
 from commera.storefront.frame import get_shop_details
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 ITEM_GROUP_RANGE_CHUNK_SIZE = 100
 CATEGORY_DOCTYPE = "Commera Collection"

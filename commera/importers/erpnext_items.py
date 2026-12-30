@@ -39,7 +39,7 @@ from commera.importers.webshop import (
 	get_webshop_published_items,
 )
 from commera.platform import telemetry
-from commera.utils import get_rows
+from commera.platform.db import get_rows
 
 JOB_ID = "commera-erpnext-import"
 JOB_TIMEOUT = 2 * 60 * 60

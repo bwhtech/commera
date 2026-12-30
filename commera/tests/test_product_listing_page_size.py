@@ -10,8 +10,8 @@ from commera.commera.doctype.commera_menu.commera_menu import create_entry
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
 from commera.shop_themes.render import render_themed_template
 from commera.shop_themes.theme_resolver import ThemePageRenderer
+from commera.storefront.paging import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
 from commera.tests import make_test_configurator, pick_test_menu
-from commera.utils import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
 from commera.www.products import list as products_list
 
 FIXTURE_COUNT = 15

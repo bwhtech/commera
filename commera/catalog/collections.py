@@ -25,12 +25,12 @@ from commera.catalog.collection_products import (
 	remove_collection_products,
 	save_legacy_collections,
 )
+from commera.catalog.images import get_product_covers
 from commera.catalog.variants import get_variant_names
 from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
 from commera.platform.list_query import get_condition_values
 from commera.search.sync import enqueue_upsert
 from commera.taxes.service import is_hsn_shown
-from commera.utils import get_product_covers
 
 PAGE_LENGTH = 20
 BULK_PRODUCT_LIMIT = 100

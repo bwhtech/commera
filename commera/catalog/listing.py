@@ -18,16 +18,12 @@ from commera.catalog.collections import (
 	get_template_collections,
 	product_names,
 )
+from commera.catalog.images import get_first_option_photos, get_product_covers
 from commera.catalog.pricing import get_size_prices
 from commera.catalog.variants import get_ecommerce_stock
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 from commera.platform.list_query import get_list_order_by, parse_list_conditions
-from commera.utils import (
-	IN_CLAUSE_CHUNK_SIZE,
-	get_first_option_photos,
-	get_product_covers,
-	get_store_currency,
-)
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE, get_store_currency
 
 PAGE_LENGTH = 20
 TOP_PRODUCTS_LIMIT = 4

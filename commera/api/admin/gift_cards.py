@@ -8,7 +8,6 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
-from commera.core import retry_on_deadlock
 from commera.gift_cards import breakage, bulk, emails, ledger, products
 from commera.gift_cards.queries import (
 	GIFT_CARD_DOCTYPE,
@@ -21,6 +20,7 @@ from commera.gift_cards.settings import (
 	get_gift_card_settings_payload,
 	save_gift_card_settings_values,
 )
+from commera.platform.db import retry_on_deadlock
 from commera.platform.roles import is_commera_admin
 
 

@@ -68,7 +68,7 @@ class TestPush(IntegrationTestCase):
 			patch("commera.events.push.frappe.get_all", return_value=["ZZ-ITEM"]),
 			patch("commera.catalog.listing.get_low_stock_levels", return_value={"ZZ-ITEM": 5}),
 			patch("commera.events.plugin_events.get_ecommerce_warehouse", return_value="ZZ-WH"),
-			patch("commera.utils.get_available_stocks", return_value={"ZZ-ITEM": stock}),
+			patch("commera.catalog.stock.get_available_stocks", return_value={"ZZ-ITEM": stock}),
 			patch("commera.events.plugin_events.fire_event") as fire_event,
 		):
 			push.fire_low_stock("ZZ-SO-1")

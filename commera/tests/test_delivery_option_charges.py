@@ -13,8 +13,8 @@ from commera.checkout.charges import (
 	get_quoted_options,
 	reprice_selected_option,
 )
+from commera.checkout.delivery_settings import get_delivery_configuration
 from commera.shipping.providers import use_providers
-from commera.utils import get_delivery_configuration
 
 COMPANY = "Lifestyle Demo"
 BACKUP_CHARGE = 35.0

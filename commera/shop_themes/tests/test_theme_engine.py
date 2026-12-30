@@ -16,6 +16,8 @@ from werkzeug.wrappers import Request
 
 import commera.sdk
 from commera.api.admin.theme import get_theme_settings_doctype
+from commera.localization.currency_signs import get_currency_symbol
+from commera.platform.store_config import get_store_currency
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	build_theme_context,
 	clear_theme_cache,
@@ -47,7 +49,6 @@ from commera.shop_themes.theme_resolver import (
 	theme_bytecode_caches,
 )
 from commera.tests.test_localization import use_storefront_languages
-from commera.utils import get_currency_symbol, get_store_currency
 
 APP_PATH = frappe.get_app_path("commera")
 STOREFRONT_CONFIG_PATTERN = re.compile(r"window\.commera_storefront_config = (.*);")

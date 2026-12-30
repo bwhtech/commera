@@ -20,11 +20,11 @@ from commera.localization.formatter import Formatter
 from commera.localization.languages import Language, is_rtl_language
 from commera.platform import telemetry
 from commera.platform.roles import is_commera_admin
+from commera.platform.store_config import get_selling_currencies, get_store_currency
 from commera.plugins.custom import can_build_custom_plugins, get_visible_custom_plugins
 from commera.plugins.registry import get_visible_plugins
 from commera.setup.onboarding import is_onboarding_pending
 from commera.storefront.access import is_storefront_published
-from commera.utils import get_selling_currencies, get_store_currency
 
 no_cache = 1
 

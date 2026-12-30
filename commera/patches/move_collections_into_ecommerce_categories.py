@@ -11,7 +11,7 @@ from commera.catalog.collection_products import (
 	get_product_collections,
 )
 from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 
 
 def execute():

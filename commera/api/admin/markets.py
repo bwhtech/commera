@@ -21,7 +21,7 @@ from commera.localization.markets import (
 )
 from commera.platform import telemetry
 from commera.platform.roles import is_commera_admin
-from commera.utils import get_store_company, get_store_currency
+from commera.platform.store_config import get_store_company, get_store_currency
 
 TAX_TEMPLATE_FIELD = "tax_template"
 EDITABLE_FIELDS = (

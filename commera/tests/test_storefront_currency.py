@@ -74,7 +74,7 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 	def test_shipping_amount_and_threshold_are_in_cart_currency(self):
 		self.open_request("/en-ae/cart")
 		with (
-			patch("commera.utils.get_delivery_configuration", return_value=(100, 1000)),
+			patch("commera.checkout.delivery_settings.get_delivery_configuration", return_value=(100, 1000)),
 			patch("erpnext.setup.utils.get_exchange_rate", return_value=20),
 		):
 			self.assertEqual(get_cart_delivery_configuration(), (5, 50))
@@ -184,6 +184,6 @@ class TestProductPageCurrency(CartCurrencyTestCase):
 		with (
 			patch("commera.api.checkout.get_cart_quotation", return_value=quotation),
 			patch("commera.api.checkout.get_open_gateway_payment_request", return_value="paying"),
-			patch("commera.utils.get_delivery_configuration", return_value=(500, 5000)),
+			patch("commera.checkout.delivery_settings.get_delivery_configuration", return_value=(500, 5000)),
 		):
 			self.assertEqual(apply_shipping_rule(), (20, 200))

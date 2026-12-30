@@ -6,8 +6,8 @@ from frappe.utils.nestedset import get_descendants_of
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera import utils
 from commera.api.admin.catalog import create_product
+from commera.catalog import grid as product_grid
 from commera.catalog.collection_products import (
 	CATEGORY,
 	STORE_COLLECTIONS,
@@ -73,7 +73,7 @@ class TestCollectionStorefront(ProductOnboardingTestCase):
 	def www_routes(self, **filters):
 		filters = {"category": "", "subcategory": [], **filters}
 		www_list.apply_category_scope(filters)
-		return {card["route"] for card in utils.get_product_list(filters, page_length=100)}
+		return {card["route"] for card in product_grid.get_product_list(filters, page_length=100)}
 
 	def test_a_collection_no_menu_links_lists_exactly_its_products(self):
 		outerwear = self.make_group("Outerwear")

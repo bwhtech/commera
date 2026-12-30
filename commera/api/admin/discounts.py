@@ -742,7 +742,7 @@ def preview_payable(quotation, delivery: float, payment_kind: str) -> dict:
 		get_cod_charge,
 		set_delivery_charge_row,
 	)
-	from commera.utils import get_charge_account_head
+	from commera.checkout.cod import get_charge_account_head
 
 	if not isfinite(delivery) or delivery < 0:
 		frappe.throw(_("Enter a non-negative delivery charge."))

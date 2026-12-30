@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.checkout.addresses import add_billing_address, add_shipping_address
-from commera.core import create_party
+from commera.customers.party import create_party
 
 COMPANY = "Lifestyle Demo"
 ITEM_GROUP = "Interior Accessories"

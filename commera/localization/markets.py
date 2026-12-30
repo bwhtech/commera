@@ -252,7 +252,7 @@ def get_child_values(doctype: str, fieldname: str) -> dict[str, list[str]]:
 
 
 def get_default_currency() -> str:
-	from commera.utils import get_store_currency
+	from commera.platform.store_config import get_store_currency
 
 	return get_store_currency()
 
@@ -261,8 +261,8 @@ def get_primary_tax_template() -> str | None:
 	"""The store's tax rate from Settings → Taxes. India Compliance's GST, once the seller registers, wins."""
 	from frappe.utils import cint
 
+	from commera.platform.store_config import get_store_company
 	from commera.taxes.regional import india
-	from commera.utils import get_store_company
 
 	settings = frappe.get_cached_doc("Commera Settings")
 	if not cint(settings.get("taxes_enabled")):
@@ -274,7 +274,7 @@ def get_primary_tax_template() -> str | None:
 
 
 def get_primary_market_title() -> str:
-	from commera.utils import get_store_company
+	from commera.platform.store_config import get_store_company
 
 	company = get_store_company()
 	return (company and frappe.get_cached_value("Company", company, "country")) or frappe._("Primary market")
@@ -282,7 +282,7 @@ def get_primary_market_title() -> str:
 
 def get_store_country() -> str | None:
 	"""The lowercase ISO code of the store company's country."""
-	from commera.utils import get_store_company
+	from commera.platform.store_config import get_store_company
 
 	company = get_store_company()
 	country = frappe.get_cached_value("Company", company, "country") if company else None

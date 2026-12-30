@@ -5,12 +5,12 @@ from frappe.core.doctype.user.user import get_timezones
 from frappe.utils.data import cint, cstr
 
 from commera.api.admin.settings import read_branding_fields, write_branding_fields
-from commera.core import retry_on_deadlock
 from commera.importers.webshop import get_webshop_store_defaults
 from commera.platform import telemetry
+from commera.platform.db import retry_on_deadlock
+from commera.platform.store_config import get_store_company
 from commera.setup import onboarding
 from commera.taxes.regional import india
-from commera.utils import get_store_company
 
 SETTINGS_DOCTYPE = "Commera Settings"
 ONBOARDING_ROLE = "System Manager"

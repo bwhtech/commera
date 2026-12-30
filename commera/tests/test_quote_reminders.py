@@ -12,8 +12,8 @@ from frappe.utils import add_days, nowdate
 from commera.api.admin import automations
 from commera.api.admin import b2b as admin_b2b
 from commera.api.storefront import wholesale as b2b_api
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.payments import resolve_checkout_payment
-from commera.core import COD_PAYMENT_MODE
 from commera.platform.compat import _make_sales_order
 from commera.sdk import cart as cart_sdk
 from commera.storefront.cache import bump_party

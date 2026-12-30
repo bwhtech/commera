@@ -19,6 +19,7 @@ from commera.api.server_cart import (
 from commera.api.storefront.cart import claim_checkout_cart, get_checkout_url
 from commera.checkout.charges import apply_delivery_option, get_checkout_summary, save_delivery_option
 from commera.checkout.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE, get_guest_cart_key
+from commera.checkout.quotation import get_cart_quotation
 from commera.checkout.state import cart_needs_refresh, save_cart_quotation
 from commera.checkout.stock import MAX_CART_LINES
 from commera.commera.doctype.commera_cart.commera_cart import (
@@ -32,7 +33,6 @@ from commera.commera.doctype.commera_cart.commera_cart import (
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	GatewayPaymentRequest,
 )
-from commera.core import get_cart_quotation
 from commera.discounts.codes import generate_codes, get_code_discount
 from commera.discounts.shipping import apply_shipping_discounts
 from commera.sdk import cart as cart_sdk
@@ -967,7 +967,7 @@ class TestOrderedCartSnapshot(IntegrationTestCase):
 		frappe.get_all("Commera Cart Line", filters={"parent": cart.name}, pluck="qty")
 		commit_on_other_connection("update `tabCommera Cart Line` set qty = 3 where parent = %s", cart.name)
 
-		from commera.core import retry_on_deadlock
+		from commera.platform.db import retry_on_deadlock
 
 		clear_cart = (
 			retry_on_deadlock(clear_ordered_cart) if frappe.db.db_type == "postgres" else clear_ordered_cart

@@ -3,6 +3,8 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr, flt
 
+from commera.checkout.cod import COD_CHARGE_DESCRIPTION, get_charge_account_head, get_cod_configuration
+from commera.checkout.delivery_settings import get_free_delivery
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_price_discount_rows
 from commera.gift_cards.checkout import (
 	get_shippable_base_net_total,
@@ -19,12 +21,6 @@ from commera.shipping.pricing import get_charge_amount as get_option_charge_amou
 from commera.shipping.pricing import has_delivery_options, quote_services
 from commera.shipping.utils import get_address_payload
 from commera.taxes.summary import get_tax_label, summarize_taxes
-from commera.utils import (
-	COD_CHARGE_DESCRIPTION,
-	get_charge_account_head,
-	get_cod_configuration,
-	get_free_delivery,
-)
 
 # The Actual charge row the chosen option posts through, marked separately from template taxes.
 DELIVERY_CHARGE_DESCRIPTION = "Delivery Charges"

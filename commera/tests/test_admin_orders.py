@@ -26,6 +26,8 @@ from commera.api.admin.orders import (
 	read_order_lifecycles,
 )
 from commera.api.analytics_dashboard import get_period_kpis
+from commera.checkout.cod import COD_CHARGE_DESCRIPTION
+from commera.customers.addresses import get_address_lines
 from commera.orders.lifecycle import OPEN_STATUSES, STAGE_LABELS, STEP_SEQUENCE
 from commera.platform.compat import make_delivery_note
 from commera.platform.list_query import get_list_order_by, parse_list_conditions
@@ -33,7 +35,6 @@ from commera.platform.roles import COMMERA_ADMIN
 from commera.shipping.testing import insert_shipment_record
 from commera.tests import get_test_configurator, get_test_item
 from commera.tests.test_discount_codes import run_in_another_request
-from commera.utils import COD_CHARGE_DESCRIPTION, get_address_lines
 
 return_items = frappe.get_attr("commera.api.return.return_items")
 

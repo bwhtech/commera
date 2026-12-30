@@ -7,8 +7,11 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.payments import generate_quotation_for_cart
 from commera.checkout.charges import add_cod_charge, get_checkout_summary, get_cod_charge
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.quotation import get_cart_quotation
 from commera.checkout.state import save_cart_quotation
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation, get_party
+from commera.customers.party import get_party
+from commera.platform.store_config import get_store_company
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout
 from commera.shipping.pricing import get_live_amount, price_service
@@ -16,7 +19,6 @@ from commera.tests import test_cart_checkout, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_market_cart import MarketCartTestCase
 from commera.tests.test_sdk_checkout import BILLING_ADDRESS
-from commera.utils import get_store_company
 
 SHIPPING_AMOUNT = 25
 COD_FEE = 15

@@ -17,6 +17,7 @@ from commera.b2b.settings import (
 	is_b2b_enabled,
 	is_b2b_quotes_enabled,
 )
+from commera.catalog.images import get_item_images
 from commera.checkout.charges import (
 	CART_CHARGE_FIELD,
 	add_cod_charge,
@@ -25,6 +26,7 @@ from commera.checkout.charges import (
 	get_cod_charge,
 	keep_shipping_rule_last,
 )
+from commera.checkout.cod import COD_PAYMENT_MODE, get_charge_account_head, is_cod
 from commera.checkout.item_price_guard import skip_auto_item_price
 from commera.checkout.paid_checkout import (
 	ADDRESS_TEXT,
@@ -70,12 +72,8 @@ from commera.commera_payment_gateways.connectors import (
 	is_phone_collected,
 	resolve_payment_mode,
 )
-from commera.core import (
-	COD_PAYMENT_MODE,
-	get_user_email,
-	is_cod,
-	system_user_session,
-)
+from commera.customers.addresses import get_country_list
+from commera.customers.party import get_user_email
 from commera.events.plugin_events import fire_event
 from commera.localization.address_countries import AddressCountries
 from commera.localization.market_prices import MarketPrices
@@ -83,11 +81,12 @@ from commera.orders.access import get_order_link, set_order_access_key
 from commera.platform import telemetry
 from commera.platform.compat import _make_sales_order, get_company_account
 from commera.platform.list_query import matches_condition, parse_list_conditions
+from commera.platform.session import system_user_session
+from commera.platform.store_config import get_store_company
 from commera.sdk import STORE_ORDER_TYPE
 from commera.sdk.lines import LineProducts
 from commera.shipping.coverage import get_store_shipping_rule, ships_to
 from commera.taxes.regional import india
-from commera.utils import get_charge_account_head, get_country_list, get_item_images, get_store_company
 
 DEFAULT_QUOTE_VALIDITY_DAYS = 14
 CLOSED_STATUSES = ("Declined", "Superseded", "Expired")

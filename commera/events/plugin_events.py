@@ -14,11 +14,12 @@ from pypika.terms import Case, ExistsCriterion
 from rq.job import JobStatus
 
 from commera.automation.events import emit_commerce_event
+from commera.catalog.stock import get_available_stock
 from commera.discounts.allocations import get_allocations
 from commera.events.push import HANDLER as PUSH_HANDLER
 from commera.events.push import has_devices
 from commera.events.webhooks import HANDLER as WEBHOOK_HANDLER
-from commera.events.webhooks import is_subscribed
+from commera.events.webhooks import fail_event_logs, is_subscribed
 from commera.sdk import API_VERSION, STORE_ORDER_TYPE, as_plugin_user
 from commera.sdk.events import HANDLER_HOOKS, CommeraEvent
 
@@ -386,8 +387,6 @@ def set_delivery_state(delivery_name: str, expected_status: str | tuple, values:
 
 def fail_retrying_webhook_logs(delivery):
 	"""The webhook handler's delivery gave up, so no job will post its Retrying logs again."""
-	from commera.events.webhooks import fail_event_logs
-
 	event_key = delivery.get("event_key") or frappe.db.get_value(
 		"Commera Event Delivery", delivery.name, "parent"
 	)
@@ -875,9 +874,6 @@ def enqueue_inventory_changed():
 
 
 def fire_inventory_changed(item_code: str):
-	# Imported here: commera.utils imports this module.
-	from commera.utils import get_available_stock
-
 	if not get_handlers("commera_events", "inventory_changed") or not is_listed_item(item_code):
 		return
 

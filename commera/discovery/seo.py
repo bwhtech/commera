@@ -9,9 +9,9 @@ from commera.discovery import product_schema
 from commera.localization import alternates, get_localization, get_request_path
 from commera.localization.urls import get_locale_roots, get_og_locale
 from commera.localization.urls import url as localized_url
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE, get_store_currency
 from commera.storefront.branding import get_configured_brand_assets
 from commera.storefront.frame import get_shop_details
-from commera.utils import IN_CLAUSE_CHUNK_SIZE, get_store_currency
 
 META_DESCRIPTION_MAX_LENGTH = 160
 

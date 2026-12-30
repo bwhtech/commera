@@ -12,14 +12,13 @@ from commera.emails.notifications import EMAIL_CONTEXT, get_order_context, rende
 from commera.orders.delivery_dates import record_delivery
 from commera.orders.packages import read_order_packages
 from commera.orders.return_window import get_last_return_date
-from commera.orders.returns import read_return_windows, return_items
+from commera.orders.returns import can_return, read_return_windows, return_items
 from commera.platform.compat import make_delivery_note
 from commera.sdk.account import get_return_options
 from commera.shipping.testing import insert_shipment_record
 from commera.shop_themes.orders_view import build_order_detail_view, build_order_list_view
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_access import make_website_user
-from commera.utils import can_return
 
 DISPATCHED = "2026-01-01 10:00:00"
 DELIVERED = "2026-01-09 15:00:00"

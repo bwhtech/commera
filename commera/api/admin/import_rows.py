@@ -19,7 +19,7 @@ from commera.catalog.option_rules import (
 	get_new_product_title_limit,
 )
 from commera.catalog.variants import get_category
-from commera.core import get_unreserved_name
+from commera.customers.party import get_unreserved_name
 
 THOUSANDS_SEPARATED = re.compile(r"^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$")
 

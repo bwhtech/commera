@@ -1,8 +1,9 @@
 import frappe
 from frappe.utils import flt
 
-from commera.core import latest_committed_reads, system_user_session
 from commera.platform.compat import make_sales_return
+from commera.platform.db import latest_committed_reads
+from commera.platform.session import system_user_session
 
 
 def on_submit(delivery_note, method=None):

@@ -6,9 +6,9 @@ from commera.checkout.charges import (
 	get_priced_checkout_summary,
 	save_delivery_option,
 )
-from commera.core import get_cart_quotation
+from commera.checkout.quotation import get_cart_quotation
+from commera.orders.access import validate_document_access
 from commera.shipping.tracking import read_order_tracking
-from commera.utils import validate_document_access
 
 __all__ = [
 	"get_order_tracking",

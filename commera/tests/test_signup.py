@@ -14,7 +14,7 @@ from commera.api.signup import (
 	verify_login_otp,
 	verify_signup_otp,
 )
-from commera.core import get_otp_attempts_key, get_otp_key
+from commera.customers.one_time_codes import get_otp_attempts_key, get_otp_key
 from commera.customers.sign_in import CHECKOUT, LOGIN, MAX_OTP_ATTEMPTS, SIGNUP, verify_otp
 from commera.emails.notifications import get_brand_context
 

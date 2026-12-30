@@ -11,6 +11,7 @@ from commera.builder_themes.pages import get_home_page_preview
 from commera.commera_payment_gateways.connectors import get_connector_class, get_connector_doctypes
 from commera.platform import telemetry
 from commera.platform.roles import COMMERA_ADMIN
+from commera.platform.store_config import get_store_company
 from commera.setup.onboarding import is_gst_setup_failed
 from commera.shipping.providers import get_enabled_profiles, is_offline_provider
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
@@ -21,7 +22,6 @@ from commera.shop_themes.doctype.shop_theme.shop_theme import (
 )
 from commera.storefront.access import SETTINGS_DOCTYPE, get_store_name
 from commera.taxes.regional import india
-from commera.utils import get_store_company
 
 PUBLISH_ROLE = "System Manager"
 

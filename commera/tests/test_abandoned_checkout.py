@@ -441,10 +441,10 @@ class TestAbandonedCheckout(ProductDetailPriceTestCase):
 		self.assertEqual([(line["item_code"], line["qty"]) for line in snapshot["lines"]], [(self.medium, 2)])
 
 	def test_recovery_prices_a_checkout_in_its_own_markets_currency(self):
+		from commera.platform.store_config import get_store_currency
 		from commera.tests.test_localization import use_storefront_languages
 		from commera.tests.test_market_prices import get_other_currency, make_price_list
 		from commera.tests.test_markets import UAE, make_market, use_markets
-		from commera.utils import get_store_currency
 
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		use_markets(self)

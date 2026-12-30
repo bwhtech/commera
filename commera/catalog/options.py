@@ -42,10 +42,10 @@ from commera.catalog.variant_jobs import (
 from commera.catalog.variants import get_combination_key, sync_variant_options
 from commera.events.plugin_events import add_changed_products
 from commera.gift_cards.checkout import is_gift_card_item
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.shipping.item_specs import get_shared_specs, get_shipping_specs, save_package_specs
 from commera.storefront.cache import bump_catalog
 from commera.taxes.service import copy_template_tax_to_variant
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 MAX_PRODUCT_VARIANTS = 10_000
 

@@ -4,8 +4,8 @@ import frappe
 from erpnext.setup.utils import get_exchange_rate
 from frappe.utils.data import cint, cstr, flt
 
+from commera.checkout.cod import is_cod
 from commera.checkout.prices import get_document_prices
-from commera.core import is_cod
 
 
 @dataclass

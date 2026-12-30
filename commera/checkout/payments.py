@@ -30,6 +30,7 @@ from commera.checkout.charges import (
 	is_delivery_unavailable,
 	reprice_shipping_discount,
 )
+from commera.checkout.cod import COD_PAYMENT_MODE, is_cod
 from commera.checkout.guest import is_guest, is_guest_cart
 from commera.checkout.invoice_currency import get_invoice_currency_error
 from commera.checkout.item_price_guard import skip_auto_item_price
@@ -82,12 +83,7 @@ from commera.commera_payment_gateways.connectors import (
 	resolve_payment_mode,
 )
 from commera.commera_payment_gateways.shopper_payment import get_checkout_payment
-from commera.core import (
-	COD_PAYMENT_MODE,
-	get_user_email,
-	is_cod,
-	system_user_session,
-)
+from commera.customers.party import get_user_email
 from commera.discounts.selection import get_discount_codes, get_unusable_code_reason
 from commera.discounts.usage import check_discount_capacity
 from commera.events.plugin_events import fire_event
@@ -109,6 +105,7 @@ from commera.orders.access import get_order_link, set_order_access_key
 from commera.orders.invoicing import create_sales_invoice, get_rounding_account
 from commera.platform import telemetry
 from commera.platform.compat import _make_sales_order
+from commera.platform.session import system_user_session
 from commera.sdk.format import isolate_left_to_right
 from commera.taxes.business import validate_checkout_gstin
 

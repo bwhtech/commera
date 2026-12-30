@@ -36,7 +36,7 @@ from commera.catalog.pricing import (
 )
 from commera.catalog.products import check_title_length, save_product_published
 from commera.catalog.variants import get_category, get_combination_key, sync_variant_options
-from commera.core import get_unreserved_name
+from commera.customers.party import get_unreserved_name
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE, ensure_gift_card_accounting
 from commera.gift_cards.checkout import get_gift_card_item_codes, is_gift_card_item
 from commera.gift_cards.queries import get_currency_precision

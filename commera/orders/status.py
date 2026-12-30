@@ -10,7 +10,6 @@ from frappe.utils import cint, cstr, flt
 from frappe.utils.background_jobs import get_job_status
 from rq.job import JobStatus
 
-from commera.core import latest_committed_reads
 from commera.events.plugin_events import (
 	STORE_ORDER_TYPE,
 	fire_event,
@@ -18,6 +17,7 @@ from commera.events.plugin_events import (
 	get_order_snapshot,
 )
 from commera.orders.invoicing import invoice_cod_order
+from commera.platform.db import latest_committed_reads
 from commera.shipping.shipment import get_shipment_sales_orders
 
 SHIPMENT_STATUS_LADDER = {

@@ -170,3 +170,21 @@ def send_order_link_email(order_name: str, recipient: str):
 	# A fresh key restarts the full-detail window and retires any older link that may have been shared.
 	reset_order_access_key(sales_order)
 	send_order_email("order_link", sales_order, [recipient])
+
+
+def validate_document_access(doctype: str, name: str | int, key: str | None = None):
+	"""Return the document only if the session owns it, holds read permission on it, or holds its order key."""
+	# Sales Order names are sequential, so every refusal must read the same: a "not found" or a
+	# permission log would let a guest probing order numbers tell real orders from missing ones.
+	if not frappe.db.exists(doctype, name):
+		raise frappe.PermissionError
+	document = frappe.get_doc(doctype, name)
+	if document.owner == frappe.session.user:
+		return document
+	if doctype == "Sales Order" and (is_shoppers_order(document) or get_key_access(document, key)):
+		return document
+	if frappe.has_permission(doctype, "read", document):
+		return document
+	# has_permission logs its refusal even with throw off, and that log alone marks the order as real.
+	frappe.clear_messages()
+	raise frappe.PermissionError

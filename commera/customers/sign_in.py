@@ -11,12 +11,8 @@ from frappe.translate import print_language
 from frappe.utils import cint, cstr, validate_email_address
 from redis.exceptions import WatchError
 
-from commera.core import (
-	get_otp_attempts_key,
-	get_otp_key,
-	get_user_by_email,
-	send_otp,
-)
+from commera.customers.one_time_codes import get_otp_attempts_key, get_otp_key, send_otp
+from commera.customers.party import get_user_by_email
 from commera.orders.access import get_order_email_origin
 
 MAX_OTP_ATTEMPTS = 5
