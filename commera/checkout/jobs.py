@@ -31,7 +31,7 @@ def delete_old_draft_quotations():
 		try:
 			frappe.delete_doc("Quotation", quotation)
 		except Exception as e:
-			frappe.log_error(title=frappe._("Error in deleting the quotation {0}: {1}").format(quotation, e))
+			frappe.log_error(title=f"Error in deleting the quotation {quotation}: {e}")
 
 
 def sync_pending_gateway_payments():
