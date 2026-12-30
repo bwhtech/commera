@@ -1,4 +1,4 @@
-from commera.setup.migrate import enable_commera_flow_skill
+from commera.automation.flow_skills import enable_commera_flow_skill
 
 
 def execute():

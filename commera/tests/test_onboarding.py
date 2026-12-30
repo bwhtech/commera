@@ -12,7 +12,7 @@ from commera.commera.doctype.shop_web_page.shop_web_page import DOCTYPE
 from commera.platform.compat import get_company_account
 from commera.platform.roles import COMMERA_ADMIN
 from commera.setup import onboarding
-from commera.setup.migrate import set_default_app
+from commera.setup.onboarding import set_default_app
 from commera.setup.testing import SALE_PRICE_LIST, TEST_ABBR, TEST_COMPANY
 from commera.taxes.regional import india
 from commera.tests.test_discount_codes import run_in_another_request
@@ -556,7 +556,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 		self.assertEqual(frappe.db.count(DOCTYPE, {"route": ["in", list(DEFAULT_PAGES)]}), 2)
 
 	def test_add_payment_mode_attaches_company_account_on_insert_and_skips_existing(self):
-		from commera.setup.migrate import add_payment_mode
+		from commera.commera_payment_gateways.payment_modes import add_payment_mode
 
 		self.addCleanup(frappe.db.rollback)
 		mode_name = f"Zz Fast Mode {frappe.generate_hash(length=6)}"
@@ -577,7 +577,7 @@ class StartStoreSetupTestCase(IntegrationTestCase):
 			add_payment_mode(mode_name, "Bank", account=(company, cash_account))
 
 	def test_add_payment_mode_handles_concurrent_duplicate_insert_without_duplicate_accounts(self):
-		from commera.setup.migrate import add_payment_mode
+		from commera.commera_payment_gateways.payment_modes import add_payment_mode
 
 		self.addCleanup(frappe.db.rollback)
 		mode_name = f"Zz Race Mode {frappe.generate_hash(length=6)}"

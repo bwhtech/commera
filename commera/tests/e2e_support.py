@@ -16,8 +16,8 @@ from commera.customers.one_time_codes import get_otp_key
 from commera.customers.party import get_user_by_email
 from commera.platform.roles import COMMERA_ADMIN
 from commera.setup.demo import store as install_store_demo
-from commera.setup.migrate import DEFAULT_THEME
 from commera.setup.testing import before_tests
+from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import DEFAULT_THEME
 
 EMAIL_ACCOUNT = "E2E Outgoing"
 MERCHANT_EMAIL = os.environ.get("COMMERA_MERCHANT_EMAIL", "merchant@e2e.commera.test")

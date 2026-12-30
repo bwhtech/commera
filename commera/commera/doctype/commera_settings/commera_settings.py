@@ -10,6 +10,7 @@ from frappe.website.utils import clear_cache as clear_website_cache
 
 from commera.commera.doctype.commera_settings.headless_storefront import sync_headless_oauth_client
 from commera.commera_payment_gateways.connectors import get_available_payment_modes
+from commera.discovery.robots import is_robots_txt_managed, setup_robots_txt
 from commera.emails.notifications import validate_customer_emails
 from commera.localization.languages import (
 	MAX_STOREFRONT_LANGUAGES,
@@ -309,8 +310,6 @@ class CommeraSettings(Document):
 
 	def warn_about_own_robots_txt(self, before):
 		"""An admin's own robots.txt is never rewritten, so a new AI crawler policy has no effect."""
-		from commera.setup.migrate import is_robots_txt_managed
-
 		if before is None or not self.has_value_changed("ai_crawlers") or is_robots_txt_managed():
 			return
 		frappe.msgprint(
@@ -330,8 +329,6 @@ class CommeraSettings(Document):
 			# Cached guest pages carry the old language list.
 			clear_website_cache()
 		if storefront_languages_changed(before, self) or self.has_value_changed("ai_crawlers"):
-			from commera.setup.migrate import setup_robots_txt
-
 			self.warn_about_own_robots_txt(before)
 			setup_robots_txt(StorefrontLanguages.from_settings(self))
 		if frappe.flags.in_install or frappe.flags.in_migrate:

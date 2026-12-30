@@ -26,7 +26,7 @@ from commera.setup.demo.fashion import (
 	install_fashion_demo_data,
 	save_fashion_menu,
 )
-from commera.setup.migrate import set_live_theme
+from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import set_default_theme
 
 DEMO_SIZES = DEFAULT_SIZES
 SALE_PRICE_LIST = "Sale Price List"
@@ -174,7 +174,7 @@ def install_store_demo():
 	apply_store_copy(profile)
 	save_social_urls()
 
-	set_live_theme("Commera Standard")
+	set_default_theme()
 	install_fashion_demo_data()
 	apply_catalogue_prices(profile)
 

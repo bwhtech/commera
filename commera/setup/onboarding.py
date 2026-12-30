@@ -14,9 +14,9 @@ from frappe.utils.data import add_days, add_years, cint, get_abbr, getdate
 from commera.catalog.collection_products import add_first_collection, add_store_collections_parent
 from commera.catalog.store_options import add_store_options
 from commera.commera.doctype.shop_web_page.default_pages import add_default_pages
+from commera.commera_payment_gateways.payment_modes import create_payment_modes
 from commera.importers.webshop import get_webshop_warehouse
 from commera.platform.db import latest_committed_reads
-from commera.setup.migrate import create_payment_modes
 
 SETTINGS_DOCTYPE = "Commera Settings"
 DEFAULT_PRICE_LIST = "Standard Selling"
@@ -523,3 +523,11 @@ def has_password(user: str) -> bool:
 		.limit(1)
 		.run()
 	)
+
+
+def set_default_app():
+	"""On a fresh site only, land the owner on /commera. On a site in use, a site-wide default would
+	send every ERPNext user to a dashboard they cannot open; onboarding sets the owner's own instead."""
+	if frappe.is_setup_complete() or frappe.db.get_single_value("System Settings", "default_app"):
+		return
+	frappe.db.set_single_value("System Settings", "default_app", "commera")

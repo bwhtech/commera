@@ -2,7 +2,7 @@ import frappe
 from frappe.utils.data import getdate
 from frappe.utils.nestedset import get_root_of
 
-from commera.setup.migrate import create_payment_modes
+from commera.commera_payment_gateways.payment_modes import create_payment_modes
 from commera.setup.onboarding import run_frappe_setup, seed_commera_settings
 
 TEST_COMPANY = "Lifestyle Demo"

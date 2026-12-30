@@ -202,3 +202,8 @@ def parse_locale(code: str) -> Locale | None:
 
 def is_region(value: str | None) -> bool:
 	return bool(value and len(value) == 2 and value.isalpha())
+
+
+def seed_default_storefront_language():
+	default = frappe.get_system_settings("language") or FALLBACK_LANGUAGE
+	seed_storefront_languages(default, (default,))
