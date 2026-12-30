@@ -1,4 +1,4 @@
-import { PRICING, STEPS } from '../../data/business';
+import { CUSTOMERS, CUSTOMER_SLIDES, PRICING, STEPS } from '../../data/business';
 import { MARKDOWN_STORIES as CUSTOMISATION_STORIES } from '../../data/customisations';
 import { MARKDOWN_STORIES as INDIA_STORIES } from '../../data/india';
 import { highlights, introduction, moreFeatures } from '../../data/feature-index';
@@ -21,7 +21,7 @@ const stories: Record<keyof typeof PRODUCT_PAGES, FeatureStoryMarkdown[]> = {
 	aiAgents: AI_STORIES,
 	accounting: ACCOUNTING_STORIES,
 	inventory: INVENTORY_STORIES,
-	business: [PRICING, ...STEPS],
+	business: [PRICING, ...STEPS, CUSTOMERS, ...CUSTOMER_SLIDES],
 	customisations: CUSTOMISATION_STORIES,
 	india: INDIA_STORIES,
 };

@@ -1,6 +1,7 @@
 ---
 import Feature from '../../layouts/Feature.astro';
-import Icon from '../../components/Icon.astro';
+import Screen from '../../components/business/Screen.astro';
+import CustomerTour from '../../components/business/CustomerTour.astro';
 import { PRICING, STEPS } from '../../data/business';
 ---
 
@@ -44,15 +45,10 @@ import { PRICING, STEPS } from '../../data/business';
 				<h2 data-copy-field={label + ' heading'}>{title}</h2>
 				<p data-copy-field={label + ' description'}>{copy}</p>
 			</div>
-			<a class="screen" href={path + '.webp'} data-screenshot={wide ? 'wide' : 'compact'} data-title={label} aria-label={'Expand screenshot. ' + alt}>
-				<picture class="fs-preview">
-					<source {...phone} media={wide ? '(max-width: 800px)' : '(max-width: 620px)'} srcset={path + '-phone.webp'} />
-					<img {...desktop} src={path + '.webp'} alt={alt} loading="lazy" decoding="async" />
-				</picture>
-				<span><Icon id="expand" size={16} /></span>
-			</a>
+			<Screen {label} {path} {alt} {desktop} {phone} {wide} />
 		</section>
 	))}
+	<CustomerTour />
 </Feature>
 
 <style>
@@ -84,7 +80,6 @@ import { PRICING, STEPS } from '../../data/business';
 	.overview .text { text-align: center; margin-bottom: 36px; }
 	.overview .label { justify-content: center; }
 	.overview p { max-width: 60ch; margin-inline: auto; text-wrap: balance; }
-	.overview .screen { padding: 4%; }
 	.product {
 		background: var(--surface);
 		box-shadow: var(--shadow-float);
@@ -127,31 +122,8 @@ import { PRICING, STEPS } from '../../data/business';
 	output { font-variant-numeric: tabular-nums; }
 	.product:has([value="business"]:checked) #retail-price,
 	.product:has([value="retail"]:checked) #business-price { display: none; }
-	.screen {
-		display: grid;
-		position: relative;
-		align-items: center;
-		padding: 7% 4%;
-		background: var(--wash);
-		border: 1px solid var(--rule);
-		border-radius: 20px;
-		cursor: zoom-in;
-	}
-	.screen img { width: 100%; border-radius: 13px; box-shadow: var(--shadow-float); }
-	.screen span {
-		position: absolute;
-		right: 8px;
-		bottom: 8px;
-		border-radius: 50%;
-		background: var(--surface);
-		width: 32px;
-		height: 32px;
-		display: grid;
-		place-items: center;
-		box-shadow: var(--shadow-pill);
-	}
 	@media (hover: hover) and (pointer: fine) {
-		.screen:hover span, label:not(:has(:checked)):hover { color: light-dark(#b44905, #ffa26b); }
+		label:not(:has(:checked)):hover { color: light-dark(#b44905, #ffa26b); }
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		output span { display: block; animation: price .2s var(--ease-out); }
@@ -171,12 +143,9 @@ import { PRICING, STEPS } from '../../data/business';
 		.overview .text { text-align: start; margin-bottom: 28px; }
 		.overview .label { justify-content: start; }
 		.overview p { margin-inline: 0; text-wrap: wrap; }
-		.overview .screen { max-width: 500px; margin-inline: auto; padding-bottom: 10%; }
 	}
 	@media (max-width: 540px) {
-		.screen, .overview .screen { padding: 7% 3% 38px; border-radius: 16px; }
 		.product { padding: 8px; border-radius: 17px; }
 		.bag p, label { font-size: 14px; }
-		.screen span { width: 28px; height: 28px; }
 	}
 </style>
