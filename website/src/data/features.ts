@@ -1,4 +1,5 @@
 import { INTRO as BUSINESS_INTRO, QUESTIONS as BUSINESS_QUESTIONS } from './business';
+import { QUESTIONS as GIFT_CARD_QUESTIONS } from './gift-cards';
 import { INDIA } from './india';
 import { LINKS } from './landing';
 import { INTRO as FULFILMENT_INTRO, QUESTIONS as FULFILMENT_QUESTIONS } from './fulfilment';
@@ -120,6 +121,27 @@ export const FEATURES = {
 		},
 		faq: 'FAQs',
 		questions: INVENTORY_QUESTIONS,
+	},
+	giftCards: {
+		href: LINKS.giftCards,
+		label: 'Gift cards',
+		icon: 'gift',
+		title: 'Sell digital gift cards online',
+		headline: ['Gift cards.', 'No ', 'guesswork.'],
+		intro: 'Your customers know who else would love your store. A gift card lets friends and family find their own favourites.',
+		art: 'A cream gift card tied with an orange bow.',
+		og: {
+			subtitle: ['Sell a gift card today.', 'Let the recipient choose later.'],
+			illustration: 'gift-card.svg',
+			alt: 'A gift card wrapped in an orange ribbon.',
+		},
+		closingCta: {
+			heading: 'Ready to offer Gift Cards?',
+			text: 'Choose the amounts you want to offer and add gift cards to your store.',
+		},
+		faq: 'FAQs',
+		questions: GIFT_CARD_QUESTIONS,
+		more: ['Explore accounting', LINKS.accounting],
 	},
 	business: {
 		href: LINKS.business,

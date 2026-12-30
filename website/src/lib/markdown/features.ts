@@ -6,6 +6,7 @@ import { FEATURES, PRODUCT_PAGES } from '../../data/features';
 import { MARKDOWN_STORIES as AI_STORIES } from '../../data/ai-agents';
 import { MARKDOWN_STORIES as ACCOUNTING_STORIES } from '../../data/accounting';
 import { MARKDOWN_STORIES as INVENTORY_STORIES } from '../../data/inventory';
+import { STORIES as GIFT_CARD_STORIES } from '../../data/gift-cards';
 import { ORDER_IMAGES, STORIES } from '../../data/fulfilment';
 import { LINKS } from '../../data/landing';
 
@@ -20,6 +21,7 @@ const stories: Record<keyof typeof PRODUCT_PAGES, FeatureStoryMarkdown[]> = {
 	fulfilment: Object.entries(STORIES).map(([name, story]) => ({ ...story, path: ORDER_IMAGES + name })),
 	aiAgents: AI_STORIES,
 	accounting: ACCOUNTING_STORIES,
+	giftCards: GIFT_CARD_STORIES,
 	inventory: INVENTORY_STORIES,
 	business: [PRICING, ...STEPS, CUSTOMERS, ...CUSTOMER_SLIDES],
 	customisations: CUSTOMISATION_STORIES,
