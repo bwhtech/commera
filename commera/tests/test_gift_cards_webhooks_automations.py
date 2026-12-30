@@ -14,7 +14,7 @@ from frappe.automation_engine.relationships import resolve_one
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, add_to_date, flt, today
 
-from commera.api.orders import create_order_refund
+from commera.api.admin.refunds import create_order_refund
 from commera.automation.actions import SendStoreEmail
 from commera.events import plugin_events
 from commera.gift_cards import ledger

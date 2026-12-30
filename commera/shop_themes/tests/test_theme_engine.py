@@ -59,6 +59,22 @@ def get_storefront_config(header_content: str) -> dict:
 
 
 THEMES_ROOT = os.path.join(APP_PATH, "themes")
+BASE_THEME = "Shop Base Theme"
+CHILD_THEME = "ZZ Child Theme"
+
+
+def insert_child_theme() -> None:
+	"""A Classic theme with a record but no folder, so every page and asset comes from its parent."""
+	if frappe.db.exists("Shop Theme", CHILD_THEME):
+		return
+	frappe.get_doc(
+		doctype="Shop Theme",
+		name=CHILD_THEME,
+		theme_name=CHILD_THEME,
+		theme_type="Classic",
+		parent_theme=BASE_THEME,
+		is_standard=1,
+	).db_insert()
 
 
 class UnitTestShopTheme(UnitTestCase):
@@ -67,7 +83,7 @@ class UnitTestShopTheme(UnitTestCase):
 		self.assertRaises(frappe.ValidationError, validate_theme_name, "foo/bar")
 
 	def test_theme_name_pattern_accepts_letters_numbers_spaces_hyphens_underscores(self):
-		validate_theme_name("Shop Default Theme")
+		validate_theme_name("Commera Standard")
 		validate_theme_name("shop-default_theme 2")
 
 	def test_is_within_directory_rejects_sibling_prefix_directories(self):
@@ -86,10 +102,11 @@ class UnitTestShopTheme(UnitTestCase):
 
 class IntegrationTestShopTheme(IntegrationTestCase):
 	def test_get_theme_names_walks_child_first_and_guards_cycles(self):
-		names = get_theme_names("Shop Default Theme")
-		self.assertEqual(names, ["Shop Default Theme", "Shop Base Theme"])
+		names = get_theme_names(CHILD_THEME)
+		self.assertEqual(names, [CHILD_THEME, BASE_THEME])
 
 	def setUp(self):
+		insert_child_theme()
 		self.settings = frappe.get_single("Shop Theme Settings")
 		self.original_active_theme = self.settings.active_theme
 		self.original_dynamic_pages_enabled = self.settings.dynamic_pages_enabled
@@ -107,15 +124,15 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 
 	def test_a_theme_name_that_scrubs_onto_an_existing_theme_is_rejected(self):
 		# Validated without inserting: after_insert scaffolds real directories under the app.
-		collision = frappe.new_doc("Shop Theme", theme_name="Shop-Default-Theme")
+		collision = frappe.new_doc("Shop Theme", theme_name="Shop-Base-Theme")
 		self.assertRaises(frappe.ValidationError, collision.validate)
 
 	def test_a_theme_validates_against_its_own_slug(self):
-		frappe.get_doc("Shop Theme", "Shop Default Theme").validate()
+		frappe.get_doc("Shop Theme", BASE_THEME).validate()
 
 	def test_build_theme_context_resolves_the_inheritance_chain_and_dirs(self):
-		context = build_theme_context("Shop Default Theme")
-		self.assertEqual(context["names"], ["Shop Default Theme", "Shop Base Theme"])
+		context = build_theme_context(CHILD_THEME)
+		self.assertEqual(context["names"], [CHILD_THEME, BASE_THEME])
 		self.assertTrue(all(os.path.isdir(theme_dir) for theme_dir in context["dirs"]))
 
 	def test_build_theme_context_is_empty_for_no_theme(self):
@@ -124,18 +141,18 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 		self.assertEqual(context["dirs"], [])
 
 	def test_asset_url_falls_back_to_the_active_child_theme_not_the_root_ancestor(self):
-		self.activate("Shop Default Theme")
+		self.activate(CHILD_THEME)
 		url = shop_theme_asset_url("no/such/file.css")
-		self.assertIn("/themes/shop_default_theme/", url)
+		self.assertIn("/themes/zz_child_theme/", url)
 		self.assertNotIn("/themes/shop_base_theme/", url)
 
 	def test_asset_url_resolves_an_asset_owned_by_the_parent_base_theme(self):
-		self.activate("Shop Default Theme")
+		self.activate(CHILD_THEME)
 		url = shop_theme_asset_url("images/placeholder.svg")
 		self.assertIn("/themes/shop_base_theme/images/placeholder.svg", url)
 
 	def test_asset_url_carries_the_file_version_so_a_changed_asset_is_fetched_again(self):
-		self.activate("Shop Default Theme")
+		self.activate(CHILD_THEME)
 		path = os.path.join(
 			frappe.get_app_path("commera"), "public", "themes", "shop_base_theme", "images", "placeholder.svg"
 		)
@@ -143,7 +160,7 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 		self.assertTrue(url.endswith(f"placeholder.svg?v={int(os.path.getmtime(path))}"))
 
 	def test_a_theme_image_finds_a_file_uploaded_after_the_first_render(self):
-		context = build_theme_context("Shop Default Theme")
+		context = build_theme_context(CHILD_THEME)
 		path = f"/files/theme-image-{frappe.generate_hash(length=8)}.txt"
 		self.assertIsNone(get_image_url(context, path))
 
@@ -162,9 +179,9 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 		self.assertEqual(shop_theme_config(), frappe._dict())
 
 	def test_theme_config_returns_the_settings_single_for_the_active_theme(self):
-		self.activate("Shop Default Theme")
+		self.activate("Commera Standard")
 		config = shop_theme_config()
-		self.assertEqual(config.doctype, "Shop Default Theme Settings")
+		self.assertEqual(config.doctype, "Commera Standard Settings")
 
 	def seeded_route_patterns(self):
 		return sorted(row.url_pattern for row in frappe.get_single("Shop Theme Settings").routes)
@@ -216,9 +233,9 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 				self.assertEqual(renderer.template_path, f"pages/account/{path.rsplit('/', 1)[-1]}.html")
 				self.assertFalse(renderer.requires_auth)
 
-	def test_shop_default_theme_leaves_the_login_and_signup_routes_to_stock_routing(self):
+	def test_a_classic_theme_leaves_the_login_and_signup_routes_to_stock_routing(self):
 		seed_default_routes()
-		self.activate("Shop Default Theme")
+		self.activate(CHILD_THEME)
 		for path in ("en/account/login", "en/account/signup"):
 			self.assertFalse(ThemePageRenderer(path).can_render(), path)
 
@@ -483,7 +500,7 @@ class IntegrationTestThemedRendering(IntegrationTestCase):
 		frappe.db.set_single_value("Shop Theme Settings", "active_theme", theme_name)
 		frappe.clear_cache()
 
-	def test_themed_and_unthemed_product_card_render_the_same_fields(self):
+	def test_an_app_macro_renders_the_same_with_and_without_a_theme(self):
 		from commera.shop_themes.render import render_themed_template
 
 		card_context = {
@@ -495,23 +512,16 @@ class IntegrationTestThemedRendering(IntegrationTestCase):
 			"discount": 0,
 		}
 
-		self.activate(None)
-		unthemed_html = render_themed_template(
+		template = (
 			'{% from "templates/macros/item_card.html" import item_card %}'
-			"{{ item_card(image, brand, product_name, formatted_price, original_price, discount) }}",
-			card_context,
+			"{{ item_card(image, brand, product_name, formatted_price, original_price, discount) }}"
 		)
-
-		self.activate("Shop Default Theme")
-		themed_html = render_themed_template(
-			'{% from "components/macros/product_card.html" import product_card %}'
-			"{{ product_card(image, brand, product_name, formatted_price, original_price, discount) }}",
-			card_context,
-		)
-
-		for expected in ("Sample Product", "sample.jpg"):
-			self.assertIn(expected, unthemed_html)
-			self.assertIn(expected, themed_html)
+		for theme in (None, BASE_THEME):
+			with self.subTest(theme=theme):
+				self.activate(theme)
+				html = render_themed_template(template, card_context)
+				self.assertIn("Sample Product", html)
+				self.assertIn("sample.jpg", html)
 
 	def test_og_card_still_renders_with_no_active_theme(self):
 		from commera.shop_themes.render import render_themed_template
@@ -523,7 +533,7 @@ class IntegrationTestThemedRendering(IntegrationTestCase):
 	def test_render_themed_template_falls_back_when_theme_has_no_dirs(self):
 		from commera.shop_themes.render import render_themed_template
 
-		self.activate("Shop Default Theme")
+		self.activate(CHILD_THEME)
 		html = render_themed_template("<html><body>{{ label }}</body></html>", {"label": "card"})
 		self.assertIn("card", html)
 
@@ -627,9 +637,9 @@ class IntegrationTestThemeSettingsContext(IntegrationTestCase):
 			footer_note="Bye",
 		)
 		self.original_active_theme = frappe.db.get_single_value("Shop Theme Settings", "active_theme")
-		frappe.db.set_value("Shop Theme", "Shop Base Theme", "theme_settings", self.settings_doctype)
-		frappe.db.set_value("Shop Theme", "Shop Default Theme", "theme_settings", None)
-		frappe.db.set_single_value("Shop Theme Settings", "active_theme", "Shop Default Theme")
+		insert_child_theme()
+		frappe.db.set_value("Shop Theme", BASE_THEME, "theme_settings", self.settings_doctype)
+		frappe.db.set_single_value("Shop Theme Settings", "active_theme", CHILD_THEME)
 		frappe.clear_cache()
 		self.addCleanup(self.restore)
 
@@ -644,21 +654,17 @@ class IntegrationTestThemeSettingsContext(IntegrationTestCase):
 		settings.save()
 
 	def test_a_child_without_settings_falls_back_to_its_parents(self):
-		self.assertEqual(build_theme_context("Shop Default Theme")["settings_doctype"], self.settings_doctype)
-		self.assertEqual(get_theme_settings_doctype("Shop Default Theme"), self.settings_doctype)
+		self.assertEqual(build_theme_context(CHILD_THEME)["settings_doctype"], self.settings_doctype)
+		self.assertEqual(get_theme_settings_doctype(CHILD_THEME), self.settings_doctype)
 
 	def test_a_child_with_settings_uses_its_own(self):
-		frappe.db.set_value(
-			"Shop Theme", "Shop Default Theme", "theme_settings", "Shop Default Theme Settings"
-		)
+		frappe.db.set_value("Shop Theme", CHILD_THEME, "theme_settings", "Commera Standard Settings")
 		clear_theme_cache()
-		self.assertEqual(
-			build_theme_context("Shop Default Theme")["settings_doctype"], "Shop Default Theme Settings"
-		)
+		self.assertEqual(build_theme_context(CHILD_THEME)["settings_doctype"], "Commera Standard Settings")
 
 	def test_a_settings_doctype_that_is_not_installed_falls_through_to_the_parent(self):
-		frappe.db.set_value("Shop Theme", "Shop Default Theme", "theme_settings", "No Such Theme Settings")
-		self.assertEqual(build_theme_context("Shop Default Theme")["settings_doctype"], self.settings_doctype)
+		frappe.db.set_value("Shop Theme", CHILD_THEME, "theme_settings", "No Such Theme Settings")
+		self.assertEqual(build_theme_context(CHILD_THEME)["settings_doctype"], self.settings_doctype)
 
 	def test_a_classic_page_gets_the_settings_as_theme(self):
 		context = build_base_context(None)

@@ -12,8 +12,8 @@ from frappe.utils.data import add_days, cint, flt, today
 
 from commera.analytics.queries import get_period_kpis, get_top_products
 from commera.api.admin.analytics import get_revenue_report, read_window_totals
+from commera.api.admin.analytics_dashboard import get_live_view, get_sales_timeseries
 from commera.api.admin.orders import get_overview as get_admin_overview
-from commera.api.analytics_dashboard import get_live_view, get_sales_timeseries
 from commera.builder_themes.agent_context import get_agent_context
 from commera.builder_themes.page_data import get_data_for
 from commera.builder_themes.pages import (

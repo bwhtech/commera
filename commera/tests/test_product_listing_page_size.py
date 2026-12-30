@@ -176,9 +176,7 @@ class ProductListingPageSizeTestCase(IntegrationTestCase):
 
 	def get_listing_html(self, **query_params):
 		context = self.get_listing(**query_params)
-		return render_themed_template(
-			"theme://pages/products/list.html", context, theme_name="Shop Default Theme"
-		)
+		return render_themed_template("www/products/list.html", context, theme_name="Shop Base Theme")
 
 	def get_starter_listing_html(self, **query_params):
 		frappe.local.form_dict = frappe._dict(subcategory=self.item_group, **query_params)

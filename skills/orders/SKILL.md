@@ -15,7 +15,7 @@ APIs are `commera.api.admin.` + the name unless written in full, called with `ca
 |---|---|
 | Orders | `orders.get_orders(status, search, stage, start, page_length)`. `status` is to_ship, unpaid, shipped, or closed, or empty for all. With to_ship, `stage` confirm or pack narrows it. `search` matches the order number or customer name. |
 | One order | `orders.get_order(sales_order)` |
-| What can be refunded | `commera.api.orders.get_sales_order_refund_status(order_id)` |
+| What can be refunded | `commera.api.admin.refunds.get_sales_order_refund_status(order_id)` |
 
 In `get_order`:
 
@@ -52,11 +52,11 @@ Read the order again before each change. A teammate may have shipped it.
 ## Payments, returns, and refunds
 
 - **Money received outside checkout**: `fulfilment.record_payment(sales_order, amount, method, expected_due)`. `method` is Cash, UPI, Bank Transfer, and so on. `expected_due` is the `amount_due` you just read. Never record a payment the user has not confirmed.
-- **Return**: `commera.api.return.return_items(sales_order_id, items)`, `items` = `[{"item_code": "", "qty": 1, "reason": ""}]`. It makes a draft return. Stock comes back only when a person reviews and submits it in ERPNext. It does not refund.
+- **Return**: `commera.api.admin.refunds.return_items(sales_order_id, items)`, `items` = `[{"item_code": "", "qty": 1, "reason": ""}]`. It makes a draft return. Stock comes back only when a person reviews and submits it in ERPNext. It does not refund.
 - **Refund**: read `get_sales_order_refund_status` first. When `can_refund` is false, give the `reason`. When it is true:
   1. State the customer, order, and amount, up to `total_refundable`, and wait for a clear yes to that amount. A refund cannot be undone.
   2. When `manual` is true, nothing is sent: the call only records money the user has already given back. Ask first whether they paid it.
-  3. Call `commera.api.orders.create_order_refund(order_id, amount, expected_version)` with its `version`. Leave out `amount` for everything left.
+  3. Call `commera.api.admin.refunds.create_order_refund(order_id, amount, expected_version)` with its `version`. Leave out `amount` for everything left.
   - To refund as store credit, add `refund_as_gift_card=1`. The customer gets a new gift card instead of money.
   - When the order sold gift cards (`purchased_gift_cards`), a refund can disable them for good. Send the user to the order page to do it.
 - **Cancel an order**: there is no safe API for staff yet. Do not cancel the Sales Order yourself. If it was paid, refund it first, because cancelling does not return the money. Then link the order so the user can cancel it in ERPNext.

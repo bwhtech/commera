@@ -3,7 +3,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils.data import today
 
-from commera.api.payments import generate_quotation_for_cart
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.payments import open_checkout, validate_cart_market
 from commera.checkout.prices import MARKET_FIELD, get_document_prices, is_priced_in

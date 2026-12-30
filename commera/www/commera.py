@@ -10,7 +10,6 @@ from commera.api.admin.ai_agents import is_mcp_settings_available
 from commera.api.admin.home import PUBLISH_ROLE
 from commera.api.admin.language import get_dashboard_language
 from commera.api.admin.orders import get_reporting_currency_symbol
-from commera.api.permission import has_app_permission
 from commera.b2b.settings import is_b2b_enabled, is_b2b_quotes_enabled
 from commera.catalog.swatches import COLOUR_ATTRIBUTE, DEFAULT_SWATCHES
 from commera.data.product_taxonomy import get_category_slice_urls, get_taxonomy
@@ -19,7 +18,7 @@ from commera.localization.boot_translations import get_translation_version
 from commera.localization.formatter import Formatter
 from commera.localization.languages import Language, is_rtl_language
 from commera.platform import telemetry
-from commera.platform.roles import is_commera_admin
+from commera.platform.roles import has_app_permission, is_commera_admin
 from commera.platform.store_config import get_selling_currencies, get_store_currency
 from commera.plugins.custom import can_build_custom_plugins, get_visible_custom_plugins
 from commera.plugins.registry import get_visible_plugins

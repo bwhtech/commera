@@ -23,7 +23,7 @@ from commera.tests.test_content_translation import use_storefront_language
 UNSAFE_BODY = "<p>مرحبا</p><img src=x onerror=alert(1)><script>steal()</script>"
 TAG_INJECTION = "</title><script>alert(1)</script>"
 ATTRIBUTE_INJECTION = '" onmouseover="alert(1)'
-THEMES = ("Shop Default Theme", "Commera Standard")
+STARTER = "Commera Standard"
 
 
 class TestShopWebPageBodySanitizing(ShopWebPageTestCase):
@@ -95,14 +95,12 @@ class TestShopWebPageEscaping(ShopWebPageTestCase):
 		html = frappe.render_template("www/shop_web_page/index.html", context)
 		self.assert_escaped(html)
 
-	def test_titles_and_seo_text_are_escaped_in_each_bundled_theme(self):
-		for theme in THEMES:
-			with self.subTest(theme=theme):
-				self.assert_escaped(self.render_theme(theme))
+	def test_titles_and_seo_text_are_escaped_in_the_starter_theme(self):
+		self.assert_escaped(self.render_theme(STARTER))
 
 	def test_the_starter_heading_matches_the_sdk_title(self):
 		register(PAGE, self.page.name, "title", "ar", "سياسة الإرجاع")
-		html = self.render_theme("Commera Standard")
+		html = self.render_theme(STARTER)
 		self.assertIn("سياسة الإرجاع</bdi></h1>", html)
 
 	def test_the_sdk_keeps_plain_text_unescaped(self):

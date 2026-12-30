@@ -26,8 +26,6 @@ from commera.platform.store_config import get_store_company
 from commera.sdk.catalog import set_product_titles
 from commera.shipping.pickup import get_directions_url, get_pickup_addresses, get_pickup_warehouses
 
-# from commera.api.utils import auth_required
-
 no_cache = True
 
 # The default theme's country picker has always started here.

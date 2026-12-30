@@ -6,15 +6,9 @@ from frappe.rate_limiter import rate_limit
 
 from commera.orders.access import validate_document_access
 from commera.orders.payments import can_record_payment, payment_read_scope, require_payment_permission
-from commera.orders.refunds import cancel_shopper_order, get_refund_precision, get_refund_status, refund_order
+from commera.orders.refunds import get_refund_precision, get_refund_status, refund_order
+from commera.orders.returns import return_items as execute_return_items
 from commera.platform.db import retry_on_deadlock
-
-
-@frappe.whitelist(methods=["POST"])
-@rate_limit(limit=30, seconds=60 * 60, user_based=True)
-@retry_on_deadlock
-def cancel_order(order_id: str):
-	return cancel_shopper_order(order_id)
 
 
 # No @retry_on_deadlock: the gateway payout commits partway, so a second run could pay the shopper twice.
@@ -57,3 +51,10 @@ def get_sales_order_refund_status(order_id: str):
 	):
 		del status[key]
 	return {**status, "can_record_payment": can_record_payment(order_id)}
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=60 * 60, user_based=True)
+@retry_on_deadlock
+def return_items(sales_order_id: str, items: list | str):
+	return execute_return_items(sales_order_id, items)

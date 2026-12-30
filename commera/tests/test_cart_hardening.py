@@ -5,7 +5,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.payments import generate_quotation_for_cart, update_quotation_address
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart, update_quotation_address
 from commera.catalog.stock import get_available_stocks
 from commera.checkout.delivery_settings import get_free_delivery
 from commera.checkout.quotation import get_cart_quotation

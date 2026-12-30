@@ -511,7 +511,7 @@ test('ERPNext items import as drafts, publish with one click and sell on the sto
 		.poll(async () => {
 			const cart = await shopper.api.get<{
 				lines: { variant: { item_code: string } }[];
-			} | null>('commera.api.server_cart.get_server_cart');
+			} | null>('commera.api.storefront.browser_cart.get_server_cart');
 			return cart?.lines.map((line) => line.variant.item_code) ?? [];
 		})
 		.toContain(itemCodes[0]);

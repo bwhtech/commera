@@ -967,7 +967,7 @@ function checkout(config, wholesale = {}) {
 			this.last_captured_email = email || '__signed_in__';
 			try {
 				const response = await fetch(
-					'/api/v2/method/commera.api.checkout.capture_checkout_email',
+					'/api/v2/method/commera.api.storefront.abandoned_checkout.capture_checkout_email',
 					{
 						method: 'POST',
 						credentials: 'same-origin',
@@ -978,7 +978,11 @@ function checkout(config, wholesale = {}) {
 								globalThis.frappe?.csrf_token ??
 								'',
 						},
-						body: JSON.stringify(this.config.is_guest ? { email } : {}),
+						// The reminder email is written in the page's language.
+						body: JSON.stringify({
+							_lang: commera.localization.language?.code,
+							...(this.config.is_guest && { email }),
+						}),
 					},
 				);
 				// A refused capture is tried again on the next change.

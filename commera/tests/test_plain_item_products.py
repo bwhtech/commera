@@ -7,7 +7,7 @@ from commera.api.admin.catalog import (
 	get_products,
 	save_product_options,
 )
-from commera.api.variant_pricing import set_variant_prices
+from commera.api.admin.variant_pricing import set_variant_prices
 from commera.catalog.collection_products import add_category_collection
 from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,

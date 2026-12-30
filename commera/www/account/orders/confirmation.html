@@ -128,7 +128,7 @@
 
                 let data;
                 try {
-                    data = (await frappe_call("/api/v2/method/commera.api.payments.confirm_payment", args)).data;
+                    data = (await frappe_call("/api/v2/method/commera.api.storefront.browser_checkout.confirm_payment", args)).data;
                 } catch (error) {
                     // A refusal names no order this shopper can see; no answer at all is worth another try.
                     this.state = error.type ? 'unconfirmed' : 'error';

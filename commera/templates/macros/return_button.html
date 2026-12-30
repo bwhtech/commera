@@ -40,21 +40,15 @@ cursor-pointer ' + classes %}
         });
         if (!valid) return;
         state.return_status = 'saving';
-        let response;
         try {
-            response = await frappe_call('/api/v2/method/commera.api.return.return_items', {
-                sales_order_id: order_id,
+            await frappe_call('/api/v2/method/commera.api.storefront.orders.request_return', {
+                name: order_id,
                 items: items_to_return
             });
         } catch (error) {
             // frappe_call has shown the error; the button is ready for another try.
             state.return_status = 'idle';
             return;
-        }
-        if (!response.data.success) {
-            toast(commera.t('Something went wrong'), { "type": "danger" })
-            state.return_status = 'idle';
-            return
         }
         // The return is raised: the button stays off, so it cannot be raised twice while the page reloads.
         state.return_status = 'leaving';

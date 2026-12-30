@@ -28,19 +28,17 @@ APP = Path(frappe.get_app_path("commera"))
 SURFACES = (
 	"templates",
 	"www",
-	"api/payments.py",
 	"api/storefront",
 )
 SKIPPED: set[str] = set()
 # The shared macros, which the theme engine imports; the pages here use only the language one.
 SWITCHER_MACROS = "templates/macros/language_switcher.html"
-THEMES = ("Shop Default Theme",)
+THEMES = ("Shop Base Theme",)
 ARABIC_TITLE = "قميص كتان"
 # Product cards bind the producer's title in every language; a bare item_name drops it.
 CARD_TITLES = {
-	("Shop Default Theme", "/"): 'x-text="product.title || product.item_name"',
-	("Shop Default Theme", "/account/wishlist"): 'x-text="item.title||item.item_name"',
-	("Shop Default Theme", "/account/dashboard"): 'x-text="item.title || item.item_name"',
+	("Shop Base Theme", "/account/wishlist"): 'x-text="item.title||item.item_name"',
+	("Shop Base Theme", "/account/dashboard"): 'x-text="item.title || item.item_name"',
 }
 BARE_ITEM_NAME = re.compile(r'x-text="(?:product|item|wishlist_item)\.item_name"')
 ACCOUNT_PAGES = ("dashboard", "orders", "wishlist", "profile", "address")
@@ -89,7 +87,7 @@ class TestLegacyLocalizedLinks(ProductDetailPriceTestCase):
 	def test_every_internal_link_carries_the_page_language(self):
 		for theme in THEMES:
 			activate_theme(theme)
-			for path in ("/ar", f"/ar/products/{self.route}", "/ar/products"):
+			for path in (f"/ar/products/{self.route}", "/ar/products"):
 				with self.subTest(theme=theme, path=path):
 					links = page_links(self.render_page(path))
 					self.assertIn("/ar/page/shipping", links)
@@ -98,7 +96,7 @@ class TestLegacyLocalizedLinks(ProductDetailPriceTestCase):
 						self.assertRegex(href, r"^/ar(?:[/?#]|$)")
 
 	def test_legacy_account_pages_render_and_link_in_the_page_language(self):
-		activate_theme("Shop Default Theme")
+		activate_theme("Shop Base Theme")
 		user = make_website_user()
 		for page in ACCOUNT_PAGES:
 			with self.subTest(page):

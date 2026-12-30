@@ -207,7 +207,7 @@ class TestGiftCardProductsAndCatalog(IntegrationTestCase):
 			save_product_prices,
 			set_variant_price,
 		)
-		from commera.api.variant_pricing import set_variant_prices
+		from commera.api.admin.variant_pricing import set_variant_prices
 
 		product = self.make_amounts()
 		size_prices = [{"item_code": product["variants"][0]["item_code"], "default_rate": 600}]

@@ -201,7 +201,7 @@ class EcommerceAnalytics {
 
 	async get_data(method, args) {
 		const response = await frappe.call({
-			method: `commera.api.analytics_dashboard.${method}`,
+			method: `commera.api.admin.analytics_dashboard.${method}`,
 			args: args || {},
 		});
 		if (response.message === undefined) {

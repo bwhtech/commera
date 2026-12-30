@@ -11,7 +11,7 @@ from frappe.tests import IntegrationTestCase
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api.payments import generate_quotation_for_cart
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart
 from commera.checkout.prices import MARKET_FIELD
 from commera.localization import get_localization, pin_localization, resolve
 from commera.localization.address_countries import AddressCountries
@@ -125,7 +125,7 @@ class TestLegacyCheckoutThemeRequest(MarketCartTestCase):
 			"shipping_same_as_billing": True,
 		}
 		response = self.call_api(
-			"commera.api.payments.update_quotation_address", page_context, address=address
+			"commera.api.storefront.browser_checkout.update_quotation_address", page_context, address=address
 		)
 
 		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))

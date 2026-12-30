@@ -117,7 +117,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 	# -- typeahead -------------------------------------------------------------------------------
 
 	def test_typeahead_api_returns_cards_and_menu_links(self):
-		from commera.api.search import typeahead
+		from commera.api.storefront.search import get_typeahead_cards as typeahead
 
 		frappe.local.commera_storefront_menu = None
 		result = typeahead(SEARCH_TOKEN)
@@ -139,7 +139,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		self.assertEqual(result["categories"], [])
 
 	def test_typeahead_api_clamps_a_negative_limit(self):
-		from commera.api.search import typeahead
+		from commera.api.storefront.search import get_typeahead_cards as typeahead
 
 		self.assertEqual(len(typeahead("zzw", limit=-1)["products"]), 1)
 
@@ -154,10 +154,9 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 			get_typeahead(SEARCH_TOKEN)
 		self.assertEqual(calls, [])
 
-	def test_get_search_results_keeps_its_card_list(self):
-		from commera.api.utils import get_search_results
-
-		self.assertEqual({card["name"] for card in get_search_results(SEARCH_TOKEN)}, {self.red, self.blue})
+	def test_typeahead_cards_are_the_matching_products(self):
+		cards = get_typeahead(SEARCH_TOKEN)["products"]
+		self.assertEqual({card["name"] for card in cards}, {self.red, self.blue})
 
 	# -- facets ----------------------------------------------------------------------------------
 
@@ -373,12 +372,10 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		self.assertEqual(qb_card["hover_image"], index_card["hover_image"])
 
 	def test_search_endpoint_shape_survives_the_grid_switch(self):
-		from commera.api.utils import get_search_results
-
 		# SEARCH_TOKEN is served by the index; the short term falls back to frappe.qb.
-		indexed = get_search_results(SEARCH_TOKEN)
+		indexed = get_typeahead(SEARCH_TOKEN)["products"]
 		# Below the FTS floor, so this one is served by the retained frappe.qb LIKE grid.
-		fallback = get_search_results("Zzr")
+		fallback = get_typeahead("Zzr")["products"]
 		self.assertTrue(indexed)
 		self.assertTrue(fallback)
 		self.assertEqual(set(indexed[0]), set(fallback[0]))

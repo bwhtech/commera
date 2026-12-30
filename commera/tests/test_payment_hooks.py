@@ -10,8 +10,7 @@ from frappe.translate import print_language
 from frappe.utils import add_to_date, get_year_ending, get_year_start, getdate, now_datetime
 from frappe.utils.data import flt, money_in_words
 
-from commera.api.orders import cancel_order
-from commera.api.payments import confirm_payment
+from commera.api.storefront.browser_checkout import confirm_payment
 from commera.checkout import payments as checkout_payments
 from commera.checkout.charges import get_charge_amount, get_order_charge_lines
 from commera.checkout.cod import COD_PAYMENT_MODE
@@ -42,6 +41,7 @@ from commera.events.plugin_events import (
 	sweep_missed_cod_payments,
 )
 from commera.orders.invoicing import create_payment_entry
+from commera.orders.refunds import cancel_shopper_order
 from commera.platform.compat import get_company_account, make_sales_invoice
 from commera.sdk.events import CommeraEvent
 from commera.tests.test_admin_orders import make_shipping_rule
@@ -1434,7 +1434,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 		frappe.set_user(self.shopper)
 		with self.assertRaises(frappe.ValidationError) as raised:
-			cancel_order(sales_order.name)
+			cancel_shopper_order(sales_order.name)
 		frappe.set_user("Administrator")
 
 		self.assertIn(f"{CANCEL_REFUSAL} ({sales_order.name})", str(raised.exception))
@@ -1476,7 +1476,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		sales_order = self.place_cod_order_for_cart()
 
 		frappe.set_user(self.shopper)
-		cancel_order(sales_order.name)
+		cancel_shopper_order(sales_order.name)
 		frappe.set_user("Administrator")
 		on_sales_order_cancel(frappe.get_doc("Sales Order", sales_order.name))
 

@@ -5,7 +5,7 @@ from frappe.auth import CookieManager
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api.payments import generate_quotation_for_cart, update_quotation_address
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart, update_quotation_address
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.guest import get_guest_cart_name
 from commera.checkout.payments import get_checkout_payment_methods, open_checkout
@@ -127,7 +127,9 @@ class TestMarketPaymentMethods(MarketCartTestCase):
 
 	def save_guest_address(self, **form):
 		frappe.local.request = Request(
-			EnvironBuilder(path="/api/v2/method/commera.api.payments.update_quotation_address").get_environ()
+			EnvironBuilder(
+				path="/api/v2/method/commera.api.storefront.browser_checkout.update_quotation_address"
+			).get_environ()
 		)
 		frappe.local.form_dict = frappe._dict(form)
 		frappe.local.request_cache.clear()

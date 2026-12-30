@@ -18,7 +18,6 @@ from commera.api.admin.catalog import (
 	set_variant_price,
 	set_variant_published,
 )
-from commera.api.orders import cancel_order
 from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import (
 	set_variants_published,
 )
@@ -41,7 +40,7 @@ from commera.events.plugin_events import (
 	validate_plugins,
 )
 from commera.orders.invoicing import create_payment_entry
-from commera.orders.refunds import refund_order
+from commera.orders.refunds import cancel_shopper_order, refund_order
 from commera.orders.status import update_sales_order_ecommerce_status
 from commera.sdk import API_VERSION
 from commera.shipping.testing import insert_shipment_record
@@ -339,7 +338,7 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		sales_order = self.submitted_sales_orders()[0]
 		frappe.set_user(frappe.db.get_value("Sales Order", sales_order, "owner"))
 
-		cancel_order(sales_order)
+		cancel_shopper_order(sales_order)
 
 		frappe.set_user("Administrator")
 		(refund,) = self.refunds_announced(sales_order)

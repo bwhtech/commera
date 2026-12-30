@@ -10,7 +10,7 @@
 			const selected_items = Alpine.store("cart").items.filter(item => item.selected);
 			if (!await Alpine.store("cart").validate_stock_before_checkout(selected_items)) return;
 			if (!await Alpine.store("cart").flush_sync()) return;
-			await frappe_call("/api/v2/method/commera.api.payments.generate_quotation_for_cart", { cart: { items: selected_items } });
+			await frappe_call("/api/v2/method/commera.api.storefront.browser_checkout.generate_quotation_for_cart", { cart: { items: selected_items } });
 			state.checkout_status = "leaving";
 			window.location.href = {{ url('/cart/checkout') | tojson }} + window.location.search;
 		} catch (error) {

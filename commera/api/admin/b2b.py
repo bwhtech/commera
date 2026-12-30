@@ -2,7 +2,6 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr
 
-from commera.api.permission import has_app_permission
 from commera.b2b.quotes import (
 	decline_quote as decline_quote_doc,
 )
@@ -15,6 +14,7 @@ from commera.b2b.quotes import (
 )
 from commera.b2b.settings import is_b2b_enabled, validate_wholesale_list
 from commera.platform.db import retry_on_deadlock
+from commera.platform.roles import has_app_permission
 
 
 def check_access(customer: str, permission: str):

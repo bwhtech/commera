@@ -124,7 +124,7 @@ def get_reviews(variant: str, start: int = 0, page_length: int = PAGE_LENGTH) ->
 			(variant, start_int, limit_int),
 			("reviews", "catalog"),
 			_build,
-			endpoint="commera.api.reviews.get_reviews",
+			endpoint="commera.api.storefront.reviews.get_reviews",
 			ttl=180,
 			include_locale=False,
 		)

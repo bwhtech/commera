@@ -8,6 +8,7 @@ from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils.data import add_days, cstr, get_year_ending, get_year_start, getdate
 
+from commera.api.admin.analytics_dashboard import get_period_kpis
 from commera.api.admin.orders import (
 	MAX_PAGE_LENGTH,
 	ORDER_TABS,
@@ -25,7 +26,7 @@ from commera.api.admin.orders import (
 	get_shipping_address,
 	read_order_lifecycles,
 )
-from commera.api.analytics_dashboard import get_period_kpis
+from commera.api.admin.refunds import return_items
 from commera.checkout.cod import COD_CHARGE_DESCRIPTION
 from commera.customers.addresses import get_address_lines
 from commera.orders.lifecycle import OPEN_STATUSES, STAGE_LABELS, STEP_SEQUENCE
@@ -35,8 +36,6 @@ from commera.platform.roles import COMMERA_ADMIN
 from commera.shipping.testing import insert_shipment_record
 from commera.tests import get_test_configurator, get_test_item
 from commera.tests.test_discount_codes import run_in_another_request
-
-return_items = frappe.get_attr("commera.api.return.return_items")
 
 COMPANY = "Lifestyle Demo"
 ITEM_GROUP = "Interior Accessories"
@@ -1342,7 +1341,7 @@ class TestPaymentState(IntegrationTestCase):
 		self.assertEqual(row["payment_method"], "Cash on delivery")
 
 	def test_the_list_and_the_order_agree_on_a_refund(self):
-		from commera.api.orders import create_order_refund
+		from commera.api.admin.refunds import create_order_refund
 
 		sales_order = ship_and_record(make_cod_order())
 		create_order_refund(sales_order.name)
@@ -1364,7 +1363,7 @@ class TestPaymentState(IntegrationTestCase):
 		self.assertEqual(self.row_of(sales_order)["payment_state"]["key"], "not_charged")
 
 	def test_a_refund_is_dated(self):
-		from commera.api.orders import create_order_refund
+		from commera.api.admin.refunds import create_order_refund
 
 		sales_order = ship_and_record(make_cod_order())
 		create_order_refund(sales_order.name)
@@ -1376,7 +1375,7 @@ class TestPaymentState(IntegrationTestCase):
 		self.assertEqual(refund, "Pay")
 
 	def test_an_order_reader_without_payment_read_sees_no_payment_entries_or_totals(self):
-		from commera.api.orders import create_order_refund
+		from commera.api.admin.refunds import create_order_refund
 
 		sales_order = ship_and_record(make_cod_order())
 		create_order_refund(sales_order.name)

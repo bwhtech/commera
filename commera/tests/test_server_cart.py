@@ -9,13 +9,13 @@ from frappe.utils.data import add_days, now_datetime
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api.payments import generate_quotation_for_cart
-from commera.api.server_cart import (
+from commera.api.storefront.browser_cart import (
 	apply_discount_code,
 	get_server_cart,
 	remove_discount_code,
 	sync_server_cart,
 )
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart
 from commera.api.storefront.cart import claim_checkout_cart, get_checkout_url
 from commera.checkout.charges import apply_delivery_option, get_checkout_summary, save_delivery_option
 from commera.checkout.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE, get_guest_cart_key
@@ -355,7 +355,10 @@ class TestServerCart(DiscountCodeTestCase):
 		self.use_guest_cart(token)
 		cart_sdk.add_lines([{"item_code": self.shirt, "qty": 1}])
 
-		for path in ("/en/cart/checkout", "/api/method/commera.api.payments.update_quotation_address"):
+		for path in (
+			"/en/cart/checkout",
+			"/api/method/commera.api.admin.refunds.return_items",
+		):
 			with self.subTest(path):
 				self.use_guest_cart(token, header=True, path=path)
 				self.assertIsNone(get_session_cart())

@@ -33,7 +33,7 @@ GATEWAY_SLUG = "razorpay"
 GATEWAY_SETTINGS = "Razorpay Gateway Settings"
 GATEWAY_CREDENTIALS = {"key_id": "rzp_test_zz", "key_secret": "zz-key-secret", "webhook_secret": "zz-secret"}
 SHIPPED_THEME = "Commera Standard"
-OTHER_THEME = "Shop Default Theme"
+OTHER_THEME = "Shop Base Theme"
 BUILDER_THEME = "Zz Telemetry Builder Theme"
 
 

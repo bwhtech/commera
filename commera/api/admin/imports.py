@@ -22,7 +22,7 @@ from commera.api.admin.import_rows import (
 	group_valid_rows,
 	parse_and_validate,
 )
-from commera.api.variant_pricing import set_variant_prices
+from commera.api.admin.variant_pricing import set_variant_prices
 from commera.catalog.media import validate_image_urls
 from commera.catalog.option_rules import DEFAULT_OPTION_VALUE, DEFAULT_SIZE_VALUE, SIZE_ATTRIBUTE
 from commera.catalog.products import save_product

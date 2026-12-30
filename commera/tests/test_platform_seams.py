@@ -70,10 +70,12 @@ class TestAnalyticsQueriesSeam(IntegrationTestCase):
 		)
 		for rel_path in targets:
 			imports = _imported_commera_modules(rel_path)
-			dashboard_imports = {mod for mod in imports if mod.startswith("commera.api.analytics_dashboard")}
+			dashboard_imports = {
+				mod for mod in imports if mod.startswith("commera.api.admin.analytics_dashboard")
+			}
 			self.assertEqual(dashboard_imports, set(), f"{rel_path} still imports analytics_dashboard")
 
-		dashboard_imports = _imported_commera_modules("commera/api/analytics_dashboard.py")
+		dashboard_imports = _imported_commera_modules("commera/api/admin/analytics_dashboard.py")
 		admin_imports = {mod for mod in dashboard_imports if mod.startswith("commera.api.admin")}
 		self.assertEqual(admin_imports, set(), "analytics_dashboard.py still imports commera.api.admin")
 
@@ -134,18 +136,11 @@ class TestSitemapAndRolesSeams(IntegrationTestCase):
 		)
 		self.assertGreater(sitemap.get_urls_per_page(), 0)
 
-	def test_has_app_permission_lives_in_roles_and_storefront_modules_drop_api_permission(self):
-		from commera.api import permission
+	def test_has_app_permission_knows_staff_from_guests(self):
 		from commera.platform import roles
 
-		self.assertIs(permission.has_app_permission, roles.has_app_permission)
 		self.assertTrue(roles.has_app_permission("Administrator"))
 		self.assertFalse(roles.has_app_permission("Guest"))
-
-		for rel_path in ("commera/storefront/access.py", "commera/storefront/cache.py"):
-			imports = _imported_commera_modules(rel_path)
-			perm_imports = {mod for mod in imports if mod.startswith("commera.api.permission")}
-			self.assertEqual(perm_imports, set(), f"{rel_path} still imports commera.api.permission")
 
 
 class TestCanonicalEventCatalogSeam(IntegrationTestCase):

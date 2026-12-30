@@ -76,7 +76,7 @@ class TestLegacyTitleReaders(ProductDetailPriceTestCase):
 		self.assertEqual(product_document(record)["title_ar"], "")
 
 	def test_the_legacy_product_page_shows_the_arabic_title_escaped(self):
-		activate_theme("Shop Default Theme")
+		activate_theme("Shop Base Theme")
 		html = render_page(self, f"/ar/products/{self.route}")
 		self.assertIn("قميص &amp; كتان", html)
 		self.assertIn(ARABIC_DESCRIPTION, html)

@@ -155,10 +155,10 @@ class TestCheckoutDomainSeam(IntegrationTestCase):
 						f"{rel_path} imports upward module {module}",
 					)
 
-	def test_api_payments_is_thin_and_has_no_unused_imports(self):
-		rel_path = "commera/api/payments.py"
+	def test_browser_checkout_api_is_thin_and_has_no_unused_imports(self):
+		rel_path = "commera/api/storefront/browser_checkout.py"
 		source = (REPO_ROOT / rel_path).read_text()
-		self.assertLess(len(source.splitlines()), 120)
+		self.assertLess(len(source.splitlines()), 180)
 		self.assertEqual(unused_imports(rel_path), set())
 
 		tree = ast.parse(source)
@@ -172,6 +172,9 @@ class TestCheckoutDomainSeam(IntegrationTestCase):
 				"generate_quotation_for_cart",
 				"update_quotation_address",
 				"confirm_payment",
+				"apply_shipping_rule",
+				"get_shipping_options",
+				"set_delivery_option",
 			],
 		)
 

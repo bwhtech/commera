@@ -127,7 +127,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 		order_lines = get_order_charge_lines(order_name, self.rule.name)
 		self.assertEqual((order_lines["shipping"], order_lines["cod_charge"]), (30, 12))
 
-	def test_domain_modules_have_zero_imports_from_api_shipping(self):
+	def test_domain_modules_have_zero_imports_from_the_browser_checkout_api(self):
 		callers = (
 			"commera/checkout/taxes.py",
 			"commera/checkout/plugin_hooks.py",
@@ -135,16 +135,13 @@ class TestCartChargesSeam(IntegrationTestCase):
 			"commera/orders/print_views.py",
 			"commera/emails/notifications.py",
 			"commera/commera/doctype/commera_cart/commera_cart.py",
-			"commera/api/payments.py",
-			"commera/api/server_cart.py",
-			"commera/api/checkout.py",
 			"commera/sdk/cart.py",
 			"commera/sdk/checkout.py",
 			"commera/b2b/quotes.py",
 		)
 		for rel_path in callers:
 			with self.subTest(module=rel_path):
-				self.assertNotIn("commera.api.shipping", imported_modules(rel_path))
+				self.assertNotIn("commera.api.storefront.browser_checkout", imported_modules(rel_path))
 
 	def test_cart_stock_seam_checks_limits_prices_and_shortfalls(self):
 		from commera.checkout.stock import (
@@ -212,16 +209,16 @@ class TestCartChargesSeam(IntegrationTestCase):
 			"commera/commera/doctype/commera_cart/commera_cart.py",
 			"commera/sdk/cart.py",
 			"commera/b2b/quotes.py",
-			"commera/api/payments.py",
+			"commera/api/storefront/browser_checkout.py",
 		):
-			with self.subTest(module=rel_path, forbidden="commera.api.cart"):
-				self.assertNotIn("commera.api.cart", imported_modules(rel_path))
+			with self.subTest(module=rel_path, forbidden="commera.api.storefront.browser_cart"):
+				self.assertNotIn("commera.api.storefront.browser_cart", imported_modules(rel_path))
 
 		self.assertNotIn("commera.www.cart.checkout", imported_modules("commera/sdk/checkout.py"))
 
-		for rel_path in ("commera/sdk/cart.py", "commera/api/checkout.py", "commera/checkout/charges.py"):
-			with self.subTest(module=rel_path, forbidden="commera.api.payments"):
-				self.assertNotIn("commera.api.payments", imported_modules(rel_path))
+		for rel_path in ("commera/sdk/cart.py", "commera/checkout/charges.py"):
+			with self.subTest(module=rel_path, forbidden="commera.api.storefront.browser_checkout"):
+				self.assertNotIn("commera.api.storefront.browser_checkout", imported_modules(rel_path))
 
 	def test_use_connectors_overrides_payment_modes_and_restores_on_exception(self):
 		from commera.commera_payment_gateways import connectors
@@ -263,11 +260,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 
 		self.assertEqual(connectors.get_available_payment_modes(), before)
 
-	def test_payments_cleanup_and_direct_imports(self):
-		from commera.api import payments
-
-		self.assertFalse(hasattr(payments, "update_quotation_payment_terms_due_date"))
-
+	def test_setup_and_emails_do_not_import_the_browser_checkout_api(self):
 		for rel_path in (
 			"commera/sdk/__init__.py",
 			"commera/setup/migrate.py",
@@ -275,7 +268,7 @@ class TestCartChargesSeam(IntegrationTestCase):
 		):
 			with self.subTest(module=rel_path):
 				modules = imported_modules(rel_path)
-				self.assertNotIn("commera.api.payments", modules)
+				self.assertNotIn("commera.api.storefront.browser_checkout", modules)
 
 	def test_set_gst_details_does_not_redundantly_call_set_charges(self):
 		from unittest.mock import patch

@@ -8,7 +8,7 @@ from frappe.website.serve import get_response_content
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api.cart import update_variant
+from commera.api.storefront.browser_cart import update_variant
 from commera.customers.addresses import get_country_list
 from commera.localization.routing import localize_request
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import DEFAULT_ROUTES

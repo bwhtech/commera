@@ -11,8 +11,8 @@ from frappe.utils.data import flt
 
 from commera.api.admin import taxes as taxes_api
 from commera.api.admin.catalog import create_product, update_product
-from commera.api.payments import generate_quotation_for_cart
 from commera.api.storefront import checkout as checkout_api
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart
 from commera.checkout.charges import get_charge_summary
 from commera.checkout.quotation import get_cart_quotation
 from commera.orders.print_views import get_invoice_document, get_invoice_taxes

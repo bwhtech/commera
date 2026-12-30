@@ -433,7 +433,7 @@ class TestMarketResolution(IntegrationTestCase):
 		self.assertEqual(path, "/products")
 
 	def test_country_picks_the_market_of_an_api_request(self):
-		localization = resolve("/api/method/commera.api.cart", country="AE")[0]
+		localization = resolve("/api/method/commera.api.storefront.cart.get_cart", country="AE")[0]
 		self.assertEqual(localization.market.handle, "gulf")
 		self.assertEqual(localization.language.code, "ar")
 		self.assertEqual(localization.root_prefix, "/ar-ae")

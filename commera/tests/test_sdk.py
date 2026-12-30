@@ -65,7 +65,15 @@ PUBLIC_NAMES = {
 		"send_order_link",
 		"update_profile",
 	],
-	"commera.sdk.auth": ["log_in", "log_out", "send_login_code", "send_signup_code", "sign_up"],
+	"commera.sdk.auth": [
+		"log_in",
+		"log_out",
+		"send_checkout_code",
+		"send_login_code",
+		"send_signup_code",
+		"sign_in_at_checkout",
+		"sign_up",
+	],
 	"commera.sdk.cart": [
 		"add_discount_code",
 		"add_lines",
@@ -604,7 +612,7 @@ class TestSdk(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Shipment", shipment, "carrier"), "Delhivery")
 
 	def test_a_partner_shipment_needs_no_provider_and_shows_the_shopper_its_link(self):
-		from commera.api.shipping import get_order_tracking
+		from commera.api.storefront.orders import get_order_tracking
 		from commera.shipping.tests.test_carrier_import import create_test_address
 
 		patch_app_hooks(self, {"commera_events": {"order_fulfilled": [], "order_delivered": []}})

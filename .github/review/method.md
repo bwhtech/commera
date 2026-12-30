@@ -42,7 +42,7 @@ Write `review.json` in the working directory. Write nothing else, and post nothi
 {
   "event": "REQUEST_CHANGES",
   "body": "Text of the review.",
-  "comments": [{ "path": "commera/api/cart.py", "line": 42, "body": "One finding on this line." }],
+  "comments": [{ "path": "commera/api/storefront/cart.py", "line": 42, "body": "One finding on this line." }],
   "replies": [{ "in_reply_to": 123456789, "body": "Answer in an existing thread." }],
   "resolve": ["PRRT_kwDO..."],
   "dismiss": { "reviews": [987654321], "message": "Fixed in abc1234." }

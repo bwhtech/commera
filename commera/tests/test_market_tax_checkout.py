@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 import frappe
 from frappe.model.meta import Meta
 
-from commera.api.payments import (
+from commera.api.storefront.browser_checkout import (
 	confirm_payment,
 	generate_quotation_for_cart,
 	initiate_checkout_with_mode,
@@ -316,7 +316,7 @@ class TestLegacyMarketTaxCheckout(test_market_taxes.MarketTaxTestCase):
 		self.assert_legacy_checkout(colliding=True)
 
 	def assert_legacy_checkout(self, colliding=False, absent=False, template_copies=1):
-		from commera.api.shipping import set_delivery_option
+		from commera.api.storefront.browser_checkout import set_delivery_option
 		from commera.checkout.taxes import TEMPLATE_DOCTYPE
 
 		rule = frappe.get_doc(
