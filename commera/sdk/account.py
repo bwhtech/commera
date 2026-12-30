@@ -12,7 +12,6 @@ from commera.checkout.guest import is_guest
 from commera.customers.addresses import get_address_docs, get_recipient_name, is_shoppers_address
 from commera.customers.party import get_party
 from commera.customers.sign_in import validate_user_names
-from commera.events.plugin_events import get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.orders.access import (
 	FULL_ACCESS,
 	LIMITED_ACCESS,
@@ -27,6 +26,7 @@ from commera.orders.refunds import cancel_shopper_order
 from commera.orders.return_window import get_next_return_by
 from commera.orders.returns import get_returned_items_map, read_return_windows, return_items
 from commera.platform.db import retry_on_deadlock
+from commera.plugins.fields import get_plugin_fieldnames, validate_plugin_fieldnames
 from commera.sdk.orders import read_order_results
 from commera.sdk.types import (
 	CustomerAddress,

@@ -21,7 +21,7 @@ from commera.doc_events.payment_entry import (
 	read_order_gateway_requests,
 	refund_gateway,
 )
-from commera.events.plugin_events import fire_order_refunded
+from commera.events.order_events import fire_order_refunded
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE, ensure_gift_card_accounting
 from commera.gift_cards.queries import get_currency_precision
 from commera.gift_cards.refunds import (

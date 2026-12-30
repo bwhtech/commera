@@ -9,7 +9,7 @@ from frappe.utils.data import cint
 
 from commera.api.admin.docfields import build_field_groups, get_editable_docfields, get_missing_fields
 from commera.api.admin.integrations import write_settings
-from commera.events.plugin_events import get_plugin_apps
+from commera.plugins.hooks import get_plugin_apps
 from commera.plugins.places import PLACES, get_record_place_prefix
 from commera.plugins.registry import (
 	get_app_title,

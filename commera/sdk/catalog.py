@@ -32,10 +32,10 @@ from commera.catalog.product_page import get_product_detail
 from commera.catalog.recommendations import get_recommended_products
 from commera.catalog.stock import get_available_stocks, get_quantity_available
 from commera.catalog.swatches import get_swatch_map
-from commera.events.plugin_events import get_ecommerce_warehouse, get_listed_items
+from commera.catalog.variants import get_listed_items
 from commera.localization import get_localization, translate
 from commera.localization.market_prices import MarketPrices
-from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE, get_ecommerce_warehouse
 from commera.sdk.types import (
 	CatalogItem,
 	Collection,

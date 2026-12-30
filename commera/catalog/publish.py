@@ -9,7 +9,8 @@ from frappe.utils.data import cstr
 from commera.catalog.collection_products import variant_in_collections
 from commera.catalog.option_rules import DEFAULT_OPTION_VALUE
 from commera.catalog.pricing import get_buyable_rates
-from commera.events.plugin_events import add_changed_products, get_handlers
+from commera.events.catalog_events import add_changed_products
+from commera.events.outbox import get_event_handlers
 from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.search.sync import enqueue_upsert_many
 from commera.storefront.cache import bump_catalog
@@ -114,7 +115,7 @@ def get_variants_to_publish(publish, names=None, item_groups=None, require_compl
 
 def save_publish_state(publish, changed_names) -> list[str]:
 	"""Bulk-write `is_published` and sync search index since `frappe.db.set_value` skips doc events."""
-	announce_products = bool(get_handlers("commera_events", "product_updated"))
+	announce_products = bool(get_event_handlers("product_updated"))
 	item_templates = set()
 	for chunk in create_batch(changed_names, IN_CLAUSE_CHUNK_SIZE):
 		frappe.db.set_value(PRODUCT_DOCTYPE, {"name": ["in", chunk]}, {"is_published": publish})

@@ -7,7 +7,7 @@ from frappe.utils import create_batch, fmt_money, now, nowdate
 from frappe.utils.data import cint, cstr, flt
 
 from commera.catalog.base_prices import clear_template_price_cache, get_public_rates, get_todays_price_rows
-from commera.events.plugin_events import add_changed_products
+from commera.events.catalog_events import add_changed_products
 from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.search.price_sync import queue_price_reindex
 

@@ -8,7 +8,8 @@ from frappe.utils import add_to_date, now_datetime
 
 from commera.doc_events.payment_request import on_payment_request_update
 from commera.emails.notifications import seed_customer_emails
-from commera.events.plugin_events import NOTIFICATIONS_HANDLER, fire_event, get_event_key
+from commera.events.channels import EMAILS
+from commera.events.outbox import fire_event, get_event_key
 from commera.storefront.access import get_store_name
 from commera.tests import test_customer_emails, test_payment_hooks
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
@@ -82,7 +83,7 @@ class TestOrderEventEmails(IntegrationTestCase):
 			"Commera Event Delivery",
 			filters={
 				"parent": get_event_key(event, "Sales Order", sales_order.name, key),
-				"handler": NOTIFICATIONS_HANDLER,
+				"handler": EMAILS.handler,
 			},
 			pluck="status",
 		)

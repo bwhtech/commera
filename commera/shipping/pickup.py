@@ -1,7 +1,7 @@
 import frappe
 from frappe.utils import flt
 
-from commera.events.plugin_events import SHIPPING_ADDRESS_FIELDS
+from commera.orders.snapshot import SHIPPING_ADDRESS_FIELDS
 
 PICKUP_ADDRESS_FIELDS = (*SHIPPING_ADDRESS_FIELDS, "custom_store_location")
 

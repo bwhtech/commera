@@ -250,7 +250,7 @@ def send(event):
 	email = EVENT_EMAILS[event.name]
 	sales_order = frappe.get_doc("Sales Order", event.reference_name)
 	if email == "order_refunded":
-		from commera.events.plugin_events import gateway_refund_status
+		from commera.events.order_events import gateway_refund_status
 		from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 
 		payment_entry_name = event.data.get("payment_entry")

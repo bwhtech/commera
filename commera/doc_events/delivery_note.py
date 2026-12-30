@@ -13,7 +13,7 @@ def on_submit(delivery_note, method=None):
 
 
 def announce_returns(note):
-	from commera.events.plugin_events import fire_event
+	from commera.events.outbox import fire_event
 	from commera.orders.packages import read_package_shipments
 	from commera.orders.status import get_fulfilment_status
 
@@ -36,7 +36,7 @@ def announce_returns(note):
 
 
 def get_store_orders(note) -> set:
-	from commera.events.plugin_events import STORE_ORDER_TYPE
+	from commera.sdk import STORE_ORDER_TYPE
 
 	order_names = {item.against_sales_order for item in note.items if item.against_sales_order}
 	if not order_names:

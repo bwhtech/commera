@@ -98,7 +98,7 @@ def save_locked_delivery_option(
 	quotation, delivery_option: str | None, *, include_response: bool = True
 ) -> dict | None:
 	from commera.checkout.state import save_cart_quotation
-	from commera.events.plugin_events import get_handlers
+	from commera.plugins.hooks import get_handlers
 
 	has_fee_hooks = bool(get_handlers("commera_hooks", "cart_fees"))
 	if not delivery_option:
@@ -202,7 +202,7 @@ def get_charged_preview(quotation):
 		or quotation.custom_delivery_option
 	):
 		return quotation
-	from commera.events.plugin_events import get_handlers
+	from commera.plugins.hooks import get_handlers
 
 	shipping_rule = frappe.get_cached_value("Commera Settings", "Commera Settings", "shipping_rule")
 	if not shipping_rule and not quotation.shipping_rule and not get_handlers("commera_hooks", "cart_fees"):
@@ -450,7 +450,7 @@ def get_cart_charge_kind(row, quotation) -> str | None:
 		return None
 	description = cstr(row.description).strip()
 	from commera.checkout.plugin_hooks import get_plugin_fee_rows
-	from commera.events.plugin_events import get_handlers
+	from commera.plugins.hooks import get_handlers
 
 	fees = get_plugin_fee_rows(quotation, get_handlers("commera_hooks", "cart_fees"), strict=False)
 	if any(row.account_head == fee["account_head"] and description == fee["description"] for fee in fees):

@@ -364,7 +364,7 @@ def get_quotation_for_cart(cart: dict, unsaved_quotation_doc, *, defer_save: boo
 	if defer_save:
 		return unsaved_quotation_doc
 
-	from commera.events.plugin_events import get_handlers
+	from commera.plugins.hooks import get_handlers
 
 	if get_handlers("commera_hooks", "cart_fees"):
 		save_cart_quotation(unsaved_quotation_doc)

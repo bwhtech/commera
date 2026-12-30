@@ -74,7 +74,7 @@ from commera.commera_payment_gateways.connectors import (
 )
 from commera.customers.addresses import get_country_list
 from commera.customers.party import get_user_email
-from commera.events.plugin_events import fire_event
+from commera.events.outbox import fire_event
 from commera.localization.address_countries import AddressCountries
 from commera.localization.market_prices import MarketPrices
 from commera.orders.access import get_order_link, set_order_access_key

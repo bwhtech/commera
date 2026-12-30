@@ -6,11 +6,14 @@ from frappe.utils.data import sha256_hash
 
 from commera.cloud.client import call_cloud
 from commera.cloud.urls import PUSH_PATH
+from commera.events.catalog_events import fire_low_stock
+from commera.events.channels import PUSH
+from commera.events.delivery import get_next_retry_at
 from commera.platform.roles import has_app_permission
 from commera.sdk.events import CommeraEvent
 from commera.storefront.access import get_store_name
 
-HANDLER = "commera.events.push.send"
+HANDLER = PUSH.handler
 DEVICE_DOCTYPE = "Commera Push Device"
 LOG_DOCTYPE = "Commera Push Log"
 TOKENS_PER_CALL = 100
@@ -19,6 +22,11 @@ LOG_STATUSES = {"sent": "Sent", "retry": "Retrying", "dead": "Dead", "failed": "
 
 class PushDeliveryError(Exception):
 	pass
+
+
+def is_subscribed(event: str) -> bool:
+	"""Which events a phone wants is its own setting, read when the message is sent."""
+	return has_devices()
 
 
 def has_devices() -> bool:
@@ -51,30 +59,6 @@ def schedule_low_stock_check(sales_order: str):
 	"""A `commera_order_confirmed` handler: a cash on delivery order takes no stock until it is confirmed."""
 	if is_cloud_on() and has_devices():
 		frappe.enqueue(fire_low_stock, sales_order=sales_order, enqueue_after_commit=True)
-
-
-def fire_low_stock(sales_order: str):
-	"""Fire stock_low for the order's items that are low or sold out, once a day for each item and state."""
-	# Imported here: these modules import this one.
-	from commera.catalog.listing import get_low_stock_levels
-	from commera.catalog.stock import get_available_stocks
-	from commera.events.plugin_events import fire_event, get_ecommerce_warehouse
-
-	item_codes = frappe.get_all(
-		"Sales Order Item", filters={"parent": sales_order}, pluck="item_code", distinct=True
-	)
-	levels = get_low_stock_levels(item_codes)
-	for item_code, stock in get_available_stocks(item_codes, get_ecommerce_warehouse()).items():
-		if stock["unlimited"] or stock["stock_qty"] > levels[item_code]:
-			continue
-		state = "low" if stock["in_stock"] else "out"
-		fire_event(
-			"stock_low",
-			"Item",
-			item_code,
-			data={"available_qty": stock["stock_qty"]},
-			key=f"{state}-{nowdate()}-{sha256_hash(item_code)[:20]}",
-		)
 
 
 def get_message(event: CommeraEvent) -> dict:
@@ -139,15 +123,12 @@ def get_batch_results(response: dict, count: int) -> list[dict]:
 
 
 def save_result(event: CommeraEvent, device, result: dict):
-	# Imported here: commera.events.plugin_events imports this module.
-	from commera.events.plugin_events import RETRY_DELAYS_IN_MINUTES
-
 	key = {"event_id": event.id, "device": device.name}
 	name = frappe.db.exists(LOG_DOCTYPE, key)
 	log = frappe.get_doc(LOG_DOCTYPE, name) if name else frappe.get_doc({"doctype": LOG_DOCTYPE, **key})
 	status = LOG_STATUSES[result["status"]]
 	attempts = (log.attempts or 0) + 1
-	if status == "Retrying" and attempts > len(RETRY_DELAYS_IN_MINUTES):
+	if status == "Retrying" and not get_next_retry_at(attempts):
 		status = "Failed"
 	log.update(
 		{

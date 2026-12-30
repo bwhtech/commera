@@ -26,12 +26,11 @@ from commera.discovery.seo import (
 	truncate_description,
 )
 from commera.discovery.sitemap import SEGMENT_CONFIG, get_segment_filters
-from commera.events.plugin_events import get_ecommerce_warehouse
 from commera.localization import get_localization
 from commera.localization.formatter import get_fraction_precision
 from commera.localization.market_prices import MarketPrices
 from commera.localization.urls import url as localized_url
-from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE, get_ecommerce_warehouse
 from commera.sdk import catalog
 from commera.search.record_builder import sizes_for_variants
 from commera.storefront.cache import epoch_stamp, is_cache_enabled, is_domain_dirty

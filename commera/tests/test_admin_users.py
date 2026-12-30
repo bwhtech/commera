@@ -10,8 +10,8 @@ from frappe.utils.jinja import get_email_from_template
 
 from commera.api.admin import users as users_api
 from commera.doc_events.user_invitation import get_invite_brand
-from commera.events.plugin_events import PLUGINS_USER
 from commera.platform.roles import COMMERA_ADMIN, COMMERA_USER, add_commera_roles
+from commera.plugins.user import PLUGINS_USER
 from commera.storefront.branding import BUNDLED_EMAIL_LOGO
 
 

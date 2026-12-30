@@ -116,7 +116,7 @@ class TestAccountSdkAddressPluginFields(IntegrationTestCase):
 	def owned(self, *fieldnames):
 		for target in (
 			"commera.sdk.account.get_plugin_fieldnames",
-			"commera.events.plugin_events.get_plugin_fieldnames",
+			"commera.plugins.fields.get_plugin_fieldnames",
 		):
 			patcher = patch(target, return_value=list(fieldnames))
 			patcher.start()

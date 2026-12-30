@@ -12,7 +12,7 @@ from commera.checkout.charges import (
 )
 from commera.checkout.cod import get_charge_account_head
 from commera.discounts.shipping import apply_shipping_discounts
-from commera.events.plugin_events import get_handlers, handle_hook_error
+from commera.plugins.hooks import get_handlers, handle_hook_error
 
 
 def get_cart_refusal(quotation) -> str | None:

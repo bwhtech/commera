@@ -2,7 +2,7 @@ import frappe
 from bwh_payments_core.engine.payment_request import REFUNDABLE_STATUSES, refund_on_payment_entry
 
 from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE
-from commera.events.plugin_events import on_payment_entry_submit
+from commera.events.order_events import on_payment_entry_submit
 from commera.platform.db import latest_committed_reads
 
 

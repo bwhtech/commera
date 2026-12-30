@@ -14,9 +14,11 @@ from frappe.utils.data import cstr, get_datetime
 from frappe.website.utils import cleanup_page_name
 from requests.adapters import HTTPAdapter
 
+from commera.events.channels import WEBHOOKS
+from commera.events.delivery import get_next_retry_at, queue_delivery_now
 from commera.sdk.events import WEBHOOK_EVENTS, CommeraEvent
 
-HANDLER = "commera.events.webhooks.deliver"
+HANDLER = WEBHOOKS.handler
 SIGNATURE_HEADER = "X-Commera-Hmac-Sha256"
 EVENT_HEADER = "X-Commera-Event"
 EVENT_ID_HEADER = "X-Commera-Event-Id"
@@ -250,14 +252,8 @@ def save_log(log):
 
 
 def save_failed_delivery(log):
-	# Imported here: commera.events.plugin_events imports this module.
-	from commera.events.plugin_events import RETRY_DELAYS_IN_MINUTES
-
-	if log.attempts > len(RETRY_DELAYS_IN_MINUTES):
-		log.update({"status": "Failed", "next_retry_at": None})
-	else:
-		next_retry_at = add_to_date(now_datetime(), minutes=RETRY_DELAYS_IN_MINUTES[log.attempts - 1])
-		log.update({"status": "Retrying", "next_retry_at": next_retry_at})
+	next_retry_at = get_next_retry_at(log.attempts)
+	log.update({"status": "Retrying" if next_retry_at else "Failed", "next_retry_at": next_retry_at})
 	save_log(log)
 	count_failure(log.webhook)
 
@@ -439,9 +435,6 @@ def save_one_off(webhook, log, body: str) -> str:
 
 def retry_failing_logs(webhook: str) -> int:
 	"""Queue the event delivery behind each Retrying log of the webhook to run now. Returns how many."""
-	# Imported here: commera.events.plugin_events imports this module.
-	from commera.events.plugin_events import queue_delivery_now
-
 	log = frappe.qb.DocType(LOG_DOCTYPE)
 	commera_event = frappe.qb.DocType("Commera Event")
 	delivery = frappe.qb.DocType("Commera Event Delivery")

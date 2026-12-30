@@ -6,7 +6,7 @@ from frappe.utils.data import cint, flt
 
 from commera.discounts.allocations import get_allocations
 from commera.discounts.cart_context import get_cart_context
-from commera.events.plugin_events import fire_event
+from commera.events.outbox import fire_event
 from commera.platform.db import latest_committed_reads
 
 

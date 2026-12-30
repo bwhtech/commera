@@ -207,7 +207,7 @@ commera_hooks = {
 setup_wizard_complete = [
 	"commera.setup.onboarding.queue_setup_wizard_post_tasks",
 	"commera.cloud.link.queue_initial_link",
-	"commera.events.plugin_events.add_plugin_user",
+	"commera.plugins.user.add_plugin_user",
 ]
 
 # Commera Webhooks: the handler counts only while an enabled webhook subscribes to the event.
@@ -261,12 +261,12 @@ doc_events = {
 		"before_validate": "commera.catalog.category_tree.set_item_group_displayname",
 		"on_update": [
 			"commera.catalog.collection_products.on_item_group_update",
-			"commera.events.plugin_events.on_item_group_change",
+			"commera.events.catalog_events.on_item_group_change",
 			"commera.discounts.preview.clear_item_tax_cache",
 			"commera.storefront.cache.bump_catalog_and_shop",
 		],
 		"on_trash": [
-			"commera.events.plugin_events.on_item_group_change",
+			"commera.events.catalog_events.on_item_group_change",
 			"commera.discounts.preview.clear_item_tax_cache",
 			"commera.storefront.cache.bump_catalog_and_shop",
 		],
@@ -278,18 +278,18 @@ doc_events = {
 	},
 	"Shop Web Page": {
 		"on_update": [
-			"commera.events.plugin_events.on_shop_web_page_change",
+			"commera.events.catalog_events.on_shop_web_page_change",
 			"commera.storefront.cache.bump_shop",
 		],
 		"on_trash": [
-			"commera.events.plugin_events.on_shop_web_page_change",
+			"commera.events.catalog_events.on_shop_web_page_change",
 			"commera.localization.content.delete_translations",
 			"commera.storefront.cache.bump_shop",
 		],
 	},
 	"Footer Section Config": {
 		"on_update": [
-			"commera.events.plugin_events.on_menu_change",
+			"commera.events.catalog_events.on_menu_change",
 			"commera.localization.content.delete_removed_row_translations",
 			"commera.storefront.cache.bump_shop",
 		],
@@ -300,7 +300,7 @@ doc_events = {
 	},
 	"Commera Settings": {
 		"on_update": [
-			"commera.events.plugin_events.on_menu_change",
+			"commera.events.catalog_events.on_menu_change",
 			"commera.platform.store_config.clear_selling_currencies_cache",
 			"commera.storefront.cache.bump_prices_and_shop",
 		]
@@ -374,7 +374,7 @@ doc_events = {
 		"on_late_payment": "commera.commera_payment_gateways.late_payments.notify_store_owners",
 	},
 	"Sales Order": {
-		"on_refund_update": "commera.events.plugin_events.on_refund_update",
+		"on_refund_update": "commera.events.order_events.on_refund_update",
 		"before_insert": "commera.discounts.pricing.drop_copied_discounts",
 		"before_validate": [
 			"commera.gift_cards.checkout.sync_gift_card_flags",
@@ -390,18 +390,18 @@ doc_events = {
 		"after_insert": "commera.discounts.usage.record_discount_uses",
 		"on_submit": [
 			"commera.orders.status.update_so_status_from_related_doc",
-			"commera.events.plugin_events.on_sales_order_stock_reservation",
+			"commera.events.catalog_events.on_sales_order_stock_reservation",
 			"commera.storefront.cache.bump_stock",
 			"commera.orders.confirmation.on_sales_order_submit",
 		],
 		"on_cancel": [
 			"commera.orders.status.update_so_status_from_related_doc",
-			"commera.events.plugin_events.on_sales_order_cancel",
-			"commera.events.plugin_events.on_sales_order_stock_reservation",
+			"commera.events.order_events.on_sales_order_cancel",
+			"commera.events.catalog_events.on_sales_order_stock_reservation",
 			"commera.storefront.cache.bump_stock",
 		],
 		"on_update_after_submit": [
-			"commera.events.plugin_events.on_sales_order_update_after_submit",
+			"commera.events.order_events.on_sales_order_update_after_submit",
 			"commera.doc_events.sales_order.on_update_after_submit",
 		],
 		"on_change": "commera.doc_events.sales_order.on_change",
@@ -410,8 +410,8 @@ doc_events = {
 	},
 	"Stock Ledger Entry": {
 		"after_insert": [
-			"commera.events.jobs.send_product_back_in_stock_email",
-			"commera.events.plugin_events.on_stock_ledger_entry_insert",
+			"commera.emails.back_in_stock.send_product_back_in_stock_email",
+			"commera.events.catalog_events.on_stock_ledger_entry_insert",
 			"commera.storefront.cache.bump_stock",
 		],
 		"on_submit": "commera.storefront.cache.bump_stock",
@@ -427,7 +427,7 @@ doc_events = {
 	"Item": {
 		"validate": "commera.catalog.collection_products.sync_collections",
 		"on_update": [
-			"commera.events.plugin_events.on_item_update",
+			"commera.events.catalog_events.on_item_update",
 			"commera.catalog.base_prices.clear_sales_uom_cache",
 			"commera.discounts.preview.clear_item_tax_cache",
 			"commera.storefront.cache.bump_catalog",
@@ -463,13 +463,13 @@ doc_events = {
 	"Item Price": {
 		"validate": "commera.gift_cards.products.validate_gift_card_item_price",
 		"on_update": [
-			"commera.events.plugin_events.on_item_price_change",
+			"commera.events.catalog_events.on_item_price_change",
 			"commera.search.price_sync.on_item_price_change",
 			"commera.catalog.base_prices.clear_template_price_cache",
 			"commera.storefront.cache.bump_prices",
 		],
 		"on_trash": [
-			"commera.events.plugin_events.on_item_price_change",
+			"commera.events.catalog_events.on_item_price_change",
 			"commera.search.price_sync.on_item_price_change",
 			"commera.catalog.base_prices.clear_template_price_cache",
 			"commera.storefront.cache.bump_prices",
@@ -509,7 +509,7 @@ doc_events = {
 	"Style Attribute Variant": {
 		"on_update": [
 			"commera.search.sync.on_update",
-			"commera.events.plugin_events.on_style_attribute_variant_update",
+			"commera.events.catalog_events.on_style_attribute_variant_update",
 			"commera.storefront.cache.bump_catalog",
 		],
 		"after_rename": [
@@ -518,7 +518,7 @@ doc_events = {
 		],
 		"on_trash": [
 			"commera.search.sync.on_trash",
-			"commera.events.plugin_events.on_style_attribute_variant_trash",
+			"commera.events.catalog_events.on_style_attribute_variant_trash",
 			"commera.localization.content.delete_translations",
 			"commera.storefront.cache.bump_catalog",
 		],
@@ -535,11 +535,11 @@ doc_events = {
 	},
 	"Commera Menu": {
 		"on_update": [
-			"commera.events.plugin_events.on_menu_change",
+			"commera.events.catalog_events.on_menu_change",
 			"commera.commera.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 		],
 		"on_trash": [
-			"commera.events.plugin_events.on_menu_change",
+			"commera.events.catalog_events.on_menu_change",
 			"commera.localization.content.delete_translations",
 			"commera.commera.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 		],
@@ -547,7 +547,7 @@ doc_events = {
 	"Commera Collection": {
 		"on_update": [
 			"commera.search.sync.on_update",
-			"commera.events.plugin_events.on_menu_change",
+			"commera.events.catalog_events.on_menu_change",
 			"commera.commera.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 			"commera.storefront.cache.bump_catalog_and_shop",
 		],
@@ -558,7 +558,7 @@ doc_events = {
 		],
 		"on_trash": [
 			"commera.search.sync.on_trash",
-			"commera.events.plugin_events.on_menu_change",
+			"commera.events.catalog_events.on_menu_change",
 			"commera.localization.content.delete_translations",
 			"commera.commera.doctype.commera_menu.menu_links.clear_menu_tree_cache",
 			"commera.storefront.cache.bump_catalog_and_shop",
@@ -962,7 +962,7 @@ scheduler_events = {
 	# Cron entries still only fire on the scheduler tick (scheduler_tick_interval, 4 minutes by default),
 	# so a retry due after 1 minute really runs up to a tick later.
 	"cron": {
-		"* * * * *": ["commera.events.plugin_events.run_due_deliveries"],
+		"* * * * *": ["commera.events.delivery.run_due_deliveries"],
 		"*/5 * * * *": [
 			"commera.abandoned_checkout.tracker.sweep_abandoned_checkouts",
 			"commera.gift_cards.redemption.expire_overdue_holds",
@@ -970,7 +970,7 @@ scheduler_events = {
 		"*/15 * * * *": ["commera.gift_cards.ledger.activate_scheduled_gift_cards"],
 	},
 	"hourly": [
-		"commera.events.plugin_events.sweep_missed_cod_payments",
+		"commera.events.order_events.sweep_missed_cod_payments",
 	],
 	# Per-site hash offset avoids every site on a shared Frappe Cloud server hitting the exchange at :00.
 	"hourly_maintenance": [
@@ -979,11 +979,11 @@ scheduler_events = {
 	# Long queue, not the short one: sync_status() is a gateway round-trip per pending request, so a
 	# slow gateway would otherwise sit on a worker the whole storefront shares.
 	"hourly_long": [
-		"commera.events.jobs.sync_pending_gateway_payments",
+		"commera.checkout.jobs.sync_pending_gateway_payments",
 	],
 	"daily": [
-		"commera.events.jobs.delete_notified_oos",
-		"commera.events.jobs.delete_old_draft_quotations",
+		"commera.emails.back_in_stock.delete_notified_oos",
+		"commera.checkout.jobs.delete_old_draft_quotations",
 		"commera.commera.doctype.commera_cart.commera_cart.delete_abandoned_guest_carts",
 		"commera.abandoned_checkout.tracker.cleanup_old_abandoned_checkouts",
 		"commera.search.build.rebuild_index_nightly",

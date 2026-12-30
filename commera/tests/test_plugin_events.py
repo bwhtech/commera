@@ -23,25 +23,23 @@ from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import 
 )
 from commera.commera.doctype.commera_event.commera_event import CommeraEvent
 from commera.doc_events.payment_request import on_payment_request_update
-from commera.events.plugin_events import (
-	PLUGINS_USER,
+from commera.events.catalog_events import fire_inventory_changed, reset_changed_products
+from commera.events.delivery import (
 	STALE_CLAIM_MINUTES,
-	add_plugin_user,
 	enqueue_app_deliveries,
-	fire_event,
-	fire_inventory_changed,
-	on_payment_entry_submit,
 	queue_delivery_now,
-	reset_changed_products,
 	run_app_deliveries,
 	run_due_deliveries,
 	run_lane,
 	save_failed_attempt,
-	validate_plugins,
 )
+from commera.events.order_events import on_payment_entry_submit
+from commera.events.outbox import fire_event
 from commera.orders.invoicing import create_payment_entry
 from commera.orders.refunds import cancel_shopper_order, refund_order
 from commera.orders.status import update_sales_order_ecommerce_status
+from commera.plugins.user import PLUGINS_USER, add_plugin_user
+from commera.plugins.validation import validate_plugins
 from commera.sdk import API_VERSION
 from commera.shipping.testing import insert_shipment_record
 from commera.tests import test_admin_catalog
@@ -161,7 +159,7 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 	def test_a_webhook_waiting_on_a_retry_never_holds_back_the_email_for_its_order(self):
 		handlers = [RAISE_PLUGIN_EVENT, RECORD_PLUGIN_EVENT]
 		patch_app_hooks(self, {"commera_events": {"order_placed": handlers, "order_paid": handlers}})
-		self.enterContext(patch("commera.events.plugin_events.OWN_LANE_HANDLERS", (RECORD_PLUGIN_EVENT,)))
+		self.enterContext(patch("commera.events.delivery.OWN_LANE_HANDLERS", (RECORD_PLUGIN_EVENT,)))
 		calls = self.record_plugin_events()
 		self.run_enqueued_jobs_now()
 		sales_order = make_test_sales_order(submit=False).name
@@ -532,7 +530,7 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		patch_app_hooks(self, {"commera_events": {"inventory_changed": [RECORD_PLUGIN_EVENT]}})
 		# Commera Settings is shared with suites running in parallel on this site.
 		warehouse_patch = patch(
-			"commera.events.plugin_events.get_ecommerce_warehouse", return_value=STORE_WAREHOUSE
+			"commera.events.catalog_events.get_ecommerce_warehouse", return_value=STORE_WAREHOUSE
 		)
 		warehouse_patch.start()
 		self.addCleanup(warehouse_patch.stop)
@@ -568,7 +566,7 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 	def test_reserving_and_releasing_stock_for_an_order_is_announced(self):
 		patch_app_hooks(self, {"commera_events": {"inventory_changed": [RECORD_PLUGIN_EVENT]}})
 		warehouse_patch = patch(
-			"commera.events.plugin_events.get_ecommerce_warehouse", return_value=STORE_WAREHOUSE
+			"commera.events.catalog_events.get_ecommerce_warehouse", return_value=STORE_WAREHOUSE
 		)
 		warehouse_patch.start()
 		self.addCleanup(warehouse_patch.stop)
@@ -982,7 +980,7 @@ class TestPluginEventDeliveryClaims(IntegrationTestCase):
 		fire_event(self.event, "Company", COMPANY, key=frappe.generate_hash(length=10))
 		self.enqueue.reset_mock()
 
-		with patch("commera.events.plugin_events.enqueue_app_deliveries") as enqueue_lane:
+		with patch("commera.events.delivery.enqueue_app_deliveries") as enqueue_lane:
 			run_due_deliveries()
 			frappe.db.set_value(
 				"Commera Event Delivery",
@@ -999,7 +997,7 @@ class TestPluginEventDeliveryClaims(IntegrationTestCase):
 
 	def test_the_sweep_queues_the_email_lane_while_the_app_lane_waits_on_a_retry(self):
 		sales_order = make_test_sales_order(submit=False).name
-		self.enterContext(patch("commera.events.plugin_events.OWN_LANE_HANDLERS", (RECORD_PLUGIN_EVENT,)))
+		self.enterContext(patch("commera.events.delivery.OWN_LANE_HANDLERS", (RECORD_PLUGIN_EVENT,)))
 		patch_app_hooks(self, {"commera_events": {"order_placed": [RAISE_PLUGIN_EVENT, RECORD_PLUGIN_EVENT]}})
 		fire_event("order_placed", "Sales Order", sales_order)
 		frappe.db.set_value(
@@ -1008,7 +1006,7 @@ class TestPluginEventDeliveryClaims(IntegrationTestCase):
 			{"attempts": 1, "next_retry_at": add_to_date(now_datetime(), minutes=5)},
 		)
 
-		with patch("commera.events.plugin_events.enqueue_app_deliveries") as enqueue_lane:
+		with patch("commera.events.delivery.enqueue_app_deliveries") as enqueue_lane:
 			run_due_deliveries()
 
 		self.assertEqual(
@@ -1019,7 +1017,7 @@ class TestPluginEventDeliveryClaims(IntegrationTestCase):
 	def test_a_new_event_is_queued_even_while_its_lane_job_is_running(self):
 		for job_status, deduplicate in ((JobStatus.QUEUED, True), (JobStatus.STARTED, False)):
 			self.enqueue.reset_mock()
-			with patch("commera.events.plugin_events.get_job_status", return_value=job_status):
+			with patch("commera.events.delivery.get_job_status", return_value=job_status):
 				enqueue_app_deliveries("commera", "Company", COMPANY, self.event)
 			self.assertEqual(self.enqueue.call_args.kwargs["deduplicate"], deduplicate, job_status)
 
