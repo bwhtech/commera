@@ -1,0 +1,56 @@
+---
+import Feature from '../../layouts/Feature.astro';
+import FeatureShot from '../../components/FeatureShot.astro';
+import GiftCard from '../../components/GiftCard.astro';
+import { STORIES } from '../../data/gift-cards';
+---
+
+<Feature name="giftCards" fitScreenshots>
+	<GiftCard slot="art" />
+
+	{STORIES.map(({ id, title, copy, path, previewPath, label, alt, height, mobileHeight, wide }) => (
+		<section {id} class:list={{ overview: wide }}>
+			<div class="wrap section story">
+				<div class="text">
+					<h2 data-copy-field={label + ' heading'}>{title}</h2>
+					<p data-copy-field={label + ' description'}>{copy}</p>
+				</div>
+				<FeatureShot
+					{path}
+					{previewPath}
+					{alt}
+					{height}
+					{mobileHeight}
+					sizes={wide ? 'min(90vw, 1040px)' : '(max-width: 900px) min(90vw, 620px), min(50vw, 620px)'}
+				/>
+			</div>
+		</section>
+	))}
+</Feature>
+
+<style>
+	#example, #checkout { background: var(--wash); }
+	.story {
+		display: grid;
+		grid-template-columns: 38% 56%;
+		gap: 6%;
+		align-items: center;
+		max-width: 1100px;
+		padding-block: clamp(56px, 6vw, 88px);
+	}
+	h2 { font-size: clamp(34px, 3.5vw, 49px); margin-bottom: 18px; }
+	#balance .story { grid-template-columns: 56% 38%; }
+	#balance .text { order: 1; }
+	.overview .story {
+		display: block;
+		max-width: 1040px;
+	}
+	.overview .text { margin-bottom: 34px; text-align: center; }
+	.overview p { max-width: 58ch; margin-inline: auto; text-wrap: balance; }
+	@media (max-width: 900px) {
+		.story, .overview .story { display: block; max-width: 620px; }
+		.text, .overview .text { margin-bottom: 26px; text-align: start; }
+		.overview p { margin: 0; text-wrap: pretty; }
+		h2 { font-size: clamp(31px, 6vw, 40px); margin-bottom: 14px; }
+	}
+</style>

@@ -59,6 +59,14 @@
 
 [[edge_functions]]
   function = "markdown-negotiation"
+  path = "/features/gift-cards"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/gift-cards/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
   path = "/features/sell-to-businesses"
 
 [[edge_functions]]
@@ -165,6 +173,18 @@
   for = "/features/inventory-management/"
   [headers.values]
     Link = "</features/inventory-management.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/gift-cards"
+  [headers.values]
+    Link = "</features/gift-cards.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/gift-cards/"
+  [headers.values]
+    Link = "</features/gift-cards.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
     Vary = "Accept"
 
 [[headers]]

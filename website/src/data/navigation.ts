@@ -20,6 +20,7 @@ export const navigation: (Menu | Link)[] = [
 					{ label: 'All features', href: LINKS.features, icon: 'panels-top-left' },
 					FEATURES.aiAgents,
 					FEATURES.customisations,
+					FEATURES.giftCards,
 				],
 			},
 			{
