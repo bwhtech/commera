@@ -68,27 +68,33 @@ async function prepareCheckout(
 	await api.post('commera.api.storefront.browser_cart.sync_server_cart', {
 		items: [{ item_code: itemCode, qty: 1, selected: 1 }],
 	});
-	await api.post('commera.api.storefront.browser_checkout.generate_quotation_for_cart', {
-		cart: { items: [{ variant: { item_code: itemCode }, qty: 1 }] },
-	});
-	await api.post('commera.api.storefront.browser_checkout.update_quotation_address', {
-		address: {
-			is_store_pickup: false,
-			billing_address: {
-				is_saved: false,
-				address_id: null,
-				...address,
-				country: 'India',
-			},
-			shipping_address: {
-				is_saved: false,
-				address_id: null,
-				...address,
-				country: 'India',
-			},
-			shipping_same_as_billing: true,
+	await api.post(
+		'commera.api.storefront.browser_checkout.generate_quotation_for_cart',
+		{
+			cart: { items: [{ variant: { item_code: itemCode }, qty: 1 }] },
 		},
-	});
+	);
+	await api.post(
+		'commera.api.storefront.browser_checkout.update_quotation_address',
+		{
+			address: {
+				is_store_pickup: false,
+				billing_address: {
+					is_saved: false,
+					address_id: null,
+					...address,
+					country: 'India',
+				},
+				shipping_address: {
+					is_saved: false,
+					address_id: null,
+					...address,
+					country: 'India',
+				},
+				shipping_same_as_billing: true,
+			},
+		},
+	);
 	const quote = await api.post<{
 		options?: { title: string; amount: number }[];
 		selected?: string;
@@ -99,9 +105,12 @@ async function prepareCheckout(
 		option.amount < best.amount ? option : best,
 	);
 	const deliveryOption = quote.selected || cheapest.title;
-	await api.post('commera.api.storefront.browser_checkout.set_delivery_option', {
-		delivery_option: deliveryOption,
-	});
+	await api.post(
+		'commera.api.storefront.browser_checkout.set_delivery_option',
+		{
+			delivery_option: deliveryOption,
+		},
+	);
 	return deliveryOption;
 }
 

@@ -304,7 +304,9 @@ test.describe('gift cards lifecycle', () => {
 
 		const refundResponse = merchantPage.waitForResponse(
 			(response) =>
-				response.url().includes('commera.api.admin.refunds.create_order_refund') &&
+				response
+					.url()
+					.includes('commera.api.admin.refunds.create_order_refund') &&
 				response.status() === 200,
 		);
 		await refundDialog.getByRole('button', { name: /^Refund / }).click();
