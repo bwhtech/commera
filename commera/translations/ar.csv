@@ -6960,11 +6960,9 @@ Store connected to Commera Cloud,تم ربط المتجر بـ Commera Cloud
 Connect again,إعادة الربط
 Commera Cloud is off for this store,Commera Cloud متوقف لهذا المتجر
 Connecting your store,جارٍ ربط متجرك
-"Frappe Cloud stores connect on their own, usually within an hour. You can also connect now.",ترتبط متاجر Frappe Cloud تلقائيًا، عادةً خلال ساعة. يمكنك أيضًا الربط الآن.
 Connect now,الربط الآن
 Your store has a new address,لمتجرك عنوان جديد
 Continue with email,المتابعة بالبريد الإلكتروني
-Ask a System Manager to connect this store.,اطلب من مدير النظام ربط هذا المتجر.
 Could not load your plan,تعذّر تحميل خطتك
 Waiting for approval,في انتظار الموافقة
 Current plan,الخطة الحالية
@@ -7012,7 +7010,6 @@ Connect it again to use Commera Cloud.,أعد ربطه لاستخدام Commera 
 You can connect again with another business.,يمكنك إعادة الربط بنشاط تجاري آخر.
 {0} is suspended,{0} موقوف
 Order alerts are off for this store.,تنبيهات الطلبات متوقفة لهذا المتجر.
-It was connected as {0}. Connect it again to keep getting order alerts.,كان مرتبطًا باسم {0}. أعد ربطه لمواصلة تلقي تنبيهات الطلبات.
 Connected through Frappe Cloud,مرتبط عبر Frappe Cloud
 Your phone stops getting order alerts. You can connect again with the same email.,يتوقف هاتفك عن تلقي تنبيهات الطلبات. يمكنك إعادة الربط بالبريد الإلكتروني نفسه.
 Monthly limits,الحدود الشهرية
@@ -7029,7 +7026,6 @@ Enter all {0} digits.,أدخل الأرقام الـ {0} كلها.
 Checking that {0} is public. This can take up to 10 seconds.,نتحقق من أن {0} متاح للعامة. قد يستغرق ذلك حتى 10 ثوانٍ.
 Near the limit. Alerts pause at {0}.,اقتربت من الحد. تتوقف التنبيهات عند {0}.
 Connect your store,اربط متجرك
-Store connected. Alerts start once we approve it.,تم ربط المتجر. تبدأ التنبيهات بعد موافقتنا عليه.
 A site admin can turn it on in Commera Cloud Settings.,يمكن لمدير الموقع تشغيلها من إعدادات Commera Cloud.
 Choose a business,اختر نشاطًا تجاريًا
 Choose a business.,اختر نشاطًا تجاريًا.
@@ -7043,11 +7039,29 @@ Privacy policy,سياسة الخصوصية
 WhatsApp messages,رسائل واتساب
 Order updates to your customers.,تحديثات الطلبات لعملائك.
 New order,طلب جديد
-"2 items, paid",منتجان، مدفوع
 Start on the Free plan,ابدأ بالخطة المجانية
-All you need is your email. We review each new business before its services start.,كل ما تحتاجه هو بريدك الإلكتروني. نراجع كل نشاط تجاري جديد قبل بدء خدماته.
-"Push notifications, WhatsApp, and more.",الإشعارات الفورية وواتساب والمزيد.
 Higher limits for push notifications and WhatsApp.,حدود أعلى للإشعارات الفورية وواتساب.
 SMS codes,رموز SMS
-Customers sign in with their mobile number.,يسجّل العملاء الدخول برقم هاتفهم المحمول.
 {0} is your sign-in code.,{0} هو رمز تسجيل الدخول.
+Handbag,حقيبة يد
+Sneakers,حذاء رياضي
+Blue mug,كوب أزرق
+Available now,متاح الآن
+Your store connects on its own,يُربط متجرك تلقائيًا
+Frappe Cloud stores usually connect within an hour. A System Manager can also connect it now.,تُربط متاجر Frappe Cloud عادةً خلال ساعة. ويمكن لمدير النظام أيضًا ربطه الآن.
+It moved from {0} to {1}. Connect it again to get push notifications.,انتقل من {0} إلى {1}. أعد ربطه لتلقي الإشعارات الفورية.
+It moved from {0} to {1}. Ask a System Manager to connect it again.,انتقل من {0} إلى {1}. اطلب من مدير النظام إعادة ربطه.
+Ask a System Manager to connect this store,اطلب من مدير النظام ربط هذا المتجر
+It starts on the Free plan. We review each new business before push notifications start.,يبدأ على الخطة المجانية. نراجع كل نشاط تجاري جديد قبل بدء الإشعارات الفورية.
+Connecting your store…,جارٍ ربط متجرك…
+More coming soon,المزيد قريبًا
+More push notifications and WhatsApp messages each month.,المزيد من الإشعارات الفورية ورسائل واتساب كل شهر.
+Extra services for your store.,خدمات إضافية لمتجرك.
+Customer sign-in by mobile number.,تسجيل دخول العملاء برقم الجوال.
+Red shirt,قميص أحمر
+Frappe Cloud stores usually connect within an hour.,تُربط متاجر Frappe Cloud عادةً خلال ساعة.
+Could not connect your store,تعذّر ربط متجرك
+We review each new business before push notifications start.,نراجع كل نشاط تجاري جديد قبل بدء الإشعارات الفورية.
+Loading Commera Cloud…,جارٍ تحميل Commera Cloud…
+Store connected. Push notifications start once we approve it.,تم ربط المتجر. تبدأ الإشعارات الفورية بعد موافقتنا عليه.
+This can take a few seconds.,قد يستغرق هذا بضع ثوانٍ.

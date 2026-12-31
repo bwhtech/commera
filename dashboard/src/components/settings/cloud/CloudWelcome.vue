@@ -2,65 +2,79 @@
 import { computed } from 'vue'
 import { Button } from 'frappe-ui'
 import CloudFeatures from './CloudFeatures.vue'
-import { isolate } from '../../../data/cloudPlan'
+import { describeWelcome } from '../../../data/cloudPlan'
 import { __ } from '../../../data/translation'
 
 const props = defineProps({
   connection: { type: Object, required: true },
+  error: { type: String, default: '' },
   loading: { type: Boolean, default: false },
+  // Rests the pictures, for a merchant who left this page or came back to it.
+  isStill: { type: Boolean, default: false },
 })
 
 defineEmits(['connect'])
 
-// A linked site that is not connected answers to a new address since it linked.
-const hasMoved = computed(() => Boolean(props.connection.linked_site))
-
-const copy = computed(() => {
-  if (props.connection.on_frappe_cloud) {
-    return {
-      title: __('Connecting your store'),
-      description: __('Frappe Cloud stores connect on their own, usually within an hour. You can also connect now.'),
-      action: __('Connect now'),
-    }
-  }
-  if (hasMoved.value) {
-    return {
-      title: __('Your store has a new address'),
-      description: __('It was connected as {0}. Connect it again to keep getting order alerts.', [
-        isolate(props.connection.linked_site),
-      ]),
-      action: __('Connect again'),
-    }
-  }
-  return {
-    title: __('Start on the Free plan'),
-    description: __('All you need is your email. We review each new business before its services start.'),
-    action: __('Continue with email'),
-  }
+const copy = computed(() => describeWelcome(props.connection))
+const hasError = computed(() => Boolean(props.error) && !props.loading)
+const title = computed(() => {
+  if (props.loading) return __('Connecting your store…')
+  return hasError.value ? __('Could not connect your store') : copy.value.title
 })
 </script>
 
 <template>
-  <section data-cloud-focus class="cloud-arrive rounded-7 border border-outline-gray-2 p-5">
-    <CloudFeatures v-if="!hasMoved" class="mb-5 border-b border-outline-gray-1 pb-5" />
+  <section data-cloud-focus class="cloud-arrive [container-type:inline-size] rounded-7 border border-outline-gray-2 p-5">
+    <!-- A store that moved has used the services, so it gets the way back only. -->
+    <CloudFeatures v-if="!copy.hasMoved" class="mb-5 border-b border-outline-gray-1 pb-5" :is-still="isStill" />
 
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+    <div class="offer">
       <div class="min-w-0">
-        <h3 class="text-balance text-lg font-semibold text-ink-gray-9">{{ copy.title }}</h3>
-        <p class="mt-1 text-pretty text-base leading-5 text-ink-gray-6 [overflow-wrap:anywhere]">{{ copy.description }}</p>
-        <p v-if="!connection.can_manage" class="mt-3 text-base text-ink-gray-8">
-          {{ __('Ask a System Manager to connect this store.') }}
-        </p>
+        <h3 class="text-balance text-base font-semibold text-ink-gray-9">{{ title }}</h3>
+        <!-- One cell for all three texts: the button stays where it is when one takes the place of another. -->
+        <div class="mt-1 grid text-pretty text-base leading-5 [overflow-wrap:anywhere] [&>*]:[grid-area:1/1]">
+          <p class="text-ink-gray-6" :class="{ invisible: hasError || loading }">{{ copy.description }}</p>
+          <p v-if="loading" class="text-ink-gray-6">{{ __('This can take a few seconds.') }}</p>
+          <div role="alert" class="text-ink-red-7">
+            <!-- The key puts it in again after each try, so a screen reader reads the same refusal twice. -->
+            <p v-if="error" :key="loading" :class="{ invisible: loading }"><bdi>{{ error }}</bdi></p>
+          </div>
+        </div>
+        <p role="status" class="sr-only">{{ loading ? __('Connecting your store…') : '' }}</p>
       </div>
+      <!-- With an icon the spinner takes its place, so the button keeps its width while it waits. -->
       <Button
         v-if="connection.can_manage"
-        class="shrink-0 max-sm:h-11"
+        class="offer-action"
         variant="solid"
         size="md"
-        :label="copy.action"
+        :icon-left="error ? 'lucide-refresh-cw' : copy.icon"
+        :label="error ? __('Try again') : copy.action"
         :loading="loading"
         @click="$emit('connect')"
       />
     </div>
   </section>
 </template>
+
+<style scoped>
+.offer {
+  @apply flex flex-col gap-4;
+}
+
+.offer-action {
+  @apply h-11 shrink-0 scroll-mb-10;
+}
+
+@container (min-width: 24rem) {
+  .offer {
+    @apply flex-row items-center justify-between gap-6;
+  }
+
+  @media (pointer: fine) {
+    .offer-action {
+      @apply h-8;
+    }
+  }
+}
+</style>

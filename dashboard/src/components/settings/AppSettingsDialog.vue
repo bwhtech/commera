@@ -305,4 +305,11 @@ watch(
     padding-top: 1.25rem;
   }
 }
+
+/* The menu stands beside the page here, so wide margins would leave a page narrower than a phone. */
+@media (min-width: 640px) and (max-width: 767.98px) {
+  .commera-settings .px-\[4\.4rem\] {
+    padding-inline: 1.5rem;
+  }
+}
 </style>

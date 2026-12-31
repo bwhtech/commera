@@ -144,7 +144,12 @@ async function connectStore() {
 
   <SettingsBody v-scroll-fade>
     <div class="pt-3">
-      <Transition appear :name="isForward ? 'step-forward' : 'step-back'">
+      <Transition
+        appear
+        appear-from-class="cloud-slide-from"
+        appear-active-class="cloud-slide-active"
+        :name="isForward ? 'step-forward' : 'step-back'"
+      >
         <ConnectEmailStep
           v-if="step === 'email'"
           ref="stepView"
@@ -193,6 +198,11 @@ async function connectStore() {
   transition: opacity 200ms theme('transitionTimingFunction.out-strong'), transform 200ms theme('transitionTimingFunction.out-strong');
 }
 
+/* The first step takes the focus as it arrives, so it only moves: a field that fades in hides its focus. */
+.cloud-slide-active {
+  transition: transform 200ms theme('transitionTimingFunction.out-strong');
+}
+
 /* The old step goes at once, so two titles never overlap. */
 .step-forward-leave-active,
 .step-back-leave-active {
@@ -205,12 +215,14 @@ async function connectStore() {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .cloud-slide-from,
   .step-forward-enter-from,
   [dir='rtl'] .step-back-enter-from {
     transform: translateX(16px);
   }
 
   .step-back-enter-from,
+  [dir='rtl'] .cloud-slide-from,
   [dir='rtl'] .step-forward-enter-from {
     transform: translateX(-16px);
   }

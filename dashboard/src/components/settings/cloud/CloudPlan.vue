@@ -9,8 +9,7 @@ import { shortDate } from '../../../data/format'
 import { __ } from '../../../data/translation'
 
 const props = defineProps({
-  // Null until the store answers.
-  connection: { type: Object, default: null },
+  connection: { type: Object, required: true },
   // Null until Commera Cloud answers.
   plan: { type: Object, default: null },
   error: { type: Object, default: null },
@@ -42,11 +41,7 @@ function usageTone(service) {
   <section class="rounded-7 border border-outline-gray-2" :aria-busy="!plan && !hasFailed">
     <!-- As tall in every state, so nothing under it moves when the answer lands. -->
     <div class="px-5 py-4 outline-none" role="group" tabindex="-1" :data-cloud-notice="(plan && !isPending) || undefined">
-      <!-- The skeleton lies over the hidden words, so it has their exact size. -->
-      <p class="relative w-fit text-sm text-ink-gray-6">
-        <span :class="{ invisible: !connection }">{{ __('Current plan') }}</span>
-        <Skeleton v-if="!connection" class="absolute inset-0 rounded-4" />
-      </p>
+      <p class="text-sm text-ink-gray-6">{{ __('Current plan') }}</p>
       <div class="mt-1 flex h-[1.625rem] items-end justify-between gap-4">
         <h3 v-if="plan" class="cloud-arrive text-2xl font-semibold text-ink-gray-9">{{ plan.name }}</h3>
         <p v-else-if="hasFailed" class="cloud-arrive self-center text-base text-ink-gray-6">{{ __('Unavailable') }}</p>

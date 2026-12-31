@@ -1,7 +1,6 @@
 <script setup>
 import { computed } from 'vue'
 import { SettingsRow } from 'frappe-ui'
-import IntegrationLogo from '../../integrations/IntegrationLogo.vue'
 import { comparePlans } from '../../../data/cloudPlan'
 import { __ } from '../../../data/translation'
 
@@ -15,13 +14,13 @@ const rows = computed(() => comparePlans(columns.value))
 </script>
 
 <template>
-  <section>
-    <h3 class="text-base font-semibold text-ink-gray-9">{{ __('Coming soon') }}</h3>
+  <section class="text-pretty">
+    <h3 class="text-sm font-medium text-ink-gray-6">{{ __('More coming soon') }}</h3>
     <div class="mt-1 divide-y divide-outline-gray-1">
       <div class="pb-1">
         <SettingsRow
           :title="__('Higher plans')"
-          :description="__('Higher limits for push notifications and WhatsApp.')"
+          :description="plan ? __('Higher limits for push notifications and WhatsApp.') : __('More push notifications and WhatsApp messages each month.')"
         />
 
         <table v-if="rows.length" class="w-full text-base">
@@ -54,9 +53,7 @@ const rows = computed(() => comparePlans(columns.value))
       <SettingsRow
         title="Amazon Seller Central"
         :description="__('Sell on Amazon and manage the orders in Commera.')"
-      >
-        <IntegrationLogo slug="amazon" label="Amazon" size="sm" />
-      </SettingsRow>
+      />
     </div>
   </section>
 </template>

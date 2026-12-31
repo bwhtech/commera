@@ -32,23 +32,57 @@ export const FEATURES = [
     key: 'push',
     label: __('Push notifications'),
     description: __('New orders and low stock, on your phone.'),
-    icon: 'lucide-bell',
   },
   {
     key: 'whatsapp_messages',
     label: __('WhatsApp messages'),
     description: __('Order updates to your customers.'),
-    icon: 'lucide-message-circle',
     comingSoon: true,
   },
   {
     key: 'sms',
     label: __('SMS codes'),
-    description: __('Customers sign in with their mobile number.'),
-    icon: 'lucide-smartphone',
+    description: __('Customer sign-in by mobile number.'),
     comingSoon: true,
   },
 ]
+
+// The offer under the features: what the store gets, and what this person can do about it.
+export function describeWelcome({ on_frappe_cloud: isOnFrappeCloud, can_manage: canManage, linked_site: linkedSite, hostname }) {
+  if (isOnFrappeCloud) {
+    return {
+      title: __('Your store connects on its own'),
+      description: canManage
+        ? __('Frappe Cloud stores usually connect within an hour.')
+        : __('Frappe Cloud stores usually connect within an hour. A System Manager can also connect it now.'),
+      action: __('Connect now'),
+      icon: 'lucide-link',
+    }
+  }
+  // A linked site that is not connected answers to a new address since it linked.
+  if (linkedSite) {
+    const addresses = [isolate(linkedSite), isolate(hostname)]
+    return {
+      hasMoved: true,
+      title: __('Your store has a new address'),
+      description: canManage
+        ? __('It moved from {0} to {1}. Connect it again to get push notifications.', addresses)
+        : __('It moved from {0} to {1}. Ask a System Manager to connect it again.', addresses),
+      action: __('Connect again'),
+    }
+  }
+  if (!canManage) {
+    return {
+      title: __('Ask a System Manager to connect this store'),
+      description: __('It starts on the Free plan. We review each new business before push notifications start.'),
+    }
+  }
+  return {
+    title: __('Start on the Free plan'),
+    description: __('We review each new business before push notifications start.'),
+    action: __('Continue with email'),
+  }
+}
 
 export function describeService({ service, monthly_limit: limit, used = 0 }) {
   const isUnlimited = limit === UNLIMITED
