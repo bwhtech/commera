@@ -389,6 +389,27 @@ class TestStorefrontAccount(IntegrationTestCase):
 		self.assertNotIn("LGR7OWQX0R", html)
 		self.assertNotIn("Paid from", html)
 
+	def test_a_replaced_order_link_and_a_missing_order_get_the_same_store_page(self):
+		order = self.make_order()
+		sales_order = frappe.get_doc("Sales Order", order)
+		old_key = reset_order_access_key(sales_order)
+		reset_order_access_key(sales_order)
+		frappe.set_user("Guest")
+		IntegrationTestCommeraStandardCatalog.setUp(self)
+		pages = []
+		for order_id, key in ((order, old_key), ("ZZ-MISSING", old_key), (order, None)):
+			form = {"order_id": order_id, "key": key} if key else {"order_id": order_id}
+			with self.subTest(form=form):
+				status, html = IntegrationTestCommeraStandardCatalog.render(
+					self, "pages/account/orders/detail.html", "/en/account/orders/detail", **form
+				)
+				self.assertEqual(status, 403)
+				self.assertIn("This order link no longer works", html)
+				self.assertIn('/track-order" class="button-primary"', html)
+				self.assertIn("/account/login?redirect-to=", html)
+				pages.append(html.replace(order_id, "ORDER"))
+		self.assertEqual(pages[0], pages[1])
+
 	def render_standard_order_page(self, order: str, key: str | None = None) -> str:
 		IntegrationTestCommeraStandardCatalog.setUp(self)
 		form = {"order_id": order, "key": key} if key else {"order_id": order}

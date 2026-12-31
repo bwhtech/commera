@@ -46,22 +46,24 @@ except ImportError:
 try:
 	from erpnext.selling.doctype.quotation.mapper import _make_sales_order
 except ImportError:
-	pass
+	from erpnext.selling.doctype.quotation.quotation import _make_sales_order
 
 try:
 	from erpnext.selling.doctype.sales_order.mapper import make_delivery_note, make_sales_invoice
 except ImportError:
-	pass
+	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note, make_sales_invoice
 
 try:
 	from erpnext.accounts.doctype.sales_invoice.mapper import make_sales_return
 except ImportError:
-	pass
+	from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
 
 try:
 	from erpnext.stock.doctype.delivery_note.mapper import make_sales_return as make_delivery_note_return
 except ImportError:
-	pass
+	from erpnext.stock.doctype.delivery_note.delivery_note import (
+		make_sales_return as make_delivery_note_return,
+	)
 
 
 # ERPNext 16 keeps these checks on the document; the validator class exists from 17.
