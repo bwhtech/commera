@@ -6,8 +6,8 @@ from frappe import _
 from frappe.core.doctype.file.utils import decode_file_content
 from frappe.utils.data import sha256_hash
 
-from commera import telemetry
 from commera.api.admin.theme import activate_theme, build_theme_settings
+from commera.platform import telemetry
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	EDITOR_ROLES,
 	get_theme_context,
@@ -162,7 +162,7 @@ def get_revision(theme_context, page, rows) -> str:
 def check_revision(theme_context, page, rows, revision):
 	if revision != get_revision(theme_context, page, rows):
 		frappe.throw(
-			_("This page changed elsewhere. Reload to continue."),
+			_("This page changed elsewhere since you opened it."),
 			frappe.TimestampMismatchError,
 			title=_("Page changed"),
 		)

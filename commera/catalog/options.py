@@ -11,24 +11,7 @@ from frappe.utils import create_batch
 from frappe.utils.data import cstr, flt
 
 from commera.catalog.attributes import create_attribute_record, save_missing_swatches
-from commera.catalog.pricing import (
-	add_pricing_comment,
-	apply_variant_prices,
-	get_selling_price_lists,
-	get_size_prices,
-	require_variant_pricing_permissions,
-	upsert_item_prices,
-)
-from commera.catalog.variant_jobs import (
-	ASYNC_VARIANT_THRESHOLD,
-	enqueue_product_variants,
-	hold_sync_variant_lock,
-	reserve_variant_job,
-	restore_or_release_job,
-)
-from commera.catalog.variants import get_combination_key, sync_variant_options
-from commera.plugin_events import add_changed_products
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
@@ -40,11 +23,29 @@ from commera.product_options import (
 	get_variant_title,
 	make_unique_abbreviation,
 )
+from commera.catalog.pricing import (
+	add_pricing_comment,
+	apply_variant_prices,
+	get_selling_price_lists,
+	get_size_prices,
+	require_variant_pricing_permissions,
+	upsert_item_prices,
+)
+from commera.catalog.swatches import ensure_default_swatch
+from commera.catalog.variant_jobs import (
+	ASYNC_VARIANT_THRESHOLD,
+	enqueue_product_variants,
+	hold_sync_variant_lock,
+	reserve_variant_job,
+	restore_or_release_job,
+)
+from commera.catalog.variants import get_combination_key, sync_variant_options
+from commera.events.catalog_events import add_changed_products
+from commera.gift_cards.checkout import is_gift_card_item
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.shipping.item_specs import get_shared_specs, get_shipping_specs, save_package_specs
-from commera.storefront_cache import bump_catalog
-from commera.swatches import ensure_default_swatch
+from commera.storefront.cache import bump_catalog
 from commera.taxes.service import copy_template_tax_to_variant
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 MAX_PRODUCT_VARIANTS = 10_000
 
@@ -56,6 +57,8 @@ def save_product_options_for_template(
 	option_attribute: str | None = None,
 	options: list | str | None = None,
 ) -> dict:
+	from commera.gift_cards.products import get_amounts
+
 	reservation_id, displaced_failed_id, is_reentrant = reserve_variant_job(cstr(item_template))
 	mutated = False
 	try:
@@ -70,6 +73,8 @@ def save_product_options_for_template(
 
 		if not wanted:
 			frappe.throw(_("Keep at least one variant on sale. A product cannot sell with none."))
+		if is_gift_card_item(item_template):
+			get_amounts(attributes, wanted.values())
 
 		items_by_key = get_variant_items_by_combination(item_template, attributes)
 		new_count = sum(1 for key in wanted if key not in items_by_key)
@@ -362,6 +367,8 @@ def set_product_variants(
 	commit_chunk_size: int = 0,
 	allow_background_pricing: bool = True,
 ) -> dict:
+	from commera.gift_cards.products import price_added_amounts
+
 	if not wanted:
 		frappe.throw(_("Keep at least one variant on sale. A product cannot sell with none."))
 
@@ -402,6 +409,15 @@ def set_product_variants(
 				commit_in_chunks=bool(commit_chunk_size),
 				on_progress=on_pricing_progress,
 			)
+	elif is_gift_card_item(item_template):
+		price_added_amounts(
+			item_template,
+			attributes,
+			added_entries,
+			allow_background=allow_background_pricing,
+			commit_in_chunks=bool(commit_chunk_size),
+			on_progress=on_pricing_progress,
+		)
 	else:
 		price_new_variants(
 			item_template,
@@ -459,13 +475,18 @@ def add_variant_items(
 	on_progress=None,
 	commit_chunk_size: int = 0,
 ) -> list:
+	from commera.gift_cards.products import set_up_added_amount
+
 	title = frappe.db.get_value("Item", item_template, "item_name")
+	is_gift_card = is_gift_card_item(item_template)
 	missing = [(key, values) for key, values in wanted.items() if key not in item_code_by_key]
 	total = len(missing)
 	created_codes = []
 	for index, (key, values) in enumerate(missing, start=1):
 		variant_item = create_variant(item_template, dict(zip(attributes, values, strict=True)))
 		copy_template_tax_to_variant(item_template, variant_item)
+		if is_gift_card:
+			set_up_added_amount(item_template, variant_item)
 		variant_item.item_name = get_variant_title(title, values)
 		fit_variant_names(variant_item, item_template, title)
 		variant_item.insert()
@@ -579,7 +600,7 @@ def fit_variant_names(size_item, item_template: str, title: str):
 def parse_option_size_pairs(pairs: list | str | None) -> list:
 	rows = frappe.parse_json(pairs) if pairs else []
 	if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
-		frappe.throw(_("Colours and sizes could not be read"))
+		frappe.throw(_("Colors and sizes could not be read"))
 
 	parsed = []
 	for row in rows:

@@ -1,10 +1,10 @@
 import frappe
 from frappe.utils.data import add_days, today
 
-from commera.api.payments import generate_quotation_for_cart
-from commera.compat import _make_sales_order, make_sales_invoice
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart
 from commera.discounts.codes import get_code_discount
 from commera.discounts.preview import get_preview_quotation
+from commera.platform.compat import _make_sales_order, make_sales_invoice
 from commera.sdk import cart as cart_sdk
 from commera.tests import test_server_cart
 from commera.tests.test_discount_codes import DiscountCodeTestCase

@@ -2,8 +2,8 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr
 
-from commera.seo import apply_title_template, default_seo
-from commera.shop_themes.orders_view import build_order_list_view
+from commera.discovery.seo import apply_title_template, default_seo
+from commera.orders.shopper_view.order_list import build_order_list_view
 
 no_cache = True
 

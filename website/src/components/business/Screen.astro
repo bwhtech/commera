@@ -1,0 +1,52 @@
+---
+import Icon from '../Icon.astro';
+import type { STEPS } from '../../data/business';
+
+type Props = Pick<(typeof STEPS)[number], 'label' | 'path' | 'alt' | 'desktop' | 'phone' | 'wide'>;
+const { label, path, alt, desktop, phone, wide } = Astro.props;
+---
+
+<a class:list={['screen', { wide }]} href={path + '.webp'} data-screenshot={wide ? 'wide' : 'compact'} data-title={label} aria-label={'Expand screenshot. ' + alt}>
+	<picture class="fs-preview">
+		<source {...phone} media={wide ? '(max-width: 800px)' : '(max-width: 620px)'} srcset={path + '-phone.webp'} />
+		<img {...desktop} src={path + '.webp'} alt={alt} loading="lazy" decoding="async" />
+	</picture>
+	<span><Icon id="expand" size={16} /></span>
+</a>
+
+<style>
+	.screen {
+		display: grid;
+		position: relative;
+		align-items: center;
+		padding: 7% 4%;
+		background: var(--wash);
+		border: 1px solid var(--rule);
+		border-radius: 20px;
+		cursor: zoom-in;
+	}
+	.screen img { width: 100%; border-radius: 13px; box-shadow: var(--shadow-float); }
+	.screen span {
+		position: absolute;
+		right: 8px;
+		bottom: 8px;
+		border-radius: 50%;
+		background: var(--surface);
+		width: 32px;
+		height: 32px;
+		display: grid;
+		place-items: center;
+		box-shadow: var(--shadow-pill);
+	}
+	.wide { padding: 4%; }
+	@media (hover: hover) and (pointer: fine) {
+		.screen:hover span { color: light-dark(#b44905, #ffa26b); }
+	}
+	@media (max-width: 800px) {
+		.wide { max-width: 500px; margin-inline: auto; padding-bottom: 10%; }
+	}
+	@media (max-width: 540px) {
+		.screen { padding: 7% 3% 38px; border-radius: 16px; }
+		.screen span { width: 28px; height: 28px; }
+	}
+</style>

@@ -39,6 +39,7 @@ import { compactMaskedCode, giftCardStatusKey } from '../data/giftCards'
 import { emailCustomer } from '../data/recordEmail'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
+import { askConfirm } from '../utils/confirmDialog'
 import { useIsMobile } from '../utils/useIsMobile'
 import { giftCardRoute, orderRoute } from '../ia/routes'
 import { listRoute, orderNeighbours } from '../utils/useListQuery'
@@ -52,11 +53,15 @@ const orderRequest = useAdminRead('orders.get_order', {
 })
 const order = computed(() => orderRequest.data)
 
-const refundStatusRequest = useMethodRead('commera.api.orders.get_sales_order_refund_status', {
+const refundStatusRequest = useMethodRead('commera.api.admin.refunds.get_sales_order_refund_status', {
   params: () => ({ order_id: route.params.id }),
   refetch: true,
 })
 const refundStatus = computed(() => refundStatusRequest.data ?? {})
+// The Refund action is hidden once a gift card sold on this order is used, so say why.
+const usedGiftCardReason = computed(() =>
+  !refundStatus.value.can_refund && refundStatus.value.purchased_gift_cards?.length ? refundStatus.value.reason : '',
+)
 const refundOpen = ref(false)
 const returnOpen = ref(false)
 watch(() => route.params.id, () => {
@@ -395,13 +400,24 @@ function handleUnpack(deliveryNote) {
   )
 }
 
-function handleCancelFulfilment(deliveryNote) {
+async function handleCancelFulfilment(deliveryNote) {
+  if (busyAction.value) return
   const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  const no = pkg?.no ?? ''
+  const confirmed = await askConfirm({
+    title: __('Cancel Package {0} shipment?', [no]),
+    message: __(
+      'Returns these items to To ship, restores their stock in ERPNext, and cancels this Delivery Note. Re-shipping creates a new package.',
+    ),
+    confirmLabel: __('Cancel shipment'),
+    cancelLabel: __('Keep shipped'),
+  })
+  if (!confirmed) return
   runAction(
     `cancel:${deliveryNote}`,
     cancelFulfilmentAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Shipment of Package {0} cancelled · items back in To ship', [pkg?.no ?? '']),
+    __('Shipment of Package {0} cancelled · items back in To ship', [no]),
   )
 }
 
@@ -430,13 +446,25 @@ function handleDeliverClick(deliveryNote) {
   )
 }
 
-function handleNotDelivered(deliveryNote) {
+async function handleNotDelivered(deliveryNote) {
+  if (busyAction.value) return
   const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  const no = pkg?.no ?? ''
+  const confirmed = await askConfirm({
+    title: __('Mark Package {0} as not delivered?', [no]),
+    message: __(
+      'Moves Package {0} back to Shipped. Any payment or invoice already recorded stays in place, and the customer is not emailed.',
+      [no],
+    ),
+    confirmLabel: __('Mark as not delivered'),
+    cancelLabel: __('Keep delivered'),
+  })
+  if (!confirmed) return
   runAction(
     `undeliver:${deliveryNote}`,
     markNotDeliveredAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Package {0} marked as not delivered', [pkg?.no ?? '']),
+    __('Package {0} marked as not delivered', [no]),
   )
 }
 
@@ -509,6 +537,7 @@ async function handleConfirmDeliver({ deliveryNote, collected, amount, requestKe
 }
 
 async function handleLabelPrinted({ deliveryNote, paperSize, revision, complete }) {
+  const pkg = packages.value.find((entry) => entry.id === deliveryNote)
   dialogBusy.value = true
   let ok = false
   try {
@@ -528,7 +557,11 @@ async function handleLabelPrinted({ deliveryNote, paperSize, revision, complete 
     return
   }
   ui.dialog = null
-  toast.success(__('Label sent to the printer'))
+  toast.success(
+    pkg?.label_url
+      ? __('Carrier label opened and marked as printed')
+      : __('Print dialog opened and label marked as printed'),
+  )
   await orderRequest.reload()
 }
 
@@ -633,6 +666,7 @@ const loadFailure = computed(() =>
             <p v-if="refundStatus?.pending" role="status" class="text-sm text-ink-gray-7">
               {{ __('A refund is pending confirmation from the payment provider.') }}
             </p>
+            <p v-if="usedGiftCardReason" class="text-sm text-ink-gray-7">{{ usedGiftCardReason }}</p>
             <div class="flex flex-col gap-2">
               <!-- Badges drop below the header under lg so order id and actions never collide. -->
               <div class="flex flex-wrap items-center gap-1.5 lg:hidden" data-order-badges-inline>

@@ -119,7 +119,7 @@
                 this.load_status = 'loading';
                 let server_cart;
                 try {
-                    server_cart = (await frappe_call("/api/v2/method/commera.api.server_cart.get_server_cart", {})).data;
+                    server_cart = (await frappe_call("/api/v2/method/commera.api.storefront.browser_cart.get_server_cart", {})).data;
                 } catch (error) {
                     this.load_status = 'retrying';
                     this.schedule_retry();
@@ -181,7 +181,7 @@
                 const items = this.items.map(item => ({ item_code: item.variant.item_code, qty: item.qty, selected: item.selected }));
                 this.sync_status = 'saving';
                 try {
-                    const response = (await frappe_call("/api/v2/method/commera.api.server_cart.sync_server_cart", { items, version: this.version })).data;
+                    const response = (await frappe_call("/api/v2/method/commera.api.storefront.browser_cart.sync_server_cart", { items, version: this.version })).data;
                     this.sync_status = 'idle';
                     retry_count = 0;
                     if (response.conflict) {
@@ -209,7 +209,7 @@
             },
             async restore_server_cart() {
                 try {
-                    const server_cart = (await frappe_call("/api/v2/method/commera.api.server_cart.get_server_cart", {})).data;
+                    const server_cart = (await frappe_call("/api/v2/method/commera.api.storefront.browser_cart.get_server_cart", {})).data;
                     if (server_cart) this.apply_server_cart(server_cart);
                 } catch (error) {}
             },
@@ -225,7 +225,7 @@
                 if (sync_chain) await sync_chain;
                 let server_cart;
                 try {
-                    server_cart = (await frappe_call("/api/v2/method/commera.api.server_cart.get_server_cart", {})).data;
+                    server_cart = (await frappe_call("/api/v2/method/commera.api.storefront.browser_cart.get_server_cart", {})).data;
                 } catch (error) {
                     // Never guess the ordered lines from what is ticked now; the next load or sync reads again.
                     if (!after_order_retried) {
@@ -258,7 +258,7 @@
                 const request = ++priced_request;
                 this.pricing_status = 'loading';
                 try {
-                    const priced = (await frappe_call("/api/v2/method/commera.api.server_cart.get_priced_server_cart", {})).data;
+                    const priced = (await frappe_call("/api/v2/method/commera.api.storefront.cart.get_cart", {}, "GET")).data;
                     if (request !== priced_request) return;
                     this.priced = priced;
                     this.pricing_status = 'ready';
@@ -302,7 +302,7 @@
                 try {
                     if (!await this.flush_sync()) return null;
                     code_save = new Promise(resolve => { resolve_code_save = resolve; });
-                    const priced = (await frappe_call(`/api/v2/method/commera.api.server_cart.${method}`, { code })).data;
+                    const priced = (await frappe_call(`/api/v2/method/commera.api.storefront.browser_cart.${method}`, { code })).data;
                     priced_request++;
                     this.version = priced.version;
                     this.priced = priced;
@@ -424,7 +424,7 @@
                 try {
                     // The server cart can replace the items while this waits; those lines bring their own prices.
                     const requested = new Set(this.items.map(item => `${item.variant.item_code}`));
-                    const data = await frappe_call("/api/v2/method/commera.api.cart.get_detail_for_cart_items", { items: this.items });
+                    const data = await frappe_call("/api/v2/method/commera.api.storefront.browser_cart.get_detail_for_cart_items", { items: this.items });
                     const stock_data = data.data.stock_data || {};
                     this.items.forEach(item => {
                         const key = `${item.variant.item_code}`;
@@ -440,7 +440,7 @@
             },
             async validate_stock_before_checkout(items = this.items) {
                 try {
-                    const data = await frappe_call("/api/v2/method/commera.api.cart.validate_cart_stock", { items: items });
+                    const data = await frappe_call("/api/v2/method/commera.api.storefront.browser_cart.validate_cart_stock", { items: items });
 
 
                     if (data.data.success) {
@@ -560,7 +560,7 @@
                 // Put back if the switch cannot be saved, so the dropdown and the cart never disagree.
                 let undo = null;
                 try {
-                    const data = (await frappe_call("/api/v2/method/commera.api.cart.update_variant", { product_name: cart_item.item.name, size: selected_size })).data;
+                    const data = (await frappe_call("/api/v2/method/commera.api.storefront.browser_cart.update_variant", { product_name: cart_item.item.name, size: selected_size })).data;
                     const new_variant = {
                         item_code: data.variant.item_code,
                         size: data.variant.size,

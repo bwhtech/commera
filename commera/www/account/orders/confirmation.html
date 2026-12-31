@@ -12,7 +12,7 @@
         <template x-if="collects_phone">
             <div>
                 <p>{{ _('We sent an M-Pesa prompt to {0}. Enter your M-Pesa PIN on that phone to pay {1}.').format('<bdi dir="ltr" class="whitespace-nowrap" x-text="payment.phone"></bdi>', '<span class="whitespace-nowrap" x-html="commera.format.money(payment.amount, payment.currency)"></span>') }}</p>
-                <p>{{ _('Wrong number? Wait for this prompt to end, then change the number.') }}</p>
+                <p>{{ _('Wrong number? Wait for this prompt to end, then return to checkout to try another number.') }}</p>
                 <p x-show="poll_count < max_polls">{{ _('This page updates by itself.') }}</p>
             </div>
         </template>
@@ -31,7 +31,7 @@
                 <p x-text="payment.detail"></p>
             </div>
         </template>
-        <p x-show="!payment?.message">{{ _('You have not been charged. Your bag still holds the items, so you can try again.') }}</p>
+        <p x-show="!payment?.message">{{ _('We could not confirm a payment for this order. Your cart is still saved.') }}</p>
         <a class="underline" x-show="collects_phone" href="{{ url('/cart/checkout') | e }}">{{ _('Choose another payment method') }}</a>
         <a class="underline" x-show="!collects_phone" href="{{ url('/cart') | e }}">{{ _('Back to your bag') }}</a>
     </div>
@@ -128,7 +128,7 @@
 
                 let data;
                 try {
-                    data = (await frappe_call("/api/v2/method/commera.api.payments.confirm_payment", args)).data;
+                    data = (await frappe_call("/api/v2/method/commera.api.storefront.browser_checkout.confirm_payment", args)).data;
                 } catch (error) {
                     // A refusal names no order this shopper can see; no answer at all is worth another try.
                     this.state = error.type ? 'unconfirmed' : 'error';

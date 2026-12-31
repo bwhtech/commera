@@ -5,10 +5,10 @@
 
 import frappe
 
-from commera import telemetry
 from commera.api.admin.theme import activate_theme
 from commera.builder_themes import editor, recipes
 from commera.builder_themes.theme import create_builder_theme
+from commera.platform import telemetry
 
 
 @frappe.whitelist()

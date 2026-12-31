@@ -7,7 +7,7 @@ import { __ } from '../../data/translation'
 const props = defineProps({ order: { type: Object, required: true } })
 const open = defineModel('open', { type: Boolean, required: true })
 const emit = defineEmits(['created'])
-const submit = useMethodAction('commera.api.return.return_items')
+const submit = useMethodAction('commera.api.admin.refunds.return_items')
 const reason = ref('')
 const lines = ref(Object.entries(props.order.returns.eligible).map(([code, available]) => {
   const item = props.order.items.find((line) => line.item_code === code)

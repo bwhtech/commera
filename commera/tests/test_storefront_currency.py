@@ -4,9 +4,9 @@ from unittest.mock import patch
 import frappe
 
 import commera.sdk
-from commera.api.checkout import apply_shipping_rule
+from commera.api.storefront.browser_checkout import apply_shipping_rule
+from commera.catalog.product_page import get_product_detail
 from commera.localization.cart_currency import CartCurrency, get_cart_delivery_configuration
-from commera.product_detail import get_product_detail
 from commera.tests.test_cart_currency import CartCurrencyTestCase
 from commera.www.cart.checkout import set_cart_context
 
@@ -47,6 +47,21 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 				self.assertEqual(html.count(expected), 2)
 				self.assertNotIn("<img", html)
 
+	def test_starter_price_reads_from_when_it_varies(self):
+		self.open_request("/en-ae/products")
+		for varies in (True, False):
+			with self.subTest(varies=varies):
+				html = frappe.render_template(
+					'{% from "themes/commera_standard/components/macros/price.html" import price with context %}'
+					"{{ price(product) }}",
+					{
+						"product": frappe._dict(price=10, price_varies=varies, currency="SAR"),
+						"commera": commera.sdk,
+					},
+				)
+				self.assertEqual("From " in html, varies)
+				self.assertIn('<span class="currency-sign" role="img"', html)
+
 	def set_symbol(self, symbol):
 		self.addCleanup(self.restore_symbol, frappe.db.get_value("Currency", PLAIN_CURRENCY, "symbol"))
 		frappe.db.set_value("Currency", PLAIN_CURRENCY, "symbol", symbol)
@@ -59,7 +74,7 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 	def test_shipping_amount_and_threshold_are_in_cart_currency(self):
 		self.open_request("/en-ae/cart")
 		with (
-			patch("commera.utils.get_delivery_configuration", return_value=(100, 1000)),
+			patch("commera.checkout.delivery_settings.get_delivery_configuration", return_value=(100, 1000)),
 			patch("erpnext.setup.utils.get_exchange_rate", return_value=20),
 		):
 			self.assertEqual(get_cart_delivery_configuration(), (5, 50))
@@ -81,7 +96,7 @@ class TestStorefrontCurrency(CartCurrencyTestCase):
 			),
 		):
 			set_cart_context(context, frappe.get_cached_doc("Commera Settings"))
-			with patch("commera.checkout_state.get_session_cart", return_value=None):
+			with patch("commera.checkout.session.get_session_cart", return_value=None):
 				without_cart = frappe._dict()
 				set_cart_context(without_cart, frappe.get_cached_doc("Commera Settings"))
 				self.assertTrue(all(not item.get("default_price") for item in without_cart["items"]))
@@ -167,8 +182,11 @@ class TestProductPageCurrency(CartCurrencyTestCase):
 		quotation = self.checkout_quotation("/en-ae/cart/checkout")
 		quotation.db_set("conversion_rate", 25)
 		with (
-			patch("commera.api.checkout.get_cart_quotation", return_value=quotation),
-			patch("commera.api.checkout.get_open_gateway_payment_request", return_value="paying"),
-			patch("commera.utils.get_delivery_configuration", return_value=(500, 5000)),
+			patch("commera.api.storefront.browser_checkout.get_cart_quotation", return_value=quotation),
+			patch(
+				"commera.checkout.session.get_open_gateway_payment_request",
+				return_value="paying",
+			),
+			patch("commera.checkout.delivery_settings.get_delivery_configuration", return_value=(500, 5000)),
 		):
 			self.assertEqual(apply_shipping_rule(), (20, 200))

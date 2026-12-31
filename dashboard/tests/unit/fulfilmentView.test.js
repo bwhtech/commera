@@ -92,7 +92,7 @@ test('deriveOrderPaymentBadge handles paid, COD, due, refunded, and cancelled un
   )
   assert.deepEqual(
     deriveOrderPaymentBadge({ grand_total: 1000, paid_amount: 0, is_cod: false, payment_state: { key: 'pending' } }),
-    { label: 'Payment due', theme: 'amber' },
+    { label: 'Payment pending', theme: 'amber' },
   )
   assert.equal(
     deriveOrderPaymentBadge({ state: { key: 'cancelled' }, payment_state: { key: 'not_charged' } }),

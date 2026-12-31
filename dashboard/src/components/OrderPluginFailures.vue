@@ -25,10 +25,14 @@ function retry(failure) {
   return retryDeliveries(failure.app, failure.app, rows.map((row) => row.delivery))
 }
 
+function canRetry(failure) {
+  return failure.rows.some((row) => row.can_retry)
+}
+
 function retryAlertAction(failure) {
-  if (!failure.rows.some((row) => row.can_retry)) return undefined
+  if (!canRetry(failure)) return undefined
   return {
-    label: __('Retry'),
+    label: failure.rows.length === 1 ? __('Resend update') : __('Resend updates'),
     iconLeft: 'lucide-rotate-cw',
     loading: retryingApp.value === failure.app,
     disabled: Boolean(retryingApp.value),
@@ -38,7 +42,14 @@ function retryAlertAction(failure) {
 
 function description(failure) {
   const count = failure.rows.length
-  return count === 1 ? __('One update did not reach it.') : __('{0} updates did not reach it.', [count])
+  if (canRetry(failure)) {
+    return count === 1
+      ? __('1 order update failed to deliver.')
+      : __('{0} order updates failed to deliver.', [count])
+  }
+  return count === 1
+    ? __('1 order update failed to deliver. Ask a site admin to resend it.')
+    : __('{0} order updates failed to deliver. Ask a site admin to resend them.', [count])
 }
 </script>
 

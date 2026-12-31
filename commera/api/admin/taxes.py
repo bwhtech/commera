@@ -7,9 +7,9 @@ GST registration changes also require ERPNext permissions."""
 import frappe
 from frappe import _
 
+from commera.platform.store_config import get_store_company
 from commera.taxes import service
 from commera.taxes.regional import india
-from commera.utils import get_store_company
 
 SETTINGS_DOCTYPE = "Commera Settings"
 

@@ -24,7 +24,7 @@ from commera.shop_themes.doctype.shop_theme.shop_theme import (
 from commera.shop_themes.theme_resolver import add_preview_bar, get_theme_environment
 
 STARTER_THEME = "Commera Standard"
-CLASSIC_THEME = "Shop Default Theme"
+CLASSIC_THEME = "Shop Base Theme"
 
 
 def current_revision(theme, page):

@@ -28,6 +28,7 @@
     price: {{ selected_price | string | tojson }},
     default_price: {{ default_price | string | tojson }},
     brand: {{ (product.brand or "") | tojson }},
+    size_label: {{ size_label | tojson | forceescape }},
     sizes: {{ available_sizes | tojson }},
     size_chart: {% if size_chart %}JSON.parse({{ size_chart|tojson }}){% else %}[]{% endif %},
     qty: 1,
@@ -83,7 +84,12 @@
                     {% endif %}
                     <span
                         class="ms-2 text-base font-medium text-gray-900 md:text-xl md:font-medium flex">{% if get_cart_currency().is_sign %}<bdi dir="ltr">{% endif %}{{get_cart_currency().symbol}}{{ get_cart_currency().amount(selected_price) }}{{ get_cart_currency().symbol_after }}{% if get_cart_currency().is_sign %}</bdi>{% endif %}</span>
-                    <span class="ms-2 mt-0.5 text-xs"> {{_('incl. VAT')}}</span>
+                    {% set store_tax = get_store_tax_context() %}
+                    {% if store_tax.prices_include_tax %}
+                    <span class="ms-2 mt-0.5 text-xs">{{ _('Inclusive of all taxes') }}</span>
+                    {% elif store_tax.taxes_enabled %}
+                    <span class="ms-2 mt-0.5 text-xs">{{ _('Taxes calculated at checkout') }}</span>
+                    {% endif %}
 
                 </div>
                 <div class="mb-6.5 md:mb-10">
@@ -92,7 +98,7 @@
                 <div class="mb-5">
                     <div class="mb-1 flex items-end justify-between md:mb-3">
                         <h3 class="text-base font-semibold md:text-xl">
-                            <bdi>{{ size_label }}</bdi>{% if size_label == _('Size') %} : <span class="font-normal">{{_("EU")}} </span>{% endif %}
+                            <bdi>{{ size_label }}</bdi>
                         </h3>
                         <template x-if="size_chart.length > 0">
                             <div class="flex items-end">
@@ -107,16 +113,13 @@
                         </template>
                     </div>
                     {% if size_selected and not selected_item['stock_detail']['unlimited'] %}
+                        {% set stock_qty = selected_item['stock_detail']['stock_qty'] | round | int %}
                         <p class="text-accent text-xs font-medium mb-3">
-                            {% if product_in_stock %}
-                            {{_('Only')}}
-                            {% endif %}
-                            {% if selected_item['stock_detail']['stock_qty'] > 0 %}
-                                {{selected_item['stock_detail']['stock_qty']|round|int}}
+                            {% if stock_qty <= 0 or not product_in_stock %}
+                            {{ _('Out of stock') }}
                             {% else %}
-                                0
+                            {{ _('Only {0} left').format(stock_qty) }}
                             {% endif %}
-                            {{_('left in stock')}} 
                         </p>
                     {% endif %}
                     <div class="mt-2 flex flex-wrap gap-3" x-data="{ selected_btn: {{ selected_size | tojson | forceescape }} }">
@@ -138,7 +141,7 @@
                     <button type="button" class="mt-6 flex items-center text-xs font-medium md:mt-7 w-fit cursor-pointer disabled:opacity-75"
                         x-show="notify_status !== 'subscribed'" :disabled="notify_status !== 'idle'"
                         @click="notify_user_product({{ selected_item.name | tojson | forceescape }}, $data)">
-                        {{ _("Out of stock?") }}
+                        {{ _("Notify me when back in stock") }}
                         {{ icon('notification',classes='h-4 w-4 ms-1') }}
                     </button>
                     <p class="mt-6 text-xs font-medium md:mt-7" role="status" x-show="notify_status === 'subscribed'" x-cloak>
@@ -171,7 +174,7 @@
                                     if (selected_variant) {
                                         if ($store.cart.add(product, selected_variant, price,default_price, brand,sizes,qty)) is_open = true;
                                     } else {
-                                        toast('Please select a size first!', {type: 'warning'});
+                                        toast(commera.t('Choose {0} first.', size_label), {type: 'warning'});
                                     }
                                 " {% if not product_in_stock %} disabled {% endif %}>
                         {{ _("Add to shopping bag") }}
@@ -379,10 +382,18 @@
                 <textarea x-model="form_comment" maxlength="2000" rows="4"
                     placeholder="{{ _('Share your thoughts about this product') }}"
                     class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-accent focus:outline-none"></textarea>
+                <p x-show="editing && my_review?.is_published" x-cloak class="text-xs text-gray-500">
+                    {{ _("Saving edits sends your review back for approval before it appears again.") }}
+                </p>
+                <p x-show="!editing" x-cloak class="text-xs text-gray-500">
+                    {{ _("Reviews appear once approved.") }}
+                </p>
                 <div class="flex items-center gap-4">
                     <button type="submit" :disabled="submitting"
-                        x-text="editing ? '{{ _('Save changes') }}' : '{{ _('Submit Review') }}'"
-                        class="cursor-pointer rounded-md bg-button px-6 py-2 text-sm font-normal text-white opacity-90 hover:opacity-100 disabled:opacity-75"></button>
+                        class="cursor-pointer rounded-md bg-button px-6 py-2 text-sm font-normal text-white opacity-90 hover:opacity-100 disabled:opacity-75">
+                        <span x-show="editing">{{ _("Save changes") }}</span>
+                        <span x-show="!editing">{{ _("Post review") }}</span>
+                    </button>
                     <button type="button" x-show="editing" x-cloak @click="cancel_edit()"
                         class="cursor-pointer text-sm font-medium text-gray-500 hover:text-gray-700">
                         {{ _("Cancel") }}

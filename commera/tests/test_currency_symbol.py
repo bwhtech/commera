@@ -3,7 +3,8 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.utils import get_currency_symbol, get_store_company
+from commera.localization.currency_signs import get_currency_symbol
+from commera.platform.store_config import get_store_company
 
 
 class TestCurrencySymbol(IntegrationTestCase):

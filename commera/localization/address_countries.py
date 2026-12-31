@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import frappe
 from frappe import _
 
-from commera.guest import get_guest_cart_key
+from commera.checkout.guest import get_guest_cart_key
 from commera.localization.country_switcher import get_country_names, get_store_country
 from commera.localization.markets import Market, StorefrontMarkets, normalize_country
 from commera.localization.resolver import get_localization

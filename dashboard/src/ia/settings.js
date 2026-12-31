@@ -122,6 +122,13 @@ const ALL_TABS = [
     keywords: ['gift card', 'gift cards', 'voucher', 'liability', 'expiry', 'expiration', 'balance checker', 'breakage', 'store credit'],
   },
   {
+    value: 'commera-cloud',
+    group: 'connections',
+    label: 'Commera Cloud',
+    icon: 'lucide-cloud',
+    keywords: ['commera cloud', 'cloud', 'services', 'plan', 'limits', 'usage', 'push notifications', 'whatsapp', 'amazon', 'seller central', 'marketplace'],
+  },
+  {
     value: 'analytics',
     group: 'connections',
     label: __('Analytics & pixels'),
@@ -192,7 +199,7 @@ export const SETTINGS_NAV_GROUPS = [
   { id: 'store', label: __('Store') },
   { id: 'selling', label: __('Selling') },
   { id: 'connections', label: __('Connections') },
-  { id: 'installed-plugins', label: __('Installed plugins') },
+  { id: 'installed-plugins', label: __('App plugins') },
   { id: 'system', divider: true },
 ]
   .map((group) => ({ ...group, tabs: SETTINGS_TABS.filter((tab) => tab.group === group.id) }))

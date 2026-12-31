@@ -1,8 +1,8 @@
 from frappe import _
 
 from commera.b2b.settings import get_b2b_context
+from commera.discovery.seo import apply_title_template, default_seo
 from commera.sdk import account
-from commera.seo import apply_title_template, default_seo
 
 no_cache = True
 

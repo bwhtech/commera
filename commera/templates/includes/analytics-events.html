@@ -3,7 +3,7 @@
 <script>
 	window.ls_currency = "{{ frappe.get_cached_doc('Global Defaults').default_currency or 'USD' }}";
 	(() => {
-		const capture_url = '/api/method/commera.api.analytics.capture';
+		const capture_url = '/api/method/commera.api.storefront.analytics.capture';
 		const csrf_token = '{{ frappe.session.csrf_token }}';
 		const session_idle_ms = 30 * 60 * 1000;
 		const utm_ttl_ms = 30 * 24 * 60 * 60 * 1000;

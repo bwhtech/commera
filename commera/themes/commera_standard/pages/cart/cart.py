@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 import frappe
 from frappe import _
 
-from commera import seo
+from commera.discovery import seo
 from commera.sdk.format import url
 
 

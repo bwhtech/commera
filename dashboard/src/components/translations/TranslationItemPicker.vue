@@ -43,17 +43,56 @@ const resourceMenu = computed(() =>
 
 const searchText = ref('')
 const results = ref([])
+const searching = ref(false)
+const searchError = ref(false)
 const searches = createSequence()
-const runSearch = useDebounceFn(async (text) => {
+
+async function executeSearch(text, ticket) {
+  if (!searches.isLatest(ticket)) return
+  let found = null
+  try {
+    found = await searchTranslations(props.language.code, text)
+  } catch {
+    found = null
+  }
+  if (!searches.isLatest(ticket)) return
+  if (found === null) {
+    results.value = []
+    searchError.value = true
+  } else {
+    results.value = found.map((group) => ({
+      ...group,
+      ...describeResource({ type: group.resource, label: group.label }),
+    }))
+    searchError.value = false
+  }
+  searching.value = false
+}
+
+const debouncedSearch = useDebounceFn(executeSearch, 300)
+
+watch(searchText, (text) => {
   const ticket = searches.next()
-  const found = text.trim() ? await searchTranslations(props.language.code, text) : []
-  if (searches.isLatest(ticket)) results.value = (found ?? []).map((group) => ({
-    ...group,
-    ...describeResource({ type: group.resource, label: group.label }),
-  }))
-}, 300)
-watch(searchText, runSearch)
+  if (!text.trim()) {
+    results.value = []
+    searching.value = false
+    searchError.value = false
+    return
+  }
+  searching.value = true
+  searchError.value = false
+  debouncedSearch(text, ticket)
+})
 watch(() => props.language.code, () => (searchText.value = ''))
+
+function retrySearch() {
+  const text = searchText.value
+  if (!text.trim()) return
+  const ticket = searches.next()
+  searching.value = true
+  searchError.value = false
+  executeSearch(text, ticket)
+}
 
 function openResult(resource, name) {
   if (props.disabled) return
@@ -89,24 +128,31 @@ const rows = computed(() =>
     </div>
 
     <div v-if="searchText.trim()" class="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
-      <p v-if="!results.length" class="px-2 text-p-sm text-ink-gray-5">{{ __('Nothing matches “{0}”', [searchText.trim()]) }}</p>
-      <div v-for="group in results" :key="group.resource" class="mb-3">
-        <p class="flex items-center gap-1.5 px-2 pb-1 text-sm text-ink-gray-5">
-          <span :class="[group.icon, 'size-3.5']" aria-hidden="true" />
-          {{ group.label }}
-          <span class="ms-auto tabular-nums">{{ group.records.length }}</span>
-        </p>
-        <button
-          v-for="record in group.records"
-          :key="record.name"
-          :disabled="disabled"
-          type="button"
-          class="block w-full truncate rounded-4 px-2 py-1.5 text-start text-base text-ink-gray-8 hover:bg-surface-gray-2"
-          @click="openResult(group.resource, record.name)"
-        >
-          {{ record.title }}
-        </button>
+      <p v-if="searching" class="px-2 text-p-sm text-ink-gray-5" role="status">{{ __('Searching…') }}</p>
+      <div v-else-if="searchError" class="px-2 py-4 text-center" role="alert">
+        <p class="text-p-sm text-ink-red-6">{{ __('Could not search translations.') }}</p>
+        <Button :disabled="disabled" class="mt-2" size="sm" :label="__('Try again')" @click="retrySearch" />
       </div>
+      <p v-else-if="!results.length" class="px-2 text-p-sm text-ink-gray-5">{{ __('Nothing matches “{0}”', [searchText.trim()]) }}</p>
+      <template v-else>
+        <div v-for="group in results" :key="group.resource" class="mb-3">
+          <p class="flex items-center gap-1.5 px-2 pb-1 text-sm text-ink-gray-5">
+            <span :class="[group.icon, 'size-3.5']" aria-hidden="true" />
+            {{ group.label }}
+            <span class="ms-auto tabular-nums">{{ group.records.length }}</span>
+          </p>
+          <button
+            v-for="record in group.records"
+            :key="record.name"
+            :disabled="disabled"
+            type="button"
+            class="block w-full truncate rounded-4 px-2 py-1.5 text-start text-base text-ink-gray-8 hover:bg-surface-gray-2"
+            @click="openResult(group.resource, record.name)"
+          >
+            {{ record.title }}
+          </button>
+        </div>
+      </template>
     </div>
 
     <template v-else>
@@ -155,7 +201,7 @@ const rows = computed(() =>
           <p class="text-p-sm text-ink-gray-5">{{ __('Nothing to translate here') }}</p>
         </li>
         <li v-else-if="loaded && !loading && !items.length" class="px-2 py-6 text-center">
-          <p class="text-p-sm text-ink-gray-5">{{ __('{0} are up to date in {1}', [resource.label, language.name]) }}</p>
+          <p class="text-p-sm text-ink-gray-5">{{ __('Everything in {0} is up to date in {1}.', [resource.label, language.name]) }}</p>
           <Button :disabled="disabled" v-if="filter === 'todo' && total" class="mt-2" size="sm" :label="__('Show all')" @click="filter = 'all'" />
         </li>
       </ul>

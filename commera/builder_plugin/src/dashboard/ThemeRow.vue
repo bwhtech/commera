@@ -21,14 +21,18 @@
 					@click="$emit('open', theme.theme)">
 					{{ theme.theme }}
 				</button>
-				<Badge v-if="theme.is_live" label="Live" theme="green" variant="subtle" />
+				<Badge
+					v-if="theme.is_live"
+					:label="theme.storefront_published ? 'Live' : 'Current'"
+					:theme="theme.storefront_published ? 'green' : 'gray'"
+					variant="subtle" />
 			</div>
 			<PageDots class="mt-1" :pages="theme.pages" />
 		</div>
 		<Button
 			v-if="!theme.is_live"
 			class="relative z-10"
-			label="Switch Theme"
+			label="Switch theme"
 			:loading="activating"
 			:disabled="disabled"
 			@click="$emit('activate', theme)" />

@@ -10,7 +10,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
 from commera.api.admin.orders import confirm_order, fulfil_order
-from commera.core import COD_PAYMENT_MODE
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.orders.invoicing import read_order_invoices
 from commera.orders.refunds import get_order_payments
 from commera.tests.test_admin_orders import make_test_sales_order
@@ -115,6 +115,7 @@ class TestOrdersStatusAndInvoicingSeam(IntegrationTestCase):
 		checks = (
 			("Sales Order", "on_submit"),
 			("Sales Order", "on_cancel"),
+			("Sales Order", "on_update_after_submit"),
 			("Sales Invoice", "on_submit"),
 			("Delivery Note", "after_insert"),
 			("Delivery Note", "on_submit"),
@@ -126,10 +127,9 @@ class TestOrdersStatusAndInvoicingSeam(IntegrationTestCase):
 			self.assertIn(canonical, handlers, f"{doctype}.{event} should reference {canonical}")
 			self.assertNotIn(legacy, handlers, f"{doctype}.{event} still references {legacy}")
 
-		for rel_path in (Path("doc_events") / "sales_order.py", Path("doc_events") / "shipment.py"):
-			imports = _collect_imported_modules(APP_ROOT / rel_path)
-			self.assertIn("commera.orders.status.update_so_status_from_related_doc", imports)
-			self.assertNotIn("commera.utils.update_so_status_from_related_doc", imports)
+		imports = _collect_imported_modules(APP_ROOT / "orders" / "shipments.py")
+		self.assertIn(canonical, imports)
+		self.assertNotIn(legacy, imports)
 
 	def test_queue_ecommerce_status_update_enqueues_orders_status_handler(self):
 		from commera.orders.status import queue_ecommerce_status_update
@@ -186,7 +186,7 @@ class TestOrdersStatusAndInvoicingSeam(IntegrationTestCase):
 		targets = (
 			APP_ROOT / "api" / "admin" / "orders.py",
 			APP_ROOT / "api" / "admin" / "fulfilment.py",
-			APP_ROOT / "api" / "payments.py",
+			APP_ROOT / "api" / "storefront" / "browser_checkout.py",
 		)
 		for path in targets:
 			unused = _find_unused_top_level_imports(path)

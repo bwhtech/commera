@@ -16,23 +16,26 @@ from werkzeug.wrappers import Request
 
 from commera.api.storefront import cart as cart_api
 from commera.api.storefront import checkout as checkout_api
-from commera.checkout_state import CheckoutPriceChangedError, get_checkout_version
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
-from commera.core import get_cart_quotation, get_party
+from commera.checkout.approval import get_checkout_version
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
+from commera.customers.party import get_party
 from commera.discounts.codes import add_code
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import ensure_gift_card_accounting
 from commera.gift_cards.products import create_gift_card_product
 from commera.gift_cards.redemption import INVALID_GIFT_CARD_MESSAGE
+from commera.platform.compat import get_company_account
 
 disable_gift_card = ledger.disable
 freeze_gift_card = ledger.freeze
 issue_gift_card = ledger.issue
-from commera.guest import CART_TOKEN_HEADER
+from commera.checkout.guest import CART_TOKEN_HEADER
+from commera.platform.store_config import get_store_company, get_store_currency
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout as checkout_sdk
 from commera.sdk.types import AppliedCodeCart, AppliedGiftCard, CheckoutState, PricedCart
-from commera.store_config import get_store_company, get_store_currency
 from commera.tests import test_cart_checkout, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_market_payment_methods import make_gateway
@@ -515,7 +518,7 @@ class TestStorefrontMyGiftCardsApi(GiftCardStorefrontSdkBase):
 	def test_staff_who_issues_gift_cards_cannot_see_them_in_shopper_wallet(self):
 		from commera.api.admin.gift_cards import bulk_issue_gift_cards
 		from commera.api.admin.gift_cards import issue_gift_card as admin_issue
-		from commera.roles import COMMERA_ADMIN
+		from commera.platform.roles import COMMERA_ADMIN
 		from commera.sdk import gift_cards as gift_cards_sdk
 		from commera.tests.test_order_access import make_staff_user
 
@@ -725,7 +728,7 @@ class TestGiftCardPaymentStart(GiftCardStorefrontSdkBase):
 		"""A paid order links to the gateway's mode of payment, and books its receipt in that account."""
 		if frappe.db.exists("Mode of Payment", TEST_GATEWAY):
 			return
-		cash_account = frappe.get_cached_value("Company", self.company, "default_cash_account")
+		cash_account = get_company_account(self.company, "default_cash_account")
 		frappe.get_doc(
 			{
 				"doctype": "Mode of Payment",
@@ -929,9 +932,9 @@ class TestGiftCardPaymentStart(GiftCardStorefrontSdkBase):
 
 class TestGiftCardCartTotals(GiftCardStorefrontSdkBase):
 	def test_the_cart_amount_due_includes_tax_added_on_top(self):
-		from commera.core import system_user_session
 		from commera.discounts.preview import get_preview_quotation
 		from commera.gift_cards.redemption import allocate_gift_cards_on_quotation
+		from commera.platform.session import system_user_session
 
 		tax_account = frappe.db.get_value(
 			"Account", {"company": self.company, "root_type": "Liability", "is_group": 0}, "name"
@@ -960,7 +963,7 @@ class TestGiftCardCartTotals(GiftCardStorefrontSdkBase):
 		cart_sdk.apply_code(partial_code, kind="gift_card")
 
 		with patch(
-			"commera.commera_ecommerce.doctype.commera_cart.commera_cart.get_preview_quotation",
+			"commera.commera.doctype.commera_cart.commera_cart.get_preview_quotation",
 			side_effect=price_with_tax,
 		):
 			cart = cart_sdk.get_priced_cart()

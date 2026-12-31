@@ -4,8 +4,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.storefront import auth
-from commera.core import get_otp_attempts_key, get_otp_key
-from commera.shopper_auth import MAX_OTP_ATTEMPTS
+from commera.customers.one_time_codes import get_otp_attempts_key, get_otp_key
+from commera.customers.sign_in import MAX_OTP_ATTEMPTS
 
 CODE = "123456"
 WRONG_CODE = "654321"

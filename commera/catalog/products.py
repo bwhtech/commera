@@ -6,6 +6,12 @@ from frappe import _
 from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 
+from commera.catalog.collection_products import (
+	add_category_collection,
+	add_collection_products,
+	save_legacy_collections,
+	set_collections,
+)
 from commera.catalog.collections import (
 	add_to_category_collection,
 	parse_collections,
@@ -14,6 +20,14 @@ from commera.catalog.collections import (
 	save_variant_collections,
 )
 from commera.catalog.listing import get_product_chain
+from commera.catalog.option_rules import (
+	DEFAULT_SIZE_VALUE,
+	SIZE_ATTRIBUTE,
+	TITLE_MAX_LENGTH,
+	ensure_attribute_exists,
+	get_default_stock_uom,
+	get_new_product_title_limit,
+)
 from commera.catalog.options import (
 	get_option_axes,
 	get_wanted_combinations,
@@ -22,27 +36,20 @@ from commera.catalog.options import (
 	set_product_variants,
 )
 from commera.catalog.pricing import apply_variant_prices, require_variant_pricing_permissions
-from commera.catalog.publish import get_publish_blockers
+from commera.catalog.publish import get_publish_blockers, save_publish_state
 from commera.catalog.variant_jobs import ASYNC_VARIANT_THRESHOLD, enqueue_product_variants
 from commera.catalog.variants import get_category
-from commera.core import get_unreserved_name
-from commera.product_collections import (
-	add_category_collection,
-	add_collection_products,
-	save_legacy_collections,
-	set_collections,
+from commera.customers.party import get_unreserved_name
+from commera.gift_cards.checkout import is_gift_card_item
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE, get_store_company
+from commera.storefront.cache import bump_catalog
+from commera.taxes.service import (
+	apply_product_tax,
+	get_base_tax_row,
+	set_new_product_hsn,
+	set_new_product_tax,
+	sync_variants,
 )
-from commera.product_options import (
-	DEFAULT_SIZE_VALUE,
-	SIZE_ATTRIBUTE,
-	TITLE_MAX_LENGTH,
-	ensure_attribute_exists,
-	get_default_stock_uom,
-	get_new_product_title_limit,
-)
-from commera.storefront_cache import bump_catalog
-from commera.taxes.service import apply_product_tax, set_new_product_hsn, set_new_product_tax, sync_variants
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 # Every doctype that makes a product historical, in the order a merchant would recognise. Storefront
 # Analytics Event is a plain Link to Item that hooks.py deliberately does not ignore on delete.
@@ -172,6 +179,13 @@ def save_product(
 	return {"name": item_template.name}
 
 
+def check_gift_card_tax(item, tax_template: str):
+	"""Tax is charged on what a gift card buys, so a rate on the card itself would tax the shopper twice."""
+	base = get_base_tax_row(item.taxes, get_store_company())
+	if cstr(tax_template).strip() != (base.item_tax_template if base else ""):
+		frappe.throw(_("Gift cards are sold without tax. Tax is charged when the card is spent."))
+
+
 def update_product_doc(
 	item_template: str,
 	title: str | None = None,
@@ -201,6 +215,8 @@ def update_product_doc(
 		item.description = description
 	if disabled is not None:
 		item.disabled = cint(disabled)
+	if tax_template is not None and is_gift_card_item(item.name):
+		check_gift_card_tax(item, tax_template)
 	changes_tax = tax_template is not None or gst_hsn_code is not None
 	previous_tax = (
 		apply_product_tax(item, tax_template=tax_template, hsn_code=gst_hsn_code) if changes_tax else None
@@ -216,8 +232,25 @@ def update_product_doc(
 	if item.item_group != previous_category:
 		save_variant_collections([item.name])
 		add_to_category_collection(item.name, item.item_group)
+	if disabled is not None and cint(disabled) == 1:
+		unpublish_product_variants(item.name)
 
 	return {"name": item.name}
+
+
+def unpublish_product_variants(item_template: str) -> None:
+	configurators = frappe.get_all(
+		"Style Attribute Configurator", filters={"item_template": item_template}, pluck="name"
+	)
+	if not configurators:
+		return
+	published = frappe.get_all(
+		"Style Attribute Variant",
+		filters={"configurator": ["in", configurators], "is_published": 1},
+		pluck="name",
+	)
+	if published:
+		save_publish_state(0, published)
 
 
 def check_product_has_no_history(title: str, item_codes: list) -> None:

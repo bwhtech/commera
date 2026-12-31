@@ -29,7 +29,7 @@ from commera.abandoned_checkout.recovery import (
 from commera.abandoned_checkout.tracker import ABANDONED_CHECKOUT_DOCTYPE
 from commera.automation.compat import has_role_permission, render_flow_template
 from commera.discounts.codes import generate_codes, normalize_code, validate_code_count
-from commera.order_access import get_order_email_origin
+from commera.orders.access import get_order_email_origin
 
 STORE_EMAIL_DOCTYPES = [
 	"Sales Order",
@@ -90,7 +90,7 @@ class SendAbandonedCheckoutEmail(AutomationAction):
 			)
 
 	def execute(self, doc, params: dict, context: dict):
-		from commera.notifications import send_abandoned_checkout_email
+		from commera.emails.notifications import send_abandoned_checkout_email
 
 		if not doc or doc.doctype != ABANDONED_CHECKOUT_DOCTYPE:
 			raise AutomationParamError(_("{0} requires an abandoned checkout.").format(self.label))
@@ -334,7 +334,7 @@ def validate_store_email_audience(params: dict):
 def execute_store_email(label: str, doc, params: dict, context: dict, render_fn):
 	from frappe.email.doctype.email_account.email_account import EmailAccount
 
-	from commera.notifications import EMAIL_WRAPPER, get_brand_context
+	from commera.emails.notifications import EMAIL_WRAPPER, get_brand_context
 
 	if not doc or doc.doctype not in STORE_EMAIL_DOCTYPES:
 		raise AutomationParamError(_("{0} requires a supported store record.").format(label))
@@ -504,7 +504,10 @@ class GenerateDiscountCode(AutomationAction):
 class IssueGiftCard(AutomationAction):
 	action_type = "IssueGiftCard"
 	label = "Issue gift card"
-	description = "Issue a gift card automatically and optionally email it to the customer or recipient."
+	description = (
+		"Issue a gift card automatically and optionally email it to the customer or recipient. "
+		"Records an accounting entry when manual-issue accounting is enabled in Gift Card Settings."
+	)
 	applicable_doctypes: ClassVar[list | None] = None
 	# Can send external email and post GL liability: mark effects delivered to prevent double-issue.
 	transactional = False
@@ -562,7 +565,7 @@ class IssueGiftCard(AutomationAction):
 			"fieldname": "expiry_days",
 			"label": "Expiry days (optional)",
 			"fieldtype": "Int",
-			"description": "Leave empty to use the store's default gift card expiry policy.",
+			"description": "Leave empty or 0 to use the store's default expiration policy.",
 			"templatable": True,
 		},
 		{
@@ -570,6 +573,11 @@ class IssueGiftCard(AutomationAction):
 			"label": "Send gift card email",
 			"fieldtype": "Check",
 			"default": 0,
+			"description": (
+				"Turn on to email the code automatically to the recipient "
+				"(or customer if no recipient email is set). "
+				"For security, the full code is never passed to later steps."
+			),
 		},
 		{
 			"fieldname": "note",
@@ -630,7 +638,7 @@ class IssueGiftCard(AutomationAction):
 		from commera.gift_cards import ledger
 		from commera.gift_cards.accounting import SETTINGS_DOCTYPE
 		from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
-		from commera.store_config import get_store_company, get_store_currency
+		from commera.platform.store_config import get_store_company, get_store_currency
 
 		if not frappe.has_permission(GIFT_CARD_DOCTYPE, ptype="create"):
 			frappe.throw(_("You do not have permission to issue gift cards."), frappe.PermissionError)
@@ -840,7 +848,7 @@ def resolve_issue_gift_card_inputs(doc, params: dict, context: dict) -> dict:
 def resolve_gift_card_issue_email(
 	doc, customer: str | None, explicit_customer: str, context: dict
 ) -> str | None:
-	from commera.notifications import get_portal_user_email
+	from commera.emails.notifications import get_portal_user_email
 
 	if not explicit_customer and doc and doc.doctype in STORE_EMAIL_DOCTYPES:
 		if email := resolve_store_email_recipient(doc, {}, context):
@@ -868,7 +876,7 @@ def resolve_customer_name(doc) -> str | None:
 
 
 def resolve_store_email_recipient(doc, params: dict, context: dict) -> str | None:
-	from commera.notifications import get_order_recipient, get_portal_user_email
+	from commera.emails.notifications import get_order_recipient, get_portal_user_email
 
 	override = cstr(render_value(cstr(params.get("recipient_email")).strip(), doc, context)).strip()
 	if override:
@@ -1045,7 +1053,7 @@ def render_store_email(
 def render_quote_reminder(
 	doc, params: dict, context: dict, brand: dict, *, unsubscribe_url: str = ""
 ) -> tuple[str, dict]:
-	from commera.notifications import get_quote_path
+	from commera.emails.notifications import get_quote_path
 
 	params = {
 		**params,

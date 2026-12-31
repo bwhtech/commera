@@ -1,0 +1,42 @@
+{
+	"actions": [],
+	"allow_rename": 1,
+	"creation": "2025-06-28 09:49:20.615513",
+	"doctype": "DocType",
+	"engine": "InnoDB",
+	"field_order": ["configurators"],
+	"fields": [
+		{
+			"fieldname": "configurators",
+			"fieldtype": "Table",
+			"label": "Configurators",
+			"options": "Style Attribute Configurator Log Table"
+		}
+	],
+	"grid_page_length": 50,
+	"index_web_pages_for_search": 1,
+	"links": [],
+	"modified": "2025-06-30 09:21:22.481451",
+	"modified_by": "Administrator",
+	"module": "Commera",
+	"name": "Bulk Style Attribute Configurator Creation Log",
+	"owner": "Administrator",
+	"permissions": [
+		{
+			"create": 1,
+			"delete": 1,
+			"email": 1,
+			"export": 1,
+			"print": 1,
+			"read": 1,
+			"report": 1,
+			"role": "System Manager",
+			"share": 1,
+			"write": 1
+		}
+	],
+	"row_format": "Dynamic",
+	"sort_field": "modified",
+	"sort_order": "DESC",
+	"states": []
+}

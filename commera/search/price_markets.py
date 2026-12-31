@@ -5,14 +5,14 @@ import frappe
 from frappe.query_builder import DocType
 from frappe.utils import flt
 
-from commera.base_prices import get_public_rates, public_rates_query
-from commera.card_prices import get_card_price
+from commera.catalog.base_prices import get_public_rates, public_rates_query
+from commera.catalog.card_prices import get_card_price
 from commera.localization.content import SHOP_WIDE
 from commera.localization.languages import StorefrontLanguages
 from commera.localization.market_prices import MarketPrices
 from commera.localization.markets import PRIMARY_MARKET, Market, StorefrontMarkets, fetch_market_rows
 from commera.localization.resolver import get_localization
-from commera.utils import get_store_currency
+from commera.platform.store_config import get_store_currency
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
 # The card price columns each market row holds.

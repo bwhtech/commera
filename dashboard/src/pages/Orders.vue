@@ -135,12 +135,20 @@ function printDeliveryNotes() {
     else nothingToPrint.push(name)
   }
 
+  if (!deliveryNotes.length) {
+    if (nothingToPrint.length) {
+      toast.warning(__('Start packing or ship {0} before printing packing slips.', [nothingToPrint.join(', ')]))
+    }
+    return
+  }
+
   // Named, not silently dropped — otherwise a mixed selection prints short and
   // the merchant packs one parcel fewer than they selected.
   if (nothingToPrint.length) {
-    toast.warning(__('No packing slip yet for {0}, so there is nothing to print.', [nothingToPrint.join(', ')]))
+    toast.warning(
+      __('Skipped {0} (not packed yet). Printing packing slips for the rest.', [nothingToPrint.join(', ')]),
+    )
   }
-  if (!deliveryNotes.length) return
 
   window.open(printUrl('Delivery Note', deliveryNotes, 'Commera Packing Slip'), '_blank', 'noopener')
 }
@@ -148,7 +156,7 @@ function printDeliveryNotes() {
 
 <template>
   <!-- No header actions: a shopper places their own order (the ownership rule in
-       commera/utils.py), and there is no export endpoint. -->
+       commera/orders/access.py), and there is no export endpoint. -->
   <AppPageHeader :title="__('Orders')" />
 
   <PageBody>

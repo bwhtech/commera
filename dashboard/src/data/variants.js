@@ -22,6 +22,15 @@ export function priceScopeHint(variant) {
   return __('Same price for every variant of {0}.', [colorLabel(variant)])
 }
 
+// The line under the Variants heading: how many there are, and what sets their price.
+export function variantsPriceHint({ isGiftCard, hasColors, hasSizes, optionNoun }) {
+  if (isGiftCard) return __('Each one sells for its amount. Add or remove amounts under Options.')
+  if (!hasColors) return __('Same price for every variant.')
+  // Colors with no sizes: each color is one variant, so its price is its own.
+  if (!hasSizes) return __('Each {0} has its own price.', [optionNoun])
+  return __('Each {0} has one price for all its variants.', [optionNoun])
+}
+
 export function rowOptionsLabel(product) {
   return (product.options ?? [])
     .map((option) => option.attribute)

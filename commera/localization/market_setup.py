@@ -7,9 +7,10 @@ import frappe
 from frappe import _
 from frappe.query_builder import DocType
 
-from commera.core import get_default_customer_group
+from commera.customers.party import get_default_customer_group
+from commera.platform.compat import get_company_account
+from commera.platform.store_config import get_store_company, get_store_currency
 from commera.shipping.pricing import has_delivery_options
-from commera.utils import get_store_company, get_store_currency
 
 MARKET_DOCTYPE = "Commera Market"
 TAX_TEMPLATE_DOCTYPE = "Sales Taxes and Charges Template"
@@ -171,7 +172,7 @@ def get_receivable_currencies(company):
 		filters={"parenttype": "Customer Group", "parent": get_default_customer_group(), "company": company},
 		pluck="account",
 	)
-	accounts.append(frappe.get_cached_value("Company", company, "default_receivable_account"))
+	accounts.append(get_company_account(company, "default_receivable_account"))
 	return set(
 		frappe.get_all(
 			"Account", filters={"name": ("in", [a for a in accounts if a])}, pluck="account_currency"

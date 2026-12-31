@@ -31,9 +31,10 @@ test('Languages opens the registered product editor and refreshes work across ta
   })
   const fixture = mount({ render: () => Vue.h(component, { active: active.value }) })
   try {
+    const row = () => findNode(fixture.root, (node) => node.props.title === 'Translations')
+    assert.equal(row().props.description, 'Manage translations for your storefront languages.')
     active.value = true
     await flush()
-    const row = () => findNode(fixture.root, (node) => node.props.title === 'Translations')
     assert.equal(row().props.description, '10 fields to translate or update')
     const translate = findNode(fixture.root, (node) => node.props['data-language'] === 'fr')
     const navigated = new Promise((resolve) => router.afterEach(resolve))
@@ -50,28 +51,42 @@ test('Languages opens the registered product editor and refreshes work across ta
     active.value = true
     await flush()
     assert.equal(loads, 2)
-    assert.equal(row().props.description, '1 fields to translate or update')
+    assert.equal(row().props.description, '1 field to translate or update')
+    active.value = false
+    await flush()
+    counts = { fr: { product: { missing: 0, outdated: 0, current: 10 } } }
+    active.value = true
+    await flush()
+    assert.equal(loads, 3)
+    assert.equal(row().props.description, 'All fields are up to date')
   } finally { fixture.unmount() }
 })
 
 test('mounted CSV dialog reconciles its target when configured languages change', async () => {
   const languages = Vue.ref([{ code: 'fr', name: 'French' }, { code: 'ar', name: 'Arabic' }])
   const component = loadComponent('components/translations/TranslationImportDialog', {
-    Button: shell, Dialog: shell,
+    Button: shell,
+    Dialog: { props: ['title'], render() { return Vue.h('div', { 'data-dialog-title': this.title }, this.$slots.default?.()) } },
     FormControl: { props: ['modelValue'], render() { return Vue.h('select', { value: this.modelValue }) } },
     useAdminAction: () => ({}), useAdminRead: () => ({}), useFileUpload: () => ({}), trySubmit() {}, toast: {},
-    FrappeResponseError: Error, errorMessage: String, __: (text) => text,
+    FrappeResponseError: Error, errorMessage: String,
+    __: (text, args = []) => text.replace(/\{(\d+)\}/g, (_, index) => args[index]),
   })
   const fixture = mount({ render: () => Vue.h(component, { open: true, languages: languages.value }) })
   try {
+    const dialogNode = () => findNode(fixture.root, (node) => 'data-dialog-title' in (node.props ?? {}))
     const target = () => findNode(fixture.root, (node) => node.type === 'select')
+    assert.equal(dialogNode().props['data-dialog-title'], 'Import translations CSV')
     assert.equal(target().props.value, 'fr')
+    languages.value = [{ code: 'ar', name: 'Arabic' }]
+    await flush()
+    assert.equal(dialogNode().props['data-dialog-title'], 'Import Arabic translations')
     languages.value = [{ code: 'ar', name: 'Arabic' }, { code: 'en', name: 'English' }]
     await flush()
     assert.equal(target().props.value, 'ar')
     languages.value = []
     await flush()
-    const upload = findNode(fixture.root, (node) => node.type === 'button' && node.children.some((child) => child.text === 'Choose CSV file'))
+    const upload = findNode(fixture.root, (node) => node.type === 'button' && node.children.some((child) => child.text === 'Choose CSV and import'))
     assert.equal(upload.props.disabled, true)
   } finally { fixture.unmount() }
 })

@@ -1,18 +1,18 @@
 import frappe
 from frappe.query_builder import DocType
 
-from commera.commera_ecommerce.doctype.commera_menu.menu_links import (
-	clear_menu_tree_cache,
-	get_item_groups_by_entry,
-)
-from commera.product_collections import (
+from commera.catalog.collection_products import (
 	CATEGORY,
 	add_collection_products,
 	get_route_slug,
 	variant_in_collections,
 )
+from commera.commera.doctype.commera_menu.menu_links import (
+	clear_menu_tree_cache,
+	get_item_groups_by_entry,
+)
 from commera.search.build import enqueue_full_rebuild
-from commera.shop_data import get_item_groups_with_descendants
+from commera.storefront.shop_data import get_item_groups_with_descendants
 
 
 def execute():

@@ -17,8 +17,8 @@ from commera.gift_cards.accounting import (
 	get_gift_card_liability_gl_balance,
 )
 from commera.gift_cards.codes import get_gift_card_secret_code, normalize_gift_card_code
-from commera.roles import COMMERA_ADMIN
-from commera.store_config import get_store_company, get_store_currency
+from commera.platform.roles import COMMERA_ADMIN
+from commera.platform.store_config import get_store_company, get_store_currency
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_order_access import make_staff_user
 
@@ -375,7 +375,7 @@ class TestGiftCardCsvMigrationImport(GiftCardBulkBreakageBase):
 			first_card = get_gift_card(result["gift_cards"][0]["name"])
 			second_card = get_gift_card(result["gift_cards"][1]["name"])
 
-		self.assertEqual(first_card["source"], "Bulk Import")
+		self.assertEqual(first_card["source"], "Bulk import")
 		self.assertEqual(first_card["status"], "Active")
 		self.assertEqual(first_card["initial_value"], 100.0)
 		self.assertEqual(first_card["balance"], 60.50)
@@ -390,7 +390,7 @@ class TestGiftCardCsvMigrationImport(GiftCardBulkBreakageBase):
 		self.assertEqual(first_card["transactions"][0]["balance_after"], 60.50)
 		self.assertEqual(get_gift_card_secret_code(first_card["name"]), "SHOP-MIGR-1001-AAAA")
 
-		self.assertEqual(second_card["source"], "Bulk Import")
+		self.assertEqual(second_card["source"], "Bulk import")
 		self.assertEqual(second_card["initial_value"], 125.0)
 		self.assertEqual(second_card["balance"], 125.0)
 		self.assertEqual(second_card["currency"], self.currency)
@@ -579,7 +579,7 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 			je_name = recognized["journal_entry"]
 			self.assertTrue(je_name)
 
-			# Verify state transitions, zeroed balances, and immutable Breakage transactions.
+			# Verify state transitions, zeroed balances, and immutable Unredeemed balance transactions.
 			for card_name, expected_amount in (
 				(expired_one, -200.50),
 				(expired_two, -149.50),
@@ -590,7 +590,7 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 				self.assertEqual(detail["balance"], 0.0)
 				self.assertEqual(detail["breakage_journal_entry"], je_name)
 				last_tx = detail["transactions"][-1]
-				self.assertEqual(last_tx["transaction_type"], "Breakage")
+				self.assertEqual(last_tx["transaction_type"], "Unredeemed balance")
 				self.assertEqual(last_tx["amount"], expected_amount)
 				self.assertEqual(last_tx["balance_after"], 0.0)
 				self.assertEqual(last_tx["journal_entry"], je_name)
@@ -659,7 +659,7 @@ class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 
 	def test_bulk_and_breakage_admin_apis_enforce_permissions_and_read_only(self):
 		from commera.api.admin import gift_cards as api
-		from commera.roles import COMMERA_USER
+		from commera.platform.roles import COMMERA_USER
 		from commera.tests.test_order_access import make_website_user
 
 		for read_endpoint in (api.get_bulk_gift_card_job, api.preview_breakage):

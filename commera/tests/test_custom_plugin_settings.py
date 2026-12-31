@@ -13,7 +13,7 @@ from commera.api.admin.custom_plugins import (
 	link_studio_app,
 	update_custom_plugin,
 )
-from commera.roles import COMMERA_USER
+from commera.platform.roles import COMMERA_USER
 from commera.tests.test_custom_plugins import (
 	COMMERA_ADMIN_USER,
 	SHOP_USER,

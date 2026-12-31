@@ -1,7 +1,6 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # Pre-launch API hardening: POST-only writes, the private store's API gate, review PII, and cancel order.
 
-import importlib
 from unittest.mock import patch
 
 import frappe
@@ -10,17 +9,15 @@ from frappe.handler import is_valid_http_method
 from frappe.tests import IntegrationTestCase
 from frappe.utils import set_request
 
-from commera.api import orders, reviews, users, utils
+from commera.api.admin import refunds
 from commera.api.admin import reviews as admin_reviews
+from commera.api.storefront import account, orders, products, reviews
 from commera.orders.refunds import cancel_shopper_order
-from commera.roles import COMMERA_ADMIN
-from commera.storefront_access import block_private_storefront_api
+from commera.platform.roles import COMMERA_ADMIN
+from commera.storefront.access import block_private_storefront_api
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_reviews import ReviewsTestCase
-
-# `return` is a keyword, so commera.api.return can only be reached by string path.
-return_api = importlib.import_module("commera.api.return")
 
 STORE_ADMIN = "api-hardening-admin@example.com"
 SHOPPER = "api-hardening-shopper@example.com"
@@ -37,9 +34,9 @@ def use_request(test: IntegrationTestCase, method: str, path: str):
 class TestWritesArePostOnly(IntegrationTestCase):
 	ENDPOINTS = (
 		orders.cancel_order,
-		return_api.return_items,
-		users.delete_user_address,
-		utils.notify_user_product,
+		refunds.return_items,
+		account.delete_address,
+		products.notify_when_in_stock,
 		reviews.submit_review,
 		reviews.update_review,
 		admin_reviews.set_published,
@@ -54,24 +51,20 @@ class TestWritesArePostOnly(IntegrationTestCase):
 				use_request(self, "POST", "/api/v2/method/" + endpoint.__module__)
 				is_valid_http_method(endpoint)
 
-	def test_the_transaction_list_wrapper_is_gone(self):
-		self.assertFalse(hasattr(utils, "get_whitelist_transaction_list"))
-
 
 class TestPrivateStorefrontApiGate(IntegrationTestCase):
 	BLOCKED = (
 		"commera.api.storefront.shop.get_shop",
 		"commera.api.storefront.cart.get_cart",
-		"commera.api.cart.get_detail_for_cart_items",
-		"commera.api.search.typeahead",
-		"commera.api.server_cart.get_server_cart",
-		"commera.api.payments.initiate_checkout_with_mode",
-		"commera.api.checkout.apply_shipping_rule",
-		"commera.api.shipping.get_shipping_options",
-		"commera.api.signup.send_signup_otp",
-		"commera.api.reviews.get_reviews",
-		"commera.api.utils.notify_user_product",
-		"commera.api.utils.get_search_results",
+		"commera.api.storefront.browser_cart.get_detail_for_cart_items",
+		"commera.api.storefront.search.get_typeahead_cards",
+		"commera.api.storefront.browser_cart.get_server_cart",
+		"commera.api.storefront.browser_checkout.initiate_checkout_with_mode",
+		"commera.api.storefront.browser_checkout.apply_shipping_rule",
+		"commera.api.storefront.browser_checkout.get_shipping_options",
+		"commera.api.storefront.auth.send_signup_code",
+		"commera.api.storefront.reviews.get_reviews",
+		"commera.api.storefront.products.notify_when_in_stock",
 	)
 	OPEN = (
 		"commera.api.admin.home.get_home",
@@ -79,9 +72,9 @@ class TestPrivateStorefrontApiGate(IntegrationTestCase):
 		"bwh_payments_core.api.webhook",
 		"commera.commera_payment_gateways.api.handle_webhook",
 		"commera.commera_payment_gateways.api.return_from_gateway",
+		"commera.api.storefront.auth.send_login_code",
 		"commera.api.storefront.auth.log_in",
-		"commera.api.signup.verify_login_otp",
-		"commera.api.payments.confirm_payment",
+		"commera.api.storefront.browser_checkout.confirm_payment",
 		"login",
 		"frappe.auth.get_logged_user",
 	)
@@ -115,7 +108,7 @@ class TestPrivateStorefrontApiGate(IntegrationTestCase):
 		self.set_published(0)
 		frappe.set_user("Guest")
 		use_request(self, "POST", "/")
-		frappe.local.form_dict = frappe._dict(cmd="commera.api.search.typeahead")
+		frappe.local.form_dict = frappe._dict(cmd="commera.api.storefront.search.get_typeahead_cards")
 		self.assertRaises(frappe.PermissionError, block_private_storefront_api)
 
 	def test_staff_preview_a_private_store_through_its_apis(self):
@@ -138,7 +131,7 @@ class TestPrivateStorefrontApiGate(IntegrationTestCase):
 
 	def test_the_gate_runs_as_an_auth_hook(self):
 		self.assertIn(
-			"commera.storefront_access.block_private_storefront_api", frappe.get_hooks("auth_hooks")
+			"commera.storefront.access.block_private_storefront_api", frappe.get_hooks("auth_hooks")
 		)
 
 

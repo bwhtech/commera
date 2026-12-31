@@ -56,6 +56,13 @@ export const OG_CARDS: readonly OgCardSpec[] = [
 		subtitle: ['Changelog'],
 		art: illustration('megaphone.svg'),
 	},
+	{
+		slug: 'features',
+		largeHeadline: true,
+		headline: ['Explore', '', 'Commera'],
+		subtitle: ['Storefront, inventory, fulfilment,', 'accounting, AI agents, and more.'],
+		art: illustration('shop.svg'),
+	},
 	...Object.values(PRODUCT_PAGES).map((feature: FeaturePage) => ({
 		slug: feature.href.replace(/^\/|\/$/g, ''),
 		headline: feature.headline,

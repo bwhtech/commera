@@ -17,10 +17,10 @@ from commera.api.admin.pages import (
 	get_pages,
 	save_page,
 )
-from commera.commera_ecommerce.doctype.commera_settings.footer.footer_preview import (
+from commera.commera.doctype.commera_settings.footer.footer_preview import (
 	get_footer_editor_data,
 )
-from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import DuplicatePageRouteError
+from commera.commera.doctype.shop_web_page.shop_web_page import DuplicatePageRouteError
 from commera.tests.test_order_access import make_website_user
 
 PREFIX = "ZZ Test Page"

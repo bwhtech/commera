@@ -4335,13 +4335,6 @@ This order cannot be refunded. {0},لا يمكن استرداد مبلغ هذا 
 {0} shows no Commera Settings,لا يعرض {0} أي إعدادات من Commera
 These images are not available. Upload them again: {0},هذه الصور غير متاحة. ارفعها مجددًا: {0}
 This image is not available. Upload it again: {0},هذه الصورة غير متاحة. ارفعها مجددًا: {0}
-You already have an account at {0},لديك حساب بالفعل في {0}
-You already have an account at {0}. Log in instead.,لديك حساب بالفعل في {0}. سجّل الدخول بدلًا من ذلك.
-You already have an account,لديك حساب بالفعل
-"Someone tried to sign up at {0} with this email address. It already has an account, so log in instead.","حاول أحدهم إنشاء حساب في {0} بعنوان البريد الإلكتروني هذا. لهذا العنوان حساب بالفعل، لذا سجّل الدخول بدلًا من ذلك."
-Didn't try to sign up? You can ignore this email. Your account is safe.,لم تحاول إنشاء حساب؟ يمكنك تجاهل هذه الرسالة. حسابك في أمان.
-You're receiving this because someone tried to sign up at {0} with this email address.,تصلك هذه الرسالة لأن أحدهم حاول إنشاء حساب في {0} بعنوان البريد الإلكتروني هذا.
-"Check your email. If you already have an account, we sent you a link to sign in instead.","تحقق من بريدك الإلكتروني. إذا كان لديك حساب بالفعل، فقد أرسلنا إليك رابطًا لتسجيل الدخول بدلًا من ذلك."
 "If this email has an account, we sent a code to it.","إذا كان لهذا البريد الإلكتروني حساب، فقد أرسلنا إليه رمزًا."
 Payments changed while preparing the refund. Please try again.,تغيّرت الدفعات أثناء إعداد الاسترداد. يُرجى المحاولة مرة أخرى.
 "Commera replaces webshop, but {0} still needs it on this site.",يحل Commera محل webshop، لكن {0} ما زال يحتاج إليه على هذا الموقع.
@@ -4567,6 +4560,7 @@ New category,فئة جديدة
 Add category,إضافة فئة
 Choose an HSN / SAC code to continue.,اختر رمز HSN / SAC للمتابعة.
 Choose an HSN / SAC code for this category.,اختر رمز HSN / SAC لهذه الفئة.
+Choose an HSN / SAC code from the list.,اختر رمز HSN / SAC من القائمة.
 Add 1 photo,إضافة صورة واحدة
 Add {0} photos,إضافة {0} صور
 Upload from device,رفع من الجهاز
@@ -5184,7 +5178,6 @@ personal information,المعلومات الشخصية
 PO box,صندوق البريد
 Please enter a valid email,يُرجى إدخال بريد إلكتروني صالح
 Please enter a valid 6-digit OTP,يُرجى إدخال رمز تحقق صالح من 6 أرقام
-Account created successfully,تم إنشاء الحساب بنجاح
 Logged in successfully,تم تسجيل الدخول بنجاح
 "OTP sent successfully, please check your email.",تم إرسال رمز التحقق بنجاح، يُرجى مراجعة بريدك الإلكتروني.
 Order cancelled successfully!,تم إلغاء الطلب بنجاح!
@@ -5977,7 +5970,7 @@ The gift card email will be sent on {0}.,سيُرسل بريد بطاقة اله
 Email the code to {0},إرسال الرمز بالبريد الإلكتروني إلى {0}
 Email the code to the customer,إرسال الرمز بالبريد الإلكتروني إلى العميل
 Unredeemed balances,الأرصدة غير المستردة
-Search gift cards,البحث في بطاقات الهدايا
+Search last 4 characters,ابحث بآخر 4 أحرف
 Enter your code to see its balance and expiration date.,أدخل رمزك لعرض رصيده وتاريخ انتهاء صلاحيته.
 Expiration override in days (optional),تجاوز مدة انتهاء الصلاحية بالأيام (اختياري)
 Balance added,تمت إضافة رصيد
@@ -6394,3 +6387,682 @@ You have unsaved changes,لديك تغييرات غير محفوظة
 Do you want to publish them too?,هل تريد نشرها أيضًا؟
 Do you want to save and publish them?,هل تريد حفظها ونشرها؟
 Publish without them,النشر بدونها
+Each one sells for its amount. Add or remove amounts under Options.,يُباع كل منها بقيمته. أضف القيم أو أزلها من الخيارات.
+A gift card sells for its amount. Add or remove amounts under Options instead.,تُباع بطاقة الهدية بقيمتها. أضف القيم أو أزلها من الخيارات بدلًا من ذلك.
+Keep the {0} option. It holds the gift card's amounts.,أبقِ خيار {0}، فهو يحتوي على قيم بطاقة الهدية.
+{0} is not an amount. Enter a number above zero.,{0} ليس قيمة صالحة. أدخل رقمًا أكبر من الصفر.
+Edit photos,تعديل الصور
+No tax,بدون ضريبة
+Gift cards are sold without tax. Tax is charged when the card is spent.,تُباع بطاقات الهدايا بدون ضريبة. تُحتسب الضريبة عند استخدام البطاقة.
+Customize {0},تخصيص {0}
+Published. Activate {0} to show it in your store.,تم النشر. فعّل {0} لعرضه في متجرك.
+"It opens in Frappe Builder, where you can describe the design to the AI assistant.",يفتح في Frappe Builder، حيث يمكنك وصف التصميم لمساعد الذكاء الاصطناعي.
+Create theme,إنشاء قالب
+Pick it in the theme settings to show it on your storefront.,اخترها في إعدادات القالب لعرضها في متجرك.
+Add to {0},إضافة إلى {0}
+Hidden because a parent section is hidden,مخفي لأن القسم الرئيسي مخفي
+Storefront link,رابط واجهة المتجر
+Hidden entries and anything nested inside them stay off your store.,تبقى العناصر المخفية وكل ما بداخلها مخفية في متجرك.
+Removes this menu and every entry in it. Products and pages are not deleted.,يحذف هذه القائمة وكل العناصر بداخلها. لن تُحذف المنتجات أو الصفحات.
+No destination picked yet,لم يتم اختيار وجهة بعد
+Missing destination,وجهة مفقودة
+Not published — hidden on your store,غير منشور — مخفي في متجرك
+Hidden right now because a parent section is hidden.,مخفي حالياً لأن القسم الرئيسي مخفي.
+Live menus cannot change type or be deleted. Pick another menu in Theme first.,لا يمكن تغيير نوع القوائم المعروضة أو حذفها. اختر قائمة أخرى في السمة أولاً.
+{0} of {1} shown,{0} من {1} معروضة
+Pick another menu in Theme first.,اختر قائمة أخرى في السمة أولاً.
+Something went wrong while loading this menu.,حدث خطأ أثناء تحميل هذه القائمة.
+This theme will stay inactive until you switch to it.,سيظل هذا القالب غير نشط إلى أن تختاره.
+Publish theme,نشر القالب
+Search gift cards,البحث في بطاقات الهدايا
+It may already be in your theme library.,قد يكون موجودًا بالفعل في مكتبة القوالب لديك.
+Keep address,الإبقاء على العنوان
+Delete address,حذف العنوان
+"Enter this code at checkout, or scan to copy it on another device.",أدخل هذا الرمز عند إتمام الطلب، أو امسحه لنسخه على جهاز آخر.
+Expired {0},انتهت في {0}
+We could not place your order. Your cart is still saved.,لم نتمكن من تقديم طلبك. سلتك لا تزال محفوظة.
+Contact support with your order number so we can resolve this hold and resume dispatch.,تواصل مع الدعم مع رقم طلبك لنتمكن من رفع هذا التعليق واستئناف الشحن.
+Submitting sends a return request to the store for review. No refund is issued until the store approves and receives your return.,يُرسل هذا الإجراء طلب إرجاع إلى المتجر لمراجعته. لا يُسترد أي مبلغ حتى يوافق المتجر ويستلم المرتجع.
+Your return request has been sent to the store for review.,تم إرسال طلب الإرجاع إلى المتجر لمراجعته.
+Pay when you pick up your order,ادفع عند استلام طلبك من المتجر
+You save {0} off regular price,توفّر {0} من السعر الأصلي
+Declining closes this quote permanently. You'll need to request a new quote to order at custom pricing.,يؤدي الرفض إلى إغلاق عرض السعر هذا نهائيًا. ستحتاج إلى طلب عرض سعر جديد للطلب بتسعير مخصص.
+Request custom pricing for these items. Submitting moves them into a quote and clears your cart.,اطلب تسعيرًا مخصصًا لهذه المنتجات. يؤدي الإرسال إلى نقلها إلى عرض سعر وإفراغ سلتك.
+Request quote,طلب عرض سعر
+Delivery options and shipping rates are shown at checkout.,تُعرض خيارات التوصيل وأسعار الشحن عند إتمام الطلب.
+Questions about this cancellation? Reply to this email and we'll help.,لديك أسئلة عن هذا الإلغاء؟ رد على هذه الرسالة وسنساعدك.
+We've received your order. Your digital gift card details are delivered by email.,استلمنا طلبك. تُرسل تفاصيل بطاقة الهدية الرقمية عبر البريد الإلكتروني.
+We've received your order and our team is getting it ready for pickup.,استلمنا طلبك ويعمل فريقنا على تجهيزه للاستلام.
+Your order was picked up.,تم استلام طلبك.
+Your order has been delivered.,تم تسليم طلبك.
+"If something isn't right with your order, you can return eligible items until {0}.",إذا كان هناك خطب ما في طلبك، يمكنك إرجاع المنتجات المؤهلة حتى {0}.
+"If something isn't right with your order, you can still return eligible items. Each package has its own return date.",إذا كان هناك خطب ما في طلبك، فلا يزال بإمكانك إرجاع المنتجات المؤهلة. لكل طرد موعد إرجاع خاص به.
+View order and return options,عرض الطلب وخيارات الإرجاع
+"{0}, your gift card has been credited.",{0}، تمت إضافة الرصيد إلى بطاقة الهدية الخاصة بك.
+Your gift card has been credited.,تمت إضافة الرصيد إلى بطاقة الهدية الخاصة بك.
+Questions about your gift card balance? Reply to this email and we'll help.,لديك أسئلة عن رصيد بطاقة الهدية؟ رد على هذه الرسالة وسنساعدك.
+Don't see it after a few days? Reply to this email and we'll check on it.,لا تراه بعد بضعة أيام؟ رد على هذه الرسالة وسنتحقق من الأمر.
+Need help with delivery? Reply to this email and we'll look into it.,هل تحتاج إلى مساعدة بشأن التوصيل؟ رد على هذه الرسالة وسنتحقق من الأمر.
+"Your quote is still open, so you can try again with the same method or a different one.",لا يزال عرض السعر مفتوحًا، فيمكنك المحاولة مرة أخرى بالطريقة نفسها أو بطريقة أخرى.
+Return to your quote,العودة إلى عرض السعر
+Return to your cart,العودة إلى سلتك
+"If money left your account, contact your payment provider or reply to this email for help.",إذا خُصم مبلغ من حسابك، تواصل مع مزوّد الدفع أو رد على هذه الرسالة للحصول على المساعدة.
+Review your custom pricing and place your order by {0}.,راجع أسعارك الخاصة وقدّم طلبك بحلول {0}.
+Select at least one item to check out.,اختر منتجًا واحدًا على الأقل لإتمام الطلب.
+View Items,عرض المنتجات
+Your Cart,سلتك
+Pickup location,موقع الاستلام
+Continue to payment,المتابعة إلى الدفع
+A cash on delivery fee of {0} applies.,تُطبّق رسوم الدفع عند الاستلام وقدرها {0}.
+Please select a store pickup location.,يرجى اختيار موقع للاستلام من المتجر.
+Please select an address from saved billing addresses.,يرجى اختيار عنوان من عناوين الفاتورة المحفوظة.
+Please select a valid country in billing address.,يرجى اختيار دولة صالحة في عنوان الفاتورة.
+Please enter a valid billing phone number.,يرجى إدخال رقم هاتف فوترة صالح.
+Please select an address from saved shipping addresses.,يرجى اختيار عنوان من عناوين الشحن المحفوظة.
+Please select a valid country in shipping address.,يرجى اختيار دولة صالحة في عنوان الشحن.
+Please enter a valid shipping phone number.,يرجى إدخال رقم هاتف شحن صالح.
+Inclusive of all taxes,شامل جميع الضرائب
+Taxes calculated at checkout,تُحسب الضرائب عند إتمام الطلب
+Notify me when back in stock,أشعرني عند توفره مجددًا
+Saving edits sends your review back for approval before it appears again.,يؤدي حفظ التعديلات إلى إعادة إرسال تقييمك للموافقة قبل ظهوره مجددًا.
+Reviews appear once approved.,تظهر التقييمات بعد الموافقة عليها.
+Post review,نشر التقييم
+Order cancelled.,تم إلغاء الطلب.
+Cancel order #{0},إلغاء الطلب #{0}
+"This cannot be undone. If you paid online, a refund will be issued.",لا يمكن التراجع عن هذا الإجراء. إذا كنت قد دفعت عبر الإنترنت، فسيتم استرداد المبلغ.
+Reason is required.,السبب مطلوب.
+Return request submitted.,تم إرسال طلب الإرجاع.
+"Wrong number? Wait for this prompt to end, then return to checkout to try another number.",رقم خاطئ؟ انتظر حتى ينتهي طلب الدفع هذا، ثم عُد إلى إتمام الطلب لتجربة رقم آخر.
+Shipping and taxes,الشحن والضرائب
+Category is missing.,الفئة مفقودة.
+"Category ""{0}"" does not exist.","الفئة ""{0}"" غير موجودة."
+"Repeats row {0}, with the same title, color, and size.",يكرر الصف {0} بالعنوان واللون والمقاس نفسها.
+"Category does not match row {0} of ""{1}"", which is in {2}.",الفئة لا تطابق الصف {0} من «{1}»، وهو في {2}.
+The primary market is your store. Edit its price lists in Advanced and its languages in Languages.,السوق الرئيسية هي متجرك. عدّل قوائم أسعارها في «متقدم» ولغاتها في «اللغات».
+"Use at most 2,000 characters for your reply.","استخدم 2,000 حرف كحد أقصى لردك."
+This page changed elsewhere since you opened it.,تغيّرت هذه الصفحة في مكان آخر منذ أن فتحتها.
+Awaiting payment,بانتظار الدفع
+Could not finish updating variants. Completed changes were kept — retry to finish.,تعذّر إكمال تحديث المتغيّرات. تم الاحتفاظ بالتغييرات المكتملة — أعد المحاولة للإكمال.
+Could not finish updating variants. Completed changes were kept. Open Edit options to try again.,تعذّر إكمال تحديث المتغيّرات. تم الاحتفاظ بالتغييرات المكتملة. افتح «تعديل الخيارات» للمحاولة مجددًا.
+This address is linked to an existing order and can't be deleted.,هذا العنوان مرتبط بطلب حالي ولا يمكن حذفه.
+M-Pesa only accepts whole-shilling totals. Choose another payment method or contact the store.,يقبل M-Pesa المبالغ الصحيحة بالشلن فقط. اختر طريقة دفع أخرى أو تواصل مع المتجر.
+Payments in {0} are not available for this store right now. Choose another payment method or contact the store.,المدفوعات بعملة {0} غير متاحة لهذا المتجر حاليًا. اختر طريقة دفع أخرى أو تواصل مع المتجر.
+A payment is already in progress for this order.,توجد دفعة قيد التنفيذ لهذا الطلب بالفعل.
+We couldn't apply that code. Check that it's a valid discount code or active gift card and try again.,تعذّر تطبيق هذا الرمز. تحقّق من أنه رمز خصم صالح أو بطاقة هدية نشطة وحاول مرة أخرى.
+You can apply at most 1 gift card to an order.,يمكنك تطبيق بطاقة هدية واحدة كحد أقصى في الطلب الواحد.
+Delivery: Digital (by email),التوصيل: رقمي (عبر البريد الإلكتروني)
+Send M-Pesa payment prompt?,إرسال طلب دفع M-Pesa؟
+An AI assistant wants to send an M-Pesa payment prompt for this order.,يريد مساعد الذكاء الاصطناعي إرسال طلب دفع M-Pesa لهذا الطلب.
+Send prompt,إرسال طلب الدفع
+Continue to payment?,المتابعة إلى الدفع؟
+An AI assistant wants to open the payment page for this order. You won't be charged until you pay there.,يريد مساعد الذكاء الاصطناعي فتح صفحة الدفع لهذا الطلب. لن يُخصم منك أي مبلغ حتى تدفع هناك.
+Go to payment,الانتقال إلى الدفع
+You can close this dialog while it runs and reopen Bulk issue or import CSV before refreshing or leaving this page.,يمكنك إغلاق هذه النافذة أثناء التنفيذ وإعادة فتح «إصدار مجمّع أو استيراد CSV» قبل تحديث هذه الصفحة أو مغادرتها.
+1 gift card generated,تم إنشاء بطاقة هدية واحدة
+Journal Entries,قيود اليومية
+Clear CSV and start new,مسح CSV والبدء من جديد
+Opening Journal Entries,قيود اليومية الافتتاحية
+First 20 of {0} imported gift cards,أول 20 من أصل {0} بطاقة هدية مستورَدة
+Add code prefix,إضافة بادئة للرمز
+"Required: code (8–32 letters or numbers) and balance. Optional: currency, initial_value, customer, recipient_email, recipient_name, expires_on (YYYY-MM-DD, blank never expires), and note. Imported cards do not send emails, and invalid rows are skipped.",المطلوب: code (من 8 إلى 32 حرفًا أو رقمًا) وbalance. الاختياري: currency وinitial_value وcustomer وrecipient_email وrecipient_name وexpires_on (بصيغة YYYY-MM-DD، وتركه فارغًا يعني بلا انتهاء صلاحية) وnote. لا تُرسل البطاقات المستورَدة رسائل بريد إلكتروني، وتُتخطى الصفوف غير الصالحة.
+Download sample CSV,تنزيل ملف CSV نموذجي
+Clear CSV,مسح CSV
+1 row detected,تم رصد صف واحد
+Generate gift cards,إنشاء بطاقات الهدايا
+1 variant will be disabled.,سيُعطّل متغيّر واحد.
+{0} variants will be disabled.,سيُعطّل {0} متغيّرات.
+The current variants go off sale and keep their past orders. New variants start unpublished with no photos — add photos and publish them after saving.,يتوقف بيع المتغيّرات الحالية وتحتفظ بطلباتها السابقة. تبدأ المتغيّرات الجديدة غير منشورة وبلا صور — أضف الصور وانشرها بعد الحفظ.
+The current item goes off sale and keeps its past orders. New variants start unpublished with no photos — add photos and publish them after saving.,يتوقف بيع الصنف الحالي ويحتفظ بطلباته السابقة. تبدأ المتغيّرات الجديدة غير منشورة وبلا صور — أضف الصور وانشرها بعد الحفظ.
+"The current item goes off sale and keeps its {0} in stock and its past orders. New variants start unpublished with no stock or photos — add photos, restock, and publish them after saving.",يتوقف بيع الصنف الحالي ويحتفظ بمخزونه البالغ {0} وطلباته السابقة. تبدأ المتغيّرات الجديدة غير منشورة وبلا مخزون أو صور — أضف الصور وأعد التخزين وانشرها بعد الحفظ.
+"The current item goes off sale and keeps its past orders. New variants start unpublished with no stock or photos — add photos, restock, and publish them after saving.",يتوقف بيع الصنف الحالي ويحتفظ بطلباته السابقة. تبدأ المتغيّرات الجديدة غير منشورة وبلا مخزون أو صور — أضف الصور وأعد التخزين وانشرها بعد الحفظ.
+"The current variants go off sale and keep their {0} in stock and their past orders. New variants start unpublished with no stock or photos — add photos, restock, and publish them after saving.",يتوقف بيع المتغيّرات الحالية وتحتفظ بمخزونها البالغ {0} وبطلباتها السابقة. تبدأ المتغيّرات الجديدة غير منشورة وبلا مخزون أو صور — أضف الصور وأعد التخزين وانشرها بعد الحفظ.
+"The current variants go off sale and keep their past orders. New variants start unpublished with no stock or photos — add photos, restock, and publish them after saving.",يتوقف بيع المتغيّرات الحالية وتحتفظ بطلباتها السابقة. تبدأ المتغيّرات الجديدة غير منشورة وبلا مخزون أو صور — أضف الصور وأعد التخزين وانشرها بعد الحفظ.
+{0} restored,استُعيد {0}
+{0} disabled,عُطّل {0}
+Replace variants,استبدال المتغيّرات
+"Categories classify products in your store, like {0} or {1}.",تصنّف الفئات المنتجات في متجرك، مثل {0} أو {1}.
+Resend update,إعادة إرسال التحديث
+Resend updates,إعادة إرسال التحديثات
+1 order update failed to deliver.,فشل تسليم تحديث واحد للطلب.
+{0} order updates failed to deliver.,فشل تسليم {0} من تحديثات الطلب.
+1 order update failed to deliver. Ask a site admin to resend it.,فشل تسليم تحديث واحد للطلب. اطلب من مسؤول الموقع إعادة إرساله.
+{0} order updates failed to deliver. Ask a site admin to resend them.,فشل تسليم {0} من تحديثات الطلب. اطلب من مسؤول الموقع إعادة إرسالها.
+Recognized {0} on 1 gift card,تم الاعتراف بمبلغ {0} على بطاقة هدية واحدة
+"Remaining balances were zeroed out, expired cards were permanently disabled, and breakage income was posted.",تم تصفير الأرصدة المتبقية، وتعطيل البطاقات المنتهية الصلاحية نهائيًا، وترحيل إيراد الأرصدة غير المستخدمة.
+Excludes {0} (no exchange rate to {1}).,يستثني {0} (لا يوجد سعر صرف إلى {1}).
+Accounting entry,القيد المحاسبي
+Accounting entries,القيود المحاسبية
+Include expired or disabled cards up to this date. Leave blank to include all eligible cards.,تضمين البطاقات المنتهية الصلاحية أو المعطّلة حتى هذا التاريخ. اتركه فارغًا لتضمين جميع البطاقات المؤهّلة.
+Accounting note (optional),ملاحظة محاسبية (اختياري)
+This posts accounting entries and cannot be undone,يرحّل هذا الإجراء قيودًا محاسبية ولا يمكن التراجع عنه
+"Remaining balances will be zeroed out, expired cards will be permanently disabled and can no longer be reactivated, and an accounting entry will be posted for each currency.",سيتم تصفير الأرصدة المتبقية، وتعطيل البطاقات المنتهية الصلاحية نهائيًا بحيث لا يمكن إعادة تفعيلها، وترحيل قيد محاسبي لكل عملة.
+Reference {0},المرجع {0}
+Recorded {0} refund,تم تسجيل استرداد بقيمة {0}
+Refund submitted for {0},تم إرسال استرداد بقيمة {0}
+Record {0} refund,تسجيل استرداد {0}
+Record & credit {0},تسجيل وإيداع {0}
+"Sends {0} back to the selected payment methods on {1}. Stock does not change, and this cannot be undone from here.",يُعيد {0} إلى طرق الدفع المحددة للطلب {1}. لا يتغير المخزون، ولا يمكن التراجع عن ذلك من هنا.
+"{0} goes back to the customer on {1} via their original payment method. Stock does not change, and this cannot be undone from here.",يُعاد {0} إلى العميل للطلب {1} عبر وسيلة الدفع الأصلية. لا يتغير المخزون، ولا يمكن التراجع عن ذلك من هنا.
+"Issues a new active gift card and emails the code to the customer instead of refunding the original payment method. Stock does not change, and this cannot be undone from here.",يُصدر بطاقة هدية نشطة جديدة ويرسل الرمز بالبريد الإلكتروني إلى العميل بدلًا من الاسترداد إلى وسيلة الدفع الأصلية. لا يتغير المخزون، ولا يمكن التراجع عن ذلك من هنا.
+Could not search your store,تعذّر البحث في متجرك
+Must be lower than {0}'s regular price ({1}).,يجب أن يكون أقل من السعر الأصلي لـ {0} ({1}).
+Must be lower than the regular price ({0}).,يجب أن يكون أقل من السعر الأصلي ({0}).
+the variant,المتغيّر
+Changes 1 variant in {0}. Saves right away.,يغيّر متغيّرًا واحدًا في {0}. يُحفظ فورًا.
+Changes {0} variants across {1}. Saves right away.,يغيّر {0} متغيّرات عبر {1}. يُحفظ فورًا.
+Leave Price blank to keep each variant's current regular price.,اترك حقل «السعر» فارغًا للاحتفاظ بالسعر الأصلي الحالي لكل متغيّر.
+Price updated for {0} of {1} selected. {2} failed,تم تحديث السعر لـ {0} من {1} محددة. فشل {2}
+Wholesale access given. Email the customer to let them know — no automatic email is sent.,تم منح صلاحية الشراء بالجملة. راسل العميل بالبريد الإلكتروني لإبلاغه — لا تُرسل رسالة تلقائية.
+"They return to retail prices and can no longer open or pay existing wholesale quotes. Past orders stay the same, and they are not emailed.",سيعود إلى أسعار التجزئة ولن يتمكن بعد الآن من فتح عروض أسعار الجملة الحالية أو دفعها. تبقى الطلبات السابقة كما هي، ولا تُرسل إليه رسالة بريد إلكتروني.
+They stay on retail prices and can apply again. They are not emailed automatically.,يبقى على أسعار التجزئة ويمكنه التقديم مرة أخرى. لا تُرسل إليه رسالة بريد إلكتروني تلقائيًا.
+Keep pending,الإبقاء قيد المراجعة
+Approve wholesale,الموافقة على البيع بالجملة
+Pick a price list before approving.,اختر قائمة أسعار قبل الموافقة.
+Pick a price list before giving wholesale access.,اختر قائمة أسعار قبل منح صلاحية البيع بالجملة.
+1 day,يوم واحد
+Applies once per order when using an amount spent requirement.,يُطبَّق مرة واحدة لكل طلب عند استخدام شرط المبلغ المنفق.
+Changing this stops {0} from working at checkout as soon as you save.,يؤدي تغيير هذا الرمز إلى إيقاف عمل {0} عند إتمام الطلب فور الحفظ.
+Adding balance reactivates this card.,إضافة رصيد تُعيد تفعيل هذه البطاقة.
+Temporarily blocks redemptions at checkout until you unfreeze it.,يُوقف الاستخدام مؤقتًا عند إتمام الطلب حتى تلغي تجميدها.
+Remove customer,إزالة العميل
+Save customer,حفظ العميل
+Setting a future date or removing expiration reactivates this gift card.,تحديد تاريخ مستقبلي أو إزالة تاريخ انتهاء الصلاحية يُعيد تفعيل بطاقة الهدية هذه.
+Remove expiration,إزالة انتهاء الصلاحية
+Save date,حفظ التاريخ
+Could not load revenue,تعذّر تحميل الإيرادات
+Could not load recent orders,تعذّر تحميل أحدث الطلبات
+Could not load top products,تعذّر تحميل أفضل المنتجات
+Replacement category,الفئة البديلة
+Pick a category for your products.,اختر فئة لمنتجاتك.
+No category column,لا يوجد عمود للفئة
+Every product goes into the category you pick. You can change it later.,يُضاف كل منتج إلى الفئة التي تختارها. يمكنك تغييرها لاحقًا.
+Category for every product,الفئة لكل المنتجات
+Connect store,ربط المتجر
+Create store,إنشاء المتجر
+Retry setup,إعادة محاولة الإعداد
+Setting up store defaults,جارٍ تهيئة الإعدادات الافتراضية للمتجر
+Store setup stopped,توقف إعداد المتجر
+Use Retry setup above to try again.,استخدم إعادة محاولة الإعداد أعلاه للمحاولة مرة أخرى.
+{0} is not an image file. Choose an image to use as your logo.,{0} ليس ملف صورة. اختر صورة لاستخدامها كشعار لمتجرك.
+Fiscal year starts,تبدأ السنة المالية في
+Company abbreviation,اختصار الشركة
+Appended to account and warehouse names.,يُضاف إلى نهاية أسماء الحسابات والمستودعات.
+"Country, currency, and accounting settings lock once your store is created.",تُقفَل إعدادات البلد والعملة والمحاسبة بمجرد إنشاء متجرك.
+Did {0} pay {1} on delivery?,هل دفع {0} مبلغ {1} عند الاستلام؟
+Use full order balance,استخدام كامل رصيد الطلب
+Records {0} · Paid in full,يُسجّل {0} · مدفوع بالكامل
+Records {0} · {1} left due,يُسجّل {0} · المتبقي المستحق {1}
+{0} is still due on delivery. You do not have permission to record payments — someone with payment access can record it after delivery.,ما يزال مبلغ {0} مستحقًا عند الاستلام. ليست لديك صلاحية لتسجيل المدفوعات — يمكن لشخص لديه صلاحية المدفوعات تسجيله بعد التسليم.
+A4,A4
+"No tracking ID yet. This label prints the order number as text, with no scannable barcode.",لا يوجد رقم تتبع بعد. يطبع هذا الملصق رقم الطلب كنص، دون باركود قابل للمسح.
+Summary preview only. Opening the label loads the carrier's printable file in a new tab.,معاينة مختصرة فقط. فتح الملصق يحمّل الملف القابل للطباعة من شركة الشحن في علامة تبويب جديدة.
+Open carrier label,فتح ملصق شركة الشحن
+Could not load team comments and emails. Fulfilment events are still shown.,تعذّر تحميل تعليقات الفريق ورسائل البريد الإلكتروني. ما تزال أحداث التجهيز ظاهرة.
+"Applies site-wide, including ERPNext. Clients sign in with a user account and follow its permissions. Turning this off disconnects them.",ينطبق على كامل الموقع، بما في ذلك ERPNext. يسجّل العملاء الدخول بحساب مستخدم ويتبعون صلاحياته. إيقاف هذا الخيار يفصل اتصالهم.
+"Applies site-wide, including ERPNext. Clients sign in with a user account and follow its permissions.",ينطبق على كامل الموقع، بما في ذلك ERPNext. يسجّل العملاء الدخول بحساب مستخدم ويتبعون صلاحياته.
+Connect AI clients like Claude or ChatGPT to this site over MCP.,اربط عملاء الذكاء الاصطناعي مثل Claude أو ChatGPT بهذا الموقع عبر MCP.
+"Paste this into your AI client, then sign in with your account to grant access.",الصق هذا الرابط في عميل الذكاء الاصطناعي لديك، ثم سجّل الدخول بحسابك لمنح الإذن.
+Sent to every AI client that connects to this site. Describe your store and workflows. Do not include secrets.,يُرسل إلى كل عميل ذكاء اصطناعي يتصل بهذا الموقع. صف متجرك وسير عملك. لا تُدرج أي بيانات سرية.
+Apply COD charge up to,تطبيق رسوم الدفع عند الاستلام حتى
+Orders up to and including this total (in store currency) pay the COD charge. Leave at 0 to never charge it.,الطلبات حتى هذا الإجمالي وشاملة له (بعملة المتجر) تدفع رسوم الدفع عند الاستلام. اتركه 0 لعدم فرضها أبدًا.
+COD charge limit,حد رسوم الدفع عند الاستلام
+Required to apply COD or delivery charges at checkout. Both post to this account.,مطلوب لتطبيق رسوم الدفع عند الاستلام أو رسوم التوصيل عند إتمام الطلب. يُرحَّل كلاهما إلى هذا الحساب.
+Checkout settings could not be loaded,تعذّر تحميل إعدادات إتمام الطلب
+Your saved checkout settings are still active. Try again.,ما تزال إعدادات إتمام الطلب المحفوظة لديك مفعّلة. حاول مرة أخرى.
+Abandoned checkout email settings could not be loaded,تعذّر تحميل إعدادات رسائل السلة المتروكة
+"Allow selling, issuing, and redeeming digital gift cards, and set up default liability accounts automatically. Turning this off blocks redemptions and hides the storefront balance checker.",السماح ببيع بطاقات الهدايا الرقمية وإصدارها واستخدامها، وإعداد حسابات الالتزامات الافتراضية تلقائيًا. يؤدي إيقاف هذا الخيار إلى منع الاستخدام وإخفاء أداة التحقق من الرصيد في واجهة المتجر.
+Post journal entries on manual issue and adjustments,ترحيل قيود اليومية عند الإصدار اليدوي والتعديلات
+"Automatically post accounting entries for manually issued cards, balance adjustments, and automation-issued cards, and use this as the default for bulk batches.",ترحيل القيود المحاسبية تلقائيًا للبطاقات المُصدَرة يدويًا، وتعديلات الرصيد، والبطاقات المُصدَرة عبر الأتمتة، واستخدام هذا كخيار افتراضي للدفعات المجمّعة.
+Let anyone with a gift card code check its remaining balance and expiry date without signing in.,اسمح لأي شخص لديه رمز بطاقة هدية بالتحقق من رصيدها المتبقي وتاريخ انتهاء صلاحيتها دون تسجيل الدخول.
+Enter your 15-character GSTIN to save this GST status.,أدخل رقم GSTIN المكوّن من 15 حرفًا لحفظ حالة GST هذه.
+15-character GSTIN. Checked when saved.,رقم GSTIN من 15 حرفًا. يُتحقق منه عند الحفظ.
+Business address saved,تم حفظ عنوان النشاط التجاري
+Payment gateways are only managed by a System Manager.,لا يدير بوابات الدفع إلا مدير النظام.
+Delivery providers are only managed by a System Manager.,لا يدير مزوّدي التوصيل إلا مدير النظام.
+Payment providers could not be loaded,تعذّر تحميل مزوّدي الدفع
+Delivery providers could not be loaded,تعذّر تحميل مزوّدي التوصيل
+Install a payment gateway app to see it here.,ثبّت تطبيق بوابة دفع ليظهر هنا.
+Install a delivery app to see it here.,ثبّت تطبيق توصيل ليظهر هنا.
+Manage translations for your storefront languages.,إدارة ترجمات لغات واجهة متجرك.
+All fields are up to date,جميع الحقول محدّثة
+1 field to translate or update,حقل واحد للترجمة أو التحديث
+No pickup warehouses yet,لا توجد مستودعات استلام بعد
+"Add a warehouse in ERPNext, and it shows up here.",أضف مستودعًا في ERPNext، وسيظهر هنا.
+"If a lower price step exists for this service, it will cover these orders instead. Otherwise, shoppers will no longer see this service for these order totals.",إذا وُجدت شريحة سعر أقل لهذه الخدمة، فستغطي هذه الطلبات بدلًا منها. وإلا فلن يرى المتسوقون هذه الخدمة لهذه الإجماليات من الطلبات.
+"Shipping services, carriers, and shipping rules are only managed by a System Manager.",لا يدير خدمات الشحن وشركات الشحن وقواعد الشحن إلا مدير النظام.
+Shipping settings could not be loaded,تعذّر تحميل إعدادات الشحن
+Shoppers are still offered your saved shipping options. Try again.,ما تزال خيارات الشحن المحفوظة لديك معروضة للمتسوقين. حاول مرة أخرى.
+Carriers could not be loaded,تعذّر تحميل شركات الشحن
+"Off for the store rate, but ERPNext Tax Rules or market templates still charge tax.",متوقف لنسبة المتجر، لكن قواعد الضريبة في ERPNext أو قوالب الأسواق ما تزال تفرض الضريبة.
+"Shoppers there move to the primary market, its URLs stop working, and its market-specific translations are permanently deleted. Its price lists are kept.",ينتقل المتسوقون فيها إلى السوق الرئيسية، وتتوقف روابطها عن العمل، وتُحذف ترجماتها الخاصة بالسوق نهائيًا. ويُحتفظ بقوائم أسعارها.
+Edit its price lists in Advanced and its languages in Languages.,عدّل قوائم أسعارها في متقدم ولغاتها في اللغات.
+"Turning this off hides it from the dashboard, but its Studio link still works.",إيقاف هذا الخيار يُخفيها من لوحة التحكم، لكن رابطها في Studio يظل يعمل.
+"While this is off, nobody sees it in the dashboard.",عند إيقاف هذا الخيار لا يراها أحد في لوحة التحكم.
+"Everyone you add gets full store admin access, including store settings and user management. Existing accounts join right away; everyone else gets a 3-day email invite.",يحصل كل من تضيفه على صلاحية مدير المتجر الكاملة، بما في ذلك إعدادات المتجر وإدارة المستخدمين. تنضم الحسابات الحالية فورًا؛ ويتلقى الآخرون دعوة عبر البريد الإلكتروني صالحة لمدة 3 أيام.
+Add store admin,إضافة مدير متجر
+Add store admins,إضافة مديري متجر
+They lose access to the Commera dashboard. Their Frappe account and other ERPNext roles stay intact.,سيفقد الوصول إلى لوحة تحكم Commera. وسيبقى حسابه في Frappe وأدواره الأخرى في ERPNext كما هي.
+They lose access to the Commera dashboard. Their Frappe accounts and other ERPNext roles stay intact.,سيفقدون الوصول إلى لوحة تحكم Commera. وستبقى حساباتهم في Frappe وأدوارهم الأخرى في ERPNext كما هي.
+People with access to this dashboard.,الأشخاص الذين لديهم صلاحية الوصول إلى لوحة التحكم هذه.
+System Managers have Commera access automatically. Change their role in ERPNext.,يمتلك مديرو النظام صلاحية الوصول إلى Commera تلقائيًا. غيّر دورهم من ERPNext.
+"The current secret stops working right away, and the new secret is shown once rotated. Update the receiving app immediately afterward, or events sent in between will fail signature verification.",يتوقف السر الحالي عن العمل فورًا، ويظهر السر الجديد بمجرد تغييره. حدّث التطبيق المستقبِل مباشرةً بعد ذلك، وإلا فستفشل الأحداث المرسلة في الأثناء في التحقق من التوقيع.
+"Commera stops sending events to this URL, drops events waiting to retry, and permanently deletes all delivery logs.",يتوقف Commera عن إرسال الأحداث إلى هذا الرابط، ويُلغي الأحداث المنتظرة لإعادة المحاولة، ويحذف جميع سجلات الإرسال نهائيًا.
+"While off, pending retries stop and Commera does not record or send new events. Commera turns this webhook off automatically after {0} failed attempts in 24 hours.",أثناء الإيقاف، تتوقف إعادة المحاولات المعلّقة ولا يسجّل Commera الأحداث الجديدة أو يرسلها. ويوقف Commera هذا الويب هوك تلقائيًا بعد {0} محاولات فاشلة خلال 24 ساعة.
+Webhooks could not be loaded,تعذّر تحميل الويب هوك
+"Removes this entry and 1 nested entry from your store straight away. Linked collections, products, and pages are not deleted.",يزيل هذا العنصر وعنصرًا فرعيًا واحدًا من متجرك فورًا. لن تُحذف المجموعات والمنتجات والصفحات المرتبطة.
+"Removes this entry and 1 nested entry. Linked collections, products, and pages are not deleted.",يزيل هذا العنصر وعنصرًا فرعيًا واحدًا. لن تُحذف المجموعات والمنتجات والصفحات المرتبطة.
+"Removes this entry and {0} nested entries from your store straight away. Linked collections, products, and pages are not deleted.",يزيل هذا العنصر و{0} عناصر فرعية من متجرك فورًا. لن تُحذف المجموعات والمنتجات والصفحات المرتبطة.
+"Removes this entry and {0} nested entries. Linked collections, products, and pages are not deleted.",يزيل هذا العنصر و{0} عناصر فرعية. لن تُحذف المجموعات والمنتجات والصفحات المرتبطة.
+"Removes this entry from the menu on your store straight away. Linked collections, products, and pages are not deleted.",يزيل هذا العنصر من القائمة في متجرك فورًا. لن تُحذف المجموعات والمنتجات والصفحات المرتبطة.
+"Removes this entry from the menu. Linked collections, products, and pages are not deleted.",يزيل هذا العنصر من القائمة. لن تُحذف المجموعات والمنتجات والصفحات المرتبطة.
+Delete entries,حذف العناصر
+Delete entry,حذف العنصر
+Switch to {0} to edit its theme settings.,بدّل إلى {0} لتعديل إعدادات القالب.
+Applies to your live store immediately. Layout drafts are not published.,يُطبَّق على متجرك المنشور فورًا. لن تُنشر مسودات التخطيط.
+Save theme settings,حفظ إعدادات القالب
+Import {0} translations,استيراد ترجمات {0}
+Import translations CSV,استيراد ملف CSV للترجمات
+"Upload a UTF-8 CSV exported from Commera (up to 10 MB and 10,000 rows). Non-empty translations overwrite existing ones for the selected language; blank rows are skipped. Import starts as soon as you choose a file.","ارفع ملف CSV بترميز UTF-8 مُصدَّرًا من Commera (بحد أقصى 10 ميغابايت و10,000 صف). تستبدل الترجمات غير الفارغة الترجمات الحالية للغة المحددة؛ وتُتخطّى الصفوف الفارغة. يبدأ الاستيراد فور اختيارك للملف."
+Choose CSV and import,اختيار ملف CSV والاستيراد
+Searching…,جارٍ البحث…
+Could not search translations.,تعذّر البحث في الترجمات.
+Everything in {0} is up to date in {1}.,كل شيء في {0} محدّث باللغة {1}.
+Previously sent. Latest resend failed. Try resending it.,تم الإرسال سابقًا. فشلت أحدث إعادة إرسال. جرّب إعادة الإرسال.
+Previously sent to customer. Latest resend failed. Try resending it.,تم الإرسال إلى العميل سابقًا. فشلت أحدث إعادة إرسال. جرّب إعادة الإرسال.
+Delivery failed. Try resending it.,فشل التسليم. جرّب إعادة الإرسال.
+Customer email failed. Try resending it.,فشل إرسال البريد الإلكتروني إلى العميل. جرّب إعادة الإرسال.
+Sent to customer on {0}.,تم الإرسال إلى العميل في {0}.
+Sent {0}. Latest resend failed. Try resending it.,تم الإرسال في {0}. فشلت أحدث إعادة إرسال. جرّب إعادة الإرسال.
+Sent to customer on {0}. Latest resend failed. Try resending it.,تم الإرسال إلى العميل في {0}. فشلت أحدث إعادة إرسال. جرّب إعادة الإرسال.
+"Add your logo, hero image, and colors to match your brand.",أضف شعارك وصورتك الرئيسية وألوانك لتتناسب مع علامتك التجارية.
+You have no published products and no payment method turned on yet. Visitors will see an empty storefront and cannot check out.,ليس لديك أي منتجات منشورة ولم تفعّل أي طريقة دفع بعد. سيرى الزوار واجهة متجر فارغة ولن يتمكنوا من إتمام الطلب.
+Publish an empty store?,نشر متجر فارغ؟
+"You have not published any products yet. Visitors can open your storefront, but there will be nothing to buy.",لم تنشر أي منتجات بعد. يمكن للزوار فتح واجهة متجرك، لكن لن يكون هناك شيء للشراء.
+Publish without payments?,النشر دون مدفوعات؟
+"You have not turned on a payment method yet. Visitors can browse your products, but checkout will not work.",لم تفعّل أي طريقة دفع بعد. يمكن للزوار تصفح منتجاتك، لكن إتمام الطلب لن يعمل.
+Shoppers see {0} straight away. {1} moves to the theme library and keeps all its changes. Any unpublished Builder pages fall back to the starter theme.,يرى المتسوقون {0} فورًا. وينتقل {1} إلى مكتبة القوالب محتفظًا بكل تغييراته. وأي صفحات Builder غير منشورة تعود إلى القالب الأساسي.
+{0} becomes your current theme while your store stays private. {1} moves to the theme library and keeps all its changes. Any unpublished Builder pages fall back to the starter theme.,يصبح {0} قالبك الحالي بينما يبقى متجرك خاصًا. وينتقل {1} إلى مكتبة القوالب محتفظًا بكل تغييراته. وأي صفحات Builder غير منشورة تعود إلى القالب الأساسي.
+{0} becomes your current theme while your store stays private. {1} moves to the theme library and keeps all its changes.,يصبح {0} قالبك الحالي بينما يبقى متجرك خاصًا. وينتقل {1} إلى مكتبة القوالب محتفظًا بكل تغييراته.
+{0} becomes your current theme while your store stays private. Any unpublished Builder pages fall back to the starter theme.,يصبح {0} قالبك الحالي بينما يبقى متجرك خاصًا. وأي صفحات Builder غير منشورة تعود إلى القالب الأساسي.
+{0} becomes your current theme while your store stays private.,يصبح {0} قالبك الحالي بينما يبقى متجرك خاصًا.
+{0} is now the current theme,{0} هو القالب الحالي الآن
+Shoppers see {0} straight away. Any unpublished Builder pages fall back to the starter theme.,يرى المتسوقون {0} فورًا. وأي صفحات Builder غير منشورة تعود إلى القالب الأساسي.
+"Removes {0}, its layouts, and its custom files. You can reinstall a fresh copy from More themes later.",يزيل {0} وتخطيطاته وملفاته المخصّصة. يمكنك إعادة تثبيت نسخة جديدة من المزيد من القوالب لاحقًا.
+"Permanently deletes {0}, its layouts, and all its files. This cannot be undone.",يحذف {0} وتخطيطاته وجميع ملفاته نهائيًا. لا يمكن التراجع عن ذلك.
+"This page changed elsewhere, so the latest version was loaded. Your unsaved edits could not be saved.",تغيّرت هذه الصفحة في مكان آخر، لذا تم تحميل أحدث نسخة. تعذّر حفظ تعديلاتك غير المحفوظة.
+Raise your spending limit or choose a smaller plan to activate it.,ارفع حد الإنفاق أو اختر خطة أصغر لتفعيلها.
+Queued 1 variant…,تمت إضافة متغيّر واحد إلى قائمة الانتظار…
+Variants updated.,تم تحديث المتغيّرات.
+1 variant created.,تم إنشاء متغيّر واحد.
+{0} variants created.,تم إنشاء {0} متغيّرات.
+Save level,حفظ المستوى
+Low stock set to {0} or below,تم ضبط حد المخزون المنخفض على {0} أو أقل
+Low stock reset to store default ({0} or below),تمت إعادة ضبط حد المخزون المنخفض إلى الإعداد الافتراضي للمتجر ({0} أو أقل)
+This product is marked Low stock on the Stock screen at or below this number. Enter 0 to use the store default ({0}). Nobody is notified.,يظهر هذا المنتج كمخزون منخفض في شاشة المخزون عند هذا الرقم أو أقل. أدخل 0 لاستخدام الإعداد الافتراضي للمتجر ({0}). لا يُرسل أي تنبيه.
+Every variant of this product is marked Low stock on the Stock screen at or below this number. Enter 0 to use the store default ({0}). Nobody is notified.,كل متغيّر من هذا المنتج يظهر كمخزون منخفض في شاشة المخزون عند هذا الرقم أو أقل. أدخل 0 لاستخدام الإعداد الافتراضي للمتجر ({0}). لا يُرسل أي تنبيه.
+"Archive ""{0}""?","أرشفة ""{0}""؟"
+"Unpublishes this product and hides it from your storefront. Past orders keep their line items, and you can restore it later.",يُلغي نشر هذا المنتج ويخفيه من واجهة متجرك. وتحتفظ الطلبات السابقة ببنودها، ويمكنك استعادته لاحقًا.
+Archive product,أرشفة المنتج
+"Permanently deletes this product, its options, and all variants. Products with orders, stock history, quotes, or storefront views cannot be deleted — archive them instead.",يحذف هذا المنتج وخياراته وجميع متغيّراته نهائيًا. لا يمكن حذف المنتجات التي لها طلبات أو سجل مخزون أو عروض أسعار أو مشاهدات في واجهة المتجر — أرشفها بدلًا من ذلك.
+Delete product,حذف المنتج
+No enabled automations,لا توجد أتمتة مفعّلة
+Turn on an automation to run it when store events happen.,فعّل أتمتة لتعمل عند وقوع أحداث المتجر.
+No disabled automations,لا توجد أتمتة معطّلة
+Automations you turn off show up here.,تظهر هنا عمليات الأتمتة التي توقفها.
+No paused automations,لا توجد أتمتة متوقّفة مؤقتًا
+Automations paused automatically after errors show up here.,تظهر هنا عمليات الأتمتة التي تتوقّف مؤقتًا تلقائيًا بعد حدوث أخطاء.
+"No automations match ""{0}""","لا توجد أتمتة تطابق ""{0}"""
+"No automations match ""{0}"" in {1}","لا توجد أتمتة تطابق ""{0}"" في {1}"
+No automations match these filters,لا توجد أتمتة تطابق هذه الفلاتر
+"""{0}"" disabled. Runs already waiting will still finish.","تم إيقاف ""{0}"". ستكتمل التشغيلات قيد الانتظار."
+Search all automations,ابحث في جميع عمليات الأتمتة
+Could not load automations,تعذّر تحميل الأتمتة
+Its 1 product stays in your store and keeps its other collections. Links to this collection will show all products instead.,يبقى منتجها الوحيد في متجرك ويحتفظ بمجموعاته الأخرى. ستعرض الروابط المؤدية إلى هذه المجموعة جميع المنتجات بدلًا من ذلك.
+Its {0} products stay in your store and keep their other collections. Links to this collection will show all products instead.,تبقى منتجاتها البالغ عددها {0} في متجرك وتحتفظ بمجموعاتها الأخرى. ستعرض الروابط المؤدية إلى هذه المجموعة جميع المنتجات بدلًا من ذلك.
+Links to this collection will show all products instead.,ستعرض الروابط المؤدية إلى هذه المجموعة جميع المنتجات بدلًا من ذلك.
+Shoppers will no longer be able to use it.,لن يتمكن المتسوقون من استخدامه بعد الآن.
+This also permanently deletes 1 unique code.,يحذف هذا أيضًا رمزًا فريدًا واحدًا نهائيًا.
+This also permanently deletes all {0} unique codes.,يحذف هذا أيضًا جميع الرموز الفريدة البالغ عددها {0} نهائيًا.
+Gift card email queued for recipient,أُدرج بريد بطاقة الهدية في قائمة الإرسال للمستلم
+Buyer receipt queued for customer,أُدرج إيصال المشتري في قائمة الإرسال للعميل
+Gift card email queued for customer,أُدرج بريد بطاقة الهدية في قائمة الإرسال للعميل
+Disable gift card,تعطيل بطاقة الهدية
+Resend receipt to customer,إعادة إرسال الإيصال إلى العميل
+Resend code to customer,إعادة إرسال الرمز إلى العميل
+Resend receipt,إعادة إرسال الإيصال
+Leave blank or pick today to activate the card and email the recipient right away.,اتركه فارغًا أو اختر تاريخ اليوم لتفعيل البطاقة وإرسالها بالبريد الإلكتروني إلى المستلم فورًا.
+Pick a future date to schedule delivery and hold activation until then.,اختر تاريخًا مستقبليًا لجدولة التسليم وتأجيل التفعيل حتى ذلك الحين.
+Save recipient,حفظ بيانات المستلم
+"Once disabled, this gift card cannot be re-enabled or redeemed, and its scheduled email will not be sent.",بمجرد التعطيل، لا يمكن إعادة تفعيل بطاقة الهدية هذه أو استخدامها، ولن يُرسل بريدها الإلكتروني المجدول.
+"Once disabled, this gift card cannot be re-enabled or redeemed.",بمجرد التعطيل، لا يمكن إعادة تفعيل بطاقة الهدية هذه أو استخدامها.
+Zeros the balance and records breakage income now. Leave unchecked to keep the balance open in your accounts until you recognize breakage later.,يصفّر الرصيد ويسجّل إيراد الأرصدة غير المستخدمة الآن. اتركه غير محدد لإبقاء الرصيد مفتوحًا في حساباتك حتى تعترف بالرصيد غير المستخدم لاحقًا.
+Disable gift card permanently,تعطيل بطاقة الهدية نهائيًا
+"Search last 4 characters, customer, recipient, or order",ابحث بآخر 4 أحرف أو العميل أو المستلم أو الطلب
+"Adds this quantity to each selected item. To set an exact count, click an item's On hand number in the table.",يضيف هذه الكمية إلى كل صنف محدد. لتحديد عدد دقيق، انقر على رقم المتوفر فعليًا للصنف في الجدول.
+Added {0} to 1 item,تمت إضافة {0} إلى صنف واحد
+Added {0} to each of {1} items,تمت إضافة {0} إلى كل من {1} أصناف
+Select items to add stock,اختر أصنافًا لإضافة المخزون
+"Add a custom plugin in plugin settings, or ask your store admin to give you access to a plugin.",أضف إضافة مخصّصة من إعدادات الإضافات، أو اطلب من مسؤول المتجر منحك صلاحية الوصول إلى إحدى الإضافات.
+Ask your store admin to give you access to a plugin or the store dashboard.,اطلب من مسؤول المتجر منحك صلاحية الوصول إلى إحدى الإضافات أو إلى لوحة تحكم المتجر.
+Cancel Package {0} shipment?,إلغاء شحنة الطرد {0}؟
+"Returns these items to To ship, restores their stock in ERPNext, and cancels this Delivery Note. Re-shipping creates a new package.","يعيد هذه الأصناف إلى حالة ""بانتظار الشحن""، ويسترجع مخزونها في ERPNext، ويلغي إشعار التسليم هذا. وتؤدي إعادة الشحن إلى إنشاء طرد جديد."
+Keep shipped,الإبقاء كمشحون
+Mark Package {0} as not delivered?,تعليم الطرد {0} كغير مُسلَّم؟
+"Moves Package {0} back to Shipped. Any payment or invoice already recorded stays in place, and the customer is not emailed.","يعيد الطرد {0} إلى حالة ""مشحون"". تبقى أي دفعة أو فاتورة مسجّلة بالفعل كما هي، ولا يُرسل بريد إلكتروني إلى العميل."
+Keep delivered,الإبقاء كمُسلَّم
+Carrier label opened and marked as printed,تم فتح ملصق شركة الشحن وتعليمه كمطبوع
+Print dialog opened and label marked as printed,تم فتح نافذة الطباعة وتعليم الملصق كمطبوع
+Start packing or ship {0} before printing packing slips.,ابدأ التعبئة أو اشحن {0} قبل طباعة قوائم التعبئة.
+Skipped {0} (not packed yet). Printing packing slips for the rest.,تم تخطي {0} (لم تتم تعبئته بعد). جارٍ طباعة قوائم التعبئة للباقي.
+"Original price, low to high",السعر الأصلي: من الأقل إلى الأعلى
+Original price must be higher than Price.,يجب أن يكون السعر الأصلي أعلى من السعر.
+Price updated for {0} ({1} variants),تم تحديث السعر لـ {0} ({1} متغيّرات)
+Adjust price on 1 item,تعديل السعر لصنف واحد
+Adjust prices on {0} items,تعديل الأسعار لـ {0} أصناف
+"Changes Price and Original price by this percentage (use a negative number to lower), rounded to two decimal places.",يغيّر السعر والسعر الأصلي بهذه النسبة المئوية (استخدم رقمًا سالبًا للخفض)، مع التقريب إلى منزلتين عشريتين.
+Adjust by %,تعديل بنسبة %
+Update prices,تحديث الأسعار
+Enter a percentage other than zero.,أدخل نسبة مئوية غير الصفر.
+Set price on 1 item,تحديد السعر لصنف واحد
+Set price on {0} items,تحديد السعر لـ {0} أصناف
+Sets what shoppers pay. Items keep their original price if it is higher; items with a lower original price are skipped.,يحدّد ما يدفعه المتسوقون. تحتفظ الأصناف بسعرها الأصلي إذا كان أعلى، وتُتخطّى الأصناف ذات السعر الأصلي الأقل.
+Shown struck through when higher than Price. Enter 0 to remove it.,يظهر مشطوبًا عندما يكون أعلى من السعر. أدخل 0 لإزالته.
+Edit original price of {0},تعديل السعر الأصلي لـ {0}
+Restored and published,تمت الاستعادة والنشر
+Restored as not published,تمت الاستعادة كغير منشور
+Archive 1 product?,أرشفة منتج واحد؟
+Archive {0} products?,أرشفة {0} منتجات؟
+Unpublishes selected products and hides them from your storefront. Past orders keep their line items.,يُلغي نشر المنتجات المحددة ويخفيها من واجهة متجرك. وتحتفظ الطلبات السابقة ببنودها.
+Archive 1 product,أرشفة منتج واحد
+Archive {0} products,أرشفة {0} منتجات
+Quote sent and emailed to {0},تم إرسال عرض السعر بالبريد الإلكتروني إلى {0}
+Quote published. Email could not be sent — check email settings or share the quote with the buyer.,تم نشر عرض السعر. تعذّر إرسال البريد الإلكتروني — تحقّق من إعدادات البريد الإلكتروني أو شارك عرض السعر مع المشتري.
+Cancel {0} and create a revision?,إلغاء {0} وإنشاء نسخة معدّلة؟
+"This cancels {0} right away so the buyer cannot pay at the old prices, and opens a new draft you can edit and send.",يلغي هذا {0} فورًا حتى لا يتمكن المشتري من الدفع بالأسعار القديمة، ويفتح مسودة جديدة يمكنك تعديلها وإرسالها.
+Cancel and revise,إلغاء وتعديل
+Keep current quote,الإبقاء على عرض السعر الحالي
+Create revised draft,إنشاء مسودة معدّلة
+Leave blank or 0 for free shipping.,اتركه فارغًا أو أدخل 0 للشحن المجاني.
+Defaults to 14 days from today if left blank.,يُضبط افتراضيًا على 14 يومًا من اليوم إذا تُرك فارغًا.
+Closes this request permanently. The buyer is not emailed — they will see it marked Declined in their account.,"يغلق هذا الطلب نهائيًا. لا يُرسل بريد إلكتروني إلى المشتري — وسيراه بحالة ""مرفوض"" في حسابه."
+"Cancels {0} so the buyer can no longer pay at these prices. This cannot be undone, and the buyer is not emailed.",يلغي {0} بحيث لا يعود بإمكان المشتري الدفع بهذه الأسعار. لا يمكن التراجع عن هذا الإجراء، ولا يُرسل بريد إلكتروني إلى المشتري.
+"Internal note (optional — saved in ERPNext, not shown to the buyer)",ملاحظة داخلية (اختيارية — تُحفظ في ERPNext ولا تظهر للمشتري)
+Wholesale quotes are off,عروض أسعار الجملة متوقفة
+"Buyers cannot see wholesale prices, request quotes, or pay existing quotes.",لا يمكن للمشترين رؤية أسعار الجملة أو طلب عروض أسعار أو دفع عروض الأسعار القائمة.
+"Buyers cannot request new quotes or pay existing open quotes, and reminders are paused.",لا يمكن للمشترين طلب عروض أسعار جديدة أو دفع عروض الأسعار المفتوحة القائمة، والتذكيرات متوقّفة مؤقتًا.
+Open wholesale settings,فتح إعدادات البيع بالجملة
+Review published on storefront,تم نشر التقييم في واجهة المتجر
+Review hidden from storefront,تم إخفاء التقييم من واجهة المتجر
+Reply updated on storefront,تم تحديث الرد في واجهة المتجر
+Reply posted on storefront,تم نشر الرد في واجهة المتجر
+Reply saved. Publish the review for buyers to see it.,تم حفظ الرد. انشر التقييم ليتمكن المشترون من رؤيته.
+Unpublish review,إلغاء نشر التقييم
+Publish review,نشر التقييم
+Shown publicly under your store name. The shopper is not emailed.,يظهر للعامة باسم متجرك. ولا يُرسل بريد إلكتروني إلى المتسوق.
+This review is unpublished. Your reply stays hidden until you publish the review. The shopper is not emailed.,هذا التقييم غير منشور. يبقى ردك مخفيًا حتى تنشر التقييم. ولا يُرسل بريد إلكتروني إلى المتسوق.
+Write a reply to show under this review once published…,اكتب ردًا ليظهر تحت هذا التقييم فور نشره…
+Save reply,حفظ الرد
+"Check your connection, then reload this page.",تحقق من اتصالك، ثم أعد تحميل هذه الصفحة.
+No traffic sources in this period,لا توجد مصادر زيارات في هذه الفترة
+No checkout activity in this period,لا يوجد نشاط في إتمام الطلب في هذه الفترة
+Landing sessions per page. Separate page views are not tracked.,جلسات الوصول لكل صفحة. لا يتم تتبّع مشاهدات الصفحات المنفصلة.
+No landing sessions in this period,لا توجد جلسات وصول في هذه الفترة
+Publish {0} and shared sections?,نشر {0} والأقسام المشتركة؟
+Publish shared header and footer?,نشر الترويسة والتذييل المشتركين؟
+Updates this theme's published layout. Shoppers will not see {0} until you switch to it. Drafts on other pages stay unpublished.,يحدّث التخطيط المنشور لهذا القالب. لن يرى المتسوقون {0} حتى تنتقل إليه. وتبقى المسودات في الصفحات الأخرى غير منشورة.
+Shoppers see this updated layout straight away. Drafts on other pages stay unpublished. Header and footer changes apply across every page.,يرى المتسوقون هذا التخطيط المحدّث فورًا. وتبقى المسودات في الصفحات الأخرى غير منشورة. تسري تغييرات الترويسة والتذييل على جميع الصفحات.
+Shoppers see this updated layout straight away. Drafts on other pages stay unpublished.,يرى المتسوقون هذا التخطيط المحدّث فورًا. وتبقى المسودات في الصفحات الأخرى غير منشورة.
+"This updates the layout. Your store stays private, and drafts on other pages stay unpublished.",يُحدّث هذا الإجراء التخطيط. يبقى متجرك خاصًا، وتبقى المسودات في الصفحات الأخرى غير منشورة.
+Publish layout,نشر التخطيط
+Publish page,نشر الصفحة
+Discard changes to {0} and shared sections?,تجاهل التغييرات على {0} والأقسام المشتركة؟
+Discard shared header and footer changes?,تجاهل تغييرات الترويسة والتذييل المشتركين؟
+Discard changes to {0}?,تجاهل التغييرات على {0}؟
+Reverts this layout to what is live on your store. Drafts on other pages are kept.,يعيد هذا التخطيط إلى ما هو منشور حاليًا في متجرك. ويُحتفظ بالمسودات في الصفحات الأخرى.
+Reverts this layout to this theme's last published version. Drafts on other pages are kept.,يعيد هذا التخطيط إلى آخر نسخة منشورة من هذا القالب. ويُحتفظ بالمسودات في الصفحات الأخرى.
+Discard changes,تجاهل التغييرات
+Language not found,اللغة غير موجودة
+This language is not set up for your storefront.,لم يتم إعداد هذه اللغة لواجهة متجرك.
+Resource not found,المورد غير موجود
+This content type cannot be translated here.,لا يمكن ترجمة نوع المحتوى هذا هنا.
+Record not found,السجل غير موجود
+Back to list,العودة إلى القائمة
+Must be lower than the regular price ({0}). Open {1} to change or remove the discount.,يجب أن يكون أقل من السعر الأصلي ({0}). افتح {1} لتغيير الخصم أو إزالته.
+Missing category,فئة مفقودة
+"Search by product name, color, or brand.",ابحث باسم المنتج أو اللون أو العلامة التجارية.
+Save profile,حفظ الملف الشخصي
+Continue to delivery options,المتابعة إلى خيارات التوصيل
+{0} · 1 review,{0} · تقييم واحد
+And 1 more item in your cart.,وعنصر واحد إضافي في سلتك.
+And {0} more items in your cart.,و{0} عناصر إضافية في سلتك.
+Your {0} sign-in code is {1}. It expires in 1 minute.,رمز تسجيل الدخول إلى {0} هو {1}. تنتهي صلاحيته خلال دقيقة واحدة.
+The code expires in 1 minute.,تنتهي صلاحية الرمز خلال دقيقة واحدة.
+"counts must list item_code, quantity, and expected_quantity",يجب أن تتضمن counts كلاً من item_code وquantity وexpected_quantity
+Only store admins can manage markets.,لا يمكن إلا لمسؤولي المتجر إدارة الأسواق.
+Demo products are already in your catalog.,المنتجات التجريبية موجودة بالفعل في الكتالوج.
+Only store admins can manage storefront languages.,لا يمكن إلا لمسؤولي المتجر إدارة لغات واجهة المتجر.
+{0} is used by 1 product. Renaming it would leave its SKUs and links saying {0}.,يُستخدم {0} في منتج واحد. ستؤدي إعادة تسميته إلى بقاء رموز SKU والروابط الخاصة به باسم {0}.
+Colors and sizes could not be read,تعذّرت قراءة الألوان والمقاسات
+You can send a new prompt to {0} in 1 minute.,يمكنك إرسال طلب دفع جديد إلى {0} خلال دقيقة واحدة.
+Unredeemed balance,رصيد غير مستخدم
+Refund amount exceeds the {0} refundable without disabling an additional purchased gift card. Include the purchased gift card item to refund more.,يتجاوز مبلغ الاسترداد الحد القابل للاسترداد البالغ {0} دون تعطيل بطاقة هدايا إضافية تم شراؤها. أضف عنصر بطاقة الهدايا المشتراة لاسترداد مبلغ أكبر.
+Refund amount exceeds the {0} refundable without disabling additional purchased gift cards. Include the purchased gift card item to refund more.,يتجاوز مبلغ الاسترداد الحد القابل للاسترداد البالغ {0} دون تعطيل بطاقات هدايا إضافية تم شراؤها. أضف عنصر بطاقة الهدايا المشتراة لاسترداد مبلغ أكبر.
+Refund amount exceeds the {0} refundable without disabling additional purchased gift cards. Include the purchased gift card items to refund more.,يتجاوز مبلغ الاسترداد الحد القابل للاسترداد البالغ {0} دون تعطيل بطاقات هدايا إضافية تم شراؤها. أضف عناصر بطاقات الهدايا المشتراة لاسترداد مبلغ أكبر.
+1 product. Page {0} of {1}.,منتج واحد. الصفحة {0} من {1}.
+{0}/5 from 1 review,{0}/5 من تقييم واحد
+Full catalog,الكتالوج الكامل
+"Google Merchant Center product data: every size with its price, stock, and GTIN",بيانات منتجات Google Merchant Center: كل مقاس بسعره ومخزونه ورمز GTIN الخاص به
+Storefront pages register WebMCP tools that search the catalog and fill the cart.,تسجّل صفحات واجهة المتجر أدوات WebMCP للبحث في الكتالوج وإضافة المنتجات إلى السلة.
+{0} color,لون {0}
+"Used by 1 product, so it can’t be renamed.",يُستخدم في منتج واحد، لذا لا يمكن إعادة تسميته.
+"Used by {0}, {1}, and {2} more, so it can’t be renamed.",يُستخدم في {0} و{1} و{2} غيرها، لذا لا يمكن إعادة تسميته.
+Clicking a row selects it instead of opening it.,النقر على الصف يحدّده بدلًا من فتحه.
+Exit selection,إنهاء التحديد
+Pick a color from the screen,اختر لونًا من الشاشة
+This is taking longer than usual. The page still opens automatically.,يستغرق هذا وقتًا أطول من المعتاد. ستُفتح الصفحة تلقائيًا عند الجاهزية.
+This usually takes less than a minute. The page opens automatically.,يستغرق هذا عادةً أقل من دقيقة. ستُفتح الصفحة تلقائيًا.
+Reload page,إعادة تحميل الصفحة
+"Sold as one item. Add an option if it comes in more than one color, size, or style.",يُباع كعنصر واحد. أضف خيارًا إذا كان يتوفر بأكثر من لون أو مقاس أو نمط.
+Choose an option.,اختر خيارًا.
+Enter a value.,أدخل قيمة.
+Replace image,استبدال الصورة
+Remove image,إزالة الصورة
+1 code created,تم إنشاء رمز واحد
+Open catalog,فتح الكتالوج
+Replace {0} · 1 row,استبدال {0} · صف واحد
+{0} of 1 item done,تم {0} من عنصر واحد
+"Fill in the address, city, state, and PIN code.",أدخل العنوان والمدينة والولاية والرمز البريدي (PIN).
+0 in stock,0 في المخزون
+No sales in the last 30 days.,لا توجد مبيعات في آخر 30 يومًا.
+"Changing one can break your storefront, so edit only what you recognize.",قد يؤدي تغيير أحدها إلى تعطيل واجهة متجرك، لذا عدّل فقط ما تعرفه.
+"Fills an empty store with a demo catalog, menu, footer, and banners so you can see how the storefront looks before you add your own products.",يملأ المتجر الفارغ بكتالوج تجريبي وقائمة وتذييل ولافتات لتتمكن من معاينة شكل واجهة المتجر قبل إضافة منتجاتك الخاصة.
+Only a site admin can change these settings. You can still copy the server URL.,لا يمكن إلا لمسؤول الموقع تغيير هذه الإعدادات. لا يزال بإمكانك نسخ رابط الخادم.
+Only a site admin can change these settings.,لا يمكن إلا لمسؤول الموقع تغيير هذه الإعدادات.
+MCP is off. Ask a site admin to turn it on.,خادم MCP متوقف. اطلب من مسؤول الموقع تفعيله.
+These credentials are only visible to a site admin.,بيانات الاعتماد هذه مرئية لمسؤول الموقع فقط.
+Save service,حفظ الخدمة
+Add service,إضافة خدمة
+Delete service,حذف الخدمة
+"Saved local rates by country. Excludes carrier quotes, discounts, and tax.",أسعار محلية محفوظة حسب البلد. لا تشمل عروض شركات الشحن والخصومات والضرائب.
+Save and turn on,حفظ وتفعيل
+Save settings,حفظ الإعدادات
+Payment gateways are only managed by a site admin.,تُدار بوابات الدفع بواسطة مسؤول الموقع فقط.
+Delivery providers are only managed by a site admin.,يُدار مزودو التوصيل بواسطة مسؤول الموقع فقط.
+New custom plugin,إضافة مخصّصة جديدة
+Save row,حفظ الصف
+"Shipping services, carriers, and shipping rules are only managed by a site admin.",تُدار خدمات الشحن وشركات الشحن وقواعد الشحن بواسطة مسؤول الموقع فقط.
+App plugins are only listed for a site admin.,لا تُعرض إضافات التطبيقات إلا لمسؤول الموقع.
+"Each request is signed with the webhook's secret. Failed deliveries retry after 1, 5, 30, 120, and 360 minutes. After 10 failed attempts within 24 hours, Commera turns the webhook off.",يُوقَّع كل طلب باستخدام سر الويب هوك. تُعاد محاولة التسليم الفاشلة بعد 1 و5 و30 و120 و360 دقيقة. وبعد 10 محاولات فاشلة خلال 24 ساعة، يوقف Commera الويب هوك.
+"Add one to tell a headless storefront or another app when products, stock, or orders change.",أضف واحدًا لإشعار واجهة متجر منفصلة أو تطبيق آخر عند تغيّر المنتجات أو المخزون أو الطلبات.
+Maximize preview,تكبير المعاينة
+"No color of this product is published yet, so shoppers do not see this entry.",لم يُنشر أي لون لهذا المنتج بعد، لذا لا يرى المتسوقون هذا العنصر.
+Save entry,حفظ العنصر
+Install theme,تثبيت القالب
+Already in {0},موجود بالفعل في {0}
+All selected products are already in {0},جميع المنتجات المحددة موجودة بالفعل في {0}
+Not in {0},غير موجود في {0}
+None of the selected products are in {0},لا يوجد أي من المنتجات المحددة في {0}
+"It seeds a full demo catalog, and overwrites your homepage, footer, store currency, and payment accounts. Run it on a store you have not set up yet.",يُنشئ كتالوجًا تجريبيًا كاملًا، ويستبدل صفحتك الرئيسية والتذييل وعملة المتجر وحسابات الدفع. شغّله على متجر لم تُعدّه بعد.
+1 unique code,رمز فريد واحد
+At least 1 item,عنصر واحد على الأقل
+1 use in total,استخدام واحد إجمالًا
+Could not complete this request. Try again.,تعذّر إكمال هذا الطلب. حاول مرة أخرى.
+Bulk import,استيراد جماعي
+Remove it from Products when you add your own.,أزله من المنتجات عندما تضيف منتجاتك الخاصة.
+1 demo product removed. 1 kept because it has orders or views,تمت إزالة منتج تجريبي واحد. تم الإبقاء على منتج واحد لأن له طلبات أو مشاهدات
+1 demo product removed. {0} kept because they have orders or views,تمت إزالة منتج تجريبي واحد. تم الإبقاء على {0} لأن لها طلبات أو مشاهدات
+{0} demo products removed. 1 kept because it has orders or views,تمت إزالة {0} من المنتجات التجريبية. تم الإبقاء على منتج واحد لأن له طلبات أو مشاهدات
+Manage languages,إدارة اللغات
+Manage custom plugins,إدارة الإضافات المخصّصة
+Info pages,صفحات المعلومات
+No adjustments yet,لا توجد تعديلات بعد
+Search all adjustments,ابحث في كل التعديلات
+"Options are the choices a shopper picks, like size, color, or format.",الخيارات هي الاختيارات التي يحددها المتسوق، مثل المقاس أو اللون أو الشكل.
+Save discount,حفظ الخصم
+Ask a site admin to publish this store.,اطلب من مسؤول الموقع نشر هذا المتجر.
+Published · Out of stock,منشور · نفد من المخزون
+Demo products are in your catalog. Remove them when you add your own.,توجد منتجات تجريبية في الكتالوج. أزلها عندما تضيف منتجاتك الخاصة.
+{0} off regular price,خصم {0} من السعر العادي
+Ask a site admin to install or update the Insights app. Your dashboards then show here.,اطلب من مسؤول الموقع تثبيت تطبيق Insights أو تحديثه، لتظهر لوحاتك هنا.
+Save page,حفظ الصفحة
+Save translation,حفظ الترجمة
+Import / Export,استيراد / تصدير
+Set a Charge Account Head in Commera Settings before adding charges to a cart.,حدّد حساب الرسوم في إعدادات Commera قبل إضافة رسوم إلى السلة.
+"A cart token is 32 to 128 letters, digits, hyphens or underscores.",يتكوّن رمز السلة من 32 إلى 128 حرفًا أو رقمًا أو شرطة أو شرطة سفلية.
+"Cannot invoice a Shopping Cart Quotation directly. Create a Sales Order first, then create the Sales Invoice from that Sales Order.",لا يمكن إصدار فاتورة لعرض سعر سلة التسوق مباشرةً. أنشئ أمر بيع أولًا، ثم أنشئ فاتورة المبيعات منه.
+Shipping Rule {0} could not be checked,تعذّر التحقق من قاعدة الشحن {0}
+Shipping Rule {0} was deleted,حُذفت قاعدة الشحن {0}
+Shipping Rule {0} was not applied again without the shipping address,لم تُطبَّق قاعدة الشحن {0} مجددًا لعدم وجود عنوان الشحن
+Shipping Rule {0} no longer covers {1},لم تعد قاعدة الشحن {0} تشمل {1}
+Shipping Rule {0} now charges a different amount,أصبح مبلغ قاعدة الشحن {0} مختلفًا
+Address {0} was edited,عُدّل العنوان {0}
+the {0} market no longer ships to {1},لم يعد السوق {0} يشحن إلى {1}
+Address {0} is no longer linked to {1},لم يعد العنوان {0} مرتبطًا بـ {1}
+Address {0} was deleted,حُذف العنوان {0}
+Placed as paid with the accepted addresses and totals. Check delivery: {0}.,سُجّل الطلب مدفوعًا بالعناوين والمبالغ التي قُبلت. تحقق من التوصيل: {0}.
+{0} sells in multiples of {1} in this market.,يُباع {0} بمضاعفات {1} في هذا السوق.
+Not Available,غير متاح
+Taxes for {0} cannot be calculated: its tax template {1} is disabled or belongs to another company.,لا يمكن حساب ضرائب {0}: قالب الضريبة {1} معطّل أو يخص شركة أخرى.
+Taxes Not Available,الضرائب غير متاحة
+We're getting the store ready. Check back soon.,نجهّز المتجر الآن. عُد إلينا قريبًا.
+{0} adds nothing to the storefront.,لا يضيف {0} شيئًا إلى المتجر.
+Could not load product detail for this variant.,تعذّر تحميل تفاصيل هذا المنتج.
+We'll resume packing once this hold is resolved,سنستأنف التجهيز بمجرد رفع هذا التعليق
+{0} · You can cancel before preparation starts,{0} · يمكنك الإلغاء قبل بدء التجهيز
+We'll confirm your order shortly · You can cancel before preparation starts,سنؤكد طلبك قريبًا · يمكنك الإلغاء قبل بدء التجهيز
+In transit,في الطريق
+Package,الطرد
+This cannot be undone. {0} will be refunded across your original payment methods (gift card and {1}).,لا يمكن التراجع عن هذا الإجراء. سيُسترد مبلغ {0} عبر وسائل الدفع الأصلية (بطاقة الهدية و{1}).
+This cannot be undone. {0} will be refunded via {1}.,لا يمكن التراجع عن هذا الإجراء. سيُسترد مبلغ {0} عبر {1}.
+Any gift cards bought in this order will be disabled.,سيتم تعطيل أي بطاقات هدايا تم شراؤها في هذا الطلب.
+Order items,منتجات الطلب
+{0} + {1} more,{0} + {1} أخرى
+Store connected to Commera Cloud,تم ربط المتجر بـ Commera Cloud
+Connect again,إعادة الربط
+Commera Cloud is off for this store,Commera Cloud متوقف لهذا المتجر
+Connecting your store,جارٍ ربط متجرك
+Connect now,الربط الآن
+Your store has a new address,لمتجرك عنوان جديد
+Continue with email,المتابعة بالبريد الإلكتروني
+Could not load your plan,تعذّر تحميل خطتك
+Waiting for approval,في انتظار الموافقة
+Current plan,الخطة الحالية
+Limits reset on {0},تتجدد الحدود في {0}
+Higher plans,خطط أعلى
+Disconnect from Commera Cloud?,هل تريد فصل المتجر عن Commera Cloud؟
+Disconnect,فصل
+Store disconnected,تم فصل المتجر
+Connection,الاتصال
+6-digit code,رمز من 6 أرقام
+We sent a new code.,أرسلنا رمزًا جديدًا.
+Send a new code,إرسال رمز جديد
+Push notifications,الإشعارات الفورية
+"New orders and low stock, sent to the Commera app on your phone.",الطلبات الجديدة والمخزون المنخفض، تصل إلى تطبيق Commera على هاتفك.
+Unlimited,غير محدود
+{0} a month,{0} شهريًا
+This store is no longer connected,لم يعد هذا المتجر مرتبطًا
+This store is turned off,هذا المتجر متوقف
+"Frappe Cloud connects this store on its own, so it cannot be disconnected here.",يربط Frappe Cloud هذا المتجر تلقائيًا، لذا لا يمكن فصله من هنا.
+Commera Cloud could not do this now. Try again later.,تعذّر على Commera Cloud تنفيذ ذلك الآن. حاول لاحقًا.
+Your sign-in expired. Get a new code to continue.,انتهت صلاحية تسجيل دخولك. احصل على رمز جديد للمتابعة.
+This code is wrong or has expired.,هذا الرمز خاطئ أو انتهت صلاحيته.
+"Too many tries. Wait a minute, then try again.",محاولات كثيرة جدًا. انتظر دقيقة ثم حاول مرة أخرى.
+Commera Cloud turned off this store. Contact support.,أوقف Commera Cloud هذا المتجر. تواصل مع الدعم.
+This link request has expired.,انتهت صلاحية طلب الربط هذا.
+Only a Commera Admin can see Commera Cloud.,يمكن لمسؤول Commera فقط رؤية Commera Cloud.
+"Enter a full email address, such as name@example.com.",أدخل عنوان بريد إلكتروني كاملًا، مثل name@example.com.
+Check your email,تحقق من بريدك الإلكتروني
+Enter the code we sent to {0}.,أدخل الرمز الذي أرسلناه إلى {0}.
+Checking the code…,جارٍ التحقق من الرمز…
+Send a new code in {0}s,إرسال رمز جديد خلال {0} ث
+Choose your business,اختر نشاطك التجاري
+Name your business,سمِّ نشاطك التجاري
+Your store joins the business you choose.,ينضم متجرك إلى النشاط التجاري الذي تختاره.
+You can add more stores to it later.,يمكنك إضافة متاجر أخرى إليه لاحقًا.
+New business,نشاط تجاري جديد
+Enter your business name.,أدخل اسم نشاطك التجاري.
+Accept the terms to continue.,اقبل الشروط للمتابعة.
+terms of service,شروط الخدمة
+privacy policy,سياسة الخصوصية
+Limit reached. Alerts start again on {0}.,بلغت الحد. تعود التنبيهات في {0}.
+"We are reviewing your business. Alerts start once we approve it, with nothing more to set up.",نراجع نشاطك التجاري. تبدأ التنبيهات فور موافقتنا، دون أي إعداد إضافي.
+Connect it again to use Commera Cloud.,أعد ربطه لاستخدام Commera Cloud.
+{0} was not approved,لم تتم الموافقة على {0}
+You can connect again with another business.,يمكنك إعادة الربط بنشاط تجاري آخر.
+{0} is suspended,{0} موقوف
+Order alerts are off for this store.,تنبيهات الطلبات متوقفة لهذا المتجر.
+Connected through Frappe Cloud,مرتبط عبر Frappe Cloud
+Your phone stops getting order alerts. You can connect again with the same email.,يتوقف هاتفك عن تلقي تنبيهات الطلبات. يمكنك إعادة الربط بالبريد الإلكتروني نفسه.
+Monthly limits,الحدود الشهرية
+Sell on Amazon and manage the orders in Commera.,بِع على أمازون وأدِر الطلبات في Commera.
+Another Commera Cloud account already uses this store's address. Contact support to move it.,يستخدم حساب آخر في Commera Cloud عنوان هذا المتجر. تواصل مع الدعم لنقله.
+You already have a business that waits for approval. Choose that one instead.,لديك بالفعل نشاط تجاري ينتظر الموافقة. اختره بدلًا من ذلك.
+This business can connect one store until we approve it.,يمكن لهذا النشاط التجاري ربط متجر واحد حتى نوافق عليه.
+Commera Cloud suspended this business. Contact support.,أوقف Commera Cloud هذا النشاط التجاري. تواصل مع الدعم.
+We email you a 6-digit code. No password needed.,نرسل إليك رمزًا من 6 أرقام بالبريد الإلكتروني. لا حاجة إلى كلمة مرور.
+We check that {0} is public.,نتحقق من أن {0} متاح للعامة.
+WhatsApp (our number),واتساب (رقمنا)
+WhatsApp (your number),واتساب (رقمك)
+Enter all {0} digits.,أدخل الأرقام الـ {0} كلها.
+Checking that {0} is public. This can take up to 10 seconds.,نتحقق من أن {0} متاح للعامة. قد يستغرق ذلك حتى 10 ثوانٍ.
+Near the limit. Alerts pause at {0}.,اقتربت من الحد. تتوقف التنبيهات عند {0}.
+Connect your store,اربط متجرك
+A site admin can turn it on in Commera Cloud Settings.,يمكن لمدير الموقع تشغيلها من إعدادات Commera Cloud.
+Choose a business,اختر نشاطًا تجاريًا
+Choose a business.,اختر نشاطًا تجاريًا.
+Connected. Opening your plan…,تم الربط. جارٍ فتح خطتك…
+"Continue with this email, or enter another one.",تابع بهذا البريد الإلكتروني، أو أدخل بريدًا آخر.
+I accept the terms and the privacy policy,أوافق على الشروط وسياسة الخصوصية
+Terms of service,شروط الخدمة
+Privacy policy,سياسة الخصوصية
+"Commera Cloud could not open {0}. Check that your store is public and uses HTTPS, then try again.",تعذّر على Commera Cloud فتح {0}. تأكد من أن متجرك متاح للعامة ويستخدم HTTPS، ثم حاول مرة أخرى.
+"New orders and low stock, on your phone.",الطلبات الجديدة والمخزون المنخفض، على هاتفك.
+WhatsApp messages,رسائل واتساب
+Order updates to your customers.,تحديثات الطلبات لعملائك.
+New order,طلب جديد
+Start on the Free plan,ابدأ بالخطة المجانية
+Higher limits for push notifications and WhatsApp.,حدود أعلى للإشعارات الفورية وواتساب.
+SMS codes,رموز SMS
+{0} is your sign-in code.,{0} هو رمز تسجيل الدخول.
+Handbag,حقيبة يد
+Sneakers,حذاء رياضي
+Blue mug,كوب أزرق
+Available now,متاح الآن
+Your store connects on its own,يُربط متجرك تلقائيًا
+Frappe Cloud stores usually connect within an hour. A System Manager can also connect it now.,تُربط متاجر Frappe Cloud عادةً خلال ساعة. ويمكن لمدير النظام أيضًا ربطه الآن.
+It moved from {0} to {1}. Connect it again to get push notifications.,انتقل من {0} إلى {1}. أعد ربطه لتلقي الإشعارات الفورية.
+It moved from {0} to {1}. Ask a System Manager to connect it again.,انتقل من {0} إلى {1}. اطلب من مدير النظام إعادة ربطه.
+Ask a System Manager to connect this store,اطلب من مدير النظام ربط هذا المتجر
+It starts on the Free plan. We review each new business before push notifications start.,يبدأ على الخطة المجانية. نراجع كل نشاط تجاري جديد قبل بدء الإشعارات الفورية.
+Connecting your store…,جارٍ ربط متجرك…
+More coming soon,المزيد قريبًا
+More push notifications and WhatsApp messages each month.,المزيد من الإشعارات الفورية ورسائل واتساب كل شهر.
+Extra services for your store.,خدمات إضافية لمتجرك.
+Customer sign-in by mobile number.,تسجيل دخول العملاء برقم الجوال.
+Red shirt,قميص أحمر
+Frappe Cloud stores usually connect within an hour.,تُربط متاجر Frappe Cloud عادةً خلال ساعة.
+Could not connect your store,تعذّر ربط متجرك
+We review each new business before push notifications start.,نراجع كل نشاط تجاري جديد قبل بدء الإشعارات الفورية.
+Loading Commera Cloud…,جارٍ تحميل Commera Cloud…
+Store connected. Push notifications start once we approve it.,تم ربط المتجر. تبدأ الإشعارات الفورية بعد موافقتنا عليه.
+This can take a few seconds.,قد يستغرق هذا بضع ثوانٍ.

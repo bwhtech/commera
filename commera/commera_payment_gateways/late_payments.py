@@ -6,7 +6,7 @@ from frappe.utils import escape_html, get_link_to_form
 from frappe.utils.user import get_users_with_role
 
 from commera.localization.formatter import email_money
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
 
 STORE_OWNER_ROLES = (COMMERA_ADMIN, "System Manager")
 OWNER_ALERT_CLAIM_SECONDS = 7 * 86400

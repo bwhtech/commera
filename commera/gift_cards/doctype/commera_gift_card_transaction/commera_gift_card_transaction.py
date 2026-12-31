@@ -14,7 +14,7 @@ VALID_TRANSACTION_TYPES = (
 	"Debit",
 	"Expire",
 	"Disable",
-	"Breakage",
+	"Unredeemed balance",
 )
 
 

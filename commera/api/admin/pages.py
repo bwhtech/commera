@@ -7,10 +7,11 @@ import frappe
 from frappe.utils import get_url
 from frappe.utils.data import cint, cstr
 
-from commera import seo, telemetry
-from commera.commera_ecommerce.doctype.commera_settings.editor_input import require_value
-from commera.compat import find_name_ignoring_case
-from commera.shop_pages import PAGE_DOCTYPE, get_page_url, get_page_url_prefix
+from commera.commera.doctype.commera_settings.editor_input import require_value
+from commera.discovery import seo
+from commera.platform import telemetry
+from commera.platform.compat import find_name_ignoring_case
+from commera.storefront.shop_pages import PAGE_DOCTYPE, get_page_url, get_page_url_prefix
 
 INVALID_ROUTE_CHARS = re.compile(r"[\s#?\\]|[\x00-\x1f]")
 

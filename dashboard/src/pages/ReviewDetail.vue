@@ -51,6 +51,7 @@ async function togglePublished() {
     toast.error(errorMessage(error))
     return
   }
+  toast.success(nextValue ? __('Review published on storefront') : __('Review hidden from storefront'))
   reviewRequest.reload()
 }
 
@@ -75,9 +76,17 @@ watch(
 const replyAction = useAdminAction('reviews.save_reply')
 
 async function saveReply() {
+  const wasUpdate = Boolean(review.value.seller_reply)
   const posted = await trySubmit(replyAction, { name: review.value.name, reply: replyDraft.value })
   if (!posted) return
-  toast.success(__('Reply posted'))
+  const isPublished = Boolean(replyAction.data?.is_published ?? review.value.is_published)
+  toast.success(
+    isPublished
+      ? wasUpdate
+        ? __('Reply updated on storefront')
+        : __('Reply posted on storefront')
+      : __('Reply saved. Publish the review for buyers to see it.'),
+  )
   reviewRequest.reload()
 }
 </script>
@@ -91,7 +100,7 @@ async function saveReply() {
       </template>
       <template #actions>
         <Button
-          :label="review.is_published ? __('Unpublish') : __('Publish')"
+          :label="review.is_published ? __('Unpublish review') : __('Publish review')"
           :variant="review.is_published ? 'subtle' : 'solid'"
           theme="gray"
           :loading="publishAction.loading"
@@ -148,18 +157,35 @@ async function saveReply() {
 
       <section class="mt-6">
         <h2 class="text-lg-semibold text-ink-gray-8">{{ __('Seller reply') }}</h2>
+        <p class="mt-1 text-sm text-ink-gray-6">
+          {{
+            review.is_published
+              ? __('Shown publicly under your store name. The shopper is not emailed.')
+              : __('This review is unpublished. Your reply stays hidden until you publish the review. The shopper is not emailed.')
+          }}
+        </p>
         <p v-if="review.replied_on" class="mt-1 text-sm text-ink-gray-5">
           {{ __('Last replied {0} by {1}', [dayjs(review.replied_on).fromNow(), review.replied_by]) }}
         </p>
         <Textarea
           v-model="replyDraft"
           class="mt-2"
-          :placeholder="__('Write a reply the shopper and other buyers will see under this review…')"
+          :placeholder="
+            review.is_published
+              ? __('Write a reply the shopper and other buyers will see under this review…')
+              : __('Write a reply to show under this review once published…')
+          "
           :rows="4"
         />
         <Button
           class="mt-2"
-          :label="review.seller_reply ? __('Update reply') : __('Post reply')"
+          :label="
+            review.seller_reply
+              ? __('Update reply')
+              : review.is_published
+                ? __('Post reply')
+                : __('Save reply')
+          "
           :loading="replyAction.loading"
           :disabled="!replyDraft.trim()"
           @click="saveReply"

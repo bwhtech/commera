@@ -24,7 +24,7 @@ from commera.shop_themes.jinja_helpers import get_shop_theme_settings
 from commera.shop_themes.route_patterns import has_language_group
 from commera.shop_themes.storefront_header import render_storefront_header
 from commera.shop_themes.theme_records import find_record, get_record, is_record_path
-from commera.store_frame import get_shop_details
+from commera.storefront.frame import get_shop_details
 
 # page_renderer runs before every built-in renderer: a segment missing here is a route hijack, not a 404.
 RESERVED_PATH_SEGMENTS = frozenset(
@@ -244,7 +244,7 @@ class ThemePageRenderer:
 			and controller_cacheable
 			and not context.get("skip_ssr_cache")
 		):
-			from commera.storefront_cache import is_cacheable_ssr_request, store_cached_ssr_response
+			from commera.storefront.cache import is_cacheable_ssr_request, store_cached_ssr_response
 
 			route_path = self.get_request_path()
 			if is_cacheable_ssr_request(route_path, allowed_query_params=ssr_query_params):
@@ -485,7 +485,7 @@ def apply_website_settings(context):
 
 	try:
 		if _can_reuse_guest_website_settings():
-			from commera.storefront_cache import get_l1_epoch_cached
+			from commera.storefront.cache import get_l1_epoch_cached
 
 			ws, app_name, app_logo = get_l1_epoch_cached(
 				"website_settings_guest",

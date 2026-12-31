@@ -33,7 +33,7 @@ export function getTrialNotice(trial) {
     return {
       theme: 'amber',
       title: __('Your plan is over your spending limit'),
-      description: __('Raise the limit or choose a smaller plan to end your trial.'),
+      description: __('Raise your spending limit or choose a smaller plan to activate it.'),
       actionLabel: __('Manage billing'),
       dismissible: true,
     }

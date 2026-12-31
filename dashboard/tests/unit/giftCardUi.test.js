@@ -335,6 +335,10 @@ test('BulkGiftCardDialog renders polling, disconnected, expired, and unconfirmed
   const { render } = compileTemplate('../../src/components/BulkGiftCardDialog.vue')
 
   function renderBulk(overrides = {}) {
+    const result = overrides.result ?? null
+    const journalEntries =
+      overrides.journalEntries ??
+      (result?.journal_entries?.length ? result.journal_entries : result?.journal_entry ? [result.journal_entry] : [])
     const app = createBaseApp(render, {
       open: true,
       dialogTitle: 'Bulk issue gift cards',
@@ -342,7 +346,8 @@ test('BulkGiftCardDialog renders polling, disconnected, expired, and unconfirmed
       downloading: false,
       isBusy: false,
       polling: false,
-      result: null,
+      result,
+      journalEntries,
       progressPercent: null,
       pollDisconnectError: '',
       activeJobToken: null,
@@ -381,6 +386,7 @@ test('BulkGiftCardDialog renders polling, disconnected, expired, and unconfirmed
         clearCsvFile: () => {},
       },
       requestStartAnotherBatch: () => {},
+      discardCsv: () => {},
       resetAll: () => {},
       onCsvFilePicked: () => {},
       ...overrides,
@@ -417,8 +423,13 @@ test('BulkGiftCardDialog renders polling, disconnected, expired, and unconfirmed
     hasUnclearedCsv: true,
     confirmingDiscardCsv: true,
   })
-  assert.match(discardGuardHtml, /Discard and start new/)
+  assert.match(discardGuardHtml, /Clear CSV and start new/)
   assert.doesNotMatch(discardGuardHtml, /I saved the CSV/)
+
+  const singleGeneratedHtml = await renderBulk({
+    result: { status: 'completed', mode: 'generate', created_count: 1, total_amount: 500, currency: 'INR', download_token: 'dl-1' },
+  })
+  assert.match(singleGeneratedHtml, /1 gift card generated/)
 
   const completed = { status: 'completed', mode: 'generate', created_count: 10, total_amount: 5000, currency: 'INR', download_token: 'dl-1' }
   const downloadedHtml = await renderBulk({ result: completed, hasUnclearedCsv: true, csvDownloaded: true })
@@ -431,12 +442,52 @@ test('BulkGiftCardDialog renders polling, disconnected, expired, and unconfirmed
 
   const pollingHtml = await renderBulk({ polling: true, result: { mode: 'generate', total: 100, processed: 40 }, progressPercent: 40 })
   assert.match(pollingHtml, /data-progress="40"/)
+  assert.match(pollingHtml, /reopen Bulk issue or import CSV before refreshing or leaving this page/)
+
+  const multiCurrencyImportHtml = await renderBulk({
+    mode: 'import',
+    result: {
+      status: 'completed',
+      mode: 'import',
+      created_count: 25,
+      skipped_count: 0,
+      total_amount: 2500,
+      currency: 'INR',
+      journal_entries: ['ACC-JV-001', 'ACC-JV-002'],
+      gift_cards: Array.from({ length: 25 }, (_, i) => ({
+        name: `GC-${i + 1}`,
+        last_characters: String(1000 + i),
+        balance: 100,
+        currency: 'INR',
+      })),
+    },
+  })
+  assert.match(multiCurrencyImportHtml, /Opening Journal Entries/)
+  assert.match(multiCurrencyImportHtml, /ACC-JV-001/)
+  assert.match(multiCurrencyImportHtml, /ACC-JV-002/)
+  assert.match(multiCurrencyImportHtml, /First 20 of 25 imported gift cards/)
+
+  const formGenerateHtml = await renderBulk({ mode: 'generate' })
+  assert.match(formGenerateHtml, /Add code prefix/)
+  assert.match(formGenerateHtml, /Add expiration date/)
+  assert.match(formGenerateHtml, /Add internal note/)
+  assert.match(formGenerateHtml, /Generate gift cards/)
+
+  const formImportHtml = await renderBulk({
+    mode: 'import',
+    importDraft: { csvContent: 'code,balance\nABCD1234,100', fileName: '', postGl: true, offsetAccount: '' },
+    csvPreview: { missingColumns: [], rowCount: 1 },
+  })
+  assert.match(formImportHtml, /Download sample CSV/)
+  assert.match(formImportHtml, /Clear CSV/)
+  assert.match(formImportHtml, /1 row detected/)
+  assert.match(formImportHtml, /Imported cards do not send emails, and invalid rows are skipped\./)
 })
 
 test('GiftCardRail renders actions gated by server capabilities', async () => {
   const { render } = compileTemplate('../../src/components/gift_cards/GiftCardRail.vue')
 
-  function renderRail(card, part = 'all') {
+  function renderRail(card, part = 'all', overrides = {}) {
     const caps = cardCapabilities(card)
     const app = createBaseApp(render, {
       card,
@@ -486,6 +537,7 @@ test('GiftCardRail renders actions gated by server capabilities', async () => {
       erpnextLink: (dt, name) => `/app/${dt}/${name}`,
       customerRoute: (id) => `/customers/${id}`,
       orderRoute: (id) => `/orders/${id}`,
+      ...overrides,
     })
     app.component('Button', { props: ['label'], render() { return Vue.h('button', this.label) } })
     app.component('RouterLink', { props: ['to'], render() { return Vue.h('a', { href: this.to }, this.$slots.default?.()) } })
@@ -516,6 +568,41 @@ test('GiftCardRail renders actions gated by server capabilities', async () => {
     capabilities: { can_recognize_breakage: true },
   })
   assert.match(disabledBreakageHtml, /Recognize breakage/)
+
+  const exhaustedCreditHtml = await renderRail(
+    {
+      name: 'GC-4', status: 'Exhausted', balance: 0, currency: 'INR',
+      capabilities: { can_edit_card: true, can_credit: true },
+    },
+    'all',
+    { adjustMode: 'credit' },
+  )
+  assert.match(exhaustedCreditHtml, /Adding balance reactivates this card\./)
+
+  const freezeInlineHtml = await renderRail(
+    {
+      name: 'GC-5', status: 'Active', balance: 100, currency: 'INR', customer: 'CUST-1', expires_on: '2027-01-01',
+      capabilities: { can_edit_card: true, can_freeze: true },
+    },
+    'all',
+    { freezingOpen: true, editingCustomer: true, editingExpiry: true },
+  )
+  assert.match(freezeInlineHtml, /Temporarily blocks redemptions at checkout until you unfreeze it\./)
+  assert.match(freezeInlineHtml, /<button[^>]*>Freeze gift card<\/button>/)
+  assert.match(freezeInlineHtml, /<button[^>]*>Remove customer<\/button>/)
+  assert.match(freezeInlineHtml, /<button[^>]*>Save customer<\/button>/)
+  assert.match(freezeInlineHtml, /<button[^>]*>Remove expiration<\/button>/)
+  assert.match(freezeInlineHtml, /<button[^>]*>Save date<\/button>/)
+
+  const expiredExpiryHtml = await renderRail(
+    {
+      name: 'GC-6', status: 'Expired', balance: 100, currency: 'INR', expires_on: '2026-01-01',
+      capabilities: { can_edit_card: true },
+    },
+    'all',
+    { editingExpiry: true },
+  )
+  assert.match(expiredExpiryHtml, /Setting a future date or removing expiration reactivates this gift card\./)
 })
 
 test('GiftCardDetail renders balance meter, collapsed mobile delivery header, and failure recovery actions', async () => {
@@ -542,12 +629,20 @@ test('GiftCardDetail renders balance meter, collapsed mobile delivery header, an
     ],
   }
 
-  function renderDetail({ hasRail, deliveryStatus = 'sent', allowEditRecipient = false, recipientExpanded = false }) {
+  function renderDetail({
+    hasRail,
+    deliveryStatus = 'sent',
+    allowEditRecipient = false,
+    recipientExpanded = false,
+    cardOverrides = {},
+    stateOverrides = {},
+  }) {
     const activeCard = {
       ...baseCard,
       delivery_status: deliveryStatus,
       capabilities: { can_edit_recipient: allowEditRecipient, can_resend_recipient: true },
       notification_delivered_at: deliveryStatus === 'resend_failed' ? '2026-12-24 10:05:00' : null,
+      ...cardOverrides,
     }
     const capabilities = cardCapabilities(activeCard)
     const delivery = describeCardDelivery(activeCard, {
@@ -603,6 +698,7 @@ test('GiftCardDetail renders balance meter, collapsed mobile delivery header, an
       saveRecipient: () => {},
       resend: () => {},
       confirmDisable: () => {},
+      ...stateOverrides,
     })
     app.component('AppPageHeader', { render() { return Vue.h('header', this.$slots.title?.()) } })
     app.component('GiftCardRail', { props: ['part'], render() { return Vue.h('div', { 'data-rail-part': this.part || 'all' }) } })
@@ -610,12 +706,26 @@ test('GiftCardDetail renders balance meter, collapsed mobile delivery header, an
     app.component('RouterLink', { props: ['to'], render() { return Vue.h('a', { href: this.to }, this.$slots.default?.()) } })
     app.component('Badge', { props: ['label'], render() { return Vue.h('span', { 'data-badge': this.label }, this.label) } })
     app.component('Button', { props: ['label'], render() { return Vue.h('button', this.label) } })
+    app.component('Dialog', {
+      render() { return Vue.h('div', { 'data-dialog': 'true' }, [this.$slots.default?.(), this.$slots.actions?.()]) },
+    })
+    app.component('Alert', {
+      props: ['title', 'description'],
+      render() { return Vue.h('div', { 'data-alert': 'true' }, [this.title, this.description]) },
+    })
+    app.component('Checkbox', {
+      props: ['label', 'description'],
+      render() { return Vue.h('label', { 'data-checkbox': 'true' }, [this.label, this.description]) },
+    })
+    app.component('DatePicker', {
+      props: ['label', 'description'],
+      render() { return Vue.h('div', { 'data-datepicker': 'true' }, [this.label, this.description]) },
+    })
     for (const name of ['ScrollArea', 'PageBody']) {
       app.component(name, { render() { return Vue.h('div', this.$slots.default?.()) } })
     }
     for (const name of [
-      'Alert', 'Breadcrumbs', 'Checkbox', 'DatePicker', 'Dialog',
-      'Dropdown', 'EmptyState', 'FormControl', 'Skeleton', 'StatusBadge', 'Textarea',
+      'Breadcrumbs', 'Dropdown', 'EmptyState', 'FormControl', 'Skeleton', 'StatusBadge', 'Textarea',
     ]) {
       app.component(name, { render: () => null })
     }
@@ -625,7 +735,7 @@ test('GiftCardDetail renders balance meter, collapsed mobile delivery header, an
   const mobileFailedEditable = await renderDetail({ hasRail: false, deliveryStatus: 'failed', allowEditRecipient: true })
   assert.match(mobileFailedEditable, /data-badge="Delivery failed"/)
   assert.match(mobileFailedEditable, /<button[^>]*>Edit recipient<\/button>/)
-  assert.doesNotMatch(mobileFailedEditable, /<button[^>]*>Resend<\/button>/)
+  assert.doesNotMatch(mobileFailedEditable, /<button[^>]*>Resend to recipient<\/button>/)
 
   const mobileResendFailed = await renderDetail({
     hasRail: false,
@@ -634,14 +744,54 @@ test('GiftCardDetail renders balance meter, collapsed mobile delivery header, an
     recipientExpanded: true,
   })
   assert.match(mobileResendFailed, /data-badge="Resend failed"/)
-  assert.match(mobileResendFailed, /Sent Dec 24, 10:00 AM\. Latest resend failed\. Use Resend to try again\./)
-  assert.match(mobileResendFailed, /<button[^>]*>Resend<\/button>/)
+  assert.match(mobileResendFailed, /Sent Dec 24, 10:00 AM\. Latest resend failed\. Try resending it\./)
+  assert.match(mobileResendFailed, /<button[^>]*>Resend to recipient<\/button>/)
+
+  const desktopBuyerReceipt = await renderDetail({
+    hasRail: true,
+    cardOverrides: {
+      send_to_recipient: 1,
+      recipient_email: 'amina@example.com',
+      capabilities: { can_resend_customer: true },
+    },
+  })
+  assert.match(desktopBuyerReceipt, /<button[^>]*>Resend receipt to customer<\/button>/)
+
+  const desktopCodeToCustomer = await renderDetail({
+    hasRail: true,
+    cardOverrides: {
+      send_to_recipient: 0,
+      recipient_email: '',
+      capabilities: { can_resend_customer: true },
+    },
+    stateOverrides: { hasRecipientInfo: false },
+  })
+  assert.match(desktopCodeToCustomer, /<button[^>]*>Resend code to customer<\/button>/)
+
+  const scheduledDisableHtml = await renderDetail({
+    hasRail: true,
+    cardOverrides: { status: 'Scheduled', balance: 500 },
+    stateOverrides: { editingRecipient: true, disableDialogOpen: true },
+  })
+  assert.match(scheduledDisableHtml, /Leave blank or pick today to activate the card and email the recipient right away\./)
+  assert.match(scheduledDisableHtml, /<button[^>]*>Save recipient<\/button>/)
+  assert.match(scheduledDisableHtml, /its scheduled email will not be sent\./)
+  assert.match(scheduledDisableHtml, /keep the balance open in your accounts until you recognize breakage later\./)
+  assert.match(scheduledDisableHtml, /<button[^>]*>Disable gift card permanently<\/button>/)
 })
 
 test('RecognizeBreakageDialog renders preview and neutral zero-closure outcome', async () => {
   const { render } = compileTemplate('../../src/components/RecognizeBreakageDialog.vue')
 
   function renderBreakage(overrides = {}) {
+    const recognizedResult = overrides.recognizedResult ?? null
+    const recognizedEntries =
+      overrides.recognizedEntries ??
+      (recognizedResult?.journal_entries?.length
+        ? recognizedResult.journal_entries
+        : recognizedResult?.journal_entry
+          ? [recognizedResult.journal_entry]
+          : [])
     const app = createBaseApp(render, {
       open: true,
       giftCard: null,
@@ -651,7 +801,8 @@ test('RecognizeBreakageDialog renders preview and neutral zero-closure outcome',
       previewRequest: { loading: false, error: null, data: { eligible_count: 1, total_breakage: 200, currency: 'INR', gift_cards: [] } },
       preview: { eligible_count: 1, total_breakage: 200, currency: 'INR', liability_account: 'Liab', breakage_income_account: 'Inc', gift_cards: [] },
       eligibleCards: [{ name: 'GC-1', last_characters: '7K9P', status: 'Expired', balance: 200, currency: 'INR' }],
-      recognizedResult: null,
+      recognizedResult,
+      recognizedEntries,
       recognizeAction: { loading: false },
       canSubmit: true,
       isSingleCard: false,
@@ -673,7 +824,10 @@ test('RecognizeBreakageDialog renders preview and neutral zero-closure outcome',
       render() { return Vue.h('div', { 'data-alert-theme': this.theme }, [this.title, this.description]) },
     })
     for (const name of ['Button', 'DatePicker', 'FormControl', 'Skeleton', 'Textarea']) {
-      app.component(name, { props: ['label', 'title'], render() { return Vue.h('div', this.label || this.title || '') } })
+      app.component(name, {
+        props: ['label', 'title', 'description'],
+        render() { return Vue.h('div', [this.label || this.title || '', this.description || ''].filter(Boolean).join(' ')) },
+      })
     }
     return renderToString(app)
   }
@@ -681,6 +835,24 @@ test('RecognizeBreakageDialog renders preview and neutral zero-closure outcome',
   const previewHtml = await renderBreakage()
   assert.match(previewHtml, /INR 200/)
   assert.match(previewHtml, /•••• 7K9P/)
+  assert.match(previewHtml, /data-alert-theme="amber"/)
+  assert.match(previewHtml, /This posts accounting entries and cannot be undone/)
+  assert.match(previewHtml, /Leave blank to include all eligible cards\./)
+
+  const multiResultHtml = await renderBreakage({
+    recognizedResult: {
+      recognized_count: 2,
+      total_breakage: 500,
+      currency: 'INR',
+      unconverted_currencies: ['EUR'],
+      journal_entries: ['ACC-JV-010', 'ACC-JV-011'],
+    },
+  })
+  assert.match(multiResultHtml, /Remaining balances were zeroed out, expired cards were permanently disabled, and breakage income was posted\./)
+  assert.match(multiResultHtml, /Excludes EUR \(no exchange rate to INR\)\./)
+  assert.match(multiResultHtml, /Accounting entries/)
+  assert.match(multiResultHtml, /ACC-JV-010/)
+  assert.match(multiResultHtml, /ACC-JV-011/)
 
   const zeroHtml = await renderBreakage({ recognizedResult: { recognized_count: 0, total_breakage: 0, currency: 'INR' } })
   assert.match(zeroHtml, /data-alert-theme="gray"/)
@@ -830,6 +1002,68 @@ test('RecognizeBreakageDialog passes its filters as reactive params, not as igno
   batch.unmount()
 })
 
+test('RecognizeBreakageDialog uses singular or plural success toasts and skips info toast on zero closure', async () => {
+  async function runSubmit(response) {
+    const toasts = { success: [], info: [] }
+    const action = Vue.reactive({ loading: false, data: null })
+    const Dialog = loadComponent('components/RecognizeBreakageDialog', {
+      ...stubs('Alert', 'Button', 'DatePicker', 'Skeleton', 'Textarea', 'StatusBadge'),
+      Dialog: stub('dialog'),
+      toast: {
+        success: (message) => toasts.success.push(message),
+        info: (message) => toasts.info.push(message),
+      },
+      trySubmit: async (target) => {
+        target.data = response
+        return true
+      },
+      useAdminAction: () => action,
+      useAdminRead: () =>
+        Vue.reactive({
+          data: {
+            eligible_count: 1,
+            total_breakage: 200,
+            currency: 'INR',
+            gift_cards: [{ name: 'GC-1', last_characters: '7K9P', status: 'Expired', balance: 200, currency: 'INR' }],
+          },
+          error: null,
+          loading: false,
+          fetch: () => {},
+        }),
+      erpnextLink: String,
+      errorMessage: String,
+      count: String,
+      moneyIn: (amount, currency) => `${currency} ${amount}`,
+      shortDate: String,
+      compactMaskedCode,
+      giftCardStatusKey,
+      __: translate,
+    })
+    const view = mount({ render: () => Vue.h(Dialog, { open: true }) })
+    await Vue.nextTick()
+    const submitButton = findNode(
+      view.root,
+      (node) => node.type === 'Button' && node.props.label === 'Recognize breakage',
+    )
+    await submitButton.props.onClick()
+    view.unmount()
+    return toasts
+  }
+
+  assert.deepEqual(await runSubmit({ recognized_count: 1, total_breakage: 200, currency: 'INR' }), {
+    success: ['Recognized INR 200 on 1 gift card'],
+    info: [],
+  })
+  assert.deepEqual(await runSubmit({ recognized_count: 3, total_breakage: 600, currency: 'INR' }), {
+    success: ['Recognized INR 600 across 3 gift cards'],
+    info: [],
+  })
+  assert.deepEqual(await runSubmit({ recognized_count: 0, total_breakage: 0, currency: 'INR' }), {
+    success: [],
+    info: [],
+  })
+})
+
 function openRefund(status) {
   const Dialog = loadComponent('components/RefundDialog', {
     ...refundAllocation,
@@ -928,13 +1162,17 @@ test('RefundDialog keeps the manual refund warning on simple, split, and mixed o
   }
   const simple = openRefund({ total_refundable: 100, gateway_refundable: 100, gift_cards: [], manual: true })
   assert.match(simple.text(), /returning USD 100 to the customer for ORD-1\. This action does not send money/)
+  assert.equal(simple.submitButton().props.label, 'Record USD 100 refund')
   simple.unmount()
 
   const split = openRefund({ ...splitTenders, manual: true })
   assert.match(split.text(), /returning USD 100 to the customer for ORD-1\. This action does not send that money/)
+  assert.equal(split.submitButton().props.label, 'Record & credit USD 150')
   split.find('TextInput').props['onUpdate:modelValue']('0')
   await Vue.nextTick()
   assert.doesNotMatch(split.text(), /does not send/)
+  assert.match(split.text(), /Sends USD 50 back to the selected payment methods on ORD-1\. Stock does not change, and this cannot be undone from here\./)
+  assert.equal(split.submitButton().props.label, 'Refund USD 50')
   split.unmount()
 
   const mixed = openRefund({ ...giftCardOnlyRefund, is_mixed_order: true, total_refundable: 150, gateway_refundable: 150, non_gift_card_refundable: 50, manual: true })
@@ -943,7 +1181,16 @@ test('RefundDialog keeps the manual refund warning on simple, split, and mixed o
 
   const automatic = openRefund({ ...splitTenders, manual: false })
   assert.doesNotMatch(automatic.text(), /does not send/)
+  assert.match(automatic.text(), /Sends USD 150 back to the selected payment methods on ORD-1\. Stock does not change, and this cannot be undone from here\./)
+  assert.equal(automatic.submitButton().props.label, 'Refund USD 150')
   automatic.unmount()
+
+  const onlineSingle = openRefund({ total_refundable: 100, gateway_refundable: 100, gift_cards: [], manual: false })
+  assert.match(
+    onlineSingle.text(),
+    /USD 100 goes back to the customer on ORD-1 via their original payment method\. Stock does not change, and this cannot be undone from here\./,
+  )
+  onlineSingle.unmount()
 })
 
 test('ProductDetail hides Shipping only for gift cards, while stock controls follow stock tracking', () => {

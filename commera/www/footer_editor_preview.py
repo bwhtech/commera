@@ -8,8 +8,8 @@ import re
 import frappe
 from frappe.utils import cstr, escape_html, validate_url
 
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import FOOTER, set_preview_menu
-from commera.commera_ecommerce.doctype.commera_settings.editor_input import SAFE_URL_SCHEMES
+from commera.commera.doctype.commera_menu.commera_menu import FOOTER, set_preview_menu
+from commera.commera.doctype.commera_settings.editor_input import SAFE_URL_SCHEMES
 from commera.shop_themes.chrome_preview import (
 	COMMON_BLANKED_BLOCKS,
 	HEADER_BLOCKS,

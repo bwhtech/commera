@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   EXPIRY_POLICY_OPTIONS,
+  GIFT_CARD_SOURCES,
+  SOURCE_LABELS,
   TRANSACTION_TYPE_LABELS,
   activeCustomerBalanceByCurrency,
   balanceBarWidthClass,
@@ -15,6 +17,7 @@ import {
   giftCardStatusKey,
   parseDenominationsDraft,
   parseOptionalLimit,
+  sourceLabel,
   transactionTypeLabel,
 } from '../../src/data/giftCards.js'
 
@@ -65,13 +68,43 @@ test('describeCardDelivery returns unified badge, copy, and error flag across al
   assert.equal(editableFailed.isError, true)
   assert.match(editableFailed.recipientText, /Edit the recipient email/)
 
+  const uneditableFailed = describeCardDelivery(
+    { delivery_status: 'failed' },
+    { ...formatters, canEditRecipient: false },
+  )
+  assert.equal(uneditableFailed.recipientText, 'Delivery failed. Try resending it.')
+  assert.equal(uneditableFailed.customerText, 'Customer email failed. Try resending it.')
+
   const resendFailed = describeCardDelivery(
     { delivery_status: 'resend_failed', notification_delivered_at: '2026-12-24 10:05:00' },
     formatters,
   )
   assert.deepEqual(resendFailed.badge, { label: 'Resend failed', theme: 'red' })
   assert.equal(resendFailed.isError, true)
-  assert.match(resendFailed.recipientText, /Sent DT\(2026-12-24 10:05:00\)\. Latest resend failed\./)
+  assert.equal(
+    resendFailed.recipientText,
+    'Sent DT(2026-12-24 10:05:00). Latest resend failed. Try resending it.',
+  )
+  assert.equal(
+    resendFailed.customerText,
+    'Sent to customer on DT(2026-12-24 10:05:00). Latest resend failed. Try resending it.',
+  )
+
+  const sentWithDeliveredAt = describeCardDelivery(
+    {
+      delivery_status: 'sent',
+      notification_delivered_at: '2026-12-24 10:05:00',
+      notification_sent_at: '2026-12-24 10:00:00',
+    },
+    formatters,
+  )
+  assert.equal(sentWithDeliveredAt.customerText, 'Sent to customer on DT(2026-12-24 10:05:00).')
+
+  const sentFallback = describeCardDelivery(
+    { delivery_status: 'sent', notification_sent_at: '2026-12-24 10:00:00' },
+    formatters,
+  )
+  assert.equal(sentFallback.customerText, 'Sent to customer on DT(2026-12-24 10:00:00).')
 
   const scheduled = describeCardDelivery(
     { status: 'Scheduled', send_on: '2026-12-30' },
@@ -91,8 +124,16 @@ test('compactMaskedCode normalizes every masked representation to four dots and 
 
 test('balance helpers, limit formatting, denominations, and recipient update payload enforce domain rules', () => {
   assert.equal(giftCardStatusKey('Frozen'), 'frozen')
+  assert.deepEqual(
+    GIFT_CARD_SOURCES.find((option) => option.value === 'Bulk import'),
+    { label: 'Bulk import', value: 'Bulk import' },
+  )
+  assert.equal(SOURCE_LABELS['Bulk import'], 'Bulk import')
+  assert.equal(sourceLabel('Bulk import'), 'Bulk import')
   assert.equal(TRANSACTION_TYPE_LABELS.Credit, 'Balance added')
   assert.equal(transactionTypeLabel('Credit'), 'Balance added')
+  assert.equal(TRANSACTION_TYPE_LABELS['Unredeemed balance'], 'Unredeemed balance')
+  assert.equal(transactionTypeLabel('Unredeemed balance'), 'Unredeemed balance')
   assert.equal(EXPIRY_POLICY_OPTIONS[0].label, 'Never expires')
 
   assert.equal(balancePercent(75, 100), 75)

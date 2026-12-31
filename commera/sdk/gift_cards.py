@@ -16,7 +16,7 @@ from frappe.query_builder.functions import Coalesce, Lower
 from frappe.utils.data import cint, cstr, flt
 from pypika import Order
 
-from commera.core import get_party
+from commera.customers.party import get_party
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE
 from commera.gift_cards.codes import (

@@ -1069,12 +1069,12 @@ test.describe('theme editor', () => {
 		await setZoom(page, 'fit', fit);
 
 		const treeWidth = await panelWidth(page, 'tree');
-		await clickButton(page, 'Maximise preview');
+		await clickButton(page, 'Maximize preview');
 		await expect.poll(() => panelWidth(page, 'tree')).toBe(0);
 		expect(await panelWidth(page, 'settings')).toBe(0);
 		await page.keyboard.press('Escape');
 		await expect.poll(() => panelWidth(page, 'tree')).toBe(treeWidth);
-		await clickButton(page, 'Maximise preview');
+		await clickButton(page, 'Maximize preview');
 		await clickButton(page, 'Restore panels');
 		await expect.poll(() => panelWidth(page, 'tree')).toBe(treeWidth);
 	});

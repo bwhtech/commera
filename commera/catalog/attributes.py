@@ -6,8 +6,7 @@ from frappe import _
 from frappe.query_builder.functions import Count
 from frappe.utils.data import cstr
 
-from commera.data.product_taxonomy import SUPERSEDED_VALUES
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
@@ -16,7 +15,8 @@ from commera.product_options import (
 	make_unique_abbreviation,
 	size_sort_key,
 )
-from commera.swatches import (
+from commera.catalog.product_taxonomy import SUPERSEDED_VALUES
+from commera.catalog.swatches import (
 	COLOUR_ATTRIBUTE,
 	DUPLICATE_COLOUR_ATTRIBUTE,
 	ensure_default_swatch,
@@ -211,6 +211,12 @@ def rename_attribute_value_record(attribute: str, value: str, new_value: str) ->
 
 	used_by = get_value_usage_counts([attribute]).get((attribute, value), 0)
 	if used_by:
+		if used_by == 1:
+			frappe.throw(
+				_("{0} is used by 1 product. Renaming it would leave its SKUs and links saying {0}.").format(
+					frappe.bold(value)
+				)
+			)
 		frappe.throw(
 			_("{0} is used by {1} products. Renaming it would leave their SKUs and links saying {0}.").format(
 				frappe.bold(value), used_by

@@ -5,8 +5,8 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint
 
-from commera.doc_events.payment_entry import is_manual_refund_gateway
-from commera.order_access import is_shoppers_order
+from commera.commera_payment_gateways.payment_entry import is_manual_refund_gateway
+from commera.orders.access import is_shoppers_order
 
 
 def get_cancel_block_reason(

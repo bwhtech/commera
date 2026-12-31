@@ -12,8 +12,8 @@ from frappe.utils.data import add_days, cint, flt, today
 
 from commera.analytics.queries import get_period_kpis, get_top_products
 from commera.api.admin.analytics import get_revenue_report, read_window_totals
+from commera.api.admin.analytics_dashboard import get_live_view, get_sales_timeseries
 from commera.api.admin.orders import get_overview as get_admin_overview
-from commera.api.analytics_dashboard import get_live_view, get_sales_timeseries
 from commera.builder_themes.agent_context import get_agent_context
 from commera.builder_themes.page_data import get_data_for
 from commera.builder_themes.pages import (
@@ -25,21 +25,21 @@ from commera.builder_themes.pages import (
 from commera.builder_themes.recipes import get_recipes
 from commera.builder_themes.renderer import BuilderThemePageRenderer
 from commera.builder_themes.theme import create_builder_theme
-from commera.compat import make_sales_invoice
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import ensure_gift_card_accounting
 from commera.gift_cards.fulfillment import fulfill_order_gift_cards
 from commera.gift_cards.gl import post_gift_card_payment_entry
 from commera.gift_cards.products import create_gift_card_product
 from commera.gift_cards.refunds import revoke_purchased_gift_cards_for_refund
+from commera.platform.compat import get_company_account, make_sales_invoice
 
 debit_gift_card = ledger.debit
 disable_gift_card = ledger.disable
 issue_gift_card = ledger.issue
 from commera.orders.invoicing import create_sales_invoice
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
+from commera.platform.store_config import get_store_company, get_store_currency
 from commera.sdk import STORE_ORDER_TYPE
-from commera.store_config import get_store_company, get_store_currency
 from commera.tests.test_admin_customers import make_customer, make_item
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_insights_workbook import get_filters, get_site_tables, read_workbook
@@ -282,7 +282,7 @@ class TestGiftCardRevenueAnalytics(IntegrationTestCase):
 		revoke_purchased_gift_cards_for_refund(gc_order.name, cards, reverse_invoice_gl=True)
 
 		# Post the cash refund Payment Entry against the invoice.
-		cash_account = frappe.get_cached_value("Company", self.company, "default_cash_account")
+		cash_account = get_company_account(self.company, "default_cash_account")
 		refund_pe = frappe.get_doc(
 			{
 				"doctype": "Payment Entry",
@@ -523,6 +523,8 @@ class TestGiftCardBuilderThemes(ProductDetailPriceTestCase):
 		listing_cards = get_data_for(PRODUCT_LISTING, {})["products"]
 		by_url = {card["url"]: card for card in listing_cards}
 		self.assertIs(by_url[gc_data["url"]]["is_gift_card"], True)
+		self.assertTrue(by_url[gc_data["url"]]["price"].startswith("From "))
+		self.assertFalse(by_url[regular_data["url"]]["price"].startswith("From "))
 		self.assertIs(by_url[regular_data["url"]]["is_gift_card"], False)
 
 	def test_agent_context_documents_gift_cards_and_theme_slug_tokens(self):

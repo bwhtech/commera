@@ -7,10 +7,9 @@ from frappe.query_builder import Order
 from frappe.query_builder.functions import Count
 from frappe.utils.data import cint
 
-from commera import storefront_plugins
 from commera.api.admin.docfields import build_field_groups, get_editable_docfields, get_missing_fields
 from commera.api.admin.integrations import write_settings
-from commera.plugin_events import get_plugin_apps
+from commera.plugins.hooks import get_plugin_apps
 from commera.plugins.places import PLACES, get_record_place_prefix
 from commera.plugins.registry import (
 	get_app_title,
@@ -21,6 +20,7 @@ from commera.plugins.registry import (
 	passes_condition,
 	resolve_record_plugins,
 )
+from commera.storefront import plugins as storefront_plugins
 
 RECORD_ACTION_PLACES = frozenset(
 	place for place, spec in PLACES.items() if spec["doctype"] and "method" in spec["fields"]

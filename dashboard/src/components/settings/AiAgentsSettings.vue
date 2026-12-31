@@ -40,14 +40,14 @@ const urlDescriptionId = useId()
 
 const enableDescription = computed(() =>
   confirmedEnabled.value && !isReadOnly.value
-    ? __('Clients sign in with a store account and follow its permissions. Turning this off disconnects them.')
-    : __('Clients sign in with a store account and follow its permissions.'),
+    ? __('Applies site-wide, including ERPNext. Clients sign in with a user account and follow its permissions. Turning this off disconnects them.')
+    : __('Applies site-wide, including ERPNext. Clients sign in with a user account and follow its permissions.'),
 )
 
 const readOnlyDescription = computed(() =>
   confirmedEnabled.value && mcp.data?.mcp_url
-    ? __('Only a System Manager can change these settings. You can still copy the server URL.')
-    : __('Only a System Manager can change these settings.'),
+    ? __('Only a site admin can change these settings. You can still copy the server URL.')
+    : __('Only a site admin can change these settings.'),
 )
 
 const toggleStatus = computed(() => {
@@ -128,7 +128,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 <template>
   <SettingsPanelHeader
     :title="__('AI agents')"
-    :description="__('Connect AI clients like Claude or ChatGPT to your store over MCP.')"
+    :description="__('Connect AI clients like Claude or ChatGPT to this site over MCP.')"
   >
     <template #actions>
       <Button
@@ -199,7 +199,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         >
           <StackedSettingsRow :title="__('Server URL')">
             <template #description>
-              <span :id="urlDescriptionId">{{ __('Paste this into your AI client, then sign in to grant access.') }}</span>
+              <span :id="urlDescriptionId">{{ __('Paste this into your AI client, then sign in with your account to grant access.') }}</span>
             </template>
             <div v-if="mcp.data?.mcp_url" class="flex flex-col gap-2 sm:flex-row sm:items-center">
               <code
@@ -258,7 +258,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 
           <StackedSettingsRow
             :title="__('Agent instructions')"
-            :description="__('Sent to agents when they connect. Describe your store and how your team works.')"
+            :description="__('Sent to every AI client that connects to this site. Describe your store and workflows. Do not include secrets.')"
           >
             <template v-if="isReadOnly">
               <p v-if="values.agent_instructions" class="whitespace-pre-wrap text-base leading-6 text-ink-gray-8">
@@ -287,7 +287,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         >
           {{
             isReadOnly
-              ? __('MCP is off. Ask a System Manager to turn it on.')
+              ? __('MCP is off. Ask a site admin to turn it on.')
               : __('Turn on to get your server URL and configure agent instructions.')
           }}
         </p>

@@ -5,10 +5,10 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt
 
-from commera.cart_taxes import count_store_tax_rules
-from commera.storefront_cache import get_epoch_cached
+from commera.checkout.taxes import count_store_tax_rules
+from commera.platform.store_config import get_store_company, get_store_currency
+from commera.storefront.cache import get_epoch_cached
 from commera.taxes.regional import india
-from commera.utils import get_store_company, get_store_currency
 
 SETTINGS_DOCTYPE = "Commera Settings"
 SALES_TEMPLATE = "Sales Taxes and Charges Template"
@@ -313,12 +313,12 @@ def save_tax_settings(values: dict) -> dict:
 
 
 def get_new_store_tax_defaults(company: str) -> dict:
-	return {"taxes_enabled": 1, "default_item_tax_template": india.get_nil_rated_template(company)}
+	return {"taxes_enabled": 1, "default_item_tax_template": india.get_untaxed_template(company, "Nil-Rated")}
 
 
 def bump_tax_caches():
 	from commera.localization.markets import clear_market_cache
-	from commera.storefront_cache import bump_prices_and_shop
+	from commera.storefront.cache import bump_prices_and_shop
 
 	clear_market_cache()
 	bump_prices_and_shop()

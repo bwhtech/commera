@@ -1,4 +1,4 @@
-from commera.naming import add_naming_series
+from commera.orders.naming import add_naming_series
 
 
 def execute():

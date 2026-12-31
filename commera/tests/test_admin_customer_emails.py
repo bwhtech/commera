@@ -6,8 +6,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin import customer_emails
-from commera.notifications import get_customer_email_setting, seed_customer_emails
-from commera.roles import COMMERA_ADMIN
+from commera.emails.notifications import get_customer_email_setting, seed_customer_emails
+from commera.platform.roles import COMMERA_ADMIN
 from commera.sdk import STORE_ORDER_TYPE
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 

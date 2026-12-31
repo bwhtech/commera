@@ -39,11 +39,14 @@ export const LINKS = {
 	pluginGuide: `${docs}/build-a-plugin/overview`,
 	onboarding: 'https://cal.com/rl0007/commera-onboarding',
 	github: 'https://github.com/bwhtech/commera',
+	giftCards: '/features/gift-cards/',
+	features: '/features/',
 	fulfilment: '/features/order-fulfilment/',
 	aiAgents: '/features/ai-agents/',
 	accounting: '/features/accounting/',
 	india: '/india/',
 	inventory: '/features/inventory-management/',
+	business: '/features/sell-to-businesses/',
 	customisations: '/features/customisations/',
 	framework: 'https://frappe.io/framework',
 	privacy: '/privacy/',
@@ -59,15 +62,6 @@ export const LEGAL = {
 	address: ['C/O Mohd Afzal Nagaria, Majid Road, Vrindavan Colony, Mata Santosi Ward', 'Jagdalpur, Bastar, Chhattisgarh 494001, India'],
 	email: 'team@bwh.tech',
 } as const;
-
-export const NAV_LINKS = [
-	{ href: '/#storefront', label: 'Storefront' },
-	{ href: '/#integrations', label: 'Integrations' },
-	{ href: '/#agents', label: 'AI agents' },
-	{ href: '/#platform', label: 'Dashboard' },
-	{ href: '/#pricing', label: 'Pricing' },
-	{ href: '/changelog/', label: 'Changelog' },
-] as const;
 
 export const PRODUCT_SCREENS: ScreenItem[] = [
 	{

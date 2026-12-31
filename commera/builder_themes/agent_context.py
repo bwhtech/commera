@@ -14,7 +14,7 @@ from commera.builder_themes.pages import (
 	get_page_role,
 	get_theme_pages,
 )
-from commera.storefront_access import is_storefront_hidden
+from commera.storefront.access import is_storefront_hidden
 
 SAMPLE_LIST_LENGTH = 2
 SAMPLE_TEXT_LENGTH = 160
@@ -31,7 +31,8 @@ COMMON_KEYS = """\
 - footer: footer sections, each {title, links[]}."""
 
 CARD_FIELDS = (
-	"title, url, image, hover_image, vendor, color, price, compare_at_price (empty unless on sale), "
+	'title, url, image, hover_image, vendor, color, price (reads "From ..." when sizes differ in price), '
+	"compare_at_price (empty unless on sale), "
 	"is_on_sale, is_available, is_sold_out, is_gift_card, rating, review_count"
 )
 

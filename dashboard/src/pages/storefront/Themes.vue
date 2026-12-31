@@ -33,7 +33,6 @@ const {
   installStoreTheme,
 } = useTheme()
 
-const DEFAULT_THEME = 'Shop Default Theme'
 const HIGHLIGHT_MS = 1500
 
 onMounted(async () => {
@@ -68,9 +67,7 @@ watch(
   () => liveTheme.value?.name,
   (name, previousName) => previousName && scrollTo('[data-live-theme]'),
 )
-const libraryThemes = computed(() =>
-  themes.value.filter((theme) => !theme.live && !theme.is_base && theme.name !== DEFAULT_THEME),
-)
+const libraryThemes = computed(() => themes.value.filter((theme) => !theme.live && !theme.is_base))
 const libraryCount = useLocalStorage('commera:theme-library-count', 0)
 watch(libraryThemes, (themesInLibrary) => {
   if (themes.value.length) libraryCount.value = themesInLibrary.length

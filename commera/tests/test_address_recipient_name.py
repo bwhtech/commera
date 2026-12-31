@@ -4,9 +4,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.checkout.addresses import add_billing_address, add_customer_address, add_shipping_address
-from commera.core import get_address_docs, get_recipient_name
+from commera.customers.addresses import format_addresses, get_address_docs, get_recipient_name
 from commera.sdk import account
-from commera.utils import format_addresses
 
 COUNTRY = "Saudi Arabia"
 

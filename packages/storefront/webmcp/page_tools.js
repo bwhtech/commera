@@ -6,7 +6,7 @@ export const page_tools = [
 	{
 		name: 'list_store_pages',
 		description:
-			"List the store's information pages, such as shipping, returns, privacy, FAQ and contact. Read one with get_store_page.",
+			"List the store's information pages, such as shipping, returns, privacy, FAQ, and contact. Read one with get_store_page.",
 		inputSchema: NO_INPUT,
 		annotations: READS_STORE_DATA,
 		async run() {

@@ -9,6 +9,7 @@ import {
   sharedRestockLevel,
   stockRows,
   totalStock,
+  variantsPriceHint,
 } from '../../src/data/variants.js'
 
 const size = (name, itemCode, stock = 0) => ({ size: name, item_code: itemCode, stock })
@@ -24,6 +25,20 @@ test('the price hint names the color only when it has variants to share the pric
   assert.equal(priceScopeHint({ option: 'Black', sizes: [size('S', 'A'), size('M', 'B')] }), 'Same price for every variant of Black.')
   assert.equal(priceScopeHint({ option: 'Standard', sizes: [size('S', 'A')] }), 'Same price for every variant.')
   assert.equal(priceScopeHint({ option: 'Black', sizes: [size('One Size', 'A')] }), '')
+})
+
+test('the Variants hint says what sets the price, and never calls gift card amounts one price', () => {
+  const flat = { hasColors: false, hasSizes: true, optionNoun: 'option' }
+  assert.equal(variantsPriceHint(flat), 'Same price for every variant.')
+  assert.equal(
+    variantsPriceHint({ ...flat, isGiftCard: true }),
+    'Each one sells for its amount. Add or remove amounts under Options.',
+  )
+  assert.equal(variantsPriceHint({ hasColors: true, hasSizes: false, optionNoun: 'color' }), 'Each color has its own price.')
+  assert.equal(
+    variantsPriceHint({ hasColors: true, hasSizes: true, optionNoun: 'color' }),
+    'Each color has one price for all its variants.',
+  )
 })
 
 test('a price toast never names the hidden color', () => {

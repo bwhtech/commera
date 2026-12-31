@@ -358,3 +358,13 @@ test('the option picker falls through to an available variant and names it in th
 		'https://shop.test/en/products/shirt-blue?variant=SHIRT-M-Linen',
 	);
 });
+
+test('a search result reads "From" only when its price varies', () => {
+	const { components, context } = load_starter();
+	context.commera = { format: { money: (amount) => `$&${amount}` } };
+	const { money } = components.typeahead();
+	assert.equal(money({ price: 5, price_varies: true }, 'From {0}'), 'From $&5');
+	assert.equal(money({ price: 5, price_varies: false }, 'From {0}'), '$&5');
+	assert.equal(money({ price: 5, price_varies: true }), '$&5');
+	assert.equal(money({ price: null, price_varies: false }, 'From {0}'), '');
+});

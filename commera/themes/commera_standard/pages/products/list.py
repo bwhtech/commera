@@ -1,18 +1,7 @@
 from frappe import _
 
-from commera import seo
-from commera.sdk import catalog
-from commera.shop_themes.listing import (
-	COLLECTION_SSR_QUERY_PARAMS,
-	LIST_FILTERS,
-	PAGE_SIZE,
-	get_chips,
-	get_listing_url,
-	get_price_label,
-	get_selected_filters,
-	get_sort_options,
-	populate_listing_context,
-)
+from commera.discovery import seo
+from commera.shop_themes.listing import COLLECTION_SSR_QUERY_PARAMS, PAGE_SIZE, populate_listing_context
 
 cacheable_ssr = True
 ssr_query_params = COLLECTION_SSR_QUERY_PARAMS

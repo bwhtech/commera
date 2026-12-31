@@ -3,11 +3,13 @@ from unittest.mock import patch
 import frappe
 
 from commera.api.admin.orders import get_orders
-from commera.api.payments import initiate_checkout_with_mode
 from commera.api.storefront import checkout as checkout_api
+from commera.api.storefront.browser_checkout import initiate_checkout_with_mode
 from commera.checkout.addresses import get_address_saved_response
-from commera.checkout_state import CheckoutPriceChangedError, save_cart_quotation
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.checkout.session import save_cart_quotation
 from commera.discounts.codes import add_code
 from commera.orders.payments import describe_payment, read_paid_orders
 from commera.sdk import cart as cart_sdk
@@ -96,7 +98,7 @@ class TestFreeCheckout(ShippingRuleTestCase):
 	def test_no_payment_method_and_two_confirmations_place_one_order(self):
 		self.set_settings(cod_enabled=0)
 		state = self.fill_discounted_cart(100)
-		with patch("commera.checkout.payments.get_payment_modes_for_currency", side_effect=AssertionError):
+		with patch("commera.checkout.gateways.get_payment_modes_for_currency", side_effect=AssertionError):
 			self.assertEqual(checkout.list_payment_methods(), [])
 			session = checkout_api.start_payment(expected_total=0, expected_version=state["version"])
 
@@ -113,7 +115,7 @@ class TestFreeCheckout(ShippingRuleTestCase):
 
 	def test_legacy_address_and_payment_skip_gateway_selection(self):
 		state = self.fill_discounted_cart(100)
-		with patch("commera.checkout.payments.get_payment_modes_for_currency", side_effect=AssertionError):
+		with patch("commera.checkout.gateways.get_payment_modes_for_currency", side_effect=AssertionError):
 			self.assertEqual(get_address_saved_response(get_cart_quotation())["payment_methods"], [])
 			session = initiate_checkout_with_mode(expected_total=0)
 		self.assertIn("/account/orders/confirmation", session["order_url"])
@@ -126,7 +128,7 @@ class TestFreeCheckout(ShippingRuleTestCase):
 		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
 		cart_sdk.add_discount_code(code)
 		state = checkout.set_addresses(BILLING_ADDRESS, email="zz-guest@example.com")
-		with patch("commera.checkout.payments.get_payment_modes_for_currency", side_effect=AssertionError):
+		with patch("commera.checkout.gateways.get_payment_modes_for_currency", side_effect=AssertionError):
 			self.assertEqual(checkout.list_payment_methods(), [])
 			session = checkout.start_payment(expected_total=0, expected_version=state["version"])
 		result = checkout.complete(session["reference_id"])

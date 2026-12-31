@@ -11,13 +11,13 @@ from frappe import _
 from frappe.query_builder.functions import Sum
 from frappe.utils.data import cint, cstr, flt, getdate
 
-from commera.core import system_user_session
 from commera.gift_cards.accounting import (
 	GIFT_CARD_PAYMENT_MODE,
 	resolve_company_accounts,
 )
 from commera.gift_cards.queries import get_currency_precision
-from commera.store_config import get_store_company
+from commera.platform.session import system_user_session
+from commera.platform.store_config import get_store_company
 
 
 def post_manual_issue_journal_entry(

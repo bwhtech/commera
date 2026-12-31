@@ -8,18 +8,18 @@ from frappe.utils import add_days, get_datetime, getdate, now_datetime
 from commera.api.admin.fulfilment import mark_package_delivered, mark_package_not_delivered
 from commera.api.admin.orders import order_return_options
 from commera.api.admin.settings import get_tab_settings, save_tab_settings
-from commera.compat import make_delivery_note
-from commera.notifications import EMAIL_CONTEXT, get_order_context, render_customer_email
+from commera.emails.notifications import EMAIL_CONTEXT, get_order_context, render_customer_email
 from commera.orders.delivery_dates import record_delivery
 from commera.orders.packages import read_order_packages
 from commera.orders.return_window import get_last_return_date
-from commera.orders.returns import read_return_windows, return_items
+from commera.orders.returns import can_return, read_return_windows, return_items
+from commera.orders.shopper_view.order_detail import build_order_detail_view
+from commera.orders.shopper_view.order_list import build_order_list_view
+from commera.platform.compat import make_delivery_note
 from commera.sdk.account import get_return_options
 from commera.shipping.testing import insert_shipment_record
-from commera.shop_themes.orders_view import build_order_detail_view, build_order_list_view
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_access import make_website_user
-from commera.utils import can_return
 
 DISPATCHED = "2026-01-01 10:00:00"
 DELIVERED = "2026-01-09 15:00:00"
@@ -309,7 +309,7 @@ class TestReturnWindow(IntegrationTestCase):
 	def test_the_delivered_email_states_each_open_date(self):
 		self.ship(qty=1, delivered_at="2026-01-03 09:00:00")
 		with self.freeze_time("2026-01-09 16:00:00"):
-			self.assertIn("you can return it until January 10, 2026.", self.render_email())
+			self.assertIn("you can return eligible items until January 10, 2026.", self.render_email())
 			self.assertIn("10 يناير 2026", self.render_email("ar"))
 			self.ship(qty=1, delivered_at=DELIVERED)
 			html = self.render_email()
@@ -320,7 +320,7 @@ class TestReturnWindow(IntegrationTestCase):
 		self.assertIn("10 يناير 2026", arabic)
 		self.assertIn("16 يناير 2026", arabic)
 		with self.freeze_time("2026-02-09 16:00:00"):
-			self.assertNotIn("Start a return", self.render_email())
+			self.assertNotIn("View order and return options", self.render_email())
 
 	def render_email(self, language="en"):
 		with print_language(language):

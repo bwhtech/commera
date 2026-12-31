@@ -7,14 +7,14 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import cint, flt, today
 
-from commera.cart_stock import validate_stock_available
 from commera.catalog.pricing import upsert_item_prices
+from commera.catalog.stock import get_available_stocks
+from commera.checkout.stock import validate_stock_available
 from commera.gift_cards.products import get_active_item_price_rate
-from commera.roles import COMMERA_ADMIN, COMMERA_USER
+from commera.platform.roles import COMMERA_ADMIN, COMMERA_USER
 from commera.sdk import catalog
 from commera.sdk.types import CatalogItem, Product, ProductCard
 from commera.tests.test_order_access import make_staff_user
-from commera.utils import get_available_stocks
 
 
 class TestGiftCardProductsAndCatalog(IntegrationTestCase):
@@ -122,6 +122,7 @@ class TestGiftCardProductsAndCatalog(IntegrationTestCase):
 		self.assertEqual(len(cards), 1)
 		self.assert_shape(cards[0], ProductCard)
 		self.assertTrue(cards[0]["is_gift_card"])
+		self.assertTrue(cards[0]["price_varies"])
 
 		catalog_items = catalog.get_items(variant_codes)
 		self.assert_shape(catalog_items[variant_codes[0]], CatalogItem)
@@ -182,6 +183,92 @@ class TestGiftCardProductsAndCatalog(IntegrationTestCase):
 		):
 			with self.assertRaisesRegex(frappe.ValidationError, "Stock is not tracked"):
 				call()
+
+	def make_amounts(self, amounts=(500, 2500)) -> dict:
+		from commera.api.admin.gift_cards import create_gift_card_product
+
+		frappe.set_user(self.admin_user)
+		title = f"ZZ Amounts GC {frappe.generate_hash(length=6)}"
+		return create_gift_card_product(title=title, denominations=list(amounts), expiry_days=90, publish=1)
+
+	def get_amount_prices(self, product: dict) -> dict[str, float]:
+		variants = catalog.get_product(product["handle"])["variants"]
+		return {variant["size"]: variant["price"] for variant in variants}
+
+	def save_amounts(self, product: dict, *labels: str):
+		from commera.api.admin.catalog import save_product_options
+
+		options = [{"attribute": "Denomination", "values": list(labels)}]
+		save_product_options(product["item_template"], options=options)
+
+	def test_a_gift_card_price_cannot_be_edited(self):
+		from commera.api.admin.catalog import (
+			save_all_variant_values,
+			save_product_prices,
+			set_variant_price,
+		)
+		from commera.api.admin.variant_pricing import set_variant_prices
+
+		product = self.make_amounts()
+		size_prices = [{"item_code": product["variants"][0]["item_code"], "default_rate": 600}]
+		for call in (
+			lambda: set_variant_price(product["variant"], default_rate=600, sale_rate=600),
+			lambda: save_all_variant_values(product["item_template"], default_rate=600),
+			lambda: save_product_prices(product["variant"], size_prices),
+			lambda: set_variant_prices(product["item_template"], default_rate=600, overwrite_existing=1),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, "sells for its amount"):
+				call()
+		self.assertEqual(self.get_amount_prices(product), {"500": 500, "2500": 2500})
+
+	def test_an_added_amount_is_priced_and_set_up_like_the_first_ones(self):
+		product = self.make_amounts()
+		self.save_amounts(product, "500", "600", "2500")
+
+		self.assertEqual(self.get_amount_prices(product), {"500": 500, "600": 600, "2500": 2500})
+		codes = {
+			variant["size"]: variant["id"] for variant in catalog.get_product(product["handle"])["variants"]
+		}
+		first, added = (frappe.get_doc("Item", codes[label]) for label in ("500", "600"))
+		for field in ("commera_is_gift_card", "commera_gift_card_expiry_days", "is_stock_item"):
+			self.assertEqual(added.get(field), first.get(field), field)
+		self.assertEqual(
+			[(row.company, row.income_account) for row in added.item_defaults],
+			[(row.company, row.income_account) for row in first.item_defaults],
+		)
+		self.assertEqual(
+			[row.item_tax_template for row in added.taxes], [row.item_tax_template for row in first.taxes]
+		)
+
+	def test_adding_an_amount_back_restores_its_price(self):
+		"""Repairs an amount repriced before its price was locked to it."""
+		product = self.make_amounts()
+		settings = frappe.get_cached_doc("Commera Settings")
+		wrong = product["variants"][1]["item_code"]
+		for price_list in (settings.default_price_list, settings.sale_price_list):
+			upsert_item_prices({(wrong, price_list): 600})
+		self.assertEqual(self.get_amount_prices(product)["2500"], 600)
+
+		self.save_amounts(product, "500")
+		self.save_amounts(product, "500", "2500")
+		self.assertEqual(self.get_amount_prices(product), {"500": 500, "2500": 2500})
+
+	def test_an_amount_must_be_a_number(self):
+		product = self.make_amounts()
+		for label in ("Gold", "0", "-5", "inf"):
+			with (
+				self.subTest(label=label),
+				self.assertRaisesRegex(frappe.ValidationError, "is not an amount"),
+			):
+				self.save_amounts(product, "500", label)
+
+	def test_the_edit_prices_screen_leaves_gift_cards_out(self):
+		from commera.api.admin.catalog import get_pricing_rows
+
+		product = self.make_amounts()
+		for sort_by in ("updated", "price"):
+			listed = get_pricing_rows(search=product["item_template"], sort_by=sort_by)
+			self.assertEqual((listed["rows"], listed["total"]), ([], 0))
 
 	def test_compare_at_sale_pricing_is_blocked_on_gift_card_items(self):
 		from commera.api.admin.gift_cards import create_gift_card_product
@@ -329,7 +416,7 @@ class TestGiftCardDiscountsAndPurchaseGL(IntegrationTestCase):
 		return item_code
 
 	def make_cart_quotation(self, items: list[dict], *, discount_codes: str | None = None):
-		from commera.core import new_cart_quotation
+		from commera.checkout.quotation import new_cart_quotation
 		from commera.tests.test_admin_customers import make_customer
 
 		settings = frappe.get_cached_doc("Commera Settings")
@@ -368,7 +455,7 @@ class TestGiftCardDiscountsAndPurchaseGL(IntegrationTestCase):
 
 	def test_storewide_collection_and_targeted_discount_exclusions(self):
 		from commera.discounts.pricing import refresh_code_discounts
-		from commera.store_config import get_store_company, get_store_currency
+		from commera.platform.store_config import get_store_company, get_store_currency
 
 		currency = get_store_currency(get_store_company())
 		gc_product = self.make_gift_card_product((100,))
@@ -467,14 +554,14 @@ class TestGiftCardDiscountsAndPurchaseGL(IntegrationTestCase):
 		self.assertEqual(flt(gc_quote.items[0].custom_code_discount), 0.0)
 
 	def test_discounted_gift_card_purchase_books_full_liability_and_promotional_expense_gl(self):
-		from commera.compat import _make_sales_order
 		from commera.gift_cards.accounting import (
 			ensure_gift_card_accounting,
 			get_gift_card_liability_gl_balance,
 			post_gift_card_payment_entry,
 		)
 		from commera.orders.invoicing import create_sales_invoice
-		from commera.store_config import get_store_company, get_store_currency
+		from commera.platform.compat import _make_sales_order
+		from commera.platform.store_config import get_store_company, get_store_currency
 		from commera.tests.test_admin_orders import ensure_fiscal_year
 
 		ensure_fiscal_year()
@@ -644,7 +731,7 @@ class TestGiftCardCheckoutShippingCodAndFulfillment(IntegrationTestCase):
 
 	def make_cart_quotation(self, items: list[dict], *, with_address: bool = False):
 		from commera.checkout.addresses import add_customer_address
-		from commera.core import new_cart_quotation
+		from commera.checkout.quotation import new_cart_quotation
 		from commera.tests.test_admin_customers import make_customer
 
 		settings = frappe.get_cached_doc("Commera Settings")
@@ -677,7 +764,7 @@ class TestGiftCardCheckoutShippingCodAndFulfillment(IntegrationTestCase):
 		return quotation
 
 	def make_tiered_shipping_rule(self, threshold: float = 300.0, charge: float = 50.0):
-		from commera.store_config import get_store_company
+		from commera.platform.store_config import get_store_company
 		from commera.tests.test_admin_orders import get_company_account
 
 		company = get_store_company()
@@ -697,17 +784,19 @@ class TestGiftCardCheckoutShippingCodAndFulfillment(IntegrationTestCase):
 		return rule
 
 	def test_digital_only_and_mixed_cart_flags_shipping_and_cod_suppression(self):
-		from commera.cart_charges import (
+		from commera.checkout.charges import get_cod_charge
+		from commera.checkout.cod import COD_PAYMENT_MODE
+		from commera.checkout.delivery import (
 			get_cart_context,
 			get_cart_shipping_options,
-			get_charge_summary,
-			get_cod_charge,
 			is_delivery_unavailable,
-			set_charges,
 		)
-		from commera.checkout.payments import get_checkout_payment_methods, open_checkout, place_cod_order
-		from commera.core import COD_PAYMENT_MODE
-		from commera.utils import get_free_delivery
+		from commera.checkout.delivery_settings import get_free_delivery
+		from commera.checkout.gateways import get_checkout_payment_methods
+		from commera.checkout.payments import open_checkout
+		from commera.checkout.placement import place_cod_order
+		from commera.checkout.summary import get_charge_summary
+		from commera.checkout.totals import set_charges
 
 		gc_item = self.make_gift_card_item(amount=500.0)
 		physical_item = self.make_physical_item(rate=100.0, weight=1.5)
@@ -763,11 +852,11 @@ class TestGiftCardCheckoutShippingCodAndFulfillment(IntegrationTestCase):
 
 	def test_mixed_order_excludes_gift_cards_from_picking_and_digital_only_becomes_fulfilled(self):
 		from commera.api.admin.orders import fulfil_order
-		from commera.compat import _make_sales_order
 		from commera.gift_cards.ledger import issue as issue_gift_card
 		from commera.orders.fulfilment_actions import start_packing_package
 		from commera.orders.packages import read_order_packages
 		from commera.orders.status import update_sales_order_ecommerce_status
+		from commera.platform.compat import _make_sales_order
 		from commera.tests.test_admin_orders import ensure_fiscal_year
 
 		ensure_fiscal_year()
@@ -887,9 +976,9 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 		buyer_email: str = "buyer-gc@example.com",
 		language: str | None = None,
 	):
-		from commera.compat import _make_sales_order
-		from commera.core import new_cart_quotation
+		from commera.checkout.quotation import new_cart_quotation
 		from commera.orders.invoicing import create_sales_invoice
+		from commera.platform.compat import _make_sales_order
 		from commera.tests.test_admin_customers import make_customer
 		from commera.tests.test_admin_orders import ensure_fiscal_year
 
@@ -1129,9 +1218,9 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 	def test_multi_unit_issuance_is_idempotent_and_emails_self_and_immediate_recipient(self):
 		from frappe.utils.data import add_days, getdate, today
 
+		from commera.emails.notifications import seed_customer_emails
 		from commera.gift_cards.codes import get_gift_card_secret_code
 		from commera.gift_cards.fulfillment import fulfill_order_gift_cards
-		from commera.notifications import seed_customer_emails
 
 		seed_customer_emails()
 		gc_item = self.make_gift_card_item(amount=75.0, expiry_days=180, suffix="festive")
@@ -1265,9 +1354,9 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 		self.assertEqual(get_card_delivery_status(gift_card), DELIVERY_STATUS_SENT)
 
 	def test_buyer_receipt_reports_ready_when_recipient_email_disabled(self):
+		from commera.emails.notifications import get_customer_email_setting, seed_customer_emails
 		from commera.gift_cards.emails import EMAIL_RECEIVED, deliver_card_code
 		from commera.gift_cards.fulfillment import fulfill_order_gift_cards
-		from commera.notifications import get_customer_email_setting, seed_customer_emails
 
 		seed_customer_emails()
 		received_row = get_customer_email_setting(EMAIL_RECEIVED)
@@ -1315,10 +1404,10 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 
 		from frappe.utils.data import add_days, get_datetime, getdate, today
 
+		from commera.emails.notifications import seed_customer_emails
 		from commera.gift_cards.codes import get_gift_card_secret_code
 		from commera.gift_cards.fulfillment import fulfill_order_gift_cards
 		from commera.gift_cards.ledger import activate_scheduled_gift_cards
-		from commera.notifications import seed_customer_emails
 
 		seed_customer_emails()
 		gc_item = self.make_gift_card_item(amount=120.0)
@@ -1427,13 +1516,13 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 		from frappe.translate import print_language
 
 		from commera.api.admin.customer_emails import get_email_preview
+		from commera.emails.notifications import render_customer_email, seed_customer_emails
 		from commera.gift_cards.emails import (
 			EMAIL_BUYER_RECEIPT,
 			EMAIL_ISSUED,
 			EMAIL_RECEIVED,
 			get_sample_gift_card_email_args,
 		)
-		from commera.notifications import render_customer_email, seed_customer_emails
 
 		seed_customer_emails()
 		settings = frappe.get_doc("Commera Settings")
@@ -1470,9 +1559,9 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 		from frappe.utils.data import add_days, getdate, today
 
 		from commera.api.admin.gift_cards import disable_gift_card, resend_notification
+		from commera.emails.notifications import seed_customer_emails
 		from commera.gift_cards.codes import get_gift_card_secret_code
 		from commera.gift_cards.ledger import issue as issue_gift_card
-		from commera.notifications import seed_customer_emails
 
 		seed_customer_emails()
 		frappe.set_user(self.admin_user)
@@ -1563,8 +1652,8 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 		from unittest.mock import patch
 
 		from commera.api.admin.gift_cards import resend_notification
+		from commera.emails.notifications import seed_customer_emails
 		from commera.gift_cards.ledger import issue as issue_gift_card
-		from commera.notifications import seed_customer_emails
 
 		seed_customer_emails()
 		frappe.set_user(self.admin_user)
@@ -1611,13 +1700,13 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 		self.assertEqual(self.get_queued_emails_for_card(self_card_name), [])
 
 	def test_buyer_receipt_never_exposes_card_url_or_plaintext_code(self):
+		from commera.emails.notifications import render_customer_email, seed_customer_emails
 		from commera.gift_cards.emails import (
 			EMAIL_BUYER_RECEIPT,
 			_send_gift_card_email,
 			get_sample_gift_card_email_args,
 		)
 		from commera.gift_cards.ledger import issue as issue_gift_card
-		from commera.notifications import render_customer_email, seed_customer_emails
 
 		seed_customer_emails()
 
@@ -1696,6 +1785,7 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 	def test_gift_card_emails_render_hero_value_monospace_code_quote_bar_and_brand_consistency(self):
 		from frappe.translate import print_language
 
+		from commera.emails.notifications import render_customer_email, seed_customer_emails
 		from commera.gift_cards.emails import (
 			EMAIL_BUYER_RECEIPT,
 			EMAIL_ISSUED,
@@ -1703,7 +1793,6 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 			format_email_money,
 			get_sample_gift_card_email_args,
 		)
-		from commera.notifications import render_customer_email, seed_customer_emails
 
 		seed_customer_emails()
 
@@ -1931,13 +2020,13 @@ class TestGiftCardEmailsAndResend(IntegrationTestCase):
 
 	def test_failed_recipient_delivery_allows_correction_and_resend_then_relocks_after_send(self):
 		from commera.api.admin.gift_cards import get_gift_card, resend_notification, update_gift_card
+		from commera.emails.notifications import seed_customer_emails
 		from commera.gift_cards.emails import (
 			RECIPIENT_DELIVERY_PREFIX,
 			get_store_support_email,
 			send_purchase_emails_for_card,
 		)
 		from commera.gift_cards.ledger import issue as issue_gift_card
-		from commera.notifications import seed_customer_emails
 
 		seed_customer_emails()
 		frappe.set_user(self.admin_user)

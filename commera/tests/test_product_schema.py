@@ -3,10 +3,10 @@ from dataclasses import replace
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera import product_schema, seo
+from commera.catalog.product_page import get_product_detail, get_selected_item
+from commera.discovery import product_schema, seo
 from commera.localization import get_localization, pin_localization
 from commera.localization.markets import Market, get_store_country
-from commera.product_detail import get_product_detail, get_selected_item
 from commera.tests import get_test_configurator, get_test_item
 
 VALID_EAN_13 = "4006381333931"

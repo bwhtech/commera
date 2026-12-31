@@ -28,8 +28,9 @@ export function nextSort(sort, key) {
   return { ...DEFAULT_SORT }
 }
 
-// The words the detail page uses, so a chip reads "Stock is Sold out", not "Stock is Out of stock".
-const STOCK_STATUS_LABELS = { in_stock: __('In stock'), low: __('Running low'), out: __('Sold out') }
+// Aligned with Stock tabs and row badges, so a chip reads "Stock is Out of stock".
+const STOCK_STATUS_LABELS = { in_stock: __('In stock'), low: __('Low stock'), out: __('Out of stock') }
+const LEGACY_STOCK_STATUS_KEYS = { 'Running low': 'low', 'Sold out': 'out' }
 
 // Collection and stock are declared here: neither is an Item field the Filter could read from Meta.
 export function filterFields(collections) {
@@ -46,7 +47,10 @@ export function filterFields(collections) {
 
 export function toServerConditions(wire, collections = []) {
   const keysFor = {
-    stock_status: Object.fromEntries(Object.entries(STOCK_STATUS_LABELS).map(([key, label]) => [label, key])),
+    stock_status: {
+      ...LEGACY_STOCK_STATUS_KEYS,
+      ...Object.fromEntries(Object.entries(STOCK_STATUS_LABELS).map(([key, label]) => [label, key])),
+    },
     collection: Object.fromEntries(collections.map((option) => [option.label, option.value])),
   }
   return wire.map(([fieldname, operator, value]) => {
