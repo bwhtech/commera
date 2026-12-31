@@ -3,6 +3,7 @@
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr, flt
 
 from commera.api.admin.variant_pricing import set_variant_prices
@@ -512,6 +513,7 @@ def save_all_variant_values(
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=120, seconds=60, user_based=True)
 @retry_on_deadlock
 def receive_product_stock(
 	style_attribute_variant: str,

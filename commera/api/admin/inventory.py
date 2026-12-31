@@ -7,6 +7,7 @@ from frappe import _
 from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Coalesce, Count, Lower, Max, NullIf, Sum
 from frappe.query_builder.terms import ValueWrapper
+from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr, flt
 from pypika.terms import Field
 
@@ -229,6 +230,7 @@ def describe_availability(quantity, low_level: int = LOW_STOCK_THRESHOLD):
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=120, seconds=60, user_based=True)
 @retry_on_deadlock
 def receive_stock(
 	received_quantities: dict | str, valuation_rates: dict | str | None = None, request_key: str | None = None

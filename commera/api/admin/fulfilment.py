@@ -3,6 +3,7 @@
 """Whitelisted admin endpoints for order fulfilment, package lifecycle, and manual payments."""
 
 import frappe
+from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cstr, flt
 
 from commera.orders.fulfilment_actions import (
@@ -38,15 +39,22 @@ def mark_processing(sales_order: str, items: str | list | None = None):
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=120, seconds=60, user_based=True)
 @retry_on_deadlock
-def fulfil_items(sales_order: str, items: str | list | None = None):
+def fulfil_items(sales_order: str, items: str | list | None = None, request_key: str | None = None):
 	"""Ship selected (or all) unshipped items straight away into a new Shipped package."""
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)
 	frappe.has_permission("Delivery Note", ptype="create", throw=True)
 	frappe.has_permission("Delivery Note", ptype="submit", throw=True)
-	result = fulfil_order_items(sales_order, items)
-	telemetry.capture("order_fulfilled")
-	return result
+
+	def ship():
+		result = fulfil_order_items(sales_order, items)
+		telemetry.capture("order_fulfilled")
+		return result
+
+	return run_once_per_request_key(
+		"fulfil_items", request_key, [sales_order, frappe.parse_json(items)], ship
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -135,6 +143,7 @@ def set_package_tracking(
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=120, seconds=60, user_based=True)
 @retry_on_deadlock
 def mark_package_delivered(
 	sales_order: str,
@@ -164,6 +173,7 @@ def mark_package_not_delivered(sales_order: str, delivery_note: str):
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=120, seconds=60, user_based=True)
 @retry_on_deadlock
 def record_payment(
 	sales_order: str,

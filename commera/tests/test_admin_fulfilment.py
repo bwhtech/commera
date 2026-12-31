@@ -318,6 +318,17 @@ class TestAdminFulfilment(IntegrationTestCase):
 			mark_package_delivered(order.name, delivery_note, collected="cash", amount=0, request_key=key)
 		self.assertEqual(len(read_order_payments_detail(order.name)), 1)
 
+	def test_repeating_a_shipment_request_ships_once(self):
+		order = make_multi_item_order()
+		items = [{"so_detail": order.items[0].name, "qty": 1}]
+		key = frappe.generate_hash()
+		result = fulfil_items(order.name, items, request_key=key)
+
+		self.assertEqual(fulfil_items(order.name, json.dumps(items), request_key=key), result)
+		with self.assertRaisesRegex(frappe.ValidationError, "different booking details"):
+			fulfil_items(order.name, request_key=key)
+		self.assertEqual(len(get_order(order.name)["packages"]), 1)
+
 	def test_linked_cod_delivery_preserves_collection_choice(self):
 		for collected in (None, "no", "upi"):
 			with self.subTest(collected=collected):
