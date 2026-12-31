@@ -12,6 +12,7 @@ from commera.catalog.option_rules import (
 	SIZE_ATTRIBUTE,
 	VARIANT_OPTION_VALUE,
 	size_sort_key,
+	sort_by_size_order,
 )
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
@@ -87,12 +88,16 @@ def get_option_facets(filters: dict) -> list[dict]:
 			"name": attribute,
 			"values": [
 				{"value": value, "count": counts[attribute][value]}
-				for value in sorted(counts[attribute], key=size_sort_key)
+				for value in sort_option_values(attribute, counts[attribute])
 			],
 		}
 		for attribute in sorted(counts, key=lambda name: (name != SIZE_ATTRIBUTE, name))
 		if counts[attribute]
 	]
+
+
+def sort_option_values(attribute: str, values) -> list[str]:
+	return sort_by_size_order(values) if attribute == SIZE_ATTRIBUTE else sorted(values, key=size_sort_key)
 
 
 def has_shopper_filters(filters: dict) -> bool:

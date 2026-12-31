@@ -13,8 +13,9 @@ from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	MAX_PRODUCT_OPTIONS,
+	sort_by_size_order,
 )
-from commera.catalog.options import get_current_options, get_variant_values, sort_by_size_order
+from commera.catalog.options import get_current_options, get_variant_values
 from commera.catalog.pricing import get_size_prices
 from commera.catalog.publish import get_publish_blockers
 from commera.catalog.stock import get_low_stock_levels, get_shared_level

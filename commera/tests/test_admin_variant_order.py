@@ -8,7 +8,7 @@ from commera.api.admin.catalog import (
 	move_product_image,
 	remove_product_image,
 )
-from commera.catalog.options import sort_by_size_order
+from commera.catalog.option_rules import sort_by_size_order
 from commera.tests.test_admin_catalog import DeleteProductTestCase
 
 
@@ -52,6 +52,10 @@ class TestVariantOrder(DeleteProductTestCase):
 			[row["size"] for row in sort_by_size_order(rows, lambda row: row["size"])],
 			[first, second, "Not A Size"],
 		)
+
+	def test_number_sizes_sort_by_value_before_letter_sizes(self):
+		first = next(iter(self.size_ranks()))
+		self.assertEqual(sort_by_size_order([first, "10", "9.5", "9"]), ["9", "9.5", "10", first])
 
 	def test_a_photo_moves_to_the_cover_and_a_removed_one_comes_back_in_place(self):
 		variant = get_product(self.item_template)["variants"][0]["name"]

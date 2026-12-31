@@ -8,7 +8,7 @@ from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	SIZE_ATTRIBUTE,
 	get_variant_options,
-	size_sort_key,
+	sort_by_size_order,
 )
 from commera.catalog.stock import get_available_stocks
 from commera.localization.market_prices import MarketPrices
@@ -98,7 +98,7 @@ def get_available_sizes(product_variant, warehouse):
 		for size in product_variant.sizes
 	]
 
-	return sorted(sizes, key=lambda row: size_sort_key(row["size"]))
+	return sort_by_size_order(sizes, lambda row: row["size"])
 
 
 def get_selected_item(available_sizes, selected_size, selected_variant=None):
