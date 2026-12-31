@@ -8,6 +8,7 @@ from erpnext.setup.utils import get_exchange_rate
 from frappe.permissions import add_permission, update_permission_property
 from frappe.utils.data import cint, flt, get_currency_precision
 
+from commera.checkout.cod import ensure_cod_charge_account
 from commera.commera.doctype.commera_menu.legacy_menus import add_default_menus
 from commera.setup.demo.analytics import (
 	LEGACY_SESSION_PREFIX,
@@ -31,7 +32,6 @@ from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import 
 DEMO_SIZES = DEFAULT_SIZES
 SALE_PRICE_LIST = "Sale Price List"
 SHIPPING_RULE = "Standard Shipping"
-COD_CHARGE_ACCOUNT = "Cash on Delivery Charges"
 SHOPPER_ROLE = "Customer"
 PRODUCTS_URL = "/en/products"
 
@@ -373,7 +373,7 @@ def apply_store_copy(profile):
 	settings.cod_charge_applicable_below = profile["cod_charge_applicable_below"]
 	settings.ecommerce_warehouse = ensure_warehouse_exists()
 	# Without this, set_cod_charges throws "Set a Charge Account Head in Commera Settings...".
-	settings.charge_account_head = ensure_cod_charge_account()
+	settings.charge_account_head = ensure_cod_charge_account(get_company())
 
 	if profile.get("contact_phone"):
 		settings.contact_phone = profile["contact_phone"]
@@ -513,32 +513,6 @@ def add_mode_of_payment_account(mode_name, company, default_account):
 	mode = frappe.get_doc("Mode of Payment", mode_name)
 	mode.append("accounts", {"company": company, "default_account": default_account})
 	mode.save(ignore_permissions=True)
-
-
-def ensure_cod_charge_account():
-	"""COD bills to an account of its own, never the shipping rule's."""
-	# ERPNext's shipping rule rewrites any tax row carrying the rule's account head, so a COD charge
-	# sharing it comes out silently restated as the shipping amount.
-	company = get_company()
-	abbr = frappe.db.get_value("Company", company, "abbr")
-	account_name = f"{COD_CHARGE_ACCOUNT} - {abbr}"
-	if frappe.db.exists("Account", account_name):
-		return account_name
-
-	freight_account = get_freight_account()
-	frappe.get_doc(
-		{
-			"doctype": "Account",
-			"account_name": COD_CHARGE_ACCOUNT,
-			"company": company,
-			"parent_account": frappe.db.get_value("Account", freight_account, "parent_account"),
-			"account_type": "Chargeable",
-			"root_type": "Expense",
-			"is_group": 0,
-		}
-	).insert(ignore_permissions=True)
-
-	return account_name
 
 
 def allow_shoppers_to_select_accounts():
