@@ -11,7 +11,7 @@ from frappe.model.document import Document
 from frappe.modules.utils import export_module_json
 
 from commera.builder_themes.pages import is_builder_installed
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
 from commera.shop_themes.theme_records import clear_records_cache, get_record_dir, has_records
 
 # frappe.scrub() does not strip path separators, so it is not a sanitiser.
@@ -111,7 +111,7 @@ class ShopTheme(Document):
 		"""Builder themes keep their pages in Frappe Builder: no folder, and a file theme to inherit the rest from."""
 		if not self.parent_theme:
 			frappe.throw(
-				frappe._("A Builder theme needs a parent theme for its cart, checkout and account pages")
+				frappe._("A Builder theme needs a starter theme for its cart, checkout, and account pages")
 			)
 		if self.use_as_starter:
 			frappe.throw(frappe._("A Builder theme cannot be used as a starter"))

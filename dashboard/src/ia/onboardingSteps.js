@@ -94,7 +94,7 @@ export function canFinish(setupStatus) {
   return setupStatus === 'done'
 }
 
-// Mirrors frappe.utils.get_abbr with commera.onboarding's five-letter cap, which the server falls
+// Mirrors frappe.utils.get_abbr with commera.setup.onboarding's five-letter cap, which the server falls
 // back to when the short code is left alone; the box only shows it as a placeholder. The server
 // also numbers it past an abbreviation another company holds, which this cannot see.
 export function abbreviate(name, maxLength = 5) {

@@ -10,7 +10,7 @@
 			const selected_items = Alpine.store("cart").items.filter(item => item.selected);
 			if (!await Alpine.store("cart").validate_stock_before_checkout(selected_items)) return;
 			if (!await Alpine.store("cart").flush_sync()) return;
-			await frappe_call("/api/v2/method/commera.api.payments.generate_quotation_for_cart", { cart: { items: selected_items } });
+			await frappe_call("/api/v2/method/commera.api.storefront.browser_checkout.generate_quotation_for_cart", { cart: { items: selected_items } });
 			state.checkout_status = "leaving";
 			window.location.href = {{ url('/cart/checkout') | tojson }} + window.location.search;
 		} catch (error) {
@@ -59,14 +59,15 @@
 	<div x-show="$store.cart.selected_count < 1" x-transition x-transition:leave="opacity-0">
 		{% call banner() %}
 		<div class="text-sm text-secondary-accent w-full text-center">
-			{{ _('Add items to continue') }}
+			<span x-show="$store.cart.items.length === 0">{{ _('Add items to continue') }}</span>
+			<span x-show="$store.cart.items.length > 0" x-cloak>{{ _('Select at least one item to check out.') }}</span>
 		</div>
 		{% endcall %}
 	</div>
 	<div class="mb-6 md:mb-10">
 		<h1 class="mb-4 text-3xl font-semibold">{{ _('Your bag') }}</h1>
 		<h3 class="text-lg font-medium flex">
-			{{ _('Total') }} (<span x-text="$store.cart.selected_count"></span><span class=""> &nbsp; {{ _('items') }}) </span>
+			{{ _('Total') }} (<span x-text="$store.cart.selected_count === 1 ? {{ _('1 item') | tojson | forceescape }} : {{ _('{0} items') | tojson | forceescape }}.replace('{0}', $store.cart.selected_count)"></span>)&nbsp;
 			<span x-show="$store.cart.is_priced_current">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}{% if not cart_currency.is_sign %} {% endif %}<span x-text="commera.format.amount(cart_total, {{ cart_currency.config | tojson | forceescape }})" class="ps-0.5"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}</span>
 			<span x-show="!$store.cart.is_priced_current" class="ps-0.5">{{ _("Updating…") }}</span>
 		</h3>
@@ -205,8 +206,7 @@
 					</h2>
 				</div>
 				<div class="mb-3 flex items-center justify-between">
-					<p class="text-base font-normal text-gray-400"><span x-text="$store.cart.selected_count"></span> {{
-						_('items') }}</p>
+					<p class="text-base font-normal text-gray-400" x-text="$store.cart.selected_count === 1 ? {{ _('1 item') | tojson | forceescape }} : {{ _('{0} items') | tojson | forceescape }}.replace('{0}', $store.cart.selected_count)"></p>
 
 					<p class="text-base font-medium flex">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}<span x-text="commera.format.amount(($store.cart.priced?.items_total ?? $store.cart.total), {{ cart_currency.config | tojson | forceescape }})" class="me-2"></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}
 						</p>
@@ -227,7 +227,7 @@
 					</div>
 				</template>
 				<div class="mb-3 flex items-center justify-between">
-					<p class="text-base font-normal text-gray-400 capitalize">{{ _("non-refundable delivery charge") }}</p>
+					<p class="text-base font-normal text-gray-400">{{ _("Delivery") }}</p>
 					<div x-show="show_delivery_charges && $store.cart.selected_count >0">
 						<p class="text-base font-medium flex">{% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}<span x-text="commera.format.amount(delivery_charge, {{ cart_currency.config | tojson | forceescape }})" ></span>{{ cart_currency.symbol_after }}{% if cart_currency.is_sign %}</bdi>{% endif %}
 							</p>

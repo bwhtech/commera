@@ -57,6 +57,7 @@ function renderKeyLinks(site: URL): string {
 			`Accounting & tax: ${new URL(LINKS.accounting, site)}`,
 			`Inventory management: ${new URL(LINKS.inventory, site)}`,
 			`Customisations: ${new URL(LINKS.customisations, site)}`,
+			`Gift cards: ${new URL(LINKS.giftCards, site)}`,
 			`Changelog (Markdown): ${new URL('/changelog.md', site)}`,
 			`Sign up: ${LINKS.signup}`,
 			`Onboarding call: ${LINKS.onboarding}`,

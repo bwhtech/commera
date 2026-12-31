@@ -1,6 +1,6 @@
 import frappe
 
-from commera.customizations import create_customizations
+from commera.setup.customizations import create_customizations
 
 BAND_FIELDS = ("from_value", "to_value", "shipping_amount", "free_shipping")
 MERGE_SAVEPOINT = "move_service_shipping_rule"

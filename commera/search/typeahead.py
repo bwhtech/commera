@@ -10,7 +10,7 @@ from commera.localization import url
 from commera.localization.market_prices import MarketPrices
 from commera.search.engine_cache import get_search_engine
 from commera.search.query import build_product_cards, read_or_fall_back
-from commera.shop_data import get_storefront_menu, translate_categories
+from commera.storefront.shop_data import get_storefront_menu, translate_categories
 
 DEFAULT_LIMIT = 6
 MAX_LIMIT = 20
@@ -46,7 +46,7 @@ def get_typeahead(query: str, limit: int = DEFAULT_LIMIT) -> Typeahead:
 			return {"query": query, **ranked}
 
 	# SQLite skips short terms and unindexed Arabic, and a failing server ranks nothing: list frappe.qb matches.
-	from commera.utils import get_product_list
+	from commera.catalog.grid import get_product_list
 
 	result["products"] = get_product_list(filters={"search": query}, page_length=limit)
 	return result

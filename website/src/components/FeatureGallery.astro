@@ -1,15 +1,14 @@
 ---
 import { highlights } from '../data/feature-index';
 import Icon from './Icon.astro';
-
-const art = import.meta.glob<string>('../assets/og/*.svg', { eager: true, query: '?url', import: 'default' });
+import { illustrationUrl } from '../lib/illustration';
 ---
 
 <div class="gallery">
 	{highlights.map(({ label, href, summary, og }) => (
 		<a href={href}>
 			<div class="illustration">
-				<img src={art['../assets/og/' + og.illustration]} width="500" height="460" alt="" />
+				<img src={illustrationUrl(og.illustration)} width="500" height="460" alt="" />
 			</div>
 			<h2>{label} <Icon id="arrow-right" size={20} /></h2>
 			<p>{summary}</p>
@@ -57,11 +56,25 @@ const art = import.meta.glob<string>('../assets/og/*.svg', { eager: true, query:
 		a:hover :global(svg) { transform: translateX(4px); color: var(--accent); }
 	}
 	@media (min-width: 941px) {
-		a:nth-child(3n)::before, a:nth-last-child(-n+3)::after { display: none; }
+		a:nth-child(3n)::before, a:last-child::after { display: none; }
 	}
 	@media (min-width: 621px) and (max-width: 940px) {
 		.gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-		a:nth-child(2n)::before, a:nth-last-child(-n+2)::after { display: none; }
+		a:nth-child(2n)::before, a:last-child::after { display: none; }
+	}
+	@media (min-width: 621px) {
+		a:last-child {
+			grid-column: 1 / -1;
+			display: grid;
+			grid-template-columns: auto auto;
+			justify-content: center;
+			column-gap: 32px;
+			text-align: left;
+		}
+		a:last-child::before { display: none; }
+		a:last-child .illustration { grid-row: span 2; margin: 0; }
+		a:last-child h2 { align-self: end; }
+		a:last-child p { align-self: start; max-width: 31ch; }
 	}
 	@media (max-width: 620px) {
 		.gallery { display: block; }

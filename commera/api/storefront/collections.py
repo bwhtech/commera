@@ -4,7 +4,7 @@ from frappe import _
 from commera.api.storefront import rate_limited_guest_api
 from commera.sdk import catalog
 from commera.sdk.types import Collection
-from commera.storefront_cache import cached_guest_api
+from commera.storefront.cache import cached_guest_api
 
 
 @rate_limited_guest_api("GET", limit=600, seconds=60)

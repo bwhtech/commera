@@ -6,7 +6,7 @@ from collections import OrderedDict
 
 import frappe
 
-from commera.compat import sha256_sql
+from commera.platform.compat import sha256_sql
 
 KEY_PREFIX = "commera:theme_layout:"
 # Keys of replaced versions are never computed again, so they only need to expire.

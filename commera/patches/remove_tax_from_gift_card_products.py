@@ -5,8 +5,8 @@ from commera.gift_cards.accounting import (
 	SETTINGS_DOCTYPE,
 	ensure_gift_card_accounting_if_enabled,
 )
-from commera.store_config import get_store_company
-from commera.storefront_cache import bump_catalog_and_prices
+from commera.platform.store_config import get_store_company
+from commera.storefront.cache import bump_catalog_and_prices
 from commera.taxes.regional import india
 from commera.taxes.service import get_base_tax_row, set_base_row
 

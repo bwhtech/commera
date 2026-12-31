@@ -8,8 +8,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import cstr, flt
 
-from commera.compat import make_delivery_note
-from commera.core import COD_PAYMENT_MODE
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.platform.compat import make_delivery_note
 from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_access import make_website_user
@@ -32,12 +32,11 @@ def collect_imports(path: Path) -> set[str]:
 class TestOrdersSeamArchitecture(IntegrationTestCase):
 	def test_orders_domain_and_consumers_have_no_upward_api_imports(self):
 		targets = [
-			APP_ROOT / "shop_themes" / "orders_view.py",
 			APP_ROOT / "sdk" / "orders.py",
 		]
 		orders_dir = APP_ROOT / "orders"
 		self.assertTrue(orders_dir.is_dir(), "commera/orders/ package must exist")
-		targets.extend(sorted(orders_dir.glob("*.py")))
+		targets.extend(sorted(orders_dir.rglob("*.py")))
 
 		for path in targets:
 			api_imports = sorted(mod for mod in collect_imports(path) if mod.startswith("commera.api"))
@@ -48,21 +47,18 @@ class TestOrdersSeamArchitecture(IntegrationTestCase):
 	def test_orders_api_modules_do_not_form_import_triangle(self):
 		admin_orders_imports = collect_imports(APP_ROOT / "api" / "admin" / "orders.py")
 		admin_fulfilment_imports = collect_imports(APP_ROOT / "api" / "admin" / "fulfilment.py")
-		orders_api_imports = collect_imports(APP_ROOT / "api" / "orders.py")
+		refunds_api_imports = collect_imports(APP_ROOT / "api" / "admin" / "refunds.py")
 
-		self.assertNotIn("commera.api.orders", admin_orders_imports)
+		self.assertNotIn("commera.api.admin.refunds", admin_orders_imports)
 		self.assertNotIn("commera.api.admin.orders", admin_fulfilment_imports)
-		self.assertNotIn("commera.api.orders", admin_fulfilment_imports)
-		self.assertNotIn("commera.api.admin.fulfilment", orders_api_imports)
-		self.assertNotIn("commera.api.admin.orders", orders_api_imports)
+		self.assertNotIn("commera.api.admin.refunds", admin_fulfilment_imports)
+		self.assertNotIn("commera.api.admin.fulfilment", refunds_api_imports)
+		self.assertNotIn("commera.api.admin.orders", refunds_api_imports)
 
 	def test_no_importlib_workaround_for_returns_in_sdk_or_portal(self):
 		for rel_path in (Path("sdk") / "account.py", Path("www") / "account" / "orders" / "index.py"):
 			source = (APP_ROOT / rel_path).read_text()
 			self.assertNotIn("importlib", source, f"{rel_path} should import commera.orders.returns directly")
-			self.assertNotIn(
-				"commera.api.return", source, f"{rel_path} should not reference commera.api.return"
-			)
 
 
 class TestOrdersReadModelSeam(IntegrationTestCase):
@@ -196,9 +192,9 @@ class TestOrdersCancellationAndReturnsSeam(IntegrationTestCase):
 		self.order.db_set({"owner": self.shopper, "custom_ecommerce_payment_mode": COD_PAYMENT_MODE})
 		self.order.reload()
 
-	def test_can_cancel_order_and_orders_view_agree_with_validate_can_cancel(self):
+	def test_can_cancel_order_and_shopper_view_agree_with_validate_can_cancel(self):
 		from commera.orders.cancellation import can_cancel_order, validate_can_cancel
-		from commera.shop_themes.orders_view import build_order_detail_view
+		from commera.orders.shopper_view.order_detail import build_order_detail_view
 
 		# Open submitted order owned by shopper is cancellable everywhere.
 		frappe.set_user(self.shopper)
@@ -224,7 +220,7 @@ class TestOrdersCancellationAndReturnsSeam(IntegrationTestCase):
 
 	def test_can_cancel_blocks_held_package_and_closed_or_on_hold_order(self):
 		from commera.orders.cancellation import can_cancel_order, validate_can_cancel
-		from commera.shop_themes.orders_view import build_order_detail_view
+		from commera.orders.shopper_view.order_detail import build_order_detail_view
 
 		# Draft held Delivery Note blocks both view and server validation.
 		dn = make_delivery_note(self.order.name)

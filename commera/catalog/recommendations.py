@@ -4,8 +4,8 @@
 import frappe
 from frappe.query_builder import DocType
 
-from commera.product_collections import get_first_collections, variant_in_categories
-from commera.utils import get_product_list
+from commera.catalog.collection_products import get_first_collections, variant_in_categories
+from commera.catalog.grid import get_product_list
 
 
 def get_recommended_products(product_variant, limit: int = 8) -> list:

@@ -105,19 +105,22 @@ const { fit = false } = Astro.props;
 			}
 			const preview = link.querySelector('img')!;
 			const phone = link.querySelector<HTMLSourceElement>('.fs-preview source');
-			const usePhone = phone && matchMedia(phone.media).matches;
-			const src = usePhone ? new URL(phone.srcset, document.baseURI).href : link.href;
-			const size = usePhone ? phone : preview;
+			const source = phone && matchMedia(phone.media).matches ? phone : null;
+			const isPhone = source !== null || link.dataset.screenshot === 'phone';
+			const src = source ? new URL(source.srcset, document.baseURI).href : link.href;
+			const size = source ?? preview;
 			const width = Number(size.getAttribute('width'));
 			const height = Number(size.getAttribute('height'));
 			if (title) title.textContent = link.dataset.title || 'Screenshot';
 			if (overview) overview.src = src;
-			setZoom(Boolean(overview && !usePhone && matchMedia('(max-width: 600px) and (min-height: 600px)').matches));
+			setZoom(Boolean(overview && !isPhone && matchMedia('(max-width: 600px) and (min-height: 600px)').matches));
 			image.alt = preview.alt;
 			image.width = width;
 			image.height = height;
 			image.style.aspectRatio = `${width} / ${height}`;
-			viewer.classList.toggle('portrait', height > width && link.dataset.screenshot !== 'compact');
+			const tallDesktop = height > width && !isPhone && link.dataset.screenshot === 'wide';
+			viewer.classList.toggle('tall-desktop', tallDesktop);
+			viewer.classList.toggle('portrait', height > width && !tallDesktop && link.dataset.screenshot !== 'compact');
 			viewer.classList.toggle('compact', link.dataset.screenshot === 'compact');
 			// Clear any previous bitmap so its aspect ratio cannot size the dialog while the new image loads.
 			if (image.getAttribute('src') !== src || detail.dataset.state === 'error') {
@@ -260,6 +263,8 @@ const { fit = false } = Astro.props;
 	}
 	#release-viewer.fit:not(.enlarged) .detail { padding-block: 12px; }
 	#release-viewer.fit img { min-width: 0; max-height: calc(89dvh - 78px); object-fit: contain; cursor: zoom-in; }
+	#release-viewer.fit.tall-desktop { width: min(94vw, 1000px); }
+	#release-viewer.fit.tall-desktop .detail img { max-height: none; }
 	#release-viewer.enlarged img { width: max(1150px, 135%); max-width: none; max-height: none; cursor: zoom-out; }
 	#release-viewer.enlarged.portrait .detail img { width: auto; }
 	#release-viewer.fit [role="status"] { position: absolute; inset: 50% 12px auto; margin: 0; text-align: center; color: #595858; }

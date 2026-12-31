@@ -3,7 +3,7 @@ import frappe
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context
 from commera.shop_themes.section_text import apply_overlays, is_overlay
 from commera.shop_themes.sections import get_section_schema
-from commera.storefront_cache import bump_theme
+from commera.storefront.cache import bump_theme
 
 THEME = "Commera Standard"
 PREVIOUS_DEFAULTS = {

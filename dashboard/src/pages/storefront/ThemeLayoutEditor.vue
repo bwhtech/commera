@@ -32,7 +32,18 @@ const PANELS = [
 const route = useRoute()
 
 const editor = createLayoutEditor(String(route.params.theme))
-const { state, hasUnsavedChanges, hasUnpublishedChanges, hasDraftToPublish, isSwitchingPage, busy, saveIfChanged, switchPage } = editor
+const {
+  state,
+  hasUnsavedChanges,
+  hasUnpublishedChanges,
+  hasDraftToPublish,
+  publishScope,
+  discardScope,
+  isSwitchingPage,
+  busy,
+  saveIfChanged,
+  switchPage,
+} = editor
 
 const pickingGroup = ref(null)
 
@@ -218,18 +229,44 @@ async function save() {
 }
 
 const publishEffect = computed(() => {
-  if (!isStorefrontPublished.value) return __('The layout will update. Your store will stay private.')
-  if (state.live) return __('Shoppers will see the new layout immediately.')
-  return __('Shoppers see {0} straight away.', [state.theme])
+  if (!state.live) {
+    return isStorefrontPublished.value
+      ? __('Shoppers see {0} straight away.', [state.theme])
+      : __('{0} becomes your current theme while your store stays private.', [state.theme])
+  }
+  if (!isStorefrontPublished.value) {
+    return __('This updates the layout. Your store stays private, and drafts on other pages stay unpublished.')
+  }
+  return publishScope.value.shared
+    ? __(
+        'Shoppers see this updated layout straight away. Drafts on other pages stay unpublished. Header and footer changes apply across every page.',
+      )
+    : __('Shoppers see this updated layout straight away. Drafts on other pages stay unpublished.')
 })
 
 function publish() {
   if (hasUnsavedChanges.value || themeSettingsDirty.value) return askAboutUnsavedChanges()
   if (state.live && !hasChanges.value) return toast.info(__('Already published'))
+  if (!state.live) {
+    dialog.confirm({
+      title: __('Publish {0}?', [state.theme]),
+      message: publishEffect.value,
+      confirmLabel: __('Publish theme'),
+      onConfirm: () => publishConfirmed(),
+    })
+    return
+  }
+  const currentPageLabel = pageLabel(state.page)
+  const { page, shared } = publishScope.value
+  const title = shared
+    ? page
+      ? __('Publish {0} and shared sections?', [currentPageLabel])
+      : __('Publish shared header and footer?')
+    : __('Publish {0}?', [currentPageLabel])
   dialog.confirm({
-    title: state.live ? __('Publish theme changes?') : __('Publish {0}?', [state.theme]),
+    title,
     message: publishEffect.value,
-    confirmLabel: __('Publish'),
+    confirmLabel: shared ? __('Publish layout') : __('Publish page'),
     onConfirm: () => publishConfirmed(),
   })
 }
@@ -268,9 +305,12 @@ async function publishConfirmed({ includeUnsaved = true } = {}) {
   if (wasLive) {
     toast.success(isStorefrontPublished.value ? __('Published to your store') : __('Theme updated. Store still private.'))
   } else {
-    toast.success(__('{0} is now the live theme', [state.theme]), {
-      action: { label: __('View on store'), onClick: viewLiveTheme },
-    })
+    toast.success(
+      isStorefrontPublished.value
+        ? __('{0} is now the live theme', [state.theme])
+        : __('{0} is now the current theme', [state.theme]),
+      { action: { label: __('View on store'), onClick: viewLiveTheme } },
+    )
   }
   saveThemeThumbnail(state.theme).catch((error) => console.error('Theme thumbnail was not saved', error))
 }
@@ -281,11 +321,21 @@ function viewOnStore() {
 }
 
 function discard() {
+  const currentPageLabel = pageLabel(state.page)
+  const { page, shared } = discardScope.value
+  const title = shared
+    ? page
+      ? __('Discard changes to {0} and shared sections?', [currentPageLabel])
+      : __('Discard shared header and footer changes?')
+    : __('Discard changes to {0}?', [currentPageLabel])
   dialog.confirm({
-    title: __('Discard all unpublished changes?'),
-    message: __('The layout goes back to what your store shows now.'),
+    title,
+    message:
+      state.live && isStorefrontPublished.value
+        ? __('Reverts this layout to what is live on your store. Drafts on other pages are kept.')
+        : __("Reverts this layout to this theme's last published version. Drafts on other pages are kept."),
     theme: 'red',
-    confirmLabel: __('Discard'),
+    confirmLabel: __('Discard changes'),
     onConfirm: async () => {
       if (await track('Discard', () => editor.discard())) toast.success(__('Changes discarded'))
     },

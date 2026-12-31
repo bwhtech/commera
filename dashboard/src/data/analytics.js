@@ -1,4 +1,4 @@
-// Each report route and the Insights dashboard Commera ships for it (commera_ecommerce/insights_workbook).
+// Each report route and the Insights dashboard Commera ships for it (commera/insights_workbook).
 export const INSIGHTS_DASHBOARDS = {
   sales: 'commera-sales',
   storefront: 'commera-storefront',

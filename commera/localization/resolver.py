@@ -7,7 +7,7 @@ from frappe.utils.caching import request_cache
 
 from commera.localization.languages import Language, StorefrontLanguages
 from commera.localization.markets import Market, StorefrontMarkets, normalize_country
-from commera.roles import is_commera_admin
+from commera.platform.roles import is_commera_admin
 
 
 @dataclass(frozen=True)

@@ -286,7 +286,7 @@ class TestProductDescriptionAndClassicPage(ProductDetailPriceTestCase):
 		self.assert_sanitized(get_product(self.route)["description_html"])
 
 	def test_the_classic_product_page_keeps_its_alpine_data_whole_and_escapes_the_brand(self):
-		activate_theme("Shop Default Theme")
+		activate_theme("Shop Base Theme")
 
 		html = render_page(self, f"/products/{self.route}")
 

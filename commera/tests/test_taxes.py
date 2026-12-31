@@ -11,16 +11,16 @@ from frappe.utils.data import flt
 
 from commera.api.admin import taxes as taxes_api
 from commera.api.admin.catalog import create_product, update_product
-from commera.api.payments import generate_quotation_for_cart
 from commera.api.storefront import checkout as checkout_api
-from commera.billing import get_billing_identity
-from commera.cart_charges import get_charge_summary
-from commera.compat import make_sales_invoice
-from commera.core import get_cart_quotation
-from commera.print_views import get_invoice_document, get_invoice_taxes
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.summary import get_charge_summary
+from commera.orders.print_views import get_invoice_document, get_invoice_taxes
+from commera.platform.compat import make_sales_invoice
 from commera.shop_themes.tests import test_commera_standard_checkout
 from commera.shop_themes.theme_resolver import page_controller_modules
 from commera.taxes import service
+from commera.taxes.billing import get_billing_identity
 from commera.taxes.business import NAME_FIELD, TAX_ID_FIELD
 from commera.taxes.regional import india
 from commera.taxes.tax_ids import get_gstin_check_character
@@ -632,7 +632,7 @@ class TestCheckoutCopy(IntegrationTestCase):
 	def test_the_checkout_page_offers_business_details_only_with_taxes(self):
 		frappe.set_user("Guest")
 		self.addCleanup(frappe.set_user, "Administrator")
-		page = "commera.taxes.get_store_tax_context"
+		page = "commera.taxes.service.get_store_tax_context"
 		off = {"taxes_enabled": False, "tax_id_label": "Tax ID", "is_india_gst": False}
 		on = {"taxes_enabled": True, "tax_id_label": "GSTIN", "is_india_gst": True}
 

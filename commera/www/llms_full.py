@@ -1,4 +1,4 @@
-from commera.llms_txt import LlmsTxt
+from commera.discovery.llms_txt import LlmsTxt
 
 
 def get_context(context):

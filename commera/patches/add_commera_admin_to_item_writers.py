@@ -1,6 +1,6 @@
 import frappe
 
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 
 
 def execute():

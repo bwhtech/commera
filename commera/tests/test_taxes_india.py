@@ -12,9 +12,10 @@ from frappe.utils.data import flt
 from commera.api.admin import taxes as taxes_api
 from commera.api.admin.home import get_home
 from commera.api.admin.orders import confirm_order
-from commera.compat import _make_sales_order, make_sales_invoice
-from commera.core import get_cart_quotation
-from commera.print_views import get_invoice_document
+from commera.checkout.quotation import get_cart_quotation
+from commera.orders.print_views import get_invoice_document
+from commera.platform.compat import _make_sales_order, make_sales_invoice
+from commera.platform.store_config import get_store_company
 from commera.sdk import cart, checkout
 from commera.taxes import service
 from commera.taxes.business import NAME_FIELD, TAX_ID_FIELD
@@ -22,7 +23,6 @@ from commera.taxes.regional import india
 from commera.tests import test_sdk_checkout, test_taxes
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_cod_invoicing import make_cod_order
-from commera.utils import get_store_company
 
 IC = "india_compliance.gst_india"
 SELLER_GSTIN = test_taxes.make_gstin("29", "AAACZ1234Q")

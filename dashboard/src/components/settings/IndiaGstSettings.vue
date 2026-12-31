@@ -3,6 +3,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { Alert, Badge, Button, Select, SettingsRow, TextInput, toast } from 'frappe-ui'
 import GstAddressFields from '../GstAddressFields.vue'
 import { trySubmit, useAdminAction } from '../../data/api'
+import { language } from '../../data/boot'
 import { __ } from '../../data/translation'
 import { useGstinLookup } from '../../data/useGstinLookup'
 import { emptyGstAddress, hasAddressForGstin, isGstAddressComplete, isGstin, normalizeGstin } from '../../ia/gstAddress'
@@ -84,14 +85,22 @@ const gstTemplateLabels = computed(() => {
   return props.gstTemplates.map((name) => (suffix && name.endsWith(suffix) ? name.slice(0, -suffix.length) : name))
 })
 
+const LIST = new Intl.ListFormat([language, 'en'], { type: 'conjunction' })
+
 const missingText = computed(() => {
   const labels = {
     gstin: __('your GSTIN'),
     gst_accounts: __('GST accounts in GST Settings'),
   }
   const missing = (props.india.missing ?? []).map((key) => labels[key]).filter(Boolean)
-  return missing.length ? __('GST needs {0} before it can be charged.', [missing.join(', ')]) : ''
+  return missing.length ? __('GST needs {0} before it can be charged.', [LIST.format(missing)]) : ''
 })
+
+const gstinDescription = computed(() =>
+  props.india.gst_status === 'unregistered' && props.values.gst_status !== 'unregistered'
+    ? __('Enter your 15-character GSTIN to save this GST status.')
+    : __('15-character GSTIN. Checked when saved.'),
+)
 
 const blockedText = computed(() =>
   [__('Add the business address for your GSTIN.'), missingText.value].filter(Boolean).join(' '),
@@ -185,6 +194,7 @@ async function saveAddress() {
   const saved = await trySubmit(addressAction, { ...addressForm, gstin: props.values.gstin || undefined })
   if (!saved) return
   props.adoptSettings(addressAction.data)
+  toast.success(__('Business address saved'))
   await closeAddressForm()
 }
 </script>
@@ -216,7 +226,7 @@ async function saveAddress() {
       </SettingsRow>
 
       <template v-if="values.gst_status !== 'unregistered'">
-        <SettingsRow :title="__('GSTIN')" :description="__('Format checked when saved.')">
+        <SettingsRow :title="__('GSTIN')" :description="gstinDescription">
           <div v-if="india.can_edit" class="w-full sm:w-72">
             <TextInput
               v-model="gstinDraft"

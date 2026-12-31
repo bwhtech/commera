@@ -3,9 +3,9 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera import seo
+from commera.discovery import seo
+from commera.discovery.og import generator
 from commera.localization import CURRENT, MISSING, OUTDATED, pin_localization, register, resolve, translate
-from commera.og import generator
 from commera.sdk import catalog
 from commera.tests.test_content_translation import PRODUCT, use_storefront_language
 from commera.tests.test_localization import use_storefront_languages

@@ -1,0 +1,40 @@
+from frappe import _
+
+
+def resolve_customer_stage(order: dict, sig: dict) -> dict:
+	stage_key = order["stage"]["key"]
+	if stage_key == "cancelled":
+		return {"key": "cancelled", "label": _("Cancelled")}
+	if stage_key == "returned":
+		return {"key": "returned", "label": _("Returned")}
+	if sig.get("held"):
+		return {"key": "on_hold", "label": _("On hold")}
+	if stage_key == "delivered":
+		return {"key": "delivered", "label": _("Delivered")}
+	if stage_key == "partly_fulfilled":
+		if sig.get("delivered_count", 0) > 0:
+			return {"key": "partly_delivered", "label": _("Partly delivered")}
+		return {"key": "partly_fulfilled", "label": _("Partly shipped")}
+	if stage_key in ("shipped", "fulfilled"):
+		if sig.get("out_for_delivery"):
+			return {"key": "out_for_delivery", "label": _("Out for delivery")}
+		return {"key": "shipped", "label": _("In transit")}
+	if stage_key == "packed":
+		return {"key": "packed", "label": _("Packed")}
+	if stage_key == "delivery_note_drafted":
+		return {"key": "delivery_note_drafted", "label": _("Preparing")}
+	if stage_key == "to_fulfil":
+		return {"key": "to_fulfil", "label": _("Preparing")}
+	if stage_key == "confirmation_pending":
+		return {"key": "confirmation_pending", "label": _("Order placed")}
+	return order["stage"]
+
+
+def resolve_bucket(badge_key: str) -> str:
+	if badge_key == "on_hold":
+		return "attention"
+	if badge_key in ("delivered", "partially_returned"):
+		return "delivered"
+	if badge_key in ("cancelled", "returned"):
+		return "closed"
+	return "active"

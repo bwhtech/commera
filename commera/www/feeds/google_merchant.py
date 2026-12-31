@@ -1,7 +1,7 @@
 import frappe
 
-from commera.merchant_feed import MerchantFeed
-from commera.storefront_access import is_storefront_hidden
+from commera.discovery.merchant_feed import MerchantFeed
+from commera.storefront.access import is_storefront_hidden
 
 
 def get_context(context):

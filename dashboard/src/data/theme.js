@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { dialog, toast } from 'frappe-ui'
 import { createAdminCaller } from './adminCaller'
+import { isStorefrontPublished } from './storefront'
 import { __ } from './translation'
 
 const INSTALLED_TOAST = 'store-theme-installed'
@@ -50,19 +51,63 @@ async function activate(theme) {
   return true
 }
 
+function switchMessage(theme, previous, published) {
+  const isBuilder = theme.theme_type === 'Builder'
+  if (published) {
+    if (previous) {
+      return isBuilder
+        ? __(
+            'Shoppers see {0} straight away. {1} moves to the theme library and keeps all its changes. Any unpublished Builder pages fall back to the starter theme.',
+            [theme.theme_name, previous],
+          )
+        : __('Shoppers see {0} straight away. {1} moves to the theme library and keeps all its changes.', [
+            theme.theme_name,
+            previous,
+          ])
+    }
+    return isBuilder
+      ? __('Shoppers see {0} straight away. Any unpublished Builder pages fall back to the starter theme.', [
+          theme.theme_name,
+        ])
+      : __('Shoppers see {0} straight away.', [theme.theme_name])
+  }
+  if (previous) {
+    return isBuilder
+      ? __(
+          '{0} becomes your current theme while your store stays private. {1} moves to the theme library and keeps all its changes. Any unpublished Builder pages fall back to the starter theme.',
+          [theme.theme_name, previous],
+        )
+      : __(
+          '{0} becomes your current theme while your store stays private. {1} moves to the theme library and keeps all its changes.',
+          [theme.theme_name, previous],
+        )
+  }
+  return isBuilder
+    ? __(
+        '{0} becomes your current theme while your store stays private. Any unpublished Builder pages fall back to the starter theme.',
+        [theme.theme_name],
+      )
+    : __('{0} becomes your current theme while your store stays private.', [theme.theme_name])
+}
+
 function confirmSwitch(theme) {
   toast.dismiss(INSTALLED_TOAST)
   const previous = themes.value.find((installedTheme) => installedTheme.live)?.theme_name
+  const published = isStorefrontPublished.value
   dialog.confirm({
     title: __('Switch to {0}?', [theme.theme_name]),
-    message: previous
-      ? __('Shoppers see {0} straight away. {1} moves to the theme library and keeps all its changes.', [theme.theme_name, previous])
-      : __('Shoppers see {0} straight away.', [theme.theme_name]),
+    message: switchMessage(theme, previous, published),
     confirmLabel: __('Switch theme'),
     onConfirm: async () => {
       activatingName.value = theme.name
       try {
-        if (await activate(theme.name)) toast.success(__('{0} is now the live theme', [theme.theme_name]))
+        if (await activate(theme.name)) {
+          toast.success(
+            isStorefrontPublished.value
+              ? __('{0} is now the live theme', [theme.theme_name])
+              : __('{0} is now the current theme', [theme.theme_name]),
+          )
+        }
       } finally {
         activatingName.value = null
       }
@@ -73,7 +118,13 @@ function confirmSwitch(theme) {
 function confirmDelete(theme) {
   dialog.danger({
     title: __('Delete {0}?', [theme.theme_name]),
-    message: __('Changes you made to it will be lost.'),
+    message: theme.marketplace_theme
+      ? __('Removes {0}, its layouts, and its custom files. You can reinstall a fresh copy from More themes later.', [
+          theme.theme_name,
+        ])
+      : __('Permanently deletes {0}, its layouts, and all its files. This cannot be undone.', [
+          theme.theme_name,
+        ]),
     confirmLabel: __('Delete theme'),
     onConfirm: async () => {
       const data = await call('delete_theme', { theme: theme.name })

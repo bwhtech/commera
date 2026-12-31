@@ -3,12 +3,13 @@ import frappe
 from erpnext.setup.utils import get_exchange_rate
 from frappe.utils.data import flt
 
-from commera.cart_prices import apply_market, price_regular_lines
-from commera.core import get_cached_portal_customer, get_user_email, system_user_session
+from commera.checkout.item_price_guard import skip_auto_item_price
+from commera.checkout.prices import apply_market, price_regular_lines
+from commera.customers.party import get_cached_portal_customer, get_user_email
 from commera.discounts.pricing import apply_code_discounts
-from commera.item_price_guard import skip_auto_item_price
 from commera.localization.market_prices import MarketPrices
-from commera.storefront_cache import bump_catalog_and_prices, bump_prices, get_epoch_cached
+from commera.platform.session import system_user_session
+from commera.storefront.cache import bump_catalog_and_prices, bump_prices, get_epoch_cached
 
 
 def has_active_pricing_rules() -> bool:

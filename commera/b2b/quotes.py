@@ -1,7 +1,6 @@
 """Wholesale quotes backed by submitted ERPNext Sales Quotations (`order_type="Sales"`)."""
 
 from copy import deepcopy
-from functools import partial
 
 import frappe
 from bwh_payments_core.currency import to_minor_units
@@ -11,83 +10,92 @@ from frappe.translate import print_language
 from frappe.utils import add_days, cint, cstr, flt, fmt_money, getdate, nowdate
 from frappe.utils.data import sha256_hash
 
-from commera import telemetry
-from commera.analytics.events import log_purchase, set_attribution_fields
 from commera.b2b.settings import (
 	get_wholesale_customer,
 	is_b2b_enabled,
 	is_b2b_quotes_enabled,
 )
-from commera.cart_charges import (
+from commera.catalog.images import get_item_images
+from commera.checkout.addresses import validate_store_pickup
+from commera.checkout.approval import (
+	approve_cod,
+	close_cod_approval,
+	get_approved_cod_total,
+	get_checkout_version,
+	validate_live_cod_approval,
+	withdraw_cod_approval,
+)
+from commera.checkout.charges import (
 	CART_CHARGE_FIELD,
 	add_cod_charge,
 	get_charge_amount,
-	get_checkout_summary,
 	get_cod_charge,
 	keep_shipping_rule_last,
 )
-from commera.cart_prices import apply_market, get_document_market, price_regular_lines
-from commera.cart_stock import MAX_CART_LINES, validate_items_listed, validate_stock_available
-from commera.cart_taxes import apply_market_taxes
-from commera.checkout_state import (
-	COD_TOTAL_TTL_SECONDS,
-	REVIEWED_CHECKOUT_FIELD,
-	REVIEWED_TOTAL_FIELD,
-	CheckoutPriceChangedError,
-	copy_purchase_order,
-	fix_payment_schedule_dates,
-	get_checkout_version,
-	get_cod_total_key,
-	get_confirmation_url,
-	get_order_shopper,
-	get_payable_total,
-	get_pending_cart_payment_requests,
-	recheck_cart_checkout,
-	refuse_paid_cart,
-	refuse_payment,
-	release_cart_payment_requests,
-	save_cod_review,
-	set_delivery_date,
-	stamp_order_owner,
-	validate_cart_is_not_in_checkout,
-	validate_store_gst_address,
+from commera.checkout.cod import COD_PAYMENT_MODE, get_charge_account_head, is_cod
+from commera.checkout.gateways import (
+	choose_gateway,
+	create_payment_request,
+	get_checkout_payment_methods,
+	get_gateway_customer,
+	validate_mpesa_checkout,
 )
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
-	clear_ordered_cart,
-	get_max_line_quantity,
-	get_session_cart,
-	parse_attributes,
-)
-from commera.commera_payment_gateways.connectors import (
-	get_available_payment_modes,
-	is_phone_collected,
-	resolve_payment_mode,
-)
-from commera.compat import _make_sales_order
-from commera.core import (
-	COD_PAYMENT_MODE,
-	get_user_email,
-	is_cod,
-	system_user_session,
-)
-from commera.item_price_guard import skip_auto_item_price
-from commera.list_query import matches_condition, parse_list_conditions
-from commera.localization.address_countries import AddressCountries
-from commera.localization.market_prices import MarketPrices
-from commera.order_access import get_order_link, set_order_access_key
-from commera.paid_checkout import (
+from commera.checkout.item_price_guard import skip_auto_item_price
+from commera.checkout.paid_checkout import (
 	ADDRESS_TEXT,
 	keep_accepted_addresses,
 	keep_accepted_checkout,
 	normalize,
 	note_checkout_changes,
 )
-from commera.plugin_events import fire_event
+from commera.checkout.placement import (
+	fill_order,
+	get_confirmation_url,
+	get_order_shopper,
+	invoice_settled_order,
+	record_checkout_purchase,
+	record_cod_purchase,
+	stamp_order_owner,
+)
+from commera.checkout.prices import apply_market, get_document_market, price_regular_lines
+from commera.checkout.refusals import (
+	CheckoutPriceChangedError,
+	refuse_changed_checkout,
+	refuse_changed_total,
+	refuse_payment,
+)
+from commera.checkout.review import validate_free_checkout, validate_invoice_currency
+from commera.checkout.session import (
+	lock_for_edit,
+	lock_for_payment,
+	release_cart_payment_requests,
+	validate_store_gst_address,
+)
+from commera.checkout.stock import MAX_CART_LINES, validate_items_listed, validate_stock_available
+from commera.checkout.taxes import apply_market_taxes
+from commera.checkout.totals import get_checkout_summary, get_payable_total
+from commera.commera.doctype.commera_cart.commera_cart import (
+	clear_ordered_cart,
+	get_max_line_quantity,
+	get_session_cart,
+	parse_attributes,
+)
+from commera.commera_payment_gateways.connectors import (
+	is_phone_collected,
+)
+from commera.customers.addresses import get_country_list
+from commera.customers.party import get_user_email
+from commera.localization.address_countries import AddressCountries
+from commera.localization.market_prices import MarketPrices
+from commera.orders.access import get_order_link, set_order_access_key
+from commera.platform.compat import _make_sales_order, get_company_account
+from commera.platform.list_query import matches_condition, parse_list_conditions
+from commera.platform.session import system_user_session
+from commera.platform.store_config import get_store_company
 from commera.sdk import STORE_ORDER_TYPE
 from commera.sdk.lines import LineProducts
 from commera.shipping.coverage import get_store_shipping_rule, ships_to
 from commera.taxes.regional import india
-from commera.utils import get_charge_account_head, get_country_list, get_item_images, get_store_company
 
 DEFAULT_QUOTE_VALIDITY_DAYS = 14
 CLOSED_STATUSES = ("Declined", "Superseded", "Expired")
@@ -248,7 +256,7 @@ def get_quote_shipping_account(company: str) -> str:
 	)
 	if account:
 		return account
-	account = frappe.get_cached_value("Company", company, "default_income_account")
+	account = get_company_account(company, "default_income_account")
 	return account or get_charge_account_head()
 
 
@@ -619,12 +627,10 @@ def get_buyer_quote_payment_context(quotation) -> dict:
 			"address_error": _("This address is no longer available. Ask the store for a revised quote."),
 		}
 
-	from commera.checkout.payments import get_checkout_payment_methods
-
 	methods = [] if get_charge_amount(quotation) == 0 else get_checkout_payment_methods(quotation)
 	payment_methods = []
 	for mode in methods:
-		title = _("Cash on delivery") if is_cod(mode) else mode
+		title = _("Cash on delivery") if is_cod(mode) else _(mode)
 		payment_methods.append(
 			{
 				"id": mode,
@@ -978,22 +984,25 @@ def send_admin_quote(
 		quotation.save()
 		quotation.submit()
 
+	emailed = False
 	try:
-		from commera.notifications import send_quote_ready_email
+		from commera.emails.notifications import is_customer_email_enabled, send_quote_ready_email
 
-		send_quote_ready_email(quotation)
+		if quotation.contact_email and is_customer_email_enabled("quote_ready"):
+			send_quote_ready_email(quotation)
+			emailed = True
 	except Exception:
 		frappe.log_error(
 			title="Could not send the quote_ready email",
 			reference_doctype="Quotation",
 			reference_name=quotation.name,
 		)
-	return format_quote_detail(quotation, for_buyer=False)
+	return {**format_quote_detail(quotation, for_buyer=False), "emailed": emailed}
 
 
 def revise_admin_quote(quote_name: str) -> dict:
 	validate_revisable(frappe.get_doc("Quotation", quote_name))
-	old = lock_quote(quote_name)
+	old = lock_for_edit(quote_name, allow_submitted=True)
 	validate_revisable(old)
 
 	with skip_auto_item_price():
@@ -1033,15 +1042,6 @@ def validate_revisable(quotation):
 		frappe.throw(_("Only a sent or expired quote without an order can be revised."))
 
 
-def lock_quote(quote_name: str):
-	"""Lock order of every cart edit, so a payment settling meanwhile resolves first: pending payment
-	requests, then the Quotation."""
-	released = validate_cart_is_not_in_checkout(quote_name)
-	quotation = frappe.get_doc("Quotation", quote_name, for_update=True)
-	recheck_cart_checkout(quotation, released, allow_submitted=True)
-	return quotation
-
-
 def validate_declinable(quotation):
 	if quotation.get("commera_b2b_sales_order"):
 		frappe.throw(_("This quote has already been converted to an order."))
@@ -1052,7 +1052,7 @@ def validate_declinable(quotation):
 def decline_quote(quotation, reason: str | None = None, *, by_buyer: bool = False) -> dict:
 	"""Checked before and after the lock: releasing a pending payment cancels it at the gateway."""
 	validate_declinable(quotation)
-	quotation = lock_quote(quotation.name)
+	quotation = lock_for_edit(quotation.name, allow_submitted=True)
 	validate_declinable(quotation)
 
 	with system_user_session():
@@ -1106,8 +1106,6 @@ def quote_charge_terms(quotation):
 def validate_quote_destination(quotation, billing_address=None, shipping_address=None) -> dict:
 	"""Only attach an address to a sent quote if its negotiated charges still hold. Returns the
 	address fields it set on `quotation`, for save_quote_fields."""
-	from commera.checkout.addresses import validate_store_pickup
-
 	if quotation.custom_is_store_pickup:
 		validate_store_pickup(quotation.custom_store)
 		return {}
@@ -1122,10 +1120,7 @@ def validate_quote_destination(quotation, billing_address=None, shipping_address
 		current = quotation.get(field)
 		chosen = cstr(candidate).strip()
 		if current and chosen and chosen != current:
-			frappe.throw(
-				_("Your checkout has changed. Please review it before placing your order."),
-				CheckoutPriceChangedError,
-			)
+			refuse_changed_checkout()
 		name = current or chosen or cstr(shipping_address).strip()
 		if not name:
 			frappe.throw(_("Choose a delivery address before paying for this quote."))
@@ -1185,26 +1180,10 @@ def start_buyer_quote_payment(
 	billing_address: str | None = None,
 	shipping_address: str | None = None,
 ) -> dict:
-	from commera.checkout.payments import (
-		get_checkout_payment_methods,
-		get_gateway_customer,
-		validate_free_checkout,
-		validate_invoice_currency,
-		validate_mpesa_checkout,
-	)
-
 	quotation, customer = load_buyer_quote(quote_name)
 	validate_quote_payable(quotation, customer)
-	# The paid hook holds its request while it waits for the Quotation, so requests lock first.
-	pending_requests = get_pending_cart_payment_requests(quotation.name, for_update=True)
-	quotation = frappe.get_doc("Quotation", quotation.name, for_update=True)
+	pending_requests = lock_for_payment(quotation, allow_submitted=True)
 	validate_quote_payable(quotation, customer)
-
-	if frappe.db.exists(
-		"Gateway Payment Request",
-		{"ref_doctype": "Quotation", "ref_docname": quotation.name, "status": "Paid"},
-	):
-		refuse_paid_cart()
 
 	effective_po = (
 		cstr(po_no).strip() if po_no is not None else cstr(quotation.get("commera_b2b_po_no")).strip()
@@ -1249,52 +1228,21 @@ def start_buyer_quote_payment(
 			refuse_payment(_("Cash on delivery is not available."), quotation.name)
 		release_cart_payment_requests(pending_requests, keep_synced_payment=True)
 		save_quote_fields(quotation, updates)
-		save_quote_cod_confirmation(quotation, payable_total)
+		approve_cod(quotation, payable_total, get_quote_cod_version(quotation))
 		return {
 			"order_url": get_confirmation_url(quotation.name, payment_mode=COD_PAYMENT_MODE),
 			"reference_id": quotation.name,
 		}
 
-	gateway = resolve_payment_mode(payment_mode)
-	if not gateway:
-		refuse_payment(
-			_("Please select a valid payment mode."),
-			quotation.name,
-			requested=payment_mode,
-			available=get_available_payment_modes(),
-		)
-	if gateway not in payment_methods:
-		refuse_payment(
-			_("This payment method is not available for your order."),
-			quotation.name,
-			gateway=gateway,
-			currency=quotation.currency,
-		)
+	gateway = choose_gateway(quotation, payment_mode, payment_methods)
 	validate_invoice_currency(quotation)
 	charge_amount = get_charge_amount(quotation)
 	gateway_customer = get_gateway_customer(quotation)
 	validate_mpesa_checkout(quotation, gateway, charge_amount, gateway_customer, payment_phone)
 	release_cart_payment_requests(pending_requests, keep_synced_payment=True)
 	save_quote_fields(quotation, updates)
-	# A failed gateway attempt must not revive an earlier COD confirmation.
-	if quotation.get(REVIEWED_CHECKOUT_FIELD):
-		save_cod_review(quotation.name, None)
-		frappe.cache.delete_value(get_cod_total_key(quotation.name))
-
-	payment_request = frappe.get_doc(
-		{
-			"doctype": "Gateway Payment Request",
-			"gateway": gateway,
-			"amount": charge_amount,
-			"currency_code": quotation.currency,
-			"company": quotation.company,
-			"ref_doctype": quotation.doctype,
-			"ref_docname": quotation.name,
-			"customer_ref": quotation.party_name,
-			"customer_address": quotation.customer_address,
-			**gateway_customer,
-		}
-	).insert(ignore_permissions=True)
+	withdraw_cod_approval(quotation)
+	payment_request = create_payment_request(quotation, gateway, charge_amount, gateway_customer)
 	return {"order_url": payment_request.order_url, "reference_id": payment_request.name}
 
 
@@ -1305,18 +1253,14 @@ def map_quote_to_sales_order(quotation, payment_mode: str):
 	sales_order.ignore_pricing_rule = 1
 	sales_order.commera_is_wholesale = 1
 	sales_order.commera_b2b_quote = quotation.name
-	sales_order.custom_ecommerce_payment_mode = payment_mode
 	keep_accepted_addresses(sales_order, quotation)
-	copy_purchase_order(sales_order, quotation)
 	for so_item, q_item in zip(sales_order.items, quotation.items, strict=False):
 		so_item.price_list_rate = flt(q_item.price_list_rate)
 		so_item.discount_amount = flt(q_item.discount_amount)
 		so_item.discount_percentage = 0
 		so_item.rate = flt(q_item.rate)
 		so_item.custom_line_attributes = q_item.get("custom_line_attributes")
-	set_delivery_date(sales_order)
-	fix_payment_schedule_dates(sales_order)
-	set_attribution_fields(sales_order)
+	fill_order(sales_order, quotation, payment_mode)
 	return sales_order
 
 
@@ -1329,8 +1273,6 @@ def place_quote_paid_order(
 	gateway_request=None,
 ):
 	"""Convert a settled quote to an order once, including quotes with nothing due."""
-	from commera.checkout.payments import invoice_settled_order, record_checkout_purchase
-
 	if existing := quotation.get("commera_b2b_sales_order"):
 		return frappe.get_doc("Sales Order", existing)
 
@@ -1375,49 +1317,18 @@ def get_quote_cod_version(quotation) -> str:
 	return sha256_hash(frappe.as_json(content))
 
 
-def save_quote_cod_confirmation(quotation, total: float):
-	"""The quotation holds what was approved; the cache key only limits how long the approval lasts."""
-	quotation.db_set(
-		{REVIEWED_CHECKOUT_FIELD: get_quote_cod_version(quotation), REVIEWED_TOTAL_FIELD: total},
-		update_modified=False,
-	)
-	frappe.cache.set_value(get_cod_total_key(quotation.name), total, expires_in_sec=COD_TOTAL_TTL_SECONDS)
-
-
-def validate_quote_cod_confirmation(quotation):
-	"""Refuse a confirmation that is missing, expired, or given for other terms."""
-	is_live = frappe.cache.get_value(get_cod_total_key(quotation.name), expires=True) is not None
-	if is_live and quotation.get(REVIEWED_CHECKOUT_FIELD) == get_quote_cod_version(quotation):
-		return
-	frappe.throw(
-		_("Your checkout has changed. Please review it before placing your order."),
-		title=_("Checkout Changed"),
-		exc=CheckoutPriceChangedError,
-	)
-
-
 def validate_quote_cod_order_total(quotation, sales_order):
 	"""The order must cost exactly what the buyer approved, in the currency they approved."""
 	currency = quotation.currency
-	confirmed_total = flt(quotation.get(REVIEWED_TOTAL_FIELD))
 	order_total = get_charge_amount(sales_order)
-	if sales_order.currency == currency and to_minor_units(confirmed_total, currency) == to_minor_units(
-		order_total, currency
-	):
-		return
-	frappe.throw(
-		_("Your order total has changed to {0}. Please review it before placing your order.").format(
-			fmt_money(order_total, currency=sales_order.currency)
-		),
-		title=_("Order Total Changed"),
-		exc=CheckoutPriceChangedError,
-	)
+	if sales_order.currency != currency or to_minor_units(
+		get_approved_cod_total(quotation), currency
+	) != to_minor_units(order_total, currency):
+		refuse_changed_total(order_total, sales_order.currency)
 
 
 def place_quote_cod_order(quotation_name: str):
 	"""Place a COD Sales Order from a submitted quote, idempotent under row lock."""
-	from commera.checkout.payments import get_checkout_payment_methods
-
 	quotation, customer = load_buyer_quote(quotation_name, for_update=True)
 	if existing := quotation.get("commera_b2b_sales_order"):
 		return frappe.get_doc("Sales Order", existing)
@@ -1425,7 +1336,7 @@ def place_quote_cod_order(quotation_name: str):
 	if COD_PAYMENT_MODE not in get_checkout_payment_methods(quotation, strict=True):
 		refuse_payment(_("Cash on delivery is not available."), quotation.name)
 
-	validate_quote_cod_confirmation(quotation)
+	validate_live_cod_approval(quotation, get_quote_cod_version(quotation))
 	save_quote_fields(quotation, validate_quote_destination(quotation))
 	validate_stock_available(
 		[{"variant": {"item_code": row.item_code}, "qty": row.qty} for row in quotation.items],
@@ -1443,7 +1354,7 @@ def place_quote_cod_order(quotation_name: str):
 			add_cod_charge(sales_order, cod_charge, account_head)
 		sales_order.calculate_taxes_and_totals()
 		validate_quote_cod_order_total(quotation, sales_order)
-		frappe.db.after_commit.add(partial(frappe.cache.delete_value, get_cod_total_key(quotation.name)))
+		close_cod_approval(quotation)
 
 		sales_order.flags.ignore_permissions = True
 		sales_order.insert()
@@ -1456,7 +1367,5 @@ def place_quote_cod_order(quotation_name: str):
 		)
 
 	stamp_order_owner(sales_order, shopper)
-	log_purchase(sales_order, visitor_user=shopper)
-	fire_event("order_placed", "Sales Order", sales_order.name)
-	telemetry.capture("order_received", {"payment_mode": "cod"})
+	record_cod_purchase(sales_order, shopper)
 	return sales_order

@@ -152,3 +152,7 @@ def log_purchase(sales_order, visitor_user: str | None = None):
 		).insert(ignore_permissions=True)
 	except Exception:
 		frappe.log_error(title="Purchase analytics logging failed")
+
+
+def unlink_deleted_order(doc, method=None):
+	frappe.db.set_value("Storefront Analytics Event", {"order_id": doc.name}, "order_id", None)

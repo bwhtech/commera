@@ -3,7 +3,7 @@ from unittest.mock import patch
 import frappe
 
 import commera.sdk
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
+from commera.commera.doctype.commera_menu.commera_menu import create_entry
 from commera.localization import register, resolve
 from commera.shop_themes.doctype.shop_theme.shop_theme import build_theme_context, render_theme_context
 from commera.shop_themes.theme_resolver import ThemePageRenderer, build_base_context

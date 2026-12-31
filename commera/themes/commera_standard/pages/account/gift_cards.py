@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr
 
-from commera import seo
+from commera.discovery import seo
 from commera.gift_cards.presentation import (
 	get_gift_card_status_presentation,
 	get_transaction_type_label,

@@ -10,7 +10,7 @@ export function confirmInstallDemoData() {
   dialog.confirm({
     title: __('Replace this store with demo data?'),
     message: __(
-      'It seeds a full demo catalogue, and overwrites your homepage, footer, store currency and payment accounts. Run it on a store you have not set up yet.',
+      'It seeds a full demo catalog, and overwrites your homepage, footer, store currency, and payment accounts. Run it on a store you have not set up yet.',
     ),
     theme: 'red',
     confirmLabel: __('Install demo data'),

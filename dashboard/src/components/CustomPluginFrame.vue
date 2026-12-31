@@ -70,12 +70,12 @@ function openDashboardLink(event) {
       :title="__('Getting the pages ready')"
       :description="
         isSlowBuild
-          ? __('This is taking longer than usual. The page still opens by itself.')
-          : __('This usually takes less than a minute. The page opens by itself.')
+          ? __('This is taking longer than usual. The page still opens automatically.')
+          : __('This usually takes less than a minute. The page opens automatically.')
       "
     >
       <template v-if="isSlowBuild" #actions>
-        <Button :label="__('Reload')" icon-left="lucide-rotate-cw" @click="reloadPage" />
+        <Button :label="__('Reload page')" icon-left="lucide-rotate-cw" @click="reloadPage" />
       </template>
     </EmptyState>
   </PageBody>
@@ -90,7 +90,7 @@ function openDashboardLink(event) {
           icon-left="lucide-external-link"
           :href="plugin.studio_url"
         />
-        <Button :label="__('Reload')" icon-left="lucide-rotate-cw" @click="reloadPage" />
+        <Button :label="__('Reload page')" icon-left="lucide-rotate-cw" @click="reloadPage" />
       </template>
     </EmptyState>
   </PageBody>

@@ -16,7 +16,7 @@ from commera.api.admin.ai_agents import (
 	is_mcp_settings_available,
 	save_ai_agent_settings,
 )
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 from commera.www import commera as dashboard
 
 

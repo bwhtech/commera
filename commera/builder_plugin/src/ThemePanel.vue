@@ -6,11 +6,12 @@
 		<div class="flex items-start justify-between gap-2">
 			<div class="flex min-w-0 flex-col gap-1">
 				<span class="truncate text-base font-medium text-ink-gray-9">{{ bar.theme }}</span>
-				<span class="text-p-sm text-ink-gray-5">
-					{{ bar.is_live ? 'Shoppers see this theme.' : 'Shoppers do not see this theme yet.' }}
-				</span>
+				<span class="text-p-sm text-ink-gray-5">{{ statusNote }}</span>
 			</div>
-			<Badge v-if="bar.is_live" label="Live theme" theme="green" />
+			<Badge
+				v-if="bar.is_live"
+				:label="bar.storefront_published ? 'Live theme' : 'Current theme'"
+				:theme="bar.storefront_published ? 'green' : 'gray'" />
 		</div>
 
 		<PageTabs :bar="bar" />
@@ -26,20 +27,20 @@
 				label="Publish theme"
 				:variant="bar.is_live ? 'solid' : 'subtle'"
 				:loading="busy === 'publish'"
-				:disabled="Boolean(busy)"
+				:disabled="Boolean(busy) || Boolean(activating)"
 				@click="publish" />
 			<Button
 				v-if="bar.is_live"
-				label="View on store"
+				:label="bar.storefront_published ? 'View on store' : 'Preview on store'"
 				:icon-right="ExternalLinkIcon"
 				@click="viewOnStore" />
 			<Button
 				v-else
-				label="Activate theme"
+				label="Switch theme"
 				variant="solid"
-				:loading="busy === 'activate'"
-				:disabled="Boolean(busy)"
-				@click="activate" />
+				:loading="Boolean(activating)"
+				:disabled="Boolean(busy) || Boolean(activating)"
+				@click="confirmActivate(bar)" />
 		</div>
 	</div>
 </template>
@@ -47,10 +48,12 @@
 <script setup>
 import { lucideIcon, usePageStore } from 'builder';
 import { Badge, Button } from 'frappe-ui';
+import { computed } from 'vue';
 import CollectionPicker from './CollectionPicker.vue';
 import PageTabs from './PageTabs.vue';
 import ProductPicker from './ProductPicker.vue';
-import { makeThemeLive, publishTheme } from './api';
+import { publishTheme } from './api';
+import { useSwitchTheme } from './dashboard/useSwitchTheme';
 import { publishedMessage, useActions } from './useActions';
 
 const props = defineProps({
@@ -62,6 +65,22 @@ const emit = defineEmits(['changed']);
 const ExternalLinkIcon = lucideIcon('lucide-external-link');
 const pageStore = usePageStore();
 const { busy, run } = useActions(() => emit('changed'));
+const { activating, confirmActivate } = useSwitchTheme(
+	() => props.bar.live_theme,
+	() => emit('changed'),
+	() => props.bar.storefront_published,
+);
+
+const statusNote = computed(() => {
+	if (props.bar.is_live) {
+		return props.bar.storefront_published
+			? 'Shoppers see this theme.'
+			: 'Current theme. Your store is private.';
+	}
+	return props.bar.storefront_published
+		? 'Shoppers do not see this theme yet.'
+		: 'Not your current theme yet. Your store is private.';
+});
 
 const publish = () => {
 	const { theme } = props.bar;
@@ -81,18 +100,6 @@ const publish = () => {
 			return publishedMessage(result);
 		},
 		'Could not publish the theme',
-	);
-};
-
-const activate = () => {
-	const { theme } = props.bar;
-	return run(
-		'activate',
-		async () => {
-			await makeThemeLive(theme);
-			return `${theme} is now the live theme`;
-		},
-		'Could not activate the theme',
 	);
 };
 

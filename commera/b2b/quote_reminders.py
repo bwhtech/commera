@@ -6,7 +6,7 @@ from frappe.utils import cint, cstr
 
 from commera.b2b.quotes import effective_quote_status
 from commera.b2b.settings import is_b2b_quotes_enabled
-from commera.core import get_existing_party_ref, get_user_email
+from commera.customers.party import get_existing_party_ref, get_user_email
 
 
 def get_reminder_block_reason(quotation) -> str | None:

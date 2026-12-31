@@ -36,12 +36,26 @@ export function formatVariantStage(progress) {
   if (!progress) return ''
   const done = progress.done ?? 0
   const total = progress.total ?? 0
-  if (progress.stage === 'queued') return total > 0 ? __('Queued {0} variants…', [total]) : __('Updating variants…')
+  if (progress.stage === 'queued') {
+    if (total === 1) return __('Queued 1 variant…')
+    return total > 0 ? __('Queued {0} variants…', [total]) : __('Updating variants…')
+  }
   if (progress.stage === 'variants') return __('Creating variants ({0} of {1})…', [done, total])
   if (progress.stage === 'pricing') return __('Setting variant prices…')
   if (progress.stage === 'pages') return __('Updating product pages…')
-  if (progress.stage === 'done') return __('Finished creating variants.')
-  if (progress.stage === 'failed') return progress.error || __('Could not create variants.')
+  if (progress.stage === 'done') {
+    const created = progress.created ?? 0
+    const disabled = progress.disabled ?? 0
+    const restored = progress.restored ?? 0
+    if (disabled || restored || !created) return __('Variants updated.')
+    return created === 1 ? __('1 variant created.') : __('{0} variants created.', [created])
+  }
+  if (progress.stage === 'failed' || progress.status === 'failed') {
+    if (progress.error) return progress.error
+    return progress.can_retry
+      ? __('Could not finish updating variants. Completed changes were kept — retry to finish.')
+      : __('Could not finish updating variants. Completed changes were kept. Open Edit options to try again.')
+  }
   return __('Creating variants…')
 }
 

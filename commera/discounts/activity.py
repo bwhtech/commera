@@ -240,6 +240,8 @@ def get_minimum_words(context: dict) -> str:
 	if context["minimum_requirement"] == "Subtotal" and spend:
 		return _("Orders from {0}").format(format_number(formatter, spend, "money", context["currency"]))
 	if context["minimum_requirement"] == "Quantity" and items:
+		if items == 1:
+			return _("At least 1 item")
 		return _("At least {0} items").format(formatter.number(items))
 	return _("No minimum")
 

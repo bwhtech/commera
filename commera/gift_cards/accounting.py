@@ -9,8 +9,8 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint
 
-from commera.core import system_user_session
-from commera.store_config import get_store_company
+from commera.platform.session import system_user_session
+from commera.platform.store_config import get_store_company
 from commera.taxes.regional import india
 
 SETTINGS_DOCTYPE = "Commera Gift Card Settings"

@@ -14,7 +14,7 @@ from commera.builder_themes.pages import (
 	get_page_role,
 	get_theme_pages,
 )
-from commera.storefront_access import is_storefront_hidden
+from commera.storefront.access import is_storefront_hidden
 
 SAMPLE_LIST_LENGTH = 2
 SAMPLE_TEXT_LENGTH = 160

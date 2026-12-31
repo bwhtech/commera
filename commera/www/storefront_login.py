@@ -1,8 +1,8 @@
 import frappe
 from frappe import _
 
-from commera.guest import is_guest
-from commera.utils import get_same_site_path
+from commera.checkout.guest import is_guest
+from commera.storefront.urls import get_same_site_path
 
 no_cache = True
 

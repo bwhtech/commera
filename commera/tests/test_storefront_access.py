@@ -8,10 +8,10 @@ from frappe.utils import set_request
 from frappe.website.serve import get_response
 
 from commera.api.admin.home import get_home, set_storefront_published
-from commera.merchant_feed import FEED_PATH
+from commera.discovery.merchant_feed import FEED_PATH
 from commera.patches import publish_existing_storefronts
-from commera.roles import COMMERA_ADMIN
-from commera.storefront_access import is_storefront_path, is_storefront_published
+from commera.platform.roles import COMMERA_ADMIN
+from commera.storefront.access import is_storefront_path, is_storefront_published
 from commera.tests.test_localization import use_storefront_languages
 
 STORE_ADMIN = "storefront-access-admin@example.com"

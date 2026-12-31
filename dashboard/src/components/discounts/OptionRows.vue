@@ -75,7 +75,7 @@ const customers = computed({
       <RadioGroup v-model="discount.eligibility" :aria-label="__('Who can use it')">
         <Radio value="Everyone" :label="__('Everyone')" />
         <Radio value="First Order" :label="__('First order only')" />
-        <Radio value="Customer Groups" :label="__('Customer groups')" />
+        <Radio value="Customer Groups" :label="__('Customer groups')" :description="__('They must be signed in.')" />
         <Radio value="Specific Customers" :label="__('Specific customers')" :description="__('They must be signed in.')" />
       </RadioGroup>
       <Reveal :open="discount.eligibility === 'Customer Groups'">

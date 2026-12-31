@@ -5,7 +5,7 @@ from frappe.tests import IntegrationTestCase
 from commera.api.admin.analytics import get_inventory_report, get_revenue_report, get_storefront_report
 from commera.api.admin.theme import activate_theme, get_editor_data
 from commera.api.admin.theme_layout import get_editor
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
 from commera.www import theme_editor_preview
 
 MERCHANT = "access-merchant@example.com"

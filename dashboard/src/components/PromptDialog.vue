@@ -1,9 +1,5 @@
 <script setup>
-/**
- * The app's one single-field question (asked through `askValue` in utils/confirmDialog.js): a
- * number or a pick from a list, for the menu actions that need one value. Built on FormDialog so
- * it is a sheet on a phone and asks before it drops a changed value, like every other form here.
- */
+/** Single-field prompt invoked via `askValue` in utils/confirmDialog.js; delegates sheet/guard behavior to FormDialog. */
 import { computed } from 'vue'
 import { FormControl } from 'frappe-ui'
 import FormDialog from './FormDialog.vue'
@@ -23,7 +19,7 @@ const isDirty = computed(isPromptDirty)
     :description="promptState.message"
     :primary-label="promptState.confirmLabel"
     :primary-disabled="isEmpty"
-    :reason="isEmpty ? (promptState.type === 'select' ? __('Pick one to continue.') : __('Enter a value to continue.')) : ''"
+    :reason="isEmpty ? (promptState.type === 'select' ? __('Choose an option.') : __('Enter a value.')) : ''"
     :loading="promptState.loading"
     :dirty="isDirty"
     @submit="submitPrompt"

@@ -129,9 +129,13 @@ async function addValue() {
 function usageMessage(row) {
   const [first, second] = row.used_in ?? []
   const more = row.used_by - (row.used_in?.length ?? 0)
-  if (!first) return __('Used by {0} products, so it can’t be renamed.', [row.used_by])
+  if (!first) {
+    return row.used_by === 1
+      ? __('Used by 1 product, so it can’t be renamed.')
+      : __('Used by {0} products, so it can’t be renamed.', [row.used_by])
+  }
   if (!second) return __('Used by {0}, so it can’t be renamed.', [first])
-  if (more > 0) return __('Used by {0}, {1} and {2} more, so it can’t be renamed.', [first, second, more])
+  if (more > 0) return __('Used by {0}, {1}, and {2} more, so it can’t be renamed.', [first, second, more])
   return __('Used by {0} and {1}, so it can’t be renamed.', [first, second])
 }
 </script>

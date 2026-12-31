@@ -4,14 +4,14 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import UnitTestCase
 
-from commera import card_prices
-from commera.card_prices import get_card_price
-from commera.product_collections import add_category_collection, add_collection_products
+from commera.catalog import card_prices
+from commera.catalog.card_prices import get_card_price
+from commera.catalog.collection_products import add_category_collection, add_collection_products
+from commera.catalog.grid import get_product_count_qb, get_product_list_qb
 from commera.sdk import catalog
 from commera.search.facets import get_price_range
 from commera.search.price_markets import aggregate_prices
 from commera.tests.test_market_prices import MarketPriceTestCase
-from commera.utils import get_product_count_qb, get_product_list_qb
 
 # The reviewer's product: M on sale at 300 from 400, L at its compare-at rate of 250 only.
 MIXED_SIZES = {"M": (300, 400), "L": (None, 250)}

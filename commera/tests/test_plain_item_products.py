@@ -7,15 +7,15 @@ from commera.api.admin.catalog import (
 	get_products,
 	save_product_options,
 )
-from commera.api.variant_pricing import set_variant_prices
-from commera.catalog.pricing import get_size_item_codes
-from commera.product_collections import add_category_collection
-from commera.product_options import (
+from commera.api.admin.variant_pricing import set_variant_prices
+from commera.catalog.collection_products import add_category_collection
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	ensure_attribute_exists,
 )
+from commera.catalog.pricing import get_size_item_codes
 from commera.sdk.catalog import get_product_cards_for
 from commera.tests.test_admin_orders import COMPANY, CURRENCY, ensure_fiscal_year
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase

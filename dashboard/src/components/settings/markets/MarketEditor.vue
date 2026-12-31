@@ -44,7 +44,9 @@ function deleteMarket() {
   const name = market.value.market_name
   dialog.danger({
     title: __('Delete {0}?', [name]),
-    message: __('Shoppers there move to the primary market. Its URLs stop working.'),
+    message: __(
+      'Shoppers there move to the primary market, its URLs stop working, and its market-specific translations are permanently deleted. Its price lists are kept.',
+    ),
     confirmLabel: __('Delete market'),
     onConfirm: async () => {
       const { error } = await marketActions.attempt('delete_market', { handle: props.handle })
@@ -109,7 +111,7 @@ const menu = [{ label: __('Delete market'), icon: 'lucide-trash-2', theme: 'red'
         class="mb-4 !bg-surface-gray-2"
         theme="blue"
         :title="primaryTitle"
-        :description="__('Edit its prices in General and its languages in Languages.')"
+        :description="__('Edit its price lists in Advanced and its languages in Languages.')"
       />
 
       <div class="space-y-8 pb-8">

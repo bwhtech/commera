@@ -129,7 +129,7 @@ export const featureGroups: FeatureGroup[] = [
 			],
 			[
 				'Gift cards',
-				{ value: 'Not built-in', note: 'On the roadmap' },
+				{ value: 'Included' },
 				{ value: 'Included' },
 			],
 			[

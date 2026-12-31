@@ -24,7 +24,7 @@ def get_translation_version() -> str:
 	return f"{version}_{get_build_version()}"
 
 
-def clear_translation_version():
+def clear_translation_version(doc=None, method=None):
 	frappe.cache.delete_value(TRANSLATION_VERSION_KEY)
 
 

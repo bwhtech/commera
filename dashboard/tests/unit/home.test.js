@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import {
   buildHomeTasks,
   describeDomains,
+  describePublishWarning,
   describeStoreStatus,
-  listBlockers,
   storeSlug,
 } from '../../src/data/home.js'
 
@@ -73,10 +73,21 @@ test('a custom domain is connected only once it is primary and has a certificate
   })
 })
 
-test('the publish warning names the blocking tasks as a sentence list', () => {
+test('the publish warning branches on missing products, missing payments, or both', () => {
   const blockers = buildHomeTasks(home(), null, 'x').filter((task) => task.required)
-  assert.equal(listBlockers(blockers), 'products and payments')
-  assert.equal(listBlockers(blockers.slice(1)), 'payments')
+  const both = describePublishWarning(blockers)
+  assert.equal(both.title, 'Publish before you can sell?')
+  assert.match(both.message, /no published products and no payment method/)
+
+  const productsOnly = describePublishWarning(blockers.slice(0, 1))
+  assert.equal(productsOnly.title, 'Publish an empty store?')
+  assert.match(productsOnly.message, /not published any products/)
+
+  const paymentsOnly = describePublishWarning(blockers.slice(1))
+  assert.equal(paymentsOnly.title, 'Publish without payments?')
+  assert.match(paymentsOnly.message, /not turned on a payment method/)
+
+  assert.equal(describePublishWarning([]), null)
 })
 
 test('an unconfigured shipping card stays available without blocking a store that takes COD', () => {

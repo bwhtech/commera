@@ -11,7 +11,7 @@
 	});
 
 	const FOOTER_EDITOR_METHOD_PREFIX =
-		'commera.commera_ecommerce.doctype.commera_settings.footer.footer_preview.';
+		'commera.commera.doctype.commera_settings.footer.footer_preview.';
 
 	const LINK_SOURCE_URL = 'Custom URL';
 	const LINK_SOURCE_PAGE = 'Existing Page';

@@ -2,8 +2,8 @@ import frappe
 from frappe.utils import create_batch
 from frappe.utils.data import cstr, flt
 
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.shipping.units import WEIGHT_IN_KG
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 DEFAULT_PARCEL_DIMENSIONS = {"length": 30.0, "width": 20.0, "height": 10.0}
 PACKAGE_FIELDS = {

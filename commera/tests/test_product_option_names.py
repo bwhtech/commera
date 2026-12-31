@@ -8,8 +8,8 @@ from commera.api.admin.catalog import (
 	create_attribute,
 	update_product,
 )
+from commera.catalog.option_rules import DEFAULT_OPTION_VALUE, TITLE_MAX_LENGTH, get_product_name
 from commera.patches import name_products_by_their_option
-from commera.product_options import DEFAULT_OPTION_VALUE, TITLE_MAX_LENGTH, get_product_name
 from commera.sdk.lines import get_cart_options
 from commera.shop_themes import jinja_helpers
 from commera.tests.test_admin_add_product import AddProductTestCase

@@ -29,11 +29,7 @@ from commera.api.admin.catalog import (
 	save_product_options,
 	update_product,
 )
-from commera.catalog.collections import get_collection_product_counts
-from commera.catalog.listing import get_product_chain
-from commera.catalog.options import add_missing_attribute_values
-from commera.patches import add_products_to_their_collection, move_collections_under_store_collections
-from commera.product_collections import (
+from commera.catalog.collection_products import (
 	CATEGORY,
 	STORE_COLLECTIONS,
 	add_category_collection,
@@ -41,15 +37,19 @@ from commera.product_collections import (
 	add_store_collections_parent,
 	get_product_collections,
 )
-from commera.product_options import (
+from commera.catalog.collections import get_collection_product_counts
+from commera.catalog.listing import get_product_chain
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
 )
-from commera.roles import COMMERA_ADMIN
-from commera.swatches import CACHE_KEY as SWATCH_CACHE_KEY
-from commera.swatches import COLOUR_ATTRIBUTE, DEFAULT_SWATCHES
+from commera.catalog.options import add_missing_attribute_values
+from commera.catalog.swatches import CACHE_KEY as SWATCH_CACHE_KEY
+from commera.catalog.swatches import COLOUR_ATTRIBUTE, DEFAULT_SWATCHES
+from commera.patches import add_products_to_their_collection, move_collections_under_store_collections
+from commera.platform.roles import COMMERA_ADMIN
 from commera.tests.test_order_access import make_staff_user
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 

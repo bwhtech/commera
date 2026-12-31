@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 import frappe
 from frappe import _
 
-from commera import product_schema, seo
+from commera.discovery import product_schema, seo
 from commera.localization import get_localization
 from commera.sdk import catalog, wishlist
 from commera.sdk.format import product_url, url

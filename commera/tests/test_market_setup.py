@@ -7,10 +7,21 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.localization.market_setup import MULTI_CURRENCY_FIELD, MarketStoreFit, validate_markets_for_store
+from commera.platform.compat import get_company_account
 from commera.tests.test_admin_orders import make_shipping_rule, make_test_sales_order
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_market_prices import get_other_currency, make_price_list
 from commera.tests.test_markets import UAE, allow_multi_currency_invoices, make_market, use_markets
+
+
+def set_receivable_account(company, account):
+	try:
+		from erpnext.accounts.default_accounts import RECEIVABLE, set_default_account
+	except ImportError:
+		frappe.db.set_value("Company", company, "default_receivable_account", account)
+		frappe.clear_document_cache("Company", company)
+	else:
+		set_default_account(company, RECEIVABLE, account)
 
 
 class MarketSetupTestCase(IntegrationTestCase):
@@ -235,7 +246,7 @@ class TestMarketRepairs(MarketSetupTestCase):
 			validate_markets_for_store(settings)
 
 	def test_party_group_and_company_receivable_currency_routes(self):
-		from commera.core import get_default_customer_group
+		from commera.customers.party import get_default_customer_group
 		from commera.localization.market_setup import get_receivable_currencies
 
 		allow_multi_currency_invoices(self, 0)
@@ -267,10 +278,9 @@ class TestMarketRepairs(MarketSetupTestCase):
 		self.assertIn(self.market.currency, get_receivable_currencies(company))
 		MarketStoreFit(self.market).validate_invoice_currency()
 		frappe.db.delete("Party Account", row.name)
-		previous = frappe.db.get_value("Company", company, "default_receivable_account")
-		self.addCleanup(frappe.db.set_value, "Company", company, "default_receivable_account", previous)
-		frappe.db.set_value("Company", company, "default_receivable_account", account.name)
-		frappe.clear_document_cache("Company", company)
+		previous = get_company_account(company, "default_receivable_account")
+		self.addCleanup(set_receivable_account, company, previous)
+		set_receivable_account(company, account.name)
 		MarketStoreFit(self.market).validate_invoice_currency()
 
 	def test_live_delivery_configuration_allows_a_country_outside_store_rule(self):

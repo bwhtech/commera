@@ -5,8 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt
 
-from commera import telemetry
-from commera.api.variant_pricing import set_variant_prices
+from commera.api.admin.variant_pricing import set_variant_prices
 from commera.catalog.attributes import (
 	add_attribute_value_record,
 	create_attribute_record,
@@ -16,6 +15,8 @@ from commera.catalog.attributes import (
 	rename_attribute_value_record,
 	save_swatch,
 )
+from commera.catalog.category_tree import get_choices
+from commera.catalog.collection_products import CATEGORY
 from commera.catalog.collections import (
 	COLLECTION_PAGE_LENGTH,
 	add_collection_members,
@@ -41,6 +42,13 @@ from commera.catalog.listing import (
 from commera.catalog.media import parse_image_urls
 from commera.catalog.options import save_product_options_for_template
 from commera.catalog.pricing import get_size_item_codes
+from commera.catalog.product_taxonomy import (
+	find_category,
+	get_category_options,
+	get_option_names,
+	get_store_category_groups,
+	search_categories,
+)
 from commera.catalog.products import (
 	delete_product_chain,
 	save_product,
@@ -49,18 +57,12 @@ from commera.catalog.products import (
 	update_product_doc,
 )
 from commera.catalog.publish import get_publish_blockers
+from commera.catalog.stock import stock_receipt_payload
 from commera.catalog.variant_jobs import get_variant_job_status as read_variant_job_status
 from commera.catalog.variant_jobs import retry_variant_job_run
-from commera.category_tree import get_choices
-from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
-from commera.data.product_taxonomy import (
-	find_category,
-	get_category_options,
-	get_option_names,
-	get_store_category_groups,
-	search_categories,
-)
-from commera.product_collections import CATEGORY
+from commera.platform import telemetry
+from commera.platform.db import retry_on_deadlock
+from commera.platform.request_keys import run_once_per_request_key
 from commera.shipping.item_specs import save_package_specs
 
 MAX_CATEGORY_RESULTS = 100

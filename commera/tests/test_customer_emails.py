@@ -10,8 +10,8 @@ from frappe.utils import add_days, now_datetime
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.core import send_otp
-from commera.notifications import (
+from commera.customers.one_time_codes import send_otp
+from commera.emails.notifications import (
 	get_back_in_stock_context,
 	get_customer_email_setting,
 	seed_customer_emails,
@@ -19,10 +19,10 @@ from commera.notifications import (
 	send_customer_email,
 	validate_customer_emails,
 )
-from commera.order_access import email_order_link
+from commera.orders.access import email_order_link
 from commera.patches import delete_default_email_templates
 from commera.sdk.events import CommeraEvent
-from commera.storefront_access import get_store_name
+from commera.storefront.access import get_store_name
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 
 SHOPPER = "emails-shopper@example.com"
@@ -252,7 +252,8 @@ class TestCustomerEmails(IntegrationTestCase):
 				},
 			),
 			patch(
-				"commera.notifications.get_configured_brand_assets", return_value={"logo": "/files/logo.png"}
+				"commera.emails.notifications.get_configured_brand_assets",
+				return_value={"logo": "/files/logo.png"},
 			),
 		):
 			if confirmation:

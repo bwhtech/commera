@@ -312,7 +312,7 @@ function removeShareImage() {
                     size="sm"
                     variant="subtle"
                     theme="gray"
-                    :label="__('Replace')"
+                    :label="__('Replace image')"
                     :loading="isUploading"
                     :disabled="disabled"
                     @click="fileInput.click()"

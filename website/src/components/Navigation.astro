@@ -1,0 +1,258 @@
+---
+import { navigation } from '../data/navigation';
+import { illustrationUrl } from '../lib/illustration';
+import Icon from './Icon.astro';
+
+interface Props {
+	current: string;
+	mobile?: boolean;
+}
+
+const { current, mobile } = Astro.props;
+const name = mobile ? 'mobile-nav' : 'main-nav';
+---
+
+<nav aria-label={mobile ? 'Mobile' : 'Main'} id={mobile ? 'navigation' : undefined} popover={mobile ? 'auto' : undefined}>
+	{navigation.map(item => 'href' in item ? (
+		<a href={item.href}>{item.label}</a>
+	) : (
+		<details name={name}>
+			<summary>{item.label} <Icon id="chevron-right" size={15} /></summary>
+			<div class="panel">
+				<div class="groups">
+					{item.groups.map(({ title, links }) => (
+						<div role="group" aria-label={title}>
+							{title && <div class="label">{title}</div>}
+							{links.map(link => {
+								const { label, href } = link;
+								const external = href.startsWith('https://');
+								return (
+									<a href={href} aria-current={current === href ? 'page' : undefined}
+										target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
+										{'illustration' in link ? (
+											<>
+												<img src={illustrationUrl(link.illustration)} width="60" height="56" alt="" />
+												<span><strong>{label}</strong><small>{link.description}</small></span>
+											</>
+										) : (
+											<><Icon id={link.icon} size={18} /> {label}</>
+										)}
+										{external && <Icon id="arrow-up-right" size={14} />}
+									</a>
+								);
+							})}
+						</div>
+					))}
+				</div>
+			</div>
+		</details>
+	))}
+</nav>
+
+<script>
+	const desktop = matchMedia('(min-width: 1011px)');
+	const header = document.querySelector('body > header')!;
+	const drawer = document.getElementById('navigation')!;
+	const menus = header.querySelectorAll<HTMLDetailsElement>('.bar details');
+	let timer: number;
+
+	function dismissDesktop(except?: Node) {
+		clearTimeout(timer);
+		for (const menu of menus) {
+			if (menu.open && !menu.contains(except ?? null)) menu.open = false;
+		}
+	}
+
+	const pointerInput = () => header.removeAttribute('data-keyboard');
+	document.addEventListener('pointerdown', pointerInput);
+	for (const menu of menus) {
+		menu.addEventListener('pointerenter', (event) => {
+			if (event.pointerType !== 'mouse') return;
+			pointerInput();
+			clearTimeout(timer);
+			if (menu.open) return;
+			// Delay the first hover only. Moving between menus keeps the navigation open.
+			if (header.querySelector('.bar details[open]')) menu.open = true;
+			else timer = window.setTimeout(() => menu.open = true, 110);
+		});
+		menu.addEventListener('pointerleave', (event) => {
+			if (event.pointerType !== 'mouse') return;
+			clearTimeout(timer);
+			timer = window.setTimeout(() => {
+				if (!header.querySelector('.bar details[open] a:focus-visible')) dismissDesktop();
+			}, 200);
+		});
+	}
+
+	document.addEventListener('focusin', (event) => dismissDesktop(event.target as Node));
+	document.addEventListener('click', (event) => {
+		const target = event.target as Element;
+		dismissDesktop(target.closest('a') ? undefined : target);
+		if (target.closest('#navigation a')) drawer.hidePopover?.();
+	});
+	document.addEventListener('keydown', (event) => {
+		if (event.key !== 'Escape' && !header.contains(event.target as Node)) return;
+		header.setAttribute('data-keyboard', '');
+		clearTimeout(timer);
+		if (event.key !== 'Escape') return;
+		const menu = document.activeElement?.closest<HTMLDetailsElement>('header nav details[open]');
+		if (menu) {
+			event.preventDefault();
+			menu.open = false;
+			menu.querySelector('summary')!.focus();
+		}
+		dismissDesktop();
+	});
+
+	// Keep the expanded section in place during dismissal, including a quick reversal.
+	drawer.addEventListener('toggle', async (event) => {
+		if (event.newState !== 'closed') return;
+		await Promise.allSettled(drawer.getAnimations().map(animation => animation.finished));
+		if (!drawer.matches(':popover-open')) {
+			for (const menu of drawer.querySelectorAll<HTMLDetailsElement>('details[open]')) menu.open = false;
+		}
+	});
+
+	if (CSS.supports('selector(details::details-content)')) {
+		const sizes = new ResizeObserver(entries => {
+			for (const { target } of entries) {
+				const height = (target as HTMLElement).offsetHeight;
+				if (height) target.parentElement!.style.setProperty('--panel-height', height + 'px');
+			}
+		});
+		for (const panel of drawer.querySelectorAll('.panel')) sizes.observe(panel);
+	}
+
+	desktop.addEventListener('change', () => {
+		dismissDesktop();
+		drawer.hidePopover?.();
+	});
+</script>
+
+<style>
+	details { position: relative; }
+	summary, a {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		border-radius: 9px;
+		cursor: pointer;
+	}
+	summary { gap: 5px; list-style: none; }
+	summary::-webkit-details-marker { display: none; }
+	summary :global(svg) { transform: rotate(90deg); }
+	details[open] summary :global(svg) { transform: rotate(-90deg); }
+	summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+	.panel {
+		background: var(--surface);
+		border: 1px solid var(--float-edge);
+		border-radius: 16px;
+		box-shadow: var(--shadow-float);
+		padding: 8px;
+		font-size: 15px;
+	}
+	.groups { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+	.groups:has(> :only-child) { grid-template-columns: 1fr; }
+	.panel img { flex: none; object-fit: contain; }
+	.panel strong { display: block; font-weight: 650; font-size: 16px; letter-spacing: -.025em; }
+	.panel small { display: block; color: var(--quiet); font-size: 14px; font-weight: 450; line-height: 20px; }
+	.label { color: var(--quiet); font-size: 13px; font-weight: 600; padding: 8px 12px 4px; }
+	.panel a { gap: 10px; padding: 10px 12px; text-decoration: none; transition: background-color .15s; }
+	.panel a:focus-visible { outline-offset: -3px; }
+	.panel a :global(svg) { color: var(--quiet); }
+	.panel a :global(svg + svg) { margin-left: auto; }
+	.panel a[aria-current] { background: var(--fill); font-weight: 650; }
+	.panel a[aria-current] :global(svg) { color: light-dark(#cc550c, #ffa966); }
+	@media (hover: hover) and (pointer: fine) {
+		.panel a:hover { background: var(--surface-hover); }
+		summary:hover { background: var(--surface-hover); }
+	}
+	@media (min-width: 1011px) {
+		summary { padding-inline: 12px; margin-inline: -12px; }
+		details[open] summary { background: var(--fill); }
+		details:has([aria-current]) summary {
+			text-decoration: underline 2px var(--accent);
+			text-underline-offset: 6px;
+		}
+		.panel {
+			position: absolute;
+			z-index: 10;
+			top: calc(100% + 6px);
+			left: 50%;
+			translate: -50% 0;
+			min-width: 388px;
+			max-height: calc(100dvh - 88px);
+			overflow-y: auto;
+			width: max-content;
+		}
+		details[open]::after { content: ""; position: absolute; inset: 100% 0 -8px; }
+		details::details-content {
+			position: relative;
+			z-index: 10;
+			transform-origin: top center;
+			transition: opacity .15s var(--ease-out), transform .15s var(--ease-out),
+				content-visibility .15s allow-discrete;
+		}
+		details:not([open])::details-content { opacity: 0; pointer-events: none; }
+		/* A neighbouring menu replaces the old one without overlapping its text. */
+		nav:has(details[open]) details:not([open])::details-content { transition: none; }
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		summary :global(svg) { transition: transform .18s var(--ease-out); }
+	}
+	@media (min-width: 1011px) and (prefers-reduced-motion: no-preference) {
+		details:not([open])::details-content { transform: scale(.97); }
+	}
+	@media (max-width: 1010px) {
+		summary { padding-inline: 14px; justify-content: space-between; min-height: 48px; }
+		details[open] summary { position: sticky; top: -6px; z-index: 1; background: var(--surface); font-weight: 650; }
+		details:has([aria-current]) summary::before {
+			content: "";
+			position: absolute;
+			inset-inline-start: 3px;
+			width: 3px;
+			height: 16px;
+			border-radius: 2px;
+			background: var(--accent);
+		}
+		nav > a { padding-inline: 14px; min-height: 48px; }
+		nav > :is(a, details) + :is(a, details) { border-top: 1px solid var(--rule); border-radius: 0; }
+		.panel img { width: 52px; height: 48px; }
+		.panel strong { font-size: 15px; }
+		.panel small { text-wrap: pretty; }
+		.panel {
+			/* The local layers cover each shadow when the list reaches that edge. */
+			background:
+				linear-gradient(var(--wash) 50%, transparent) top / 100% 24px no-repeat local,
+				linear-gradient(transparent, var(--wash) 50%) bottom / 100% 24px no-repeat local,
+				linear-gradient(var(--float-edge), transparent) top / 100% 12px no-repeat,
+				linear-gradient(transparent, var(--float-edge)) bottom / 100% 12px no-repeat var(--wash);
+			border: none;
+			box-shadow: none;
+			border-radius: 10px;
+			padding: 4px;
+			/* Reserve four rows, three dividers, and the drawer padding and border. */
+			max-height: max(148px, calc(var(--drawer-height) - 4 * 48px - 3px - 14px));
+			overflow-y: auto;
+			scrollbar-width: thin;
+			scrollbar-color: var(--quiet) transparent;
+		}
+		.panel a[aria-current] { background: var(--surface); }
+		.groups { display: block; }
+		.groups > div + div { border-top: 1px solid var(--border); padding-top: 4px; margin-top: 6px; }
+	}
+	@media (max-width: 1010px) and (prefers-reduced-motion: no-preference) {
+		details::details-content {
+			content-visibility: visible;
+			overflow: clip;
+			height: var(--panel-height, auto);
+			transition: height .2s var(--ease-out), opacity .2s var(--ease-out), visibility .2s;
+		}
+		details:not([open])::details-content {
+			height: 0;
+			opacity: 0;
+			visibility: hidden;
+			pointer-events: none;
+		}
+	}
+</style>

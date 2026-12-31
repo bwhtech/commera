@@ -1,29 +1,49 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { loadWithBoot } from '../helpers/loadWithBoot.js'
+import * as Vue from 'vue'
+import { loadComponent, mount, findNode, shell } from '../helpers/mountVue.js'
+
+const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
 
 const calls = []
+const errorToasts = []
 let answer = () => ({ data: null, error: null })
-globalThis.themeLayoutTest = { attempt: (...args) => (calls.push(args), answer(...args)) }
+let staleCheck = () => false
+globalThis.themeLayoutTest = {
+  attempt: (...args) => (calls.push(args), answer(...args)),
+  toast: { error: (message) => errorToasts.push(message) },
+  isStaleWrite: (error) => staleCheck(error),
+}
 
-const { acceptsSection, blockLabel, createLayoutEditor, inPageOrder, isLastRequired } = await loadWithBoot(
-  'data/themeLayout.js',
-  { storefrontLanguages: [{ code: 'en' }] },
-  {
-    core: 'export const refDebounced = (value) => value',
-    adminCaller: `export const createAdminCaller = () => ({
+async function loadThemeLayout() {
+  const source = await readFile(new URL('../../src/data/themeLayout.js', import.meta.url), 'utf8')
+  const imports = {
+    vue: `export { computed, effectScope, reactive, ref, watch } from '${import.meta.resolve('vue')}'`,
+    '@vueuse/core': 'export const refDebounced = (value) => value',
+    'frappe-ui': 'export const toast = globalThis.themeLayoutTest.toast',
+    './adminCaller': `export const createAdminCaller = () => ({
       loading: { value: false },
       attempt: async (...args) => globalThis.themeLayoutTest.attempt(...args),
       call: async (...args) => (await globalThis.themeLayoutTest.attempt(...args)).data,
     })`,
-    api: 'export const useAdminAction = () => ({}); export const useAdminRead = () => ({})',
-    errors: 'export const isStaleWrite = () => false',
-    previewEntry: 'export const rememberPreviewEntry = () => {}; export const rememberedPreviewEntry = () => null',
-    capturePage: 'export const capturePage = () => {}',
-    sequence: 'let last = 0; export const createSequence = () => ({ next: () => ++last, isLatest: (ticket) => ticket === last })',
-    sectionSettingToField: 'export const readableName = (name) => name',
-  },
-)
+    './boot': "export const storefrontLanguages = [{ code: 'en' }]",
+    './api': 'export const useAdminAction = () => ({}); export const useAdminRead = () => ({}); export const wasAborted = (error) => error?.name === "AbortError"',
+    './errors': 'export const errorMessage = (error) => error?.message ?? "Something went wrong"; export const isStaleWrite = (error) => globalThis.themeLayoutTest.isStaleWrite(error)',
+    './translation': 'export const __ = (text, args = []) => text.replace(/\\{(\\d+)\\}/g, (_, index) => args[index])',
+    '../ia/previewEntry': 'export const rememberPreviewEntry = () => {}; export const rememberedPreviewEntry = () => null',
+    '../utils/capturePage': 'export const capturePage = () => {}',
+    '../utils/sequence': 'let last = 0; export const createSequence = () => ({ next: () => ++last, isLatest: (ticket) => ticket === last })',
+    '../utils/sectionSettingToField': 'export const readableName = (name) => name',
+  }
+  let transformed = source
+  for (const [path, stub] of Object.entries(imports)) {
+    transformed = transformed.replace(`'${path}'`, `'${moduleUrl(stub)}'`)
+  }
+  return import(moduleUrl(transformed))
+}
+
+const { acceptsSection, blockLabel, createLayoutEditor, inPageOrder, isLastRequired } = await loadThemeLayout()
 
 test('a page offers only the sections the server accepts on it', () => {
   assert.equal(acceptsSection({}, 'index'), true)
@@ -148,4 +168,261 @@ test('making a theme live without the unsaved changes keeps the edits', async ()
   assert.deepEqual(calls.map(([method]) => method), ['make_live', 'get_editor'])
   assert.equal(editor.state.parts[0].layout.sections.length, 1)
   assert.equal(editor.hasUnsavedChanges.value, true)
+})
+
+test('publishScope and discardScope track current page and shared sections separately', async () => {
+  const editor = createLayoutEditor('Test')
+  const schemas = [
+    { type: 'text' },
+    { type: 'announcement', groups: ['header_group'] },
+  ]
+  const partData = (page) => ({
+    data: {
+      page,
+      pages: ['header_group', 'index', 'footer_group'],
+      section_schemas: schemas,
+      settings: {},
+      draft_layout: { sections: [] },
+      published_layout: { sections: [] },
+    },
+    error: null,
+  })
+  answer = (_method, { page }) => partData(page)
+  await editor.load('index')
+  assert.deepEqual(editor.publishScope.value, { page: false, shared: false })
+
+  editor.addSection('index', 'text')
+  assert.deepEqual(editor.publishScope.value, { page: true, shared: false })
+  assert.deepEqual(editor.discardScope.value, { page: true, shared: false })
+
+  editor.addSection('header_group', 'announcement')
+  assert.deepEqual(editor.publishScope.value, { page: true, shared: true })
+  assert.deepEqual(editor.discardScope.value, { page: true, shared: true })
+
+  editor.removeSection('index', 'text-1')
+  assert.deepEqual(editor.publishScope.value, { page: false, shared: true })
+  assert.deepEqual(editor.discardScope.value, { page: false, shared: true })
+})
+
+test('a stale layout write reloads quietly and toasts the reload explanation once', async () => {
+  const editor = createLayoutEditor('Test')
+  const schemas = [{ type: 'text' }]
+  const freshData = (heading = 'Latest') => ({
+    data: {
+      page: 'index',
+      pages: ['index'],
+      section_schemas: schemas,
+      settings: {},
+      draft_layout: { sections: [{ id: 'text-1', type: 'text', settings: { heading } }] },
+      published_layout: { sections: [] },
+      revision: 'rev-2',
+    },
+    error: null,
+  })
+  answer = () => freshData('Initial')
+  await editor.load('index')
+  editor.addSection('index', 'text')
+
+  calls.length = 0
+  errorToasts.length = 0
+  staleCheck = (error) => error?.type === 'TimestampMismatchError'
+  answer = (method) => {
+    if (method === 'save_draft') {
+      return { data: null, error: Object.assign(new Error('stale'), { type: 'TimestampMismatchError' }) }
+    }
+    return freshData('From elsewhere')
+  }
+
+  assert.equal(await editor.save(), false)
+  assert.deepEqual(calls[0][2], { quiet: true })
+  assert.deepEqual(errorToasts, [
+    'This page changed elsewhere, so the latest version was loaded. Your unsaved edits could not be saved.',
+  ])
+  assert.equal(editor.state.parts[0].layout.sections[0].settings.heading, 'From elsewhere')
+
+  errorToasts.length = 0
+  staleCheck = () => false
+  editor.addSection('index', 'text')
+  answer = () => ({ data: null, error: new Error('Invalid layout') })
+  assert.equal(await editor.save(), false)
+  assert.deepEqual(errorToasts, ['Invalid layout'])
+})
+
+test('ThemeSettingsPanel explains live store save scope and inactive theme switching', async () => {
+  const isStorefrontPublished = Vue.ref(true)
+  const component = loadComponent('components/storefront/ThemeSettingsPanel', {
+    Button: { props: ['label', 'disabled'], render() { return Vue.h('button', { disabled: this.disabled }, this.label) } },
+    FormLabel: shell,
+    ScrollArea: { render() { return Vue.h('div', this.$slots.default?.()) } },
+    SettingsFieldControl: shell,
+    isStorefrontPublished,
+    normalize: (value) => value ?? '',
+  })
+
+  const state = Vue.reactive({ theme: 'Autumn', live: false, settings: { groups: [] } })
+  const fixture = mount({ render: () => Vue.h(component, { editor: { state, saveThemeSettings: async () => true } }) })
+  try {
+    assert.ok(findNode(fixture.root, (node) => node.text === 'Switch to {0} to edit its theme settings.'))
+    assert.ok(findNode(fixture.root, (node) => node.type === 'button' && node.text === 'Save theme settings'))
+    assert.equal(findNode(fixture.root, (node) => node.text === 'Applies to your live store immediately. Layout drafts are not published.'), undefined)
+
+    state.live = true
+    await Vue.nextTick()
+    assert.ok(findNode(fixture.root, (node) => node.text === 'Applies to your live store immediately. Layout drafts are not published.'))
+
+    isStorefrontPublished.value = false
+    await Vue.nextTick()
+    assert.equal(findNode(fixture.root, (node) => node.text === 'Applies to your live store immediately. Layout drafts are not published.'), undefined)
+  } finally {
+    fixture.unmount()
+  }
+})
+
+function mountWithStyle(component) {
+  const node = (type, text = '') => ({ type, text, children: [], props: {}, style: {} })
+  const renderer = Vue.createRenderer({
+    createElement: node,
+    createText: (text) => node('text', text),
+    createComment: () => node('comment'),
+    setText: (element, text) => { element.text = text },
+    setElementText: (element, text) => { element.text = text },
+    patchProp: (element, key, _previous, value) => { element.props[key] = value },
+    parentNode: (element) => element.parent,
+    nextSibling: (element) => element.parent?.children[element.parent.children.indexOf(element) + 1] ?? null,
+    insert(element, parent, anchor) {
+      element.parent = parent
+      const index = anchor ? parent.children.indexOf(anchor) : -1
+      if (index < 0) parent.children.push(element)
+      else parent.children.splice(index, 0, element)
+    },
+    remove(element) { element.parent.children.splice(element.parent.children.indexOf(element), 1) },
+  })
+  const root = node('root')
+  const app = renderer.createApp(component)
+  app.config.globalProperties.__ = (text, args = []) => text.replace(/\{(\d+)\}/g, (_, index) => args[index])
+  app.mount(root)
+  return { root, unmount: () => app.unmount() }
+}
+
+test('ThemeLayoutEditor scopes publish and discard dialogs to changed page and shared sections', async () => {
+  const dialogs = []
+  const isStorefrontPublished = Vue.ref(true)
+  const publishScope = Vue.ref({ page: true, shared: false })
+  const discardScope = Vue.ref({ page: true, shared: false })
+  const state = Vue.reactive({
+    theme: 'Autumn',
+    page: 'index',
+    requestedPage: 'index',
+    pages: ['index'],
+    hasPreviewEntries: false,
+    loaded: true,
+    loadError: null,
+    live: true,
+    selection: null,
+    schemas: [],
+  })
+  const component = loadComponent('pages/storefront/ThemeLayoutEditor', {
+    useRoute: () => ({ params: { theme: 'Autumn' }, query: {} }),
+    createReusableTemplate: () => [
+      { render() { return null } },
+      { render() { return null } },
+    ],
+    useLocalStorage: (_key, fallback) => Vue.ref(fallback),
+    usePageQuery: () => Vue.ref(false),
+    SplitterGroup: shell, SplitterPanel: shell, SplitterResizeHandle: shell,
+    Badge: shell, Breadcrumbs: shell, Dropdown: shell, Skeleton: shell, TabButtons: shell,
+    EmptyState: shell, LayoutPreviewCanvas: shell, LayoutPreviewFrame: shell,
+    LayoutSectionPicker: shell, LayoutSectionTree: shell, LayoutSettingsPanel: shell,
+    PreviewEntryPicker: shell, ThemeSettingsPanel: shell, PreviewOptions: shell,
+    Button: { props: ['label'], emits: ['click'], render() { return Vue.h('button', { onClick: () => this.$emit('click') }, this.label) } },
+    dialog: { confirm: (options) => dialogs.push(options) },
+    toast: { info() {}, success() {} },
+    SECTION_GROUPS: ['header_group', 'footer_group'],
+    inPageOrder: (pages) => pages,
+    pageLabel: (page) => ({ index: 'Home page' })[page] ?? page,
+    saveThemeThumbnail: async () => {},
+    createLayoutEditor: () => ({
+      state,
+      hasUnsavedChanges: Vue.ref(false),
+      hasUnpublishedChanges: Vue.ref(true),
+      hasDraftToPublish: Vue.ref(true),
+      publishScope,
+      discardScope,
+      isSwitchingPage: Vue.ref(false),
+      busy: Vue.ref(false),
+      saveIfChanged: async () => true,
+      switchPage: async () => {},
+      load: async () => true,
+      select() {},
+      publish: async () => true,
+      makeLive: async () => true,
+      discard: async () => true,
+    }),
+    errorMessage: String,
+    isStorefrontPublished,
+    rememberPreviewEntry() {},
+    confirmLeave: async () => true,
+    useUnsavedGuard() {},
+    __: (text, args = []) => text.replace(/\{(\d+)\}/g, (_, index) => args[index]),
+  })
+  const fixture = mountWithStyle(component)
+  try {
+    await Vue.nextTick()
+    const click = (label) =>
+      findNode(fixture.root, (node) => node.type === 'button' && node.text === label).props.onClick()
+
+    click('Publish')
+    assert.equal(dialogs.at(-1).title, 'Publish Home page?')
+    assert.equal(dialogs.at(-1).confirmLabel, 'Publish page')
+    assert.equal(dialogs.at(-1).message, 'Shoppers see this updated layout straight away. Drafts on other pages stay unpublished.')
+
+    publishScope.value = { page: true, shared: true }
+    click('Publish')
+    assert.equal(dialogs.at(-1).title, 'Publish Home page and shared sections?')
+    assert.equal(dialogs.at(-1).confirmLabel, 'Publish layout')
+    assert.equal(
+      dialogs.at(-1).message,
+      'Shoppers see this updated layout straight away. Drafts on other pages stay unpublished. Header and footer changes apply across every page.',
+    )
+
+    publishScope.value = { page: false, shared: true }
+    isStorefrontPublished.value = false
+    click('Publish')
+    assert.equal(dialogs.at(-1).title, 'Publish shared header and footer?')
+    assert.equal(dialogs.at(-1).confirmLabel, 'Publish layout')
+    assert.equal(
+      dialogs.at(-1).message,
+      'This updates the layout. Your store stays private, and drafts on other pages stay unpublished.',
+    )
+
+    state.live = false
+    click('Publish')
+    assert.equal(dialogs.at(-1).title, 'Publish Autumn?')
+    assert.equal(dialogs.at(-1).confirmLabel, 'Publish theme')
+    assert.equal(
+      dialogs.at(-1).message,
+      'Autumn becomes your current theme while your store stays private.',
+    )
+
+    discardScope.value = { page: true, shared: false }
+    click('Discard')
+    assert.equal(dialogs.at(-1).title, 'Discard changes to Home page?')
+    assert.equal(dialogs.at(-1).confirmLabel, 'Discard changes')
+    assert.equal(
+      dialogs.at(-1).message,
+      "Reverts this layout to this theme's last published version. Drafts on other pages are kept.",
+    )
+
+    state.live = true
+    isStorefrontPublished.value = true
+    discardScope.value = { page: false, shared: true }
+    click('Discard')
+    assert.equal(dialogs.at(-1).title, 'Discard shared header and footer changes?')
+    assert.equal(
+      dialogs.at(-1).message,
+      'Reverts this layout to what is live on your store. Drafts on other pages are kept.',
+    )
+  } finally {
+    fixture.unmount()
+  }
 })

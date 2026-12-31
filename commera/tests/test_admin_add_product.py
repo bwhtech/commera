@@ -15,17 +15,17 @@ from commera.api.admin.catalog import (
 	get_product,
 	save_product_options,
 )
-from commera.catalog.options import get_template_attributes
-from commera.product_collections import add_store_collections_parent, get_seeded_item_groups
-from commera.product_detail import get_option_label, get_option_names
-from commera.product_options import (
+from commera.catalog.collection_products import add_store_collections_parent, get_seeded_item_groups
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
 	ensure_attribute_exists,
 )
-from commera.roles import COMMERA_ADMIN
+from commera.catalog.options import get_template_attributes
+from commera.catalog.product_page import get_option_label, get_option_names
+from commera.platform.roles import COMMERA_ADMIN
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 

@@ -4,10 +4,9 @@ import { toast } from 'frappe-ui'
 import FormDialog from '../FormDialog.vue'
 import PriceFields from '../PriceFields.vue'
 import { useAdminAction, trySubmit } from '../../data/api'
-import { hasPrice, originalPriceError, sharedValues } from '../../data/product'
+import { formatNameList, hasPrice, originalPriceError, sharedValues } from '../../data/product'
 import { sharedPriceRates } from './productDetail'
 import { colorLabel } from '../../data/variants'
-import { language } from '../../data/boot'
 import { __ } from '../../data/translation'
 
 /** One price for every variant, saved at once like the prices in the Variants list beside it. */
@@ -18,13 +17,13 @@ const emit = defineEmits(['saved'])
 const shared = computed(() => sharedValues(props.product.variants.flatMap((variant) => variant.sizes)))
 const varies = computed(() => shared.value.varies)
 
-const COLORS = new Intl.ListFormat([language, 'en'], { type: 'conjunction' })
-
-// The scope in words: how many variants, and every color they come in.
+// The scope in words: how many variants, and the colors they come in.
 const scope = computed(() => {
   const count = props.product.variants.reduce((sum, variant) => sum + variant.sizes.length, 0)
-  const colors = COLORS.format(props.product.variants.map(colorLabel))
-  return __('Changes all {0} variants in {1}. Saves right away.', [count, colors])
+  const colors = formatNameList(props.product.variants.map(colorLabel))
+  const base = __('Changes all {0} variants in {1}. Saves right away.', [count, colors])
+  if (!varies.value.includes('originalPrice')) return base
+  return `${base} ${__("Leave Price blank to keep each variant's current regular price.")}`
 })
 
 const price = ref(null)

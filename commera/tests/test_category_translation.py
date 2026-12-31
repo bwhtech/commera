@@ -3,10 +3,10 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry, get_menu_tree
+from commera.commera.doctype.commera_menu.commera_menu import create_entry, get_menu_tree
 from commera.localization import get_translatable_fields, register
 from commera.sdk import catalog, shop
-from commera.shop_data import find_menu_root, get_category_facets, get_storefront_menu
+from commera.storefront.shop_data import find_menu_root, get_category_facets, get_storefront_menu
 from commera.tests import pick_test_menu
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import set_storefront_languages

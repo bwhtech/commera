@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 
-from commera import seo
+from commera.discovery import seo
 from commera.localization import get_request_path
 from commera.sdk import shop
 from commera.sdk.format import url

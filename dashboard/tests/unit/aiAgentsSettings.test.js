@@ -16,7 +16,7 @@ function buildComponent(mcpState) {
     export const Alert = { props: ['title', 'description'], template: '<aside>{{ title }}|{{ description }}</aside>' }
     export const Button = { props: ['label', 'href'], template: '<a v-if="href" :href="href">{{ label }}</a><button v-else>{{ label }}<slot /></button>' }
     export const SettingsBody = { template: '<div><slot /></div>' }
-    export const SettingsRow = { props: ['title', 'description'], template: '<section><h3>{{ title }}</h3><p>{{ description }}</p><slot /></section>' }
+    export const SettingsRow = { props: ['title', 'description'], template: '<section><h3>{{ title }}</h3><p><slot name="description">{{ description }}</slot></p><slot /></section>' }
     export const Skeleton = { template: '<div data-skeleton></div>' }
     export const Switch = { props: ['modelValue', 'disabled'], template: '<input type="checkbox" :checked="modelValue" :disabled="disabled" />' }
     export const Textarea = { props: ['modelValue', 'placeholder', 'disabled'], template: '<textarea :value="modelValue" :placeholder="placeholder" :disabled="disabled"></textarea>' }
@@ -26,7 +26,7 @@ function buildComponent(mcpState) {
     `export default { props: ['title', 'description'], template: '<header><h2>{{ title }}</h2><p>{{ description }}</p><slot name="actions" /></header>' }`,
   )
   const stackedStub = moduleUrl(
-    `export default { props: ['title', 'description'], template: '<section><h3>{{ title }}</h3><p>{{ description }}</p><slot /></section>' }`,
+    `export default { props: ['title', 'description'], template: '<section><h3>{{ title }}</h3><p><slot name="description">{{ description }}</slot></p><slot /></section>' }`,
   )
   const emptyStub = moduleUrl(
     `export default { props: ['title', 'description'], template: '<div>{{ title }}|{{ description }}<slot /></div>' }`,
@@ -93,6 +93,10 @@ test('shows server URL, guide link, server name, and agent instructions when ena
   })
 
   assert.match(html, /<h2>AI agents<\/h2>/)
+  assert.match(html, /Connect AI clients like Claude or ChatGPT to this site over MCP\./)
+  assert.match(html, /Applies site-wide, including ERPNext\. Clients sign in with a user account and follow its permissions\. Turning this off disconnects them\./)
+  assert.match(html, /Paste this into your AI client, then sign in with your account to grant access\./)
+  assert.match(html, /Sent to every AI client that connects to this site\. Describe your store and workflows\. Do not include secrets\./)
   assert.match(html, /https:\/\/docs\.frappe\.io\/framework\/guides-integration\/mcp/)
   assert.match(html, /Setup guide/)
   assert.match(html, /https:\/\/shop\.example\.com\/api\/v2\/mcp/)
@@ -135,6 +139,9 @@ test('explains view-only access and keeps Copy available when user cannot write'
   })
 
   assert.match(html, /View-only access/)
+  assert.match(html, /Only a site admin can change these settings\. You can still copy the server URL\./)
+  assert.match(html, /Applies site-wide, including ERPNext\. Clients sign in with a user account and follow its permissions\./)
+  assert.doesNotMatch(html, /Turning this off disconnects them\./)
   assert.match(html, /Demo Store/)
   assert.match(html, /No agent instructions set\./)
   assert.match(html, /Copy/)
@@ -154,7 +161,8 @@ test('omits Copy promise and turn-on prompt when view-only user sees MCP off', a
   })
 
   assert.match(html, /View-only access/)
-  assert.match(html, /MCP is off\. Ask a System Manager to turn it on\./)
+  assert.match(html, /Only a site admin can change these settings\./)
+  assert.match(html, /MCP is off\. Ask a site admin to turn it on\./)
   assert.doesNotMatch(html, /You can still copy/)
   assert.doesNotMatch(html, /Turn on to get/)
 })

@@ -8,9 +8,9 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera import install_store_demo as demo
-from commera.data.product_taxonomy import EVERY_STORE_OPTIONS
-from commera.install_fashion_demo_data import FASHION_COLORS, FASHION_PRODUCTS
+from commera.catalog.product_taxonomy import EVERY_STORE_OPTIONS
+from commera.setup.demo import store as demo
+from commera.setup.demo.fashion import FASHION_COLORS, FASHION_PRODUCTS
 
 COMPANY = "ZZ Demo Company"
 FREIGHT = "Freight and Forwarding Charges"

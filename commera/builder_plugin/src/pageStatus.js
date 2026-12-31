@@ -10,7 +10,7 @@ export const STATUS_HINTS = {
 	Published: 'Published',
 	Edited: 'Published, with changes not published yet',
 	Draft: 'Not published yet',
-	Empty: 'Nothing on this page yet, so the store shows the parent theme here',
+	Empty: 'Nothing on this page yet, so the store shows the starter theme here',
 };
 
 export function pageStatus(page) {

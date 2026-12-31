@@ -11,18 +11,22 @@ from bwh_payments_core.connectors.stripe.stub import StubStripeClient
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import add_days, add_to_date, cint, flt, now_datetime, today
 
-from commera.cart_charges import get_charge_amount, get_checkout_summary
-from commera.checkout_state import CheckoutPriceChangedError, get_checkout_version
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
+from commera.checkout.approval import get_checkout_version
+from commera.checkout.charges import get_charge_amount
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.checkout.totals import get_checkout_summary
+from commera.commera.doctype.commera_cart.commera_cart import (
 	clear_ordered_cart,
 	get_session_cart,
 )
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import ensure_gift_card_accounting
 from commera.gift_cards.products import create_gift_card_product
-from commera.roles import COMMERA_ADMIN
+from commera.platform.compat import get_company_account
+from commera.platform.roles import COMMERA_ADMIN
 from commera.sdk import cart as cart_sdk
 
 disable_gift_card = ledger.disable
@@ -34,8 +38,8 @@ def add_gift_card_to_session_cart(code: str) -> dict:
 	return cart_sdk.apply_code(code, kind="gift_card")
 
 
+from commera.platform.store_config import get_store_company, get_store_currency
 from commera.sdk import checkout as checkout_sdk
-from commera.store_config import get_store_company, get_store_currency
 from commera.tests import test_cart_checkout, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_market_payment_methods import make_gateway
@@ -75,7 +79,7 @@ class GiftCardCheckoutBase(IntegrationTestCase):
 			frappe.get_doc(
 				{"doctype": "Mode of Payment", "mode_of_payment": TEST_GATEWAY, "enabled": 1, "type": "Bank"}
 			).insert(ignore_permissions=True)
-		cash_account = frappe.get_cached_value("Company", cls.company, "default_cash_account")
+		cash_account = get_company_account(cls.company, "default_cash_account")
 		mode = frappe.get_doc("Mode of Payment", TEST_GATEWAY)
 		if not any(row.company == cls.company for row in mode.accounts):
 			mode.append("accounts", {"company": cls.company, "default_account": cash_account})
@@ -396,7 +400,7 @@ def get_test_tax_account(company: str, label: str = "ZZ GC VAT") -> str:
 
 
 def add_exclusive_tax_to_quotation(quotation, rate: float = 18.0):
-	from commera.checkout_state import save_cart_quotation
+	from commera.checkout.session import save_cart_quotation
 
 	quotation.append(
 		"taxes",
@@ -506,7 +510,7 @@ class TestGiftCardCheckoutAndHolds(GiftCardCheckoutBase):
 		)
 
 	def test_split_tender_hold_capture_release_expiry_and_late_payment_safety(self):
-		from commera.doc_events.payment_request import (
+		from commera.checkout.payment_request import (
 			on_payment_request_update,
 			validate_charged_amount_matches_cart,
 		)
@@ -932,8 +936,8 @@ class TestGiftCardCheckoutConcurrency(GiftCardCheckoutBase):
 		)
 
 	def test_parallel_split_tender_open_checkout_and_webhook_poll_never_overdraw_or_leak_holds(self):
+		from commera.checkout.payment_request import on_payment_request_update
 		from commera.checkout.payments import resolve_checkout_payment
-		from commera.doc_events.payment_request import on_payment_request_update
 
 		self.enable_stripe_gateway()
 		card_name, card_code = self.issue_card(50.0)
@@ -1057,7 +1061,8 @@ class TestGiftCardCheckoutConcurrency(GiftCardCheckoutBase):
 
 class TestGiftCardRefundsAndGLReconciliation(GiftCardCheckoutBase):
 	def test_split_tender_refund_status_and_shopper_full_cancellation(self):
-		from commera.api.orders import cancel_order, get_sales_order_refund_status
+		from commera.api.admin.refunds import get_sales_order_refund_status
+		from commera.orders.refunds import cancel_shopper_order
 
 		card_name, card_code = self.issue_card(40.0)
 		shopper = self.create_shopper()
@@ -1091,7 +1096,7 @@ class TestGiftCardRefundsAndGLReconciliation(GiftCardCheckoutBase):
 			),
 			patch.object(frappe.db, "commit"),
 		):
-			cancel_order(order.name)
+			cancel_shopper_order(order.name)
 
 		frappe.set_user("Administrator")
 		order.reload()
@@ -1112,9 +1117,9 @@ class TestGiftCardRefundsAndGLReconciliation(GiftCardCheckoutBase):
 		self.assertEqual(flt(after_status["amount_refunded"], 2), 100.0)
 
 	def test_merchant_partial_split_refund_and_refund_as_new_gift_card(self):
-		from commera.api.orders import create_order_refund, get_sales_order_refund_status
+		from commera.api.admin.refunds import create_order_refund, get_sales_order_refund_status
+		from commera.emails.notifications import seed_customer_emails
 		from commera.gift_cards.accounting import get_gift_card_liability_gl_balance
-		from commera.notifications import seed_customer_emails
 
 		self.addCleanup(setattr, frappe.flags, "mute_emails", frappe.flags.mute_emails)
 		frappe.flags.mute_emails = True
@@ -1181,7 +1186,7 @@ class TestGiftCardRefundsAndGLReconciliation(GiftCardCheckoutBase):
 		self.assertEqual(flt(end_status["total_refundable"], 2), 30.0)
 
 	def test_purchased_gift_card_refund_guard_auto_disables_unused_and_blocks_spent(self):
-		from commera.api.orders import create_order_refund
+		from commera.api.admin.refunds import create_order_refund
 		from commera.gift_cards.accounting import get_gift_card_liability_gl_balance
 		from commera.gift_cards.ledger import debit as debit_gift_card
 
@@ -1250,12 +1255,13 @@ class TestGiftCardRefundsAndGLReconciliation(GiftCardCheckoutBase):
 		self.assertEqual(frappe.db.get_value("Commera Gift Card", purchased_held, "status"), "Active")
 
 	def test_end_to_end_gl_reconciliation_invariant_across_full_lifecycle(self):
-		from commera.api.orders import cancel_order, create_order_refund
+		from commera.api.admin.refunds import create_order_refund
 		from commera.gift_cards.accounting import get_gift_card_liability_gl_balance
 		from commera.gift_cards.codes import get_gift_card_secret_code
 		from commera.gift_cards.ledger import disable as disable_gift_card
 		from commera.gift_cards.ledger import expire_overdue_gift_cards
 		from commera.gift_cards.queries import get_liability_summary
+		from commera.orders.refunds import cancel_shopper_order
 
 		baseline_gl = get_gift_card_liability_gl_balance(self.company)
 		baseline_cards = flt(get_liability_summary()["outstanding_liability"], 2)
@@ -1374,7 +1380,7 @@ class TestGiftCardRefundsAndGLReconciliation(GiftCardCheckoutBase):
 		# 7. Full shopper cancellation on 100% GC order (+118 back to manual card)
 		shopper_full = frappe.db.get_value("Sales Order", order_full_gc.name, "owner")
 		frappe.set_user(shopper_full)
-		cancel_order(order_full_gc.name)
+		cancel_shopper_order(order_full_gc.name)
 		frappe.set_user("Administrator")
 		assert_gl_reconciles("7. full shopper cancellation")
 
@@ -1431,16 +1437,16 @@ class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 		)
 
 	def test_confirmation_email_refund_email_and_pdf_invoice_show_gift_card_breakdown(self):
-		from commera.api.orders import create_order_refund
-		from commera.localization.formatter import email_money
-		from commera.notifications import (
+		from commera.api.admin.refunds import create_order_refund
+		from commera.emails.notifications import (
 			INVOICE_PRINT_FORMAT,
 			get_order_context,
 			render_customer_email,
 			seed_customer_emails,
 			send,
 		)
-		from commera.print_views import ORDER_PRINT_FORMAT
+		from commera.localization.formatter import email_money
+		from commera.orders.print_views import ORDER_PRINT_FORMAT
 		from commera.sdk.events import CommeraEvent
 		from commera.tests.test_customer_emails import TestCustomerEmails
 
@@ -1546,7 +1552,7 @@ class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 		return frappe.get_doc("Sales Order", pr.ref_docname), pr
 
 	def test_mixed_order_partial_physical_refunds_sequential_returns_and_post_commit_relocking(self):
-		from commera.api.orders import create_order_refund, get_sales_order_refund_status
+		from commera.api.admin.refunds import create_order_refund, get_sales_order_refund_status
 		from commera.gift_cards.accounting import get_gift_card_liability_gl_balance
 		from commera.gift_cards.ledger import debit as debit_gift_card
 		from commera.gift_cards.refunds import make_sales_return, revoke_purchased_gift_cards_for_refund
@@ -1734,7 +1740,7 @@ class TestGiftCardRefundSafety(GiftCardCheckoutBase):
 	place_mixed_order = TestGiftCardEmailsAndInvoicePrint.place_mixed_order
 
 	def refund(self, order_name: str, **values) -> dict:
-		from commera.api.orders import create_order_refund
+		from commera.api.admin.refunds import create_order_refund
 
 		with (
 			patch(
@@ -1792,7 +1798,7 @@ class TestGiftCardRefundSafety(GiftCardCheckoutBase):
 		)
 
 	def test_an_order_for_a_used_gift_card_has_nothing_to_refund_not_even_its_tax(self):
-		from commera.api.orders import get_sales_order_refund_status
+		from commera.api.admin.refunds import get_sales_order_refund_status
 		from commera.gift_cards.ledger import debit as debit_gift_card
 
 		(gift_card_item,) = self.make_gift_card_items([100])
@@ -1819,7 +1825,7 @@ class TestGiftCardRefundSafety(GiftCardCheckoutBase):
 				self.refund(order.name, **values)
 
 	def test_a_used_gift_card_leaves_the_other_items_refundable(self):
-		from commera.api.orders import get_sales_order_refund_status
+		from commera.api.admin.refunds import get_sales_order_refund_status
 		from commera.gift_cards.ledger import debit as debit_gift_card
 
 		(gift_card_item,) = self.make_gift_card_items([100])
@@ -1865,8 +1871,24 @@ class TestGiftCardRefundSafety(GiftCardCheckoutBase):
 		covered = self.refund(mixed_order.name, amount=100, sales_order_items=[detail])
 		self.assertEqual(len(covered["disabled_purchased_cards"]), 1)
 
+	def test_refund_cap_error_uses_singular_and_plural_gift_card_item_copy(self):
+		from commera.gift_cards.refunds import _format_refund_cap_error
+
+		self.assertEqual(
+			_format_refund_cap_error("₹50.00", untargeted_items=1, untargeted_cards=1),
+			"Refund amount exceeds the ₹50.00 refundable without disabling an additional purchased gift card. Include the purchased gift card item to refund more.",
+		)
+		self.assertEqual(
+			_format_refund_cap_error("₹50.00", untargeted_items=1, untargeted_cards=2),
+			"Refund amount exceeds the ₹50.00 refundable without disabling additional purchased gift cards. Include the purchased gift card item to refund more.",
+		)
+		self.assertEqual(
+			_format_refund_cap_error("₹50.00", untargeted_items=2, untargeted_cards=2),
+			"Refund amount exceeds the ₹50.00 refundable without disabling additional purchased gift cards. Include the purchased gift card items to refund more.",
+		)
+
 	def test_an_expired_card_takes_no_refund_and_its_share_goes_to_a_new_card(self):
-		from commera.api.orders import get_sales_order_refund_status
+		from commera.api.admin.refunds import get_sales_order_refund_status
 		from commera.gift_cards.refunds import credit_gift_card_for_refund
 		from commera.orders.refunds import get_multi_tender_refund_plan, lock_receipt_gateway_requests
 
@@ -1903,7 +1925,7 @@ class TestGiftCardRefundSafety(GiftCardCheckoutBase):
 		self.assertEqual(self.refund(order.name)["total_refunded"], 60)
 
 	def test_an_order_paid_only_with_an_expired_card_is_refundable_as_a_new_card(self):
-		from commera.api.orders import get_sales_order_refund_status
+		from commera.api.admin.refunds import get_sales_order_refund_status
 
 		card_name, card_code = self.issue_card(100.0)
 		order, _request = self.place_split_order(gift_card_codes=[card_code])

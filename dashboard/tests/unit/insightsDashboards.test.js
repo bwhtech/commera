@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { INSIGHTS_DASHBOARDS, refundShare, toMenuOptions } from '../../src/data/analytics.js'
 import { getAvailableReports, REPORTS } from '../../src/ia/navItems.js'
 
-const WORKBOOK = new URL('../../../commera/commera_ecommerce/insights_workbook/commera/commera.json', import.meta.url)
+const WORKBOOK = new URL('../../../commera/commera/insights_workbook/commera/commera.json', import.meta.url)
 
 test('every report opens a dashboard the workbook ships, and every shipped dashboard has a report', () => {
   const shipped = Object.keys(JSON.parse(readFileSync(WORKBOOK, 'utf8')).dashboards)

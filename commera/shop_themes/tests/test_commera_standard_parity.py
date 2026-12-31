@@ -4,11 +4,11 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera import storefront_plugins
+from commera.orders.shopper_view.order_detail import get_pickup_store
 from commera.shop_themes.doctype.shop_theme.shop_theme import render_theme_context
-from commera.shop_themes.orders_view import _get_pickup_store
 from commera.shop_themes.tests import test_commera_standard_catalog
 from commera.shop_themes.theme_resolver import load_page_controller
+from commera.storefront import plugins as storefront_plugins
 
 DETAIL_TEMPLATE = "pages/account/orders/detail.html"
 
@@ -176,7 +176,7 @@ class IntegrationTestCommeraStandardParity(IntegrationTestCase):
 			],
 		}
 		with (
-			patch("commera.order_access.get_order_access", return_value="owner"),
+			patch("commera.orders.access.get_order_access", return_value="owner"),
 			patch("commera.sdk.account.get_order", return_value=owned_order),
 		):
 			status, html = self.render(
@@ -220,12 +220,12 @@ class IntegrationTestCommeraStandardParity(IntegrationTestCase):
 				"links": [{"link_doctype": "Warehouse", "link_name": warehouse}],
 			}
 		).insert(ignore_permissions=True)
-		self.assertEqual(_get_pickup_store(warehouse)["address_line1"], "1 ZZ Street")
+		self.assertEqual(get_pickup_store(warehouse)["address_line1"], "1 ZZ Street")
 
 		for values in ({"disabled": 1}, {"disabled": 0, "address_type": "Billing"}):
 			with self.subTest(values):
 				address.db_set(values)
-				store = _get_pickup_store(warehouse)
+				store = get_pickup_store(warehouse)
 				self.assertEqual((store["title"], store["address_line1"]), (warehouse, ""))
 
 	def test_order_detail_renders_pickup_store_and_return_comment_input(self):
@@ -314,7 +314,7 @@ class IntegrationTestCommeraStandardParity(IntegrationTestCase):
 			"support": {"email": None, "href": "/en/contact", "is_email": False},
 			"cancelled_on_label": "",
 		}
-		# The controller keeps the function it imported, so patching orders_view misses a loaded one.
+		# The controller keeps the function it imported, so patching order_detail misses a loaded one.
 		controller = load_page_controller([test_commera_standard_catalog.STARTER_DIR], DETAIL_TEMPLATE)
 		with patch.object(controller, "build_order_detail_view", return_value=view):
 			status, html = self.render(
