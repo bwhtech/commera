@@ -10,6 +10,25 @@
 * fix(website): prevent overlapping links in the mobile footer by @NagariaHussain in https://github.com/bwhtech/commera/pull/1012
 * feat(gift-cards): ask for the HSN code when creating a gift card product by @NagariaHussain in https://github.com/bwhtech/commera/pull/1013
 * fix(gift-cards): cover estimated tax, and keep used cards out of refunds by @NagariaHussain in https://github.com/bwhtech/commera/pull/1009
+* feat(website): add the Sell to businesses feature page by @NagariaHussain in https://github.com/bwhtech/commera/pull/1015
+* fix(website): show retail and bulk orders on the business social card by @NagariaHussain in https://github.com/bwhtech/commera/pull/1019
+* fix(accounts): read company default accounts from the new ERPNext table by @Rl0007 in https://github.com/bwhtech/commera/pull/1021
+* ci(review): let the claude-review label check out fork pull requests by @Rl0007 in https://github.com/bwhtech/commera/pull/1020
+* refactor(commera): merge the commera ecommerce module into commera by @Rl0007 in https://github.com/bwhtech/commera/pull/1001
+* fix: align microcopy and behavior across dashboard, storefront, and emails by @NagariaHussain in https://github.com/bwhtech/commera/pull/1014
+* feat(website): simplify navigation and highlight who Commera is for by @NagariaHussain in https://github.com/bwhtech/commera/pull/1023
+* docs(website): show gift cards as included on the Shopify comparison by @mainshivam in https://github.com/bwhtech/commera/pull/1031
+* refactor: move the root modules into domain packages by @NagariaHussain in https://github.com/bwhtech/commera/pull/1024
+* refactor!: serve every theme from one storefront API by @NagariaHussain in https://github.com/bwhtech/commera/pull/1025
+* refactor!: split events from their channels by @NagariaHussain in https://github.com/bwhtech/commera/pull/1027
+* refactor: move each setup step to its domain by @NagariaHussain in https://github.com/bwhtech/commera/pull/1028
+* refactor: put checkout behind one interface by @NagariaHussain in https://github.com/bwhtech/commera/pull/1029
+* feat(website): add the gift cards feature page by @NagariaHussain in https://github.com/bwhtech/commera/pull/1032
+* refactor: move the leftover folders into their domains by @NagariaHussain in https://github.com/bwhtech/commera/pull/1033
+* refactor: share one product listing between both kinds of theme by @NagariaHussain in https://github.com/bwhtech/commera/pull/1034
+* feat(push): name the products in order notifications by @vishwajeet-13 in https://github.com/bwhtech/commera/pull/1016
+* feat(push): show the first product's photo in order notifications by @vishwajeet-13 in https://github.com/bwhtech/commera/pull/1017
+* feat(cloud): add a Commera Cloud panel to the dashboard settings by @NagariaHussain in https://github.com/bwhtech/commera/pull/1036
 
 
 **Full Changelog**: https://github.com/bwhtech/commera/compare/v16.0.0-rc.6...v16.0.0-rc.7
