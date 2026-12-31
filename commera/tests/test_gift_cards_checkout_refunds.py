@@ -1510,6 +1510,42 @@ class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 		self.assertIn(email_money(20.0, order.currency), refund_emails[0]["html"])
 		self.assertNotIn(card_code, refund_emails[0]["html"])
 
+	def test_a_returned_item_is_not_suggested_again_after_a_refund_as_a_new_gift_card(self):
+		from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
+
+		from commera.api.admin.refunds import create_order_refund, get_sales_order_refund_status
+		from commera.tests.test_return_credit_notes import return_items, ship
+
+		card_name, card_code = self.issue_card(40.0)
+		order, _request = self.place_split_order(qty=2, gift_card_codes=[card_code])
+		make_stock_entry(
+			item_code=self.item, qty=2, to_warehouse=order.items[0].warehouse, company=order.company, rate=10
+		)
+		return_items(ship(order), 1)
+		status = get_sales_order_refund_status(order.name)
+		self.assertEqual(status["returned_refundable"], 100.0)
+		self.assertEqual(status["gateway_refundable"], 160.0)
+
+		stub_stripe = StubStripeClient()
+		with (
+			patch(
+				"bwh_payments_core.connectors.stripe.gateway.StripeGateway.get_client",
+				return_value=stub_stripe,
+			),
+			patch.object(frappe.db, "commit"),
+		):
+			# An amount without a split goes to the original payment first, then to the gift cards.
+			first = create_order_refund(order.name, amount=30.0)
+			self.assertTrue(first["gateway_payment_entry"])
+			self.assertEqual(first["gift_card_refunds"], [])
+			self.assertEqual(get_sales_order_refund_status(order.name)["returned_refundable"], 70.0)
+			create_order_refund(order.name, amount=70.0, refund_as_gift_card=1)
+
+		status = get_sales_order_refund_status(order.name)
+		self.assertEqual(status["returned_refundable"], 0.0)
+		self.assertEqual(status["total_refundable"], 100.0)
+		self.assertEqual(flt(frappe.db.get_value("Commera Gift Card", card_name, "balance"), 2), 0.0)
+
 	def place_mixed_order(
 		self, lines: list[dict], *, shopper: str | None = None, discount_code: str | None = None
 	):

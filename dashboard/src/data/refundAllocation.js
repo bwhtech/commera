@@ -93,12 +93,24 @@ export function applyFullRefund(state, status) {
   return allocateAmountToTenders(state, status, effectiveCap)
 }
 
+export function returnedRefundableOf(status) {
+  return roundAmount(status?.returned_refundable ?? 0, status?.precision ?? 2)
+}
+
+// Returned items not refunded yet, plus any purchased gift cards selected here. Otherwise all that is left.
+function applySuggestedRefund(state, status) {
+  const returned = returnedRefundableOf(status)
+  if (returned <= 0) return applyFullRefund(state, status)
+  const suggested = returned + selectedGiftCardTotalOf(state, status)
+  return allocateAmountToTenders(state, status, Math.min(suggested, computeEffectiveRefundCap(state, status)))
+}
+
 export function setPurchasedGiftCardItemIncluded(state, status, salesOrderItem, included) {
   const current = new Set(state.selectedPurchasedGiftCardItems ?? [])
   if (included) current.add(salesOrderItem)
   else current.delete(salesOrderItem)
   state.selectedPurchasedGiftCardItems = [...current]
-  return applyFullRefund(state, status)
+  return applySuggestedRefund(state, status)
 }
 
 export function createRefundAllocation(status) {
@@ -113,7 +125,7 @@ export function createRefundAllocation(status) {
   if (tenderRefundableOf(status) <= 0 && totalRefundableOf(status) > 0 && canRefundAsGiftCard(status)) {
     state.mode = 'gift_card'
   }
-  return applyFullRefund(state, status)
+  return applySuggestedRefund(state, status)
 }
 
 // Limits that apply to the whole refund, however it is split across tenders.
@@ -200,7 +212,9 @@ export function computeRefundSummary(state, status) {
     if (!parsed.valid || parsed.value < 0) {
       errors.gateway = __('Enter a valid non-negative amount.')
     } else if (parsed.value > gatewayCap) {
-      errors.gateway = __('Exceeds the refundable gateway amount.')
+      errors.gateway = hasGiftCardTenders
+        ? __('Exceeds the refundable gateway amount.')
+        : __('Cannot exceed the refundable balance.')
     } else {
       gatewayTotal = parsed.value
     }
