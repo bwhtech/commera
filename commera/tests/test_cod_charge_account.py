@@ -5,6 +5,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.settings import save_tab_settings
+from commera.b2b.quotes import get_quote_shipping_account
 from commera.checkout.cod import COD_CHARGE_ACCOUNT, COD_PAYMENT_MODE, ensure_cod_charge_account
 from commera.patches.add_missing_cod_charge_account import execute as run_patch
 from commera.sdk import cart as cart_sdk
@@ -110,6 +111,17 @@ class TestChargeAccountInSettings(CodChargeAccountTestCase):
 
 		self.assertFalse(self.get_charge_account())
 		self.assertFalse(self.get_cod_accounts(self.company))
+
+	def test_quote_shipping_is_not_booked_as_a_cod_charge(self):
+		cod_account = ensure_cod_charge_account(self.company)
+		self.set_settings(charge_account_head=cod_account)
+		self.assertNotEqual(get_quote_shipping_account(self.company), cod_account)
+
+		chosen_account = frappe.db.get_value(
+			"Account", {"company": self.company, "is_group": 0, "name": ["!=", cod_account]}
+		)
+		self.set_settings(charge_account_head=chosen_account)
+		self.assertEqual(get_quote_shipping_account(self.company), chosen_account)
 
 	def test_the_owners_account_is_kept(self):
 		chosen = frappe.db.get_value(

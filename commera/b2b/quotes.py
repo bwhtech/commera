@@ -32,7 +32,7 @@ from commera.checkout.charges import (
 	get_cod_charge,
 	keep_shipping_rule_last,
 )
-from commera.checkout.cod import COD_PAYMENT_MODE, get_charge_account_head, is_cod
+from commera.checkout.cod import COD_CHARGE_ACCOUNT, COD_PAYMENT_MODE, get_charge_account_head, is_cod
 from commera.checkout.gateways import (
 	choose_gateway,
 	create_payment_request,
@@ -247,7 +247,7 @@ def read_quote_lines(lines: list[dict] | None, cart) -> list[dict]:
 
 def get_quote_shipping_account(company: str) -> str:
 	account = frappe.get_cached_value("Commera Settings", "Commera Settings", "charge_account_head")
-	if account:
+	if account and not account.startswith(COD_CHARGE_ACCOUNT):
 		return account
 	account = frappe.db.get_value(
 		"Account",
