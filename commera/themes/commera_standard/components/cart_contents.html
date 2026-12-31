@@ -1,3 +1,4 @@
+{% from "components/macros/gift_card.html" import gift_card_thumb with context %}
 {% from "components/macros/icons.html" import icon, spinner %}
 {% from "components/macros/empty_state.html" import empty_state %}
 {% from "components/macros/availability.html" import unavailable_label %}
@@ -16,17 +17,18 @@
 <ul x-show="$store.cart.count" class="flex-1 divide-y divide-outline-gray-2 overflow-y-auto px-5">
 	<template x-for="line in $store.cart.cart?.lines ?? []" :key="line.line_id">
 		<li x-init="matchMedia('(prefers-reduced-motion: reduce)').matches || $el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: getComputedStyle($el).getPropertyValue('--ease-out').trim() })" class="flex gap-4 py-5">
-			<a x-data="{ broken: false }" :href="line.product && $store.cart.product_url(line.product)" class="media grid aspect-[3/4] w-20 shrink-0 place-items-center self-start overflow-hidden rounded-lg text-ink-gray-4">
+			<a x-data="{ broken: false }" :href="line.product && $store.cart.product_url(line.product)" :class="is_card_face(line.product) ? 'pt-0.5' : 'media aspect-[3/4] overflow-hidden rounded-lg'" class="grid w-20 shrink-0 place-items-center self-start text-ink-gray-4">
 				<img x-show="line.product?.image && !broken" :src="line.product?.image" @error="broken = true" alt="" class="size-full object-cover object-top">
-				<span x-show="!line.product?.image || broken">{{ icon("image", "size-6") }}</span>
+				<span x-show="(!line.product?.image || broken) && !line.product?.is_gift_card">{{ icon("image", "size-6") }}</span>
+				<span x-show="is_card_face(line.product)" class="w-full">{{ gift_card_thumb() }}</span>
 			</a>
 			<div class="flex min-w-0 flex-1 flex-col">
 				<div class="grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
 					<a :href="line.product && $store.cart.product_url(line.product)" class="text-md font-medium text-ink-gray-9 [overflow-wrap:anywhere] decoration-1 underline-offset-4 hover:underline"><bdi x-text="line.product?.title ?? line.title"></bdi></a>
 					<p class="tabular whitespace-nowrap text-md font-medium" x-show="line.available !== false" x-html="$store.cart.money(line.amount)"></p>
 				</div>
-				<p class="mt-1 text-base text-ink-gray-6 [overflow-wrap:anywhere]" x-show="line.product?.variant_title"><bdi x-text="line.product?.variant_title"></bdi></p>
-				<p class="mt-1 text-sm text-ink-gray-6 [overflow-wrap:anywhere]" x-show="$store.cart.recipient_summary(line.attributes)"><bdi x-text="$store.cart.recipient_summary(line.attributes)"></bdi></p>
+				<p class="mt-1 text-base text-ink-gray-6 [overflow-wrap:anywhere]" x-show="line.product?.variant_title && !line.product.is_gift_card"><bdi x-text="line.product?.variant_title"></bdi></p>
+				<p class="mt-1 text-sm whitespace-pre-line text-ink-gray-6 [overflow-wrap:anywhere]" x-show="$store.cart.recipient_summary(line.attributes)"><bdi x-text="$store.cart.recipient_summary(line.attributes)"></bdi></p>
 				<p class="mt-1 text-base text-ink-red-7" x-show="line.available === false">{{ unavailable_label() }}</p>
 				<p class="tabular mt-0.5 text-base text-ink-gray-6" x-show="line.qty > 1 && line.available !== false"><span x-html="$store.cart.money(line.rate)"></span> {{ _("each") | e }}</p>
 				<div class="mt-auto flex items-center justify-between pt-3">

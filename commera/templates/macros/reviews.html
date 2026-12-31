@@ -73,7 +73,7 @@
 				this.load_more_loading = true;
 				try {
 					const response = await frappe_call(
-						'/api/v2/method/commera.api.reviews.get_reviews',
+						'/api/v2/method/commera.api.storefront.reviews.get_reviews',
 						{ variant: this.variant, start: this.reviews.length, page_length: this.page_length }
 					);
 					this.reviews = this.reviews.concat(response.data.reviews);
@@ -92,7 +92,7 @@
 				if (this.review_step !== 'compose') return;
 				this.review_step = 'saving';
 				try {
-					const response = await frappe_call('/api/v2/method/commera.api.reviews.submit_review', {
+					const response = await frappe_call('/api/v2/method/commera.api.storefront.reviews.submit_review', {
 						variant: this.variant,
 						rating: this.form_rating,
 						review_title: this.form_review_title,
@@ -133,7 +133,7 @@
 				if (this.review_step !== 'editing') return;
 				this.review_step = 'saving_edit';
 				try {
-					const response = await frappe_call('/api/v2/method/commera.api.reviews.update_review', {
+					const response = await frappe_call('/api/v2/method/commera.api.storefront.reviews.update_review', {
 						name: this.my_review.name,
 						rating: this.form_rating,
 						review_title: this.form_review_title,

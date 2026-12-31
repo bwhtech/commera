@@ -7,7 +7,6 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 import commera
-from commera import erpnext_import, onboarding, telemetry
 from commera.api.admin import onboarding as onboarding_api
 from commera.api.admin.builder_theme import make_theme_live, publish_theme
 from commera.api.admin.catalog import create_product
@@ -19,8 +18,11 @@ from commera.api.admin.theme_layout import get_editor
 from commera.api.admin.theme_layout import publish as publish_layout
 from commera.builder_themes.pages import is_builder_installed
 from commera.builder_themes.theme import create_builder_theme
+from commera.catalog.option_rules import DEFAULT_SIZE_VALUE, SIZE_ATTRIBUTE, ensure_attribute_exists
 from commera.commera.doctype.commera_settings.commera_settings import create_configurator_log
-from commera.product_options import DEFAULT_SIZE_VALUE, SIZE_ATTRIBUTE, ensure_attribute_exists
+from commera.importers import erpnext_items as erpnext_import
+from commera.platform import telemetry
+from commera.setup import onboarding
 from commera.tests.test_admin_imports import RunImportTestCase
 from commera.tests.test_onboarding import STORE
 from commera.tests.test_product_onboarding import ATTRIBUTE_VALUES, ProductOnboardingTestCase
@@ -31,15 +33,15 @@ GATEWAY_SLUG = "razorpay"
 GATEWAY_SETTINGS = "Razorpay Gateway Settings"
 GATEWAY_CREDENTIALS = {"key_id": "rzp_test_zz", "key_secret": "zz-key-secret", "webhook_secret": "zz-secret"}
 SHIPPED_THEME = "Commera Standard"
-OTHER_THEME = "Shop Default Theme"
+OTHER_THEME = "Shop Base Theme"
 BUILDER_THEME = "Zz Telemetry Builder Theme"
 
 
 @contextmanager
 def capturing():
 	with (
-		patch("commera.telemetry.is_enabled", return_value=True),
-		patch("commera.telemetry.frappe_capture") as mock_capture,
+		patch("commera.platform.telemetry.is_enabled", return_value=True),
+		patch("commera.platform.telemetry.frappe_capture") as mock_capture,
 	):
 		yield mock_capture
 		frappe.db.after_commit.run()
@@ -75,8 +77,8 @@ class TestTelemetryWrapper(IntegrationTestCase):
 
 	def test_capture_sends_nothing_when_telemetry_is_off(self):
 		with (
-			patch("commera.telemetry.is_enabled", return_value=False),
-			patch("commera.telemetry.frappe_capture") as mock_capture,
+			patch("commera.platform.telemetry.is_enabled", return_value=False),
+			patch("commera.platform.telemetry.frappe_capture") as mock_capture,
 		):
 			telemetry.capture("thing_happened", on_commit=False)
 			telemetry.capture("thing_happened")
@@ -95,8 +97,8 @@ class TestTelemetryWrapper(IntegrationTestCase):
 
 	def test_capture_never_raises(self):
 		with (
-			patch("commera.telemetry.is_enabled", return_value=True),
-			patch("commera.telemetry.frappe_capture", side_effect=RuntimeError("pulse down")),
+			patch("commera.platform.telemetry.is_enabled", return_value=True),
+			patch("commera.platform.telemetry.frappe_capture", side_effect=RuntimeError("pulse down")),
 		):
 			telemetry.capture("thing_happened")
 			frappe.db.after_commit.run()
@@ -109,8 +111,8 @@ class TestTelemetryWrapper(IntegrationTestCase):
 
 	def test_capture_waits_for_commit(self):
 		with (
-			patch("commera.telemetry.is_enabled", return_value=True),
-			patch("commera.telemetry.frappe_capture") as mock_capture,
+			patch("commera.platform.telemetry.is_enabled", return_value=True),
+			patch("commera.platform.telemetry.frappe_capture") as mock_capture,
 		):
 			telemetry.capture("thing_happened")
 			mock_capture.assert_not_called()

@@ -4,9 +4,10 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint
 
-from commera import order_access, seo
+from commera.discovery import seo
 from commera.gift_cards.checkout import is_digital_only_doc
 from commera.localization.resolver import get_request_path
+from commera.orders import access as order_access
 from commera.orders.payments import describe_payment_method
 from commera.sdk import account
 from commera.sdk.format import url
@@ -66,6 +67,7 @@ def get_owned_order_summary(order_id):
 				"title": item["title"],
 				"size": item["size"],
 				"qty": item["qty"],
+				"is_gift_card": bool(item.get("is_gift_card")),
 				"amount": item["amount"],
 				"attributes": item.get("attributes") or {},
 			}

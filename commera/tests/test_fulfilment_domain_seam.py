@@ -10,7 +10,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
 from commera.api.admin.orders import get_order
-from commera.core import COD_PAYMENT_MODE
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.orders.invoicing import read_order_invoices
 from commera.orders.payments import read_order_payments_detail
 from commera.tests.test_admin_fulfilment import make_multi_item_order

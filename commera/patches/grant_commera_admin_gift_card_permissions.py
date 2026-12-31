@@ -1,7 +1,7 @@
 import frappe
 
 from commera.patches.grant_commera_admin_translation_rights import grant_rights
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
 
 GIFT_CARD_RIGHTS = {
 	"Commera Gift Card": ("read", "write", "create"),

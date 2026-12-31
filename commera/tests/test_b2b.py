@@ -10,9 +10,11 @@ from commera.api.admin import settings as admin_settings
 from commera.api.storefront import checkout as checkout_api
 from commera.api.storefront import wholesale as b2b_api
 from commera.b2b.settings import get_b2b_context
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation, get_party
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.quotation import get_cart_quotation
+from commera.customers.party import get_party
+from commera.discovery.merchant_feed import MerchantFeed
 from commera.localization.market_prices import MarketPrices
-from commera.merchant_feed import MerchantFeed
 from commera.sdk import cart as cart_sdk
 from commera.sdk import catalog as catalog_sdk
 from commera.sdk import checkout as checkout_sdk

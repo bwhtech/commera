@@ -6,11 +6,12 @@ from frappe.utils import get_url
 from frappe.website.doctype.web_page.web_page import WebPage
 from frappe.website.utils import delete_page_cache
 
-from commera import seo
 from commera.commera.doctype.commera_market.commera_market import CommeraMarket
 from commera.commera.doctype.commera_market_country.commera_market_country import (
 	UNIQUE_COUNTRY,
 )
+from commera.discovery import seo
+from commera.discovery.robots import get_private_path_rules
 from commera.localization import alternates, get_localization, resolve, switch_url, url
 from commera.localization.market_setup import MULTI_CURRENCY_FIELD
 from commera.localization.markets import (
@@ -20,7 +21,6 @@ from commera.localization.markets import (
 	is_market_language,
 )
 from commera.localization.urls import get_locale_roots
-from commera.migrate import get_private_path_rules
 from commera.tests.test_localization import codes, use_storefront_languages
 from commera.tests.test_localization_routing import RoutingTestCase
 from commera.tests.test_localization_urls import LocaleUrlTestCase
@@ -433,7 +433,7 @@ class TestMarketResolution(IntegrationTestCase):
 		self.assertEqual(path, "/products")
 
 	def test_country_picks_the_market_of_an_api_request(self):
-		localization = resolve("/api/method/commera.api.cart", country="AE")[0]
+		localization = resolve("/api/method/commera.api.storefront.cart.get_cart", country="AE")[0]
 		self.assertEqual(localization.market.handle, "gulf")
 		self.assertEqual(localization.language.code, "ar")
 		self.assertEqual(localization.root_prefix, "/ar-ae")

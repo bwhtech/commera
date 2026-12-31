@@ -1,6 +1,6 @@
 from frappe import _
 
-from commera import seo
+from commera.discovery import seo
 from commera.gift_cards.settings import get_gift_card_context
 
 no_cache = True

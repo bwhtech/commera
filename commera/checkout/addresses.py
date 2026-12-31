@@ -3,87 +3,84 @@ from frappe import _
 from frappe.utils.data import cstr
 
 from commera.abandoned_checkout.tracker import record_checkout_activity
-from commera.cart_charges import (
-	add_cod_charge,
-	clear_delivery_option,
-	clear_pickup_charges,
-	get_cod_charge,
-	get_priced_checkout_summary,
-	is_delivery_unavailable,
-	reprice_selected_option,
-	set_charges,
-)
-from commera.cart_prices import get_document_market
-from commera.cart_taxes import apply_market_taxes, clear_address_taxes
-from commera.checkout_hooks import apply_plugin_fees
-from commera.checkout_state import (
-	fix_payment_schedule_dates,
-	get_checkout_cart,
-	get_quotation_for_cart,
-	save_cart_quotation,
-	validate_cart_is_not_in_checkout,
-)
-from commera.core import (
-	ADDRESS_TYPES,
-	create_party,
-	get_checkout_address_title,
-	get_customer_contact,
-	get_user_by_email,
-	is_shoppers_address,
-	new_cart_quotation,
-	system_user_session,
-)
-from commera.discounts.pricing import refresh_code_discounts
-from commera.guest import (
+from commera.checkout.charges import apply_plugin_fees, clear_pickup_charges
+from commera.checkout.gateways import get_checkout_payment_methods
+from commera.checkout.guest import (
 	get_guest_cart_name,
+	is_guest,
 	set_guest_cart_cookie,
 	validate_guest_checkout_enabled,
 )
-from commera.item_price_guard import skip_auto_item_price
+from commera.checkout.item_price_guard import skip_auto_item_price
+from commera.checkout.prices import get_document_market
+from commera.checkout.quotation import fix_payment_schedule_dates, get_cart_quotation, new_cart_quotation
+from commera.checkout.session import (
+	get_checkout_cart,
+	get_quotation_for_cart,
+	lock_for_edit,
+	open_from_cart,
+	save_cart_quotation,
+)
+from commera.checkout.taxes import apply_market_taxes, clear_address_taxes
+from commera.checkout.totals import (
+	clear_delivery_option,
+	get_priced_checkout_summary,
+	set_charges,
+)
+from commera.customers.addresses import (
+	ADDRESS_TYPES,
+	get_checkout_address_title,
+	get_untranslated_address_name,
+	is_party_address,
+	is_shoppers_address,
+)
+from commera.customers.party import create_party, get_customer_contact, get_user_by_email
+from commera.customers.sign_in import get_placeholder_first_name, validate_single_email, validate_user_names
+from commera.gift_cards.checkout import is_digital_only_doc
 from commera.localization.address_countries import AddressCountries
 from commera.localization.address_states import normalize_phone, normalize_state
-from commera.plugin_events import get_handlers, get_plugin_fieldnames
-from commera.shopper_auth import get_placeholder_first_name, validate_single_email, validate_user_names
+from commera.localization.digits import to_ascii_digits
+from commera.platform.session import system_user_session
+from commera.plugins.fields import get_plugin_fieldnames
+from commera.plugins.hooks import get_handlers
+from commera.shipping.pickup import get_pickup_addresses, get_pickup_warehouses
 from commera.taxes.business import set_billing_identity
 from commera.taxes.regional import india
-from commera.utils import (
-	get_charge_account_head,
-	get_pickup_addresses,
-	get_pickup_warehouses,
-	get_untranslated_address_name,
-	to_ascii_digits,
-)
 
 ADDRESS_KINDS = ("billing_address", "shipping_address")
 
 
-def save_guest_cart(
-	cart: dict,
-	email: str | None,
-	*,
-	defer_save: bool = False,
-	billing_address: dict | None = None,
-	existing_quotation=None,
+def save_checkout_address(
+	address: dict, email: str | None = None, *, browser_cart: dict | None = None, follow_cart: bool = True
 ):
-	"""Book the browser cart to the customer of the email typed at checkout, creating the cart on first use."""
+	"""Save where the order goes and who pays, and return the shopper's checkout. The first call creates it.
+	`follow_cart` also takes a signed-in shopper's new cart lines; a guest's checkout always takes them."""
+	if is_guest():
+		quotation = open_guest_checkout(email, address.get("billing_address"), browser_cart)
+	elif follow_cart:
+		quotation = open_from_cart()
+	else:
+		quotation = lock_for_edit(get_cart_quotation())
+	save_quotation_address(quotation, address)
+	return quotation
+
+
+def open_guest_checkout(email: str | None, billing_address: dict | None, browser_cart: dict | None):
+	"""The guest's locked checkout, booked to the customer of the email they typed. Not saved yet."""
 	validate_guest_checkout_enabled()
 	email = cstr(email).strip().lower()
 	validate_single_email(email)
-	cart = get_checkout_cart(cart)
+	cart_name = get_guest_cart_name()
+	quotation = lock_for_edit(cart_name) if cart_name else None
+	cart = get_checkout_cart(browser_cart or {})
 	cart_key = set_guest_cart_cookie()
 	customer_name, contact_name = get_guest_party(email, billing_address=billing_address)
-
-	if existing_quotation is not None:
-		quotation = existing_quotation
-		set_guest_cart_party(quotation, customer_name, contact_name, email)
-	elif cart_name := get_guest_cart_name(cart_key):
-		quotation = frappe.get_doc("Quotation", cart_name)
-		validate_cart_is_not_in_checkout(cart_name)
+	if quotation:
 		set_guest_cart_party(quotation, customer_name, contact_name, email)
 	else:
 		quotation = new_cart_quotation(frappe.get_cached_doc("Customer", customer_name), email, contact_name)
 		quotation.custom_guest_cart_key = cart_key
-	return get_quotation_for_cart(cart, quotation, defer_save=defer_save)
+	return get_quotation_for_cart(cart, quotation, defer_save=True)
 
 
 def set_guest_cart_party(quotation, customer_name: str, contact_name: str, email: str):
@@ -128,22 +125,12 @@ def get_guest_party(email: str, *, billing_address: dict | None = None) -> tuple
 	return customer.name, contact.name
 
 
-def set_cod_charges(quotation):
-	if cod_charge := get_cod_charge(quotation):
-		add_cod_charge(quotation, cod_charge, get_charge_account_head())
-	# Saved even without a fee: submit keeps the cart's discounts, so this save prices them for cash on delivery.
-	quotation.flags.ignore_permissions = True
-	quotation.save()
-
-
-def save_quotation_address(quotation, address: dict, *, guarded: bool = False, include_response: bool = True):
+def save_quotation_address(quotation, address: dict):
 	for part in (address.get("billing_address"), address.get("shipping_address")):
 		if part and part.get("phone_number"):
 			part["phone_number"] = normalize_phone(part["phone_number"])
 		if part and not part.get("is_saved") and part.get("state"):
 			part["state"] = normalize_state(part.get("country"), part["state"])
-	if not guarded and not quotation.is_new():
-		validate_cart_is_not_in_checkout(quotation.name)
 	fix_payment_schedule_dates(quotation)
 	if address.get("is_store_pickup", False):
 		validate_store_pickup(address.get("store_pickup_warehouse"))
@@ -165,8 +152,7 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False, i
 		save_cart_quotation(quotation)
 		quotation.flags.commera_charges_fresh = True
 		record_checkout_activity(email=quotation.contact_email, quotation=quotation)
-
-		return get_address_saved_response(quotation) if include_response else None
+		return
 	quotation.custom_is_store_pickup = False
 	quotation.custom_store = ""
 	validate_guest_address_is_new(quotation, address)
@@ -209,8 +195,6 @@ def save_quotation_address(quotation, address: dict, *, guarded: bool = False, i
 	save_cart_quotation(quotation)
 	quotation.flags.commera_charges_fresh = True
 	record_checkout_activity(email=quotation.contact_email, quotation=quotation)
-
-	return get_address_saved_response(quotation) if include_response else None
 
 
 def needs_totals_refresh(quotation) -> bool:
@@ -264,8 +248,6 @@ def validate_guest_address_is_new(quotation, address: dict):
 
 def validate_checkout_addresses(quotation):
 	"""A delivery needs the party's own billing and shipping addresses, both still enabled."""
-	from commera.gift_cards.checkout import is_digital_only_doc
-
 	if quotation.custom_is_store_pickup or is_digital_only_doc(quotation):
 		return
 	for address in {quotation.customer_address, quotation.shipping_address_name}:
@@ -276,8 +258,6 @@ def validate_checkout_addresses(quotation):
 
 
 def validate_persisted_address_countries(quotation):
-	from commera.gift_cards.checkout import is_digital_only_doc
-
 	countries = AddressCountries.of(get_document_market(quotation))
 	fields = ["customer_address"]
 	if not quotation.custom_is_store_pickup and not is_digital_only_doc(quotation):
@@ -305,22 +285,6 @@ def validate_saved_addresses_belong_to_party(quotation, address: dict):
 		values = address.get(kind) or {}
 		if values.get("is_saved") and not is_party_address(quotation.party_name, values.get("address_id")):
 			raise frappe.PermissionError
-
-
-def is_party_address(party_name: str | None, address_name: str | None) -> bool:
-	if not party_name or not address_name:
-		return False
-	return bool(
-		frappe.db.exists(
-			"Dynamic Link",
-			{
-				"parenttype": "Address",
-				"parent": address_name,
-				"link_doctype": "Customer",
-				"link_name": party_name,
-			},
-		)
-	)
 
 
 def get_party_address_country(party_name: str, address_name: str | None) -> str | None:
@@ -360,8 +324,6 @@ def replace_placeholder_names(quotation, contact, billing_address: dict):
 
 
 def get_address_saved_response(quotation) -> dict:
-	from commera.checkout.payments import get_checkout_payment_methods
-
 	summary = get_priced_checkout_summary(quotation)
 	return {
 		"message": _("Addresses updated successfully"),
@@ -473,39 +435,3 @@ def validate_store_pickup(warehouse: str | None):
 	# Checkout only lists warehouses that have a Shop address, so one without is not a place to send a shopper.
 	if warehouse not in get_pickup_warehouses() or not get_pickup_addresses([warehouse]):
 		frappe.throw(_("Please select a valid pickup location."))
-
-
-def update_delivery_charges(quotation, *, persist: bool = True):
-	from commera.gift_cards.checkout import is_digital_only_doc
-
-	apply_market_taxes(quotation, get_document_market(quotation), switched=False)
-	if is_digital_only_doc(quotation):
-		clear_delivery_option(quotation, recalculate=False)
-		set_charges(quotation)
-	elif quotation.custom_is_store_pickup:
-		# A cart saved as a pickup before the owner switched pickup off must not reach payment as one.
-		validate_store_pickup(quotation.custom_store)
-		clear_pickup_charges(quotation)
-		apply_plugin_fees(quotation)
-	elif not reprice_selected_option(quotation):
-		set_charges(quotation)
-		validate_delivery_available(quotation)
-	if persist:
-		save_cart_quotation(quotation)
-	else:
-		with system_user_session(), skip_auto_item_price():
-			refresh_code_discounts(quotation)
-			from commera.gift_cards.redemption import allocate_gift_cards_on_quotation
-
-			allocate_gift_cards_on_quotation(quotation)
-
-
-def validate_delivery_available(quotation):
-	if is_delivery_unavailable(quotation):
-		# Not refuse_payment: the shopper can fix this, so it is no error to log.
-		frappe.throw(
-			_("We do not deliver to {0}. Please choose another address.").format(
-				_(quotation.get_shipping_address().get("country"))
-			),
-			title=_("Delivery Not Available"),
-		)

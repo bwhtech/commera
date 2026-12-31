@@ -1,10 +1,11 @@
 import frappe
 from frappe.utils.data import add_days, today
 
-from commera.api.payments import generate_quotation_for_cart, update_quotation_address
+from commera.api.storefront.browser_checkout import generate_quotation_for_cart, update_quotation_address
+from commera.checkout.quotation import get_cart_quotation
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.commera.doctype.commera_market.commera_market import get_country_code
-from commera.core import get_cart_quotation, get_party
+from commera.customers.party import get_party
 from commera.localization import pin_localization, resolve
 from commera.tests.test_market_taxes import TEMPLATE_DOCTYPE, MarketTaxTestCase
 from commera.tests.test_markets import UAE
@@ -136,7 +137,7 @@ class TestCartTaxRules(MarketTaxTestCase):
 		self.assertEqual(quotation.grand_total, 80)
 
 	def test_an_unclaimed_country_does_not_use_the_store_country_rule(self):
-		from commera.cart_taxes import get_market_country, get_tax_rule_template
+		from commera.checkout.taxes import get_market_country, get_tax_rule_template
 
 		self.make_tax_rule(self.vat, shipping_country=self.store_country)
 		with pin_localization(resolve("/", country="EG")[0]) as localization:

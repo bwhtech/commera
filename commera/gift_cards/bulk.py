@@ -18,7 +18,6 @@ from frappe import _
 from frappe.utils import validate_email_address
 from frappe.utils.data import cint, cstr, flt, getdate, today
 
-from commera.core import run_once_per_request_key
 from commera.gift_cards.accounting import (
 	SETTINGS_DOCTYPE,
 	resolve_company_accounts,
@@ -35,7 +34,8 @@ from commera.gift_cards.codes import (
 from commera.gift_cards.gl import summarize_reporting_amounts
 from commera.gift_cards.ledger import get_currency_precision, issue_batch, resolve_expiry_date
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE, SAFE_CARD_FIELDS, serialize_gift_card
-from commera.store_config import get_store_company, get_store_currency
+from commera.platform.request_keys import run_once_per_request_key
+from commera.platform.store_config import get_store_company, get_store_currency
 
 MAX_BULK_COUNT = 1000
 MAX_IMPORT_ROWS = 1000

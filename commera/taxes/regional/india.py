@@ -161,7 +161,7 @@ def gst_template_access():
 	if frappe.session.user == "Administrator" or not is_installed():
 		yield
 		return
-	from commera.core import system_user_session
+	from commera.platform.session import system_user_session
 
 	with system_user_session():
 		yield
@@ -235,7 +235,7 @@ def set_company_gstin(quotation, party_details):
 
 
 def get_pickup_address(warehouse: str) -> str | None:
-	from commera.utils import get_pickup_addresses
+	from commera.shipping.pickup import get_pickup_addresses
 
 	pickup = get_pickup_addresses([warehouse]).get(warehouse)
 	return pickup.name if pickup else None

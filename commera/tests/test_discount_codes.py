@@ -20,11 +20,10 @@ except ImportError:
 		make_sales_invoice as make_sales_invoice_from_delivery_note,
 	)
 
-from commera.cart_charges import apply_delivery_option, get_checkout_summary
-from commera.checkout.payments import drop_refused_codes
-from commera.checkout_state import CheckoutPriceChangedError
-from commera.compat import _make_sales_order, make_sales_invoice
-from commera.core import new_cart_quotation
+from commera.checkout.quotation import new_cart_quotation
+from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.checkout.review import drop_refused_codes
+from commera.checkout.totals import apply_delivery_option, get_checkout_summary
 from commera.discounts.allocations import get_allocations
 from commera.discounts.codes import add_code, generate_codes, get_code_discount
 from commera.discounts.doctype.commera_discount.commera_discount import DiscountCodeError
@@ -42,6 +41,7 @@ from commera.discounts.usage import (
 	record_discount_uses,
 	validate_discount_limits,
 )
+from commera.platform.compat import _make_sales_order, make_sales_invoice
 
 SHIRT_RATE = 90.0
 CAP_RATE = 40.0
@@ -1654,7 +1654,7 @@ class TestDiscountUsageAcrossRequests(IntegrationTestCase):
 		frappe.db.commit()
 
 	def test_a_placement_sees_a_use_another_request_committed_after_it_started(self):
-		from commera.core import retry_on_deadlock
+		from commera.platform.db import retry_on_deadlock
 
 		self.assertEqual(frappe.db.get_value("Commera Discount", self.discount, "times_used"), 0)
 
@@ -1671,7 +1671,7 @@ class TestDiscountUsageAcrossRequests(IntegrationTestCase):
 			validate(frappe.new_doc("Sales Order"), {(self.discount, self.code): 10}, {self.discount: 10}, [])
 
 	def test_two_placements_committed_together_both_count(self):
-		from commera.core import retry_on_deadlock
+		from commera.platform.db import retry_on_deadlock
 
 		self.assertEqual(frappe.db.get_value("Commera Discount", self.discount, "times_used"), 0)
 

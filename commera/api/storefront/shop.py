@@ -17,7 +17,7 @@ from commera.sdk.types import (
 	MenuItem,
 	Sitemap,
 )
-from commera.storefront_cache import SHOP_DOMAINS, cached_guest_api
+from commera.storefront.cache import SHOP_DOMAINS, cached_guest_api
 
 
 @rate_limited_guest_api("GET", limit=600, seconds=60)

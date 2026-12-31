@@ -15,11 +15,10 @@ from pathlib import Path
 # Legacy per-file ceilings — lower as cleanup lands, never raise.
 
 PYTHON_RAW_SQL_BASELINE: dict[str, int] = {
-	"commera/api/analytics.py": 1,
+	"commera/api/storefront/analytics.py": 1,
 	"commera/commera/doctype/product_review/product_review.py": 3,
-	"commera/core.py": 3,
-	"commera/item_price_guard.py": 1,
-	"commera/utils.py": 1,
+	"commera/platform/db.py": 3,
+	"commera/checkout/item_price_guard.py": 1,
 }
 
 PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {
@@ -29,14 +28,12 @@ PYTHON_GET_DOC_IN_LOOP_BASELINE: dict[str, int] = {
 	"commera/builder_themes/editor.py": 1,
 	"commera/commera/doctype/commera_menu/commera_menu.py": 1,
 	"commera/commera/doctype/commera_settings/navbar/navbar_manager.py": 1,
-	"commera/core.py": 1,
+	"commera/customers/party.py": 1,
 	"commera/discounts/usage.py": 1,
-	"commera/install_demo_data.py": 2,
-	"commera/install_fashion_demo_data.py": 1,
-	"commera/jobs.py": 1,
-	"commera/product_collections.py": 1,
-	"commera/store_options.py": 1,
-	"commera/webhooks.py": 1,
+	"commera/setup/demo/fashion.py": 1,
+	"commera/catalog/collection_products.py": 1,
+	"commera/catalog/store_options.py": 1,
+	"commera/events/webhooks.py": 1,
 	"commera/www/account/orders/index.py": 1,
 }
 
@@ -50,17 +47,21 @@ PYTHON_JSON_LOADS_BASELINE: dict[str, int] = {
 }
 
 PYTHON_GUEST_NO_RATE_LIMIT_BASELINE: dict[str, int] = {
-	"commera/api/cart.py": 3,
-	"commera/api/reviews.py": 1,
+	"commera/api/storefront/browser_cart.py": 1,
+	"commera/api/storefront/reviews.py": 1,
 	"commera/localization/boot_translations.py": 1,
 }
 
 PYTHON_SUCCESS_ENVELOPE_BASELINE: dict[str, int] = {
-	"commera/api/cart.py": 1,
-	"commera/api/return.py": 1,
+	"commera/api/storefront/browser_cart.py": 1,
 }
 
 PYTHON_UPWARD_API_IMPORT_BASELINE: dict[str, int] = {}
+
+# Frappe loads these from the app root. Every other module belongs to a domain package.
+ROOT_MODULES = frozenset({"__init__.py", "commands.py", "hooks.py", "uninstall.py"})
+# Neither shopper nor staff endpoints: the mobile app's store lookup and the page that accepts an invite.
+API_ROOT_MODULES = frozenset({"mobile.py", "store_invite.py"})
 
 DASHBOARD_FETCH_ALLOWLIST: set[str] = {
 	"dashboard/src/data/api.js",
@@ -467,6 +468,24 @@ def walk_upward_api_imports(
 					locations.setdefault(rel, []).append(node.lineno)
 
 
+def check_root_modules(root: Path) -> list[str]:
+	message = "[python-no-root-module] Put the module in the package of its domain (AGENTS.md lists them)."
+	return [
+		f"commera/{path.name}: {message}"
+		for path in sorted((root / "commera").glob("*.py"))
+		if path.name not in ROOT_MODULES
+	]
+
+
+def check_api_root_modules(root: Path) -> list[str]:
+	message = "[python-no-api-root-module] Put shopper endpoints in api/storefront, and staff endpoints in api/admin."
+	return [
+		f"commera/api/{path.name}: {message}"
+		for path in sorted((root / "commera/api").glob("*.py"))
+		if path.name not in API_ROOT_MODULES
+	]
+
+
 def check_custom_field_prefix(rel: str, tree: ast.Module) -> list[str]:
 	allowed = CUSTOM_FIELD_GENERIC_NAME_BASELINE.get(rel, frozenset())
 	declarations = [
@@ -485,7 +504,7 @@ def check_custom_field_prefix(rel: str, tree: ast.Module) -> list[str]:
 		or (isinstance(node, ast.alias) and (node.asname or node.name) == "CUSTOM_FIELDS")
 	]
 	installer_reads = set()
-	if rel == "commera/customizations.py":
+	if rel == "commera/setup/customizations.py":
 		installer_reads = {
 			node.args[0]
 			for node in ast.walk(tree)
@@ -948,6 +967,8 @@ def list_repo_files(root: Path) -> list[str]:
 def run_all_checks(root: Path) -> list[str]:
 	errors: list[str] = []
 	errors.extend(check_no_tracked_plans_or_pr_media(root))
+	errors.extend(check_root_modules(root))
+	errors.extend(check_api_root_modules(root))
 	errors.extend(check_python_rules(root))
 	errors.extend(check_custom_field_fixtures(root))
 	errors.extend(check_dashboard_rules(root))

@@ -1,7 +1,6 @@
 import frappe
 
 from commera.api.storefront import products as products_api
-from commera.api.utils import notify_user_product
 from commera.sdk import back_in_stock
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_product_details import ProductDetailPriceTestCase
@@ -37,13 +36,6 @@ class TestSdkBackInStock(ProductDetailPriceTestCase):
 		frappe.db.set_value("OOS Notify Subscription", {"user": self.shopper}, "notified", 1)
 
 		back_in_stock.notify_when_in_stock(self.item_code)
-
-		self.assertEqual(self.get_subscriptions(), [0])
-
-	def test_the_legacy_endpoint_subscribes_a_shopper(self):
-		frappe.set_user(self.shopper)
-
-		notify_user_product(self.item_code)
 
 		self.assertEqual(self.get_subscriptions(), [0])
 

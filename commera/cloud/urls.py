@@ -8,6 +8,12 @@ CLOUD_URL = "https://cloud.commera.app"
 # Set this in the site config to use another Commera Cloud, or to "" to use none.
 CLOUD_URL_CONFIG_KEY = "commera_cloud_url"
 LINK_PATH = "/v1/auth/frappe-cloud/exchange"
+SEND_CODE_PATH = "/v1/auth/self-hosted/code"
+VERIFY_CODE_PATH = "/v1/auth/self-hosted/verify"
+CONNECT_PATH = "/v1/auth/self-hosted/connect"
+SITE_PATH = "/v1/site"
+UNLINK_PATH = "/v1/site/unlink"
+BILLING_PATH = "/v1/site/billing"
 PUSH_PATH = "/v1/push/send"
 THEMES_PATH = "/v1/themes"
 

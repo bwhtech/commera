@@ -1,4 +1,4 @@
-from commera.notifications import seed_customer_emails
+from commera.emails.notifications import seed_customer_emails
 
 
 def execute():

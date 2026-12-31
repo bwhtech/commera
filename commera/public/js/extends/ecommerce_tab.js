@@ -189,7 +189,7 @@
 	// Through Item read: not every user who edits an Item may read Commera Settings.
 	async function get_item_form_settings() {
 		return frappe.xcall(
-			'commera.api.utils.get_form_settings',
+			'commera.api.admin.desk_forms.get_form_settings',
 			{ doctype: 'Item' },
 			'GET',
 		);
@@ -777,7 +777,7 @@
 		dialog.get_primary_btn().prop('disabled', true).text(__('Pricing…'));
 		try {
 			const response = await frappe.call({
-				method: 'commera.api.variant_pricing.set_variant_prices',
+				method: 'commera.api.admin.variant_pricing.set_variant_prices',
 				args,
 			});
 			const counts = response.message || {};
@@ -837,7 +837,7 @@
 		// One key per dialog: a retry after a lost response returns the first receipt, not a second.
 		const request_key = frappe.utils.get_random(20);
 		const stock_response = await frappe.call({
-			method: 'commera.api.utils.get_stock_for_items',
+			method: 'commera.api.admin.desk_forms.get_stock_for_items',
 			args: { item_codes },
 		});
 		const stock_by_item_code = stock_response.message || {};
@@ -1030,7 +1030,7 @@
 			}
 
 			const stock_response = await frappe.call({
-				method: 'commera.api.utils.get_stock_for_items',
+				method: 'commera.api.admin.desk_forms.get_stock_for_items',
 				args: { item_codes: size_item_codes },
 			});
 			Object.assign(stock_by_item_code, stock_response.message || {});

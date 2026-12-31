@@ -4,7 +4,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.shopper_auth import SHOPPER_ROLE, create_shopper_user
+from commera.customers.sign_in import SHOPPER_ROLE, create_shopper_user
 
 
 class TestRequestHooks(IntegrationTestCase):
@@ -12,7 +12,7 @@ class TestRequestHooks(IntegrationTestCase):
 		hooks = frappe.get_hooks("after_request", app_name="commera")
 
 		self.assertIn("commera.search.engine_cache.close_search_engine", hooks)
-		self.assertIn("commera.markdown_pages.negotiation.add_alternate_link", hooks)
+		self.assertIn("commera.discovery.markdown_pages.negotiation.add_alternate_link", hooks)
 
 
 class TestNewUsers(IntegrationTestCase):

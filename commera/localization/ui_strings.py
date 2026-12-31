@@ -11,7 +11,7 @@ from frappe.translate import (
 
 from commera.localization.boot_translations import get_translation_version
 from commera.localization.languages import StorefrontLanguages
-from commera.roles import is_commera_admin
+from commera.platform.roles import is_commera_admin
 
 # Frappe's source strings are English: an English page needs a dictionary only for overrides.
 SOURCE_LANGUAGE = "en"

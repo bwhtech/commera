@@ -31,7 +31,7 @@ class OGImageTemplate(Document):
 	def generate_preview(self):
 		from frappe.utils.file_manager import save_file
 
-		from commera.og import generator
+		from commera.discovery.og import generator
 
 		# Defense in depth on the Jinja (SSTI) sink, independent of doctype perms.
 		frappe.only_for("System Manager")

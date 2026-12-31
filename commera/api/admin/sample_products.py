@@ -4,15 +4,15 @@
 import frappe
 from frappe import _
 
-from commera import telemetry
 from commera.api.admin.catalog import delete_product
 from commera.catalog.collections import save_category
+from commera.catalog.option_rules import SIZE_ATTRIBUTE, ensure_attribute_exists
 from commera.catalog.products import save_product, save_product_published
-from commera.install_fashion_demo_data import FASHION_PRODUCTS, IMAGE_ROOT
-from commera.install_store_demo import get_currency_profile, to_local_price
-from commera.product_options import SIZE_ATTRIBUTE, ensure_attribute_exists
-from commera.swatches import COLOUR_ATTRIBUTE
-from commera.utils import get_store_currency
+from commera.catalog.swatches import COLOUR_ATTRIBUTE
+from commera.platform import telemetry
+from commera.platform.store_config import get_store_currency
+from commera.setup.demo.fashion import FASHION_PRODUCTS, IMAGE_ROOT
+from commera.setup.demo.store import get_currency_profile, to_local_price
 
 SAMPLE_FLAG = "custom_is_sample_product"
 SAMPLE_COLLECTION = "Demo products"

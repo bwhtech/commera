@@ -6,7 +6,7 @@
 {% set facets = listing.facets %}
 {% set from_handle = "" if query else (subcollection or collection or {}).handle %}
 {% set facet_filters = [] %}
-{% for option in facets.options %}{% set _added = facet_filters.append(("option." ~ option.name, _(option.name), option["values"], selected.options.get(option.name, []))) %}{% endfor %}
+{% for option in facets.options %}{% set _added = facet_filters.append(("option." ~ option.name, _("Amount") if option.name == "Denomination" else _(option.name), option["values"], selected.options.get(option.name, []))) %}{% endfor %}
 {% set _added = facet_filters.append(("brands", _("Brand"), facets.brands, selected.brands)) %}
 
 {{ price_notice(get_b2b_context(), "mt-3") }}

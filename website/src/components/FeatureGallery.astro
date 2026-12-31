@@ -56,11 +56,25 @@ import { illustrationUrl } from '../lib/illustration';
 		a:hover :global(svg) { transform: translateX(4px); color: var(--accent); }
 	}
 	@media (min-width: 941px) {
-		a:nth-child(3n)::before, a:nth-last-child(-n+3)::after { display: none; }
+		a:nth-child(3n)::before, a:last-child::after { display: none; }
 	}
 	@media (min-width: 621px) and (max-width: 940px) {
 		.gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-		a:nth-child(2n)::before, a:nth-last-child(-n+2)::after { display: none; }
+		a:nth-child(2n)::before, a:last-child::after { display: none; }
+	}
+	@media (min-width: 621px) {
+		a:last-child {
+			grid-column: 1 / -1;
+			display: grid;
+			grid-template-columns: auto auto;
+			justify-content: center;
+			column-gap: 32px;
+			text-align: left;
+		}
+		a:last-child::before { display: none; }
+		a:last-child .illustration { grid-row: span 2; margin: 0; }
+		a:last-child h2 { align-self: end; }
+		a:last-child p { align-self: start; max-width: 31ch; }
 	}
 	@media (max-width: 620px) {
 		.gallery { display: block; }

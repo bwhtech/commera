@@ -1,4 +1,5 @@
 {% from "components/macros/image.html" import image with context %}
+{% from "components/macros/gift_card.html" import gift_card_face with context %}
 {% from "components/macros/price.html" import price, discount_percent with context %}
 
 {% set card_ratio = {"Square": "aspect-square", "Landscape": "aspect-[4/3]"}.get(theme.card_image_ratio, "aspect-[3/4]") %}
@@ -8,7 +9,13 @@
 {% set discount = discount_percent(product) | int %}
 <a href="{{ commera.format.product_url(product.handle) }}{{ ('?from=' ~ (from_handle | urlencode)) if from_handle }}" class="group relative block">
 	<div class="relative overflow-hidden rounded-xl">
+		{% if product.is_gift_card and not product.image %}
+		<div class="media grid {{ card_ratio }} w-full place-items-center rounded-xl">
+			<div class="w-[78%] rounded-lg shadow-lg transition-transform duration-600 ease-out group-hover:scale-[1.03]">{{ gift_card_face() }}</div>
+		</div>
+		{% else %}
 		{{ image(product.image, product.title, 640, card_ratio ~ " w-full rounded-xl " ~ card_fit ~ " group-hover:scale-[1.03]", loading=loading, fetchpriority=fetchpriority) }}
+		{% endif %}
 		{% if product.hover_image %}
 		<img src="{{ commera.format.image_url(product.hover_image, 640) }}" alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full rounded-xl bg-surface-gray-2 opacity-0 transition-[opacity,scale] duration-600 ease-out {{ card_fit }} group-hover:scale-[1.03] group-hover:opacity-100">
 		{% endif %}

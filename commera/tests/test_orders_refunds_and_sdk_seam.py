@@ -97,12 +97,13 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 		self.assertEqual(upward, [], f"commera/orders/refunds.py imports upward modules: {upward}")
 
 	def test_shipping_tracking_order_access_and_shopper_auth_contracts(self):
-		from commera import order_access, shopper_auth
+		from commera.customers import sign_in as shopper_auth
+		from commera.orders import access as order_access
 		from commera.shipping import tracking
 
 		self.assertTrue(hasattr(tracking, "read_order_tracking"))
 		for symbol in ("email_order_link", "send_order_link_email"):
-			self.assertTrue(hasattr(order_access, symbol), f"commera.order_access missing {symbol}")
+			self.assertTrue(hasattr(order_access, symbol), f"commera.orders.access missing {symbol}")
 		for symbol in (
 			"MAX_OTP_ATTEMPTS",
 			"verify_otp",
@@ -114,12 +115,12 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 			"validate_user_names",
 			"get_placeholder_first_name",
 		):
-			self.assertTrue(hasattr(shopper_auth, symbol), f"commera.shopper_auth missing {symbol}")
+			self.assertTrue(hasattr(shopper_auth, symbol), f"commera.customers.sign_in missing {symbol}")
 
 		for rel_path in (
 			Path("shipping") / "tracking.py",
-			Path("order_access.py"),
-			Path("shopper_auth.py"),
+			Path("orders") / "access.py",
+			Path("customers") / "sign_in.py",
 		):
 			full_path = APP_ROOT / rel_path
 			self.assertEqual(_find_whitelisted_functions(full_path), [], f"{rel_path} has @whitelist")
@@ -137,37 +138,36 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 
 		account_imports = _collect_imported_modules(APP_ROOT / "sdk" / "account.py")
 		for forbidden in (
-			"commera.api.order_link",
-			"commera.api.orders",
-			"commera.api.shipping",
-			"commera.api.signup",
+			"commera.api.storefront.orders",
+			"commera.api.storefront.auth",
 		):
 			self.assertNotIn(forbidden, account_imports)
 
 		customer_payments_imports = _collect_imported_modules(
 			APP_ROOT / "api" / "admin" / "customer_payments.py"
 		)
-		self.assertNotIn("commera.api.orders", customer_payments_imports)
+		self.assertNotIn("commera.api.admin.refunds", customer_payments_imports)
 		self.assertIn("commera.orders.payments", customer_payments_imports)
 
 	def test_thinned_api_modules_are_thin_and_have_no_unused_imports(self):
-		orders_api_path = APP_ROOT / "api" / "orders.py"
+		orders_api_path = APP_ROOT / "api" / "admin" / "refunds.py"
 		line_count = len(orders_api_path.read_text(encoding="utf-8").splitlines())
-		self.assertLess(line_count, 80, f"commera/api/orders.py should be thin (<80L), got {line_count}L")
+		self.assertLess(
+			line_count, 80, f"commera/api/admin/refunds.py should be thin (<80L), got {line_count}L"
+		)
 		self.assertEqual(
 			sorted(_find_whitelisted_functions(orders_api_path)),
 			[
-				"cancel_order",
 				"create_order_refund",
 				"get_sales_order_refund_status",
+				"return_items",
 			],
 		)
 
 		for rel_path in (
-			Path("api") / "orders.py",
-			Path("api") / "order_link.py",
-			Path("api") / "shipping.py",
-			Path("api") / "signup.py",
+			Path("api") / "admin" / "refunds.py",
+			Path("api") / "storefront" / "auth.py",
+			Path("api") / "storefront" / "orders.py",
 		):
 			unused = _find_unused_top_level_imports(APP_ROOT / rel_path)
 			self.assertEqual(unused, [], f"{rel_path} has unused imports: {unused}")
@@ -212,13 +212,13 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 		self.assertEqual(tracking["events"], [])
 
 	def test_email_order_link_rotates_key_and_sends_for_matching_email(self):
-		from commera.order_access import email_order_link
+		from commera.orders.access import email_order_link
 
 		sales_order = make_test_sales_order()
 		contact_email = f"zz-link-{frappe.generate_hash(length=8)}@example.com"
 		sales_order.db_set({"contact_email": contact_email, "custom_order_access_key": "old-key"})
 
-		with patch("commera.notifications.send_order_email") as send_email:
+		with patch("commera.emails.notifications.send_order_email") as send_email:
 			message = email_order_link(sales_order.name, "wrong@example.com")
 			send_email.assert_not_called()
 			self.assertEqual(
@@ -239,7 +239,7 @@ class TestOrdersRefundsAndSdkSeam(IntegrationTestCase):
 		self.assertNotEqual(new_key, "old-key")
 
 	def test_verify_checkout_otp_allows_only_post(self):
-		from commera.api.signup import verify_checkout_otp
+		from commera.api.storefront.auth import sign_in_at_checkout as verify_checkout_otp
 
 		self.assertEqual(
 			tuple(frappe.allowed_http_methods_for_whitelisted_func.get(verify_checkout_otp) or ()),

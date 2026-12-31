@@ -5,7 +5,6 @@
 import frappe
 from frappe.utils import cint, cstr
 
-from commera import telemetry
 from commera.commera.doctype.commera_menu import commera_menu
 from commera.commera.doctype.commera_menu.commera_menu import (
 	MAX_DEPTH,
@@ -19,6 +18,7 @@ from commera.commera.doctype.commera_menu.commera_menu import (
 from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
 from commera.commera.doctype.commera_settings.editor_input import require_value
 from commera.commera.doctype.commera_settings.navbar.navbar_manager import apply_order, set_link
+from commera.platform import telemetry
 
 TELEMETRY_MENUS = {"Header": "navbar", "Footer": "footer"}
 

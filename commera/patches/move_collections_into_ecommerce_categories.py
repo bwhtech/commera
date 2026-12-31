@@ -2,8 +2,7 @@ import frappe
 from frappe.query_builder import DocType
 from frappe.utils import create_batch
 
-from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
-from commera.product_collections import (
+from commera.catalog.collection_products import (
 	COLLECTIONS_FIELD,
 	PRODUCT_COLLECTION,
 	STORE_COLLECTIONS,
@@ -11,7 +10,8 @@ from commera.product_collections import (
 	get_or_add_category_collections,
 	get_product_collections,
 )
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
+from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 
 
 def execute():

@@ -9,7 +9,7 @@ from commera.analytics.ai_referrers import (
 	get_ai_source,
 	tag_ai_visit,
 )
-from commera.api.analytics_dashboard import get_traffic_sources
+from commera.api.admin.analytics_dashboard import get_traffic_sources
 from commera.tests.test_analytics import AnalyticsCaptureTestBase
 
 NO_UTM = {"source": None, "medium": None, "campaign": None, "term": None, "content": None}

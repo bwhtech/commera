@@ -15,7 +15,7 @@ from commera.localization.urls import url
 from commera.sdk import catalog
 from commera.sdk.format import image_url
 from commera.shop_themes.doctype.shop_theme.shop_theme import BUILDER_THEME_TYPE, resolve_active_theme
-from commera.storefront_access import is_storefront_published
+from commera.storefront.access import is_storefront_published
 
 PREVIEW_PRODUCT_COUNT = 12
 PREVIEW_IMAGE_WIDTH = 160

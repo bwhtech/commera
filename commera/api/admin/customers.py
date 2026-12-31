@@ -33,10 +33,10 @@ from commera.api.admin.orders import (
 	read_paid_orders,
 )
 from commera.b2b.settings import is_b2b_enabled
-from commera.list_query import get_list_order_by, parse_list_conditions
 from commera.orders.packages import payable_total
 from commera.orders.payments import describe_payment_method
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
+from commera.platform.list_query import get_list_order_by, parse_list_conditions
 
 PAGE_LENGTH = 20
 

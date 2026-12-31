@@ -197,7 +197,7 @@ def get_menu_tree(menu, enabled_only=False):
 	if not menu:
 		return []
 	if enabled_only:
-		from commera.storefront_cache import get_epoch_cached
+		from commera.storefront.cache import get_epoch_cached
 
 		raw_entries, item_groups_by_entry = get_epoch_cached(
 			"commera_menu",

@@ -6,6 +6,7 @@ from frappe.model.document import Document
 from commera.commera.doctype.commera_menu.commera_menu import SLOT_FIELDS, validate_menu_slot
 from commera.shop_themes.doctype.shop_theme.shop_theme import clear_render_theme_context
 
+DEFAULT_THEME = "Commera Standard"
 # Bundled theme routes, matched on the path without its language prefix. Also seeded on install and
 # migrate: a fresh install marks patches applied without running them.
 DEFAULT_ROUTES = [
@@ -207,3 +208,10 @@ def get_compiled_routes():
 		routes = frappe.cache.get_value(COMPILED_ROUTES_CACHE_KEY, generator=build_compiled_routes)
 		frappe.local.shop_theme_compiled_routes = routes
 	return routes
+
+
+def set_default_theme():
+	settings = frappe.get_doc("Shop Theme Settings")
+	settings.active_theme = DEFAULT_THEME
+	settings.dynamic_pages_enabled = 1
+	settings.save(ignore_permissions=True)

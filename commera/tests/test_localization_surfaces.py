@@ -6,9 +6,9 @@ from frappe.tests import IntegrationTestCase
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+from commera.discovery.robots import get_private_path_rules
 from commera.localization import StorefrontLanguages, resolve
-from commera.migrate import get_private_path_rules
-from commera.order_access import get_order_link
+from commera.orders.access import get_order_link
 from commera.shop_themes.chrome_preview import get_preview_context, get_preview_language
 from commera.shop_themes.theme_resolver import build_base_context
 from commera.tests.test_localization import use_storefront_languages
@@ -17,7 +17,6 @@ APP_ROOT = frappe.get_app_path("commera")
 BASE_TEMPLATES = (
 	"themes/commera_standard/components/base.html",
 	"themes/shop_base_theme/components/base.html",
-	"themes/shop_default_theme/components/base.html",
 	"templates/layout.html",
 )
 HTML_TAG = re.compile(r"<html [^>]*>")

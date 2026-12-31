@@ -10,14 +10,16 @@ from frappe.translate import print_language
 from frappe.utils import add_to_date, get_year_ending, get_year_start, getdate, now_datetime
 from frappe.utils.data import flt, money_in_words
 
-from commera.api.orders import cancel_order
-from commera.api.payments import confirm_payment
-from commera.cart_charges import get_charge_amount, get_order_charge_lines
+from commera.api.storefront.browser_checkout import confirm_payment
 from commera.checkout import payments as checkout_payments
-from commera.checkout.payments import place_cod_order, validate_invoice_currency
-from commera.checkout_state import (
+from commera.checkout.charges import get_charge_amount, get_order_charge_lines
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
+from commera.checkout.payment_request import on_payment_request_update
+from commera.checkout.placement import get_order_shopper, place_cod_order
+from commera.checkout.review import validate_invoice_currency
+from commera.checkout.session import (
 	get_open_gateway_payment_request,
-	get_order_shopper,
 	save_cart_quotation,
 	validate_cart_is_not_in_checkout,
 )
@@ -26,23 +28,20 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gatew
 	configure_stripe_gateway,
 	remove_stripe_gateway,
 )
-from commera.compat import get_company_account, make_sales_invoice
-from commera.core import COD_PAYMENT_MODE
 from commera.discounts.codes import add_code
 from commera.discounts.usage import DiscountLimitError, add_usage
-from commera.doc_events.payment_request import on_payment_request_update
-from commera.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
-from commera.orders.invoicing import create_payment_entry
-from commera.plugin_events import (
-	PLUGINS_USER,
+from commera.events.delivery import (
 	RETRY_DELAYS_IN_MINUTES,
-	fire_event,
-	on_sales_order_cancel,
 	retry_delivery,
 	run_app_deliveries,
 	run_due_deliveries,
-	sweep_missed_cod_payments,
 )
+from commera.events.order_events import on_sales_order_cancel, sweep_missed_cod_payments
+from commera.events.outbox import fire_event
+from commera.orders.invoicing import create_payment_entry
+from commera.orders.refunds import cancel_shopper_order
+from commera.platform.compat import get_company_account, make_sales_invoice
+from commera.plugins.user import PLUGINS_USER
 from commera.sdk.events import CommeraEvent
 from commera.tests.test_admin_orders import make_shipping_rule
 from commera.tests.test_cart_checkout import (
@@ -579,13 +578,13 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		quotation = self.create_cart_quotation(currency=FOREIGN_CURRENCY, conversion_rate=3.75)
 		validate_invoice_currency(quotation)
 		with (
-			patch("commera.checkout.payments.get_rounding_account", return_value=None),
+			patch("commera.checkout.review.get_rounding_account", return_value=None),
 			self.assertRaisesRegex(frappe.ValidationError, "not available"),
 		):
 			validate_invoice_currency(quotation)
 
 	def test_company_currency_checkout_needs_no_rounding_account(self):
-		with patch("commera.checkout.payments.get_rounding_account", return_value=None):
+		with patch("commera.checkout.review.get_rounding_account", return_value=None):
 			validate_invoice_currency(self.quotation)
 
 	def create_fractional_invoice(self, rate, disabled, advance=0, rows=3, conversion_rate=3.75):
@@ -1099,7 +1098,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		address.city = "Dammam"
 		address.save(ignore_permissions=True)
 
-		with patch("commera.paid_checkout.escape_html", side_effect=RuntimeError("note")):
+		with patch("commera.checkout.paid_checkout.escape_html", side_effect=RuntimeError("note")):
 			sales_order, _sales_invoice = self.place_paid_cart(quotation)
 
 		self.assertEqual(sales_order.docstatus, 1)
@@ -1111,7 +1110,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		self.run_enqueued_jobs_now()
 
 		with patch(
-			"commera.notifications.get_order_link",
+			"commera.emails.notifications.get_order_link",
 			side_effect=lambda doc: link_languages.append(frappe.local.lang),
 		):
 			on_payment_request_update(self.payment_request)
@@ -1256,7 +1255,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def test_only_saving_a_new_cart_quotation_reports_a_checkout(self):
 		quotation = frappe.copy_doc(self.quotation)
-		with patch("commera.checkout_state.telemetry.capture") as capture:
+		with patch("commera.checkout.session.telemetry.capture") as capture:
 			save_cart_quotation(quotation)
 			save_cart_quotation(quotation)
 
@@ -1264,7 +1263,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def test_a_failed_payment_reports_its_gateway_once(self):
 		payment_request = self.create_pending_payment_request(self.create_cart_quotation())
-		with patch("commera.doc_events.payment_request.telemetry.capture") as capture:
+		with patch("commera.checkout.payment_request.telemetry.capture") as capture:
 			payment_request.status = "Not Paid"
 			payment_request.save(ignore_permissions=True)
 			payment_request.reload().save(ignore_permissions=True)
@@ -1273,20 +1272,20 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def test_a_cancelled_payment_reports_no_failure(self):
 		payment_request = self.create_pending_payment_request(self.create_cart_quotation())
-		with patch("commera.doc_events.payment_request.telemetry.capture") as capture:
+		with patch("commera.checkout.payment_request.telemetry.capture") as capture:
 			payment_request.status = "Cancelled"
 			payment_request.save(ignore_permissions=True)
 
 		capture.assert_not_called()
 
 	def test_a_paid_order_reports_its_gateway(self):
-		with patch("commera.checkout.payments.telemetry.capture") as capture:
+		with patch("commera.checkout.placement.telemetry.capture") as capture:
 			on_payment_request_update(self.payment_request)
 
 		capture.assert_called_once_with("order_received", {"payment_mode": "stripe"})
 
 	def test_a_cod_order_reports_cod(self):
-		with patch("commera.checkout.payments.telemetry.capture") as capture:
+		with patch("commera.checkout.placement.telemetry.capture") as capture:
 			self.place_cod_order_for_cart()
 
 		capture.assert_called_once_with("order_received", {"payment_mode": "cod"})
@@ -1294,7 +1293,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 	def test_a_refused_cod_order_reports_nothing(self):
 		frappe.db.set_single_value("Commera Settings", "cod_enabled", 0)
 		with (
-			patch("commera.checkout.payments.telemetry.capture") as capture,
+			patch("commera.checkout.placement.telemetry.capture") as capture,
 			self.assertRaises(frappe.ValidationError),
 		):
 			place_cod_order(self.quotation.name)
@@ -1400,7 +1399,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		sales_order.flags.ignore_permissions = True
 		sales_order.submit()
 		sales_invoice = self.submit_invoice_for(sales_order, qty=2)
-		with patch("commera.doc_events.payment_entry.on_payment_entry_submit"):
+		with patch("commera.commera_payment_gateways.payment_entry.on_payment_entry_submit"):
 			create_payment_entry(sales_invoice, GATEWAY, sales_invoice.outstanding_amount, None)
 		self.assertEqual(self.plugin_events(sales_order.name), ["order_placed"])
 
@@ -1434,7 +1433,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 		frappe.set_user(self.shopper)
 		with self.assertRaises(frappe.ValidationError) as raised:
-			cancel_order(sales_order.name)
+			cancel_shopper_order(sales_order.name)
 		frappe.set_user("Administrator")
 
 		self.assertIn(f"{CANCEL_REFUSAL} ({sales_order.name})", str(raised.exception))
@@ -1476,7 +1475,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		sales_order = self.place_cod_order_for_cart()
 
 		frappe.set_user(self.shopper)
-		cancel_order(sales_order.name)
+		cancel_shopper_order(sales_order.name)
 		frappe.set_user("Administrator")
 		on_sales_order_cancel(frappe.get_doc("Sales Order", sales_order.name))
 

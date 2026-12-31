@@ -9,21 +9,20 @@ from frappe.utils import add_days, today
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api import payments
+from commera.api.storefront import browser_checkout
 from commera.api.storefront import checkout as checkout_api
-from commera.cart_charges import get_charge_amount
 from commera.checkout import addresses as checkout_addresses
+from commera.checkout.approval import get_cod_total_key
+from commera.checkout.charges import get_charge_amount
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.guest import CART_TOKEN_HEADER
 from commera.checkout.payments import get_gateway_payment_request, resolve_checkout_payment
-from commera.checkout_state import (
-	CheckoutPriceChangedError,
-	get_cod_total_key,
-	get_payable_total,
-	validate_cart_is_not_in_checkout,
-)
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.checkout.session import validate_cart_is_not_in_checkout
+from commera.checkout.totals import get_payable_total
 from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
-from commera.guest import CART_TOKEN_HEADER
 from commera.sdk import cart as cart_sdk
 from commera.sdk import checkout
 from commera.sdk.types import (
@@ -330,7 +329,7 @@ class TestSdkCheckout(IntegrationTestCase):
 			checkout.start_payment(COD_PAYMENT_MODE, expected_total=1)
 
 	def test_personalization_is_part_of_the_checkout_review(self):
-		from commera.checkout_state import get_checkout_version
+		from commera.checkout.approval import get_checkout_version
 
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
@@ -519,7 +518,7 @@ class TestSdkCheckout(IntegrationTestCase):
 			(checkout.start_payment, {"expected_version": "stale"}, "checkout has changed"),
 			(checkout.start_payment, {"expected_total": total}, "order total has changed"),
 			(
-				payments.initiate_checkout_with_mode,
+				browser_checkout.initiate_checkout_with_mode,
 				{"delivery_option": "ZZ Express", "expected_total": total},
 				"order total has changed",
 			),
@@ -573,7 +572,7 @@ class TestSdkCheckout(IntegrationTestCase):
 			patch(f"{GATEWAY_REQUEST_CLASS}.release_if_unpaid") as release,
 			self.assertRaisesRegex(CheckoutPriceChangedError, "has expired"),
 		):
-			payments.initiate_checkout_with_mode(COD_PAYMENT_MODE)
+			browser_checkout.initiate_checkout_with_mode(COD_PAYMENT_MODE)
 
 		release.assert_not_called()
 		quotation.reload()
@@ -624,7 +623,7 @@ class TestSdkCheckout(IntegrationTestCase):
 
 		for name, edit in (
 			("address", lambda: checkout.set_addresses(SHIPPING_ADDRESS)),
-			("checkout", lambda: payments.initiate_checkout_with_mode(COD_PAYMENT_MODE)),
+			("checkout", lambda: browser_checkout.initiate_checkout_with_mode(COD_PAYMENT_MODE)),
 		):
 			with (
 				self.subTest(path=name),
@@ -634,13 +633,13 @@ class TestSdkCheckout(IntegrationTestCase):
 				release.assert_called_once()
 
 	def test_shipping_uses_one_checkout_guard(self):
-		from commera import checkout_state
+		from commera.checkout import session as checkout_session
 
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
 
 		with patch.object(
-			checkout_state, "recheck_cart_checkout", wraps=checkout_state.recheck_cart_checkout
+			checkout_session, "recheck_cart_checkout", wraps=checkout_session.recheck_cart_checkout
 		) as recheck:
 			checkout.set_shipping_option(None)
 

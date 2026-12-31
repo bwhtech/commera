@@ -6,10 +6,10 @@ from frappe import _
 from frappe.utils import create_batch, fmt_money, now, nowdate
 from frappe.utils.data import cint, cstr, flt
 
-from commera.base_prices import clear_template_price_cache, get_public_rates, get_todays_price_rows
-from commera.plugin_events import add_changed_products
+from commera.catalog.base_prices import clear_template_price_cache, get_public_rates, get_todays_price_rows
+from commera.events.catalog_events import add_changed_products
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.search.price_sync import queue_price_reindex
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
 # Above this many inserts the request would outlive the gateway timeout, so it moves to a worker.

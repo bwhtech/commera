@@ -17,7 +17,7 @@ from commera.localization import (
 	resolve,
 	translate,
 )
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 from commera.sdk import catalog
 from commera.tests.test_localization import set_storefront_languages
 from commera.tests.test_product_details import ProductDetailPriceTestCase

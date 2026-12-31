@@ -4,13 +4,14 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr
 
-from commera.cart_stock import get_cart_prices
-from commera.guest import is_guest, is_guest_checkout_enabled
+from commera.catalog.option_rules import sort_by_size_order
+from commera.catalog.stock import get_available_stocks
+from commera.checkout.guest import is_guest, is_guest_checkout_enabled
+from commera.checkout.stock import get_cart_prices
 from commera.localization import url
 from commera.localization.market_prices import MarketPrices
-from commera.product_options import sort_by_size_order
 from commera.sdk.lines import LineProducts
-from commera.utils import get_available_stocks, get_next_url
+from commera.storefront.urls import get_next_url
 
 no_cache = True
 

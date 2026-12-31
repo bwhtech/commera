@@ -5,7 +5,7 @@ import frappe
 from frappe import _, scrub
 from frappe.model.base_document import get_controller
 
-from commera.plugin_events import is_supported_app
+from commera.plugins.hooks import is_supported_app
 
 
 class ProviderNotRegisteredError(frappe.ValidationError):

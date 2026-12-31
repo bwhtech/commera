@@ -11,22 +11,27 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils.data import add_days, flt, today
+from frappe.utils.data import add_days, flt, now_datetime, today
+from frappe.website.serve import get_response_content
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+from commera.discovery.robots import setup_robots_txt
 from commera.gift_cards.accounting import ensure_gift_card_accounting
+from commera.gift_cards.fulfillment import fulfill_order_gift_cards
 from commera.gift_cards.ledger import issue as issue_gift_card
 from commera.gift_cards.products import create_gift_card_product
 from commera.localization.routing import localize_request
-from commera.migrate import setup_robots_txt
+from commera.orders.shopper_view.order_detail import build_order_detail_view
+from commera.orders.shopper_view.order_list import build_order_list_view
+from commera.platform.store_config import get_store_company, get_store_currency
 from commera.shop_themes.doctype.shop_theme.shop_theme import render_theme_context
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import (
 	DEFAULT_ROUTES,
+	clear_settings_cache,
 	seed_default_routes,
 )
 from commera.shop_themes.theme_resolver import ThemePageRenderer, find_theme_page
-from commera.store_config import get_store_company, get_store_currency
 from commera.tests import test_cart_checkout, test_plugin_events
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_localization import use_storefront_languages
@@ -168,7 +173,7 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		self.assertIn(".field[aria-invalid=true]", css)
 
 	def test_hosted_gift_card_page_renders_live_card_qr_security_headers_and_print_controls(self):
-		from commera.core import get_party
+		from commera.customers.party import get_party
 
 		shopper = self.create_shopper()
 		frappe.set_user(shopper)
@@ -207,7 +212,6 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		self.assertIn("Amina Noor", html)
 		self.assertIn('<bdi dir="auto">Happy birthday!</bdi>', html)
 		self.assertNotIn('<p dir="auto"', html)
-		self.assertIn("border-s-2", html)
 		self.assertIn(f"From <bdi>{customer_doc.customer_name}</bdi>", html)
 		self.assertIn("175.00", html)
 		self.assertIn("250.00", html)
@@ -271,8 +275,68 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		branded_pdp_html = self.render_route(f"/products/{created['handle']}").get_data(as_text=True)
 		self.assertIn("/files/custom-shop-logo.png", branded_card_html)
 		self.assertIn("/files/custom-shop-logo.png", branded_pdp_html)
-		self.assertIn("max-h-9", branded_card_html)
-		self.assertIn("max-h-9", branded_pdp_html)
+
+	def test_theme_settings_style_the_gift_card_on_the_product_and_the_hosted_page(self):
+		settings_doctype = "Commera Standard Settings"
+		self.theme_context["settings_doctype"] = settings_doctype
+		self.addCleanup(frappe.clear_document_cache, settings_doctype, settings_doctype)
+		_name, _code, token = self.issue_card(100.0)
+		created = create_gift_card_product(
+			title=f"ZZ Styled Card {frappe.generate_hash(length=6)}", denominations=[50.0], publish=1
+		)
+
+		def render_with(**values):
+			frappe.set_user("Administrator")
+			settings = frappe.get_doc(settings_doctype)
+			settings.update({"gift_card_color": None, "gift_card_text_color": None, **values})
+			settings.save()
+			frappe.set_user("Guest")
+			return [
+				self.render_route(route).get_data(as_text=True)
+				for route in (f"/products/{created['handle']}", f"/gift-cards/{token}")
+			]
+
+		for html in render_with():
+			self.assertNotIn("--theme-gift-card-color", html)
+			self.assertNotIn("gift-card-auto-ink", html)
+
+		for html in render_with(gift_card_color="#f6d9c9", gift_card_logo="/files/card-logo.png"):
+			self.assertIn("--theme-gift-card-color: #f6d9c9;", html)
+			self.assertIn("gift-card-auto-ink", html)
+			self.assertIn("/files/card-logo.png", html)
+
+		product_html, hosted_html = render_with(
+			gift_card_color="#f6d9c9", gift_card_text_color="#3b1d12", gift_card_image="/files/card-art.webp"
+		)
+		for html in (product_html, hosted_html):
+			self.assertIn("--theme-gift-card-text-color: #3b1d12;", html)
+			self.assertNotIn("gift-card-auto-ink", html)
+		self.assertIn('src="/files/card-art.webp"', product_html)
+
+	def test_gift_card_emails_use_the_live_themes_card_colours(self):
+		from commera.emails.notifications import render_customer_email
+		from commera.gift_cards import emails
+
+		settings_doctype = "Commera Standard Settings"
+		self.addCleanup(frappe.clear_document_cache, settings_doctype, settings_doctype)
+
+		def render_with(**values):
+			settings = frappe.get_doc(settings_doctype)
+			settings.update(
+				{"brand_color": None, "gift_card_color": None, "gift_card_text_color": None, **values}
+			)
+			settings.save()
+			args = {**emails.get_sample_gift_card_email_args(emails.EMAIL_RECEIVED), "language": "en"}
+			return render_customer_email(emails.EMAIL_RECEIVED, args)["html"]
+
+		with patch.object(emails, "resolve_active_theme", return_value=STARTER):
+			self.assertIn("background-color:#171717;border-radius:16px", render_with())
+			pale_html = render_with(brand_color="#0f5c3a", gift_card_color="#f6d9c9")
+			self.assertIn("background-color:#f6d9c9;border-radius:16px", pale_html)
+			self.assertIn("color:#000000", pale_html)
+			green_html = render_with(brand_color="#0f5c3a")
+			self.assertIn("background-color:#0f5c3a;border-radius:16px", green_html)
+			self.assertNotIn("color:#000000", green_html)
 
 	def test_hosted_gift_card_page_returns_404_with_private_headers_for_unknown_token(self):
 		frappe.set_user("Guest")
@@ -295,7 +359,6 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		use_storefront_languages(self, "en", published=("en", "ar"))
 		_name, _code, token = self.issue_card(100.0)
 		trackers = ("googletagmanager", "G-ZZGIFTCARD", "zz_tracker", "page_view", "analytics.capture")
-		default_theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", "shop_default_theme")
 		frappe.set_user("Guest")
 
 		# The same trackers do run on an ordinary page.
@@ -303,15 +366,13 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		for tracker in trackers:
 			self.assertIn(tracker, balance_html)
 
-		for theme_dir in (STARTER_DIR, default_theme_dir):
-			with self.subTest(theme=os.path.basename(theme_dir)):
-				response = self.render_route(f"/gift-cards/{token}", theme_dirs=[theme_dir])
-				self.assertEqual(response.status_code, 200)
-				html = response.get_data(as_text=True)
-				for tracker in trackers:
-					self.assertNotIn(tracker, html)
-				# Holds every canonical, og:url, and alternate-language tag.
-				self.assertNotIn(token, html.split("</head>")[0])
+		response = self.render_route(f"/gift-cards/{token}")
+		self.assertEqual(response.status_code, 200)
+		html = response.get_data(as_text=True)
+		for tracker in trackers:
+			self.assertNotIn(tracker, html)
+		# Holds every canonical, og:url, and alternate-language tag.
+		self.assertNotIn(token, html.split("</head>")[0])
 
 		fallback = Path(frappe.get_app_path("commera", "www", "gift_cards", "view.html")).read_text()
 		for block in ("analytics_head", "analytics_events"):
@@ -424,8 +485,7 @@ class TestGiftCardViewPageAndRouting(GiftCardThemeRenderBase):
 		disabled_html = self.render_route(f"/gift-cards/{token}").get_data(as_text=True)
 		self.assertIn("Disabled", disabled_html)
 		self.assertIn("has been disabled", disabled_html)
-		self.assertIn("bg-on-brand/10", disabled_html)
-		self.assertIn("bg-on-brand/45", disabled_html)
+		self.assertIn("bg-surface-gray-3 text-ink-gray-7", disabled_html)
 		self.assertEqual(
 			get_gift_card_status_presentation("Disabled")["tone"],
 			"neutral",
@@ -537,7 +597,7 @@ class TestGiftCardBalanceCheckerAndAccountWallet(GiftCardThemeRenderBase):
 		self.assertIn("Gift card balance lookup is currently unavailable.", disabled_html)
 
 	def test_account_gift_cards_redirects_guest_and_renders_shopper_wallet_and_nav_link(self):
-		from commera.core import get_party
+		from commera.customers.party import get_party
 		from commera.gift_cards.ledger import debit as debit_gift_card
 		from commera.gift_cards.presentation import get_transaction_type_label
 
@@ -635,34 +695,30 @@ class TestGiftCardProductAndRecipientSubtitles(GiftCardThemeRenderBase):
 		self.assertEqual(gc_response.status_code, 200)
 		self.assertIn("aspect-[1.586/1]", gc_html)
 		self.assertIn("lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]", gc_html)
-		self.assertIn("Digital gift card", gc_html)
-		self.assertIn("gift_preview_recipient", gc_html)
+		self.assertIn("Delivered by email", gc_html)
+		self.assertIn('x-ref="card_amount"', gc_html)
+		self.assertIn("gift_note.message", gc_html)
+		self.assertNotIn('x-html="money(price)"', gc_html)
 		self.assertIn("<bdi>Amount</bdi></p>", gc_html)
 		self.assertNotIn("<bdi>Denomination</bdi>", gc_html)
-		self.assertIn("grid grid-cols-2 gap-2 sm:flex sm:flex-wrap", gc_html)
+		self.assertIn("grid gap-2 grid-cols-3", gc_html)
 		self.assertIn('x-data="gift_card_recipient_form"', gc_html)
-		self.assertNotIn("Send as a gift", gc_html)
-		self.assertIn("Send this gift card to someone else", gc_html)
-		self.assertIn("size-5", gc_html)
-		self.assertIn("Recipient email", gc_html)
+		self.assertIn("Who is it for?", gc_html)
+		self.assertIn('data-gift-choice="true"', gc_html)
+		self.assertIn('data-gift-timing="true"', gc_html)
 		self.assertIn('inputmode="email"', gc_html)
 		self.assertIn('autocapitalize="none"', gc_html)
 		recipient_form_html = gc_html[
-			gc_html.index('id="gc-recipient-email"') : gc_html.index('id="gc-send-on"')
+			gc_html.index('id="gc-recipient-name"') : gc_html.index('id="gc-send-on"')
 		]
 		self.assertIn('autocomplete="off"', recipient_form_html)
 		self.assertNotIn('autocomplete="email"', recipient_form_html)
 		self.assertNotIn('autocomplete="name"', recipient_form_html)
-		self.assertIn("Recipient name", gc_html)
-		self.assertIn("Personal message", gc_html)
 		self.assertIn("h-auto min-h-24", gc_html)
-		self.assertIn("Add a personal note...", gc_html)
-		self.assertIn("String(recipient_message || '').length", gc_html)
-		self.assertNotIn("remaining_chars", gc_html)
-		self.assertIn("Leave blank to send right away.", gc_html)
+		self.assertIn('x-show="remaining_chars <= 50"', gc_html)
 		self.assertIn("gc-recipient-email-error", gc_html)
 		self.assertIn("250", gc_html)
-		self.assertIn('type="date"', gc_html)
+		self.assertIn('id="gc-calendar"', gc_html)
 		self.assertIn("50", gc_html)
 		self.assertIn("100", gc_html)
 		self.assertIn('"is_gift_card": true', gc_html)
@@ -673,11 +729,11 @@ class TestGiftCardProductAndRecipientSubtitles(GiftCardThemeRenderBase):
 		regular_html = regular_response.get_data(as_text=True)
 		self.assertEqual(regular_response.status_code, 200)
 		self.assertNotIn('x-data="gift_card_recipient_form"', regular_html)
-		self.assertNotIn("Send this gift card to someone else", regular_html)
-		self.assertNotIn("aspect-[1.586/1]", regular_html)
+		self.assertNotIn("Who is it for?", regular_html)
+		self.assertNotIn('x-ref="card_amount"', regular_html)
 
 	def test_recipient_summary_renders_across_cart_checkout_confirmation_and_order_detail(self):
-		from commera.core import get_party
+		from commera.customers.party import get_party
 
 		created = create_gift_card_product(
 			title=f"ZZ Recipient Gift Card {frappe.generate_hash(length=6)}",
@@ -740,9 +796,33 @@ class TestGiftCardProductAndRecipientSubtitles(GiftCardThemeRenderBase):
 		detail_html = self.render_route("/account/orders/detail", order_id=sales_order.name).get_data(
 			as_text=True
 		)
-		self.assertIn("Maya Ali (maya@example.com)", detail_html)
-		self.assertIn("Recipient:", detail_html)
+		self.assertIn("For Maya Ali (maya@example.com)", detail_html)
 		self.assertIn("Sends on", detail_html)
+		self.assertNotIn("Preparing to ship", detail_html)
+		self.assertNotIn("Delivery address", detail_html)
+		self.assert_order_reads(sales_order.name, "Order placed")
+
+		with self.set_user("Administrator"):
+			fulfill_order_gift_cards(sales_order.name, require_paid=False)
+		self.assert_order_reads(sales_order.name, "Scheduled")
+
+		card = frappe.get_doc("Commera Gift Card", {"sales_order": sales_order.name})
+		card.db_set({"status": "Active", "notification_sent_at": now_datetime()})
+		self.assert_order_reads(sales_order.name, "Sent")
+		card.db_set("notification_delivery_state", "queued")
+		self.assert_order_reads(sales_order.name, "Confirmed")
+		card.db_set("notification_delivery_state", "failed")
+		self.assert_order_reads(sales_order.name, "Not sent")
+		card.db_set("status", "Disabled")
+		self.assert_order_reads(sales_order.name, "Disabled")
+
+	def assert_order_reads(self, order_name: str, label: str):
+		view = build_order_detail_view(order_name)
+		self.assertEqual(view["badge"]["label"], label)
+		self.assertEqual(view["stepper"], [])
+		listed = next(row for row in build_order_list_view()["orders"] if row["name"] == order_name)
+		self.assertEqual(listed["badge"]["label"], label)
+		self.assertNotIn("hip", listed["next_step"])
 
 
 class TestGiftCardUnifiedCheckoutAndOrderBreakdown(GiftCardThemeRenderBase):
@@ -787,7 +867,7 @@ class TestGiftCardUnifiedCheckoutAndOrderBreakdown(GiftCardThemeRenderBase):
 		self.assertEqual(checkout_html.count('@click="open_code_input()"'), 1)
 
 	def test_split_tender_order_renders_gift_card_and_gateway_breakdown_on_confirmation_and_detail(self):
-		from commera.core import get_party
+		from commera.customers.party import get_party
 		from commera.gift_cards.codes import mask_gift_card_code
 
 		shopper = self.create_shopper()
@@ -846,21 +926,8 @@ class TestGiftCardUnifiedCheckoutAndOrderBreakdown(GiftCardThemeRenderBase):
 		self.assertIn("Gift card", detail_html)
 		self.assertIn("100.00", detail_html)
 
-	def test_shop_default_theme_gift_card_copy_button_uses_data_attribute_without_nested_quotes(self):
-		default_theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", "shop_default_theme")
-		_card_name, formatted_code, token = self.issue_card(100.0)
-		frappe.set_user("Guest")
-
-		response = self.render_route(f"/gift-cards/{token}", theme_dirs=[default_theme_dir])
-		html = response.get_data(as_text=True)
-
-		self.assertEqual(response.status_code, 200)
-		self.assertIn(f'data-code="{formatted_code}"', html)
-		self.assertIn("navigator.clipboard?.writeText(this.dataset.code)", html)
-		self.assertNotIn('writeText("', html)
-
 	def test_older_checkout_charges_the_amount_due_and_can_remove_the_card(self):
-		from commera.core import get_cart_quotation
+		from commera.checkout.quotation import get_cart_quotation
 		from commera.sdk import cart as cart_sdk
 		from commera.sdk import checkout as checkout_sdk
 		from commera.tests.test_sdk_checkout import BILLING_ADDRESS
@@ -878,11 +945,14 @@ class TestGiftCardUnifiedCheckoutAndOrderBreakdown(GiftCardThemeRenderBase):
 		amount_due = flt(quotation.grand_total - 60.0, quotation.precision("grand_total"))
 		self.assertGreaterEqual(amount_due, 40.0)
 
-		default_theme_dir = os.path.join(frappe.get_app_path("commera"), "themes", "shop_default_theme")
-		response = self.render_route("/cart/checkout", theme_dirs=[default_theme_dir])
-		html = response.get_data(as_text=True)
+		frappe.db.set_single_value("Shop Theme Settings", "active_theme", "Shop Base Theme")
+		clear_settings_cache()
+		frappe.local.request = Request(EnvironBuilder(path="/cart/checkout").get_environ())
+		frappe.local.form_dict = frappe._dict()
+		frappe.local.request_cache.clear()
+		localize_request()
+		html = get_response_content(frappe.local.request.path)
 
-		self.assertEqual(response.status_code, 200)
 		self.assertIn(f"checkout_total: {amount_due},", html)
 		self.assertIn("this.charge_summary.amount_due ?? this.charge_summary.total) === 0", html)
 		self.assertIn("this.checkout_total = summary.amount_due ?? summary.total;", html)

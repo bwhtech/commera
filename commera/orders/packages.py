@@ -11,11 +11,12 @@ from frappe import _
 from frappe.contacts.doctype.address.address import get_company_address
 from frappe.utils.data import cint, cstr, flt, get_time, getdate, now_datetime
 
-from commera.core import COD_PAYMENT_MODE, latest_committed_reads
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.customers.addresses import get_address_lines
 from commera.localization.formatter import Formatter
 from commera.orders.status import update_sales_order_ecommerce_status
+from commera.platform.db import latest_committed_reads
 from commera.shipping.tracking import read_delivered_scans
-from commera.utils import get_address_lines
 
 FULFILMENT_LOG_SUBJECT = "commera_fulfilment"
 

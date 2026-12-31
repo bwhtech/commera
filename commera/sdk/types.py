@@ -130,6 +130,7 @@ class OrderLine(TypedDict):
 	rate: float
 	amount: float
 	image: str | None
+	is_gift_card: bool
 	discount: float
 	attributes: dict[str, str]
 
@@ -289,6 +290,7 @@ class CartLineProduct(TypedDict):
 	# The colour and size in the request language, e.g. "Black · M".
 	variant_title: str
 	image: str | None
+	is_gift_card: bool
 
 
 class PricedCartLine(TypedDict):

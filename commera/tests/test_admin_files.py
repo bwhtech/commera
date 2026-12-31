@@ -10,7 +10,7 @@ from PIL import Image
 
 from commera.api.admin.catalog import add_product_images
 from commera.api.admin.files import get_image_files
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 
 

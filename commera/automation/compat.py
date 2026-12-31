@@ -7,7 +7,7 @@ from contextlib import contextmanager
 import frappe
 from frappe import _
 
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
 
 try:
 	from frappe.automation_engine.actions.base import has_role_permission, render_flow_template

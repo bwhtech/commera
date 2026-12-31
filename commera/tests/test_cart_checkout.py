@@ -7,45 +7,43 @@ import frappe
 from frappe.model.document import Document
 from frappe.tests import IntegrationTestCase
 
-from commera.api.cart import (
+from commera.api.storefront.browser_cart import (
 	get_detail_for_cart_items,
+	sync_server_cart,
 	update_variant,
 	validate_cart_stock,
 )
-from commera.api.checkout import apply_shipping_rule
-from commera.api.payments import (
+from commera.api.storefront.browser_checkout import (
+	apply_shipping_rule,
 	confirm_payment,
 	generate_quotation_for_cart,
 	initiate_checkout_with_mode,
+	set_delivery_option,
 	update_quotation_address,
 )
-from commera.api.server_cart import sync_server_cart
-from commera.api.shipping import set_delivery_option
-from commera.cart_charges import (
-	DELIVERY_CHARGE_DESCRIPTION,
-	apply_delivery_option,
-	get_cart_context,
-	get_checkout_summary,
-	get_order_charge_lines,
-)
-from commera.cart_stock import MAX_CART_LINES, get_stock_shortfalls, validate_stock_available
+from commera.catalog.stock import get_available_stocks
 from commera.checkout import addresses as checkout_addresses
-from commera.checkout.addresses import update_delivery_charges
-from commera.checkout_state import (
-	CheckoutPriceChangedError,
-	get_cod_total_key,
+from commera.checkout.approval import get_cod_total_key
+from commera.checkout.charges import DELIVERY_CHARGE_DESCRIPTION, get_order_charge_lines
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.delivery import get_cart_context
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.checkout.review import update_delivery_charges
+from commera.checkout.session import (
 	get_open_gateway_payment_request,
 	save_cart_quotation,
 	validate_cart_is_not_in_checkout,
 )
+from commera.checkout.stock import MAX_CART_LINES, get_stock_shortfalls, validate_stock_available
+from commera.checkout.totals import apply_delivery_option, get_checkout_summary
 from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
-from commera.core import COD_PAYMENT_MODE, get_cart_quotation
 from commera.discounts.codes import add_code
 from commera.sdk import cart as cart_sdk
+from commera.shipping.pickup import get_pickup_addresses
 from commera.shipping.rates import get_rate_request, get_request_fingerprint
 from commera.tests.test_admin_orders import ensure_fiscal_year
 from commera.tests.test_server_cart import commit_on_other_connection
-from commera.utils import get_available_stocks, get_pickup_addresses
 from commera.www.cart.checkout import get_context as get_checkout_context
 from commera.www.cart.checkout import get_store_pickup_addresses
 
@@ -90,7 +88,7 @@ def roll_back_retries_to_a_savepoint(test_case, save_point: str = "deadlock_retr
 	rollback = frappe.db.rollback
 	for patcher in (
 		patch.object(frappe.db, "rollback", side_effect=lambda: rollback(save_point=save_point)),
-		patch("commera.core.time.sleep"),
+		patch("commera.platform.db.time.sleep"),
 	):
 		patcher.start()
 		test_case.addCleanup(patcher.stop)
@@ -180,7 +178,7 @@ class TestCartCheckout(IntegrationTestCase):
 				}
 			).insert(ignore_permissions=True)
 
-		# Bin is how commera.utils.get_available_stocks reads sellable qty; erpnext creates it the same way.
+		# Bin is how commera.catalog.stock.get_available_stocks reads sellable qty; erpnext creates it the same way.
 		frappe.get_doc(
 			{
 				"doctype": "Bin",
@@ -304,7 +302,7 @@ class TestCartCheckout(IntegrationTestCase):
 		snapshot = self.stale_cart_snapshot()
 		modified_before = frappe.db.get_value("Quotation", snapshot.name, "modified")
 
-		with patch("commera.api.shipping.get_cart_quotation", return_value=snapshot):
+		with patch("commera.api.storefront.browser_checkout.get_cart_quotation", return_value=snapshot):
 			set_delivery_option()
 
 		self.assertGreater(frappe.db.get_value("Quotation", snapshot.name, "modified"), modified_before)
@@ -316,7 +314,7 @@ class TestCartCheckout(IntegrationTestCase):
 		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
 		snapshot = self.stale_cart_snapshot()
 
-		with patch("commera.api.payments.get_cart_quotation", return_value=snapshot):
+		with patch("commera.api.storefront.browser_checkout.get_cart_quotation", return_value=snapshot):
 			checkout = initiate_checkout_with_mode(COD_PAYMENT_MODE)
 
 		self.assertIn(snapshot.name, checkout["order_url"])
@@ -624,7 +622,7 @@ class TestCartCheckout(IntegrationTestCase):
 
 	def quote_express(self, amount: float = 50.0):
 		return patch.multiple(
-			"commera.cart_charges",
+			"commera.checkout.delivery",
 			has_delivery_options=Mock(return_value=True),
 			get_quoted_options=Mock(return_value=[{"title": "ZZ Express", "amount": amount}]),
 		)
@@ -704,7 +702,7 @@ class TestCartCheckout(IntegrationTestCase):
 		options = [{"title": "ZZ Courier", "amount": 10.0, "phone_required": True}]
 
 		with (
-			patch("commera.cart_charges.get_quoted_options", return_value=options),
+			patch("commera.checkout.delivery.get_quoted_options", return_value=options),
 			self.assertRaisesRegex(frappe.ValidationError, "needs a phone number"),
 		):
 			set_delivery_option("ZZ Courier")

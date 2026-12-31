@@ -9,17 +9,12 @@ from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 
-from commera import plugin_events
 from commera.api.admin import webhooks as webhooks_api
-from commera.orders.status import fire_status_events, update_sales_order_ecommerce_status
-from commera.roles import COMMERA_ADMIN, COMMERA_USER, add_commera_roles
-from commera.sdk import STORE_ORDER_TYPE
-from commera.sdk.events import HANDLER_HOOKS, CommeraEvent
-from commera.shipping.testing import insert_shipment_record
-from commera.tests.test_admin_orders import make_test_sales_order
-from commera.tests.test_order_status import deliver as deliver_order
-from commera.tests.test_product_details import ProductDetailPriceTestCase
-from commera.webhooks import (
+from commera.events import catalog_events
+from commera.events import delivery as event_delivery
+from commera.events.order_events import on_sales_order_update_after_submit
+from commera.events.outbox import fire_event, get_event_handlers
+from commera.events.webhooks import (
 	ALLOW_LOCAL_URLS_CONFIG,
 	EVENT_HEADER,
 	EVENT_ID_HEADER,
@@ -33,6 +28,14 @@ from commera.webhooks import (
 	deliver,
 	get_subscriptions,
 )
+from commera.orders.status import fire_status_events, update_sales_order_ecommerce_status
+from commera.platform.roles import COMMERA_ADMIN, COMMERA_USER, add_commera_roles
+from commera.sdk import STORE_ORDER_TYPE
+from commera.sdk.events import HANDLER_HOOKS, CommeraEvent
+from commera.shipping.testing import insert_shipment_record
+from commera.tests.test_admin_orders import make_test_sales_order
+from commera.tests.test_order_status import deliver as deliver_order
+from commera.tests.test_product_details import ProductDetailPriceTestCase
 
 SECRET = "zz-webhook-secret"
 WEBHOOK_ADMIN = "zz-webhook-admin@example.com"
@@ -98,25 +101,25 @@ class TestWebhooks(ProductDetailPriceTestCase):
 
 	def deliver_and_fail(self, event: CommeraEvent, post=post_unless_down):
 		# deliver commits its logs before it raises, which would commit the test's fixtures with them.
-		with patch("commera.webhooks.http_post", side_effect=post), patch.object(frappe.db, "commit"):
+		with patch("commera.events.webhooks.http_post", side_effect=post), patch.object(frappe.db, "commit"):
 			with self.assertRaises(WebhookDeliveryError):
 				deliver(event)
 
 	def test_no_event_is_recorded_until_a_webhook_subscribes(self):
-		self.assertNotIn(HANDLER, plugin_events.get_handlers("commera_events", "product_updated"))
+		self.assertNotIn(HANDLER, get_event_handlers("product_updated"))
 
 		webhook = make_webhook(["product_updated"])
 
-		self.assertIn(HANDLER, plugin_events.get_handlers("commera_events", "product_updated"))
-		self.assertNotIn(HANDLER, plugin_events.get_handlers("commera_events", "order_paid"))
+		self.assertIn(HANDLER, get_event_handlers("product_updated"))
+		self.assertNotIn(HANDLER, get_event_handlers("order_paid"))
 		webhook.enabled = 0
 		webhook.save()
-		self.assertNotIn(HANDLER, plugin_events.get_handlers("commera_events", "product_updated"))
+		self.assertNotIn(HANDLER, get_event_handlers("product_updated"))
 
 	def test_a_disabled_webhook_subscribes_to_nothing(self):
 		make_webhook(["menu_updated"], enabled=0)
 
-		self.assertNotIn(HANDLER, plugin_events.get_handlers("commera_events", "menu_updated"))
+		self.assertNotIn(HANDLER, get_event_handlers("menu_updated"))
 
 	def test_webhooks_are_offered_exactly_the_events_they_get(self):
 		options = frappe.get_meta("Commera Webhook Event").get_field("event").options.split("\n")
@@ -135,7 +138,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 		item_style = frappe.db.get_value("Style Attribute Variant", {"route": route}, "item_style")
 		make_webhook(["product_updated"])
 
-		with patch("commera.webhooks.http_post", return_value=make_response()) as post:
+		with patch("commera.events.webhooks.http_post", return_value=make_response()) as post:
 			deliver(self.make_event("product_updated", {"item_code": item_style, "changed": ["price"]}))
 
 		body, headers = post.call_args.kwargs["data"], post.call_args.kwargs["headers"]
@@ -162,7 +165,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 			created_at=now_datetime(),
 		)
 
-		with patch("commera.webhooks.http_post", return_value=make_response()) as post:
+		with patch("commera.events.webhooks.http_post", return_value=make_response()) as post:
 			deliver(event)
 
 		self.assertEqual(frappe.parse_json(post.call_args.kwargs["data"])["data"]["handles"], [route])
@@ -170,7 +173,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 	def test_a_delivery_is_logged_with_what_was_posted(self):
 		webhook = make_webhook(["menu_updated"])
 
-		with patch("commera.webhooks.http_post", return_value=make_response()) as post:
+		with patch("commera.events.webhooks.http_post", return_value=make_response()) as post:
 			deliver(self.make_event("menu_updated", {}))
 
 		[log] = get_logs(webhook.name)
@@ -194,7 +197,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 		self.assertGreater(down_log.next_retry_at, now_datetime())
 		self.assertEqual(frappe.db.get_value("Commera Webhook", down.name, "failed_attempts"), 1)
 
-		with patch("commera.webhooks.http_post", side_effect=post_unless_down) as post:
+		with patch("commera.events.webhooks.http_post", side_effect=post_unless_down) as post:
 			with patch.object(frappe.db, "commit"), self.assertRaises(WebhookDeliveryError):
 				deliver(event)
 
@@ -205,7 +208,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 	def test_the_last_retry_fails_the_log(self):
 		down = make_webhook(["menu_updated"], url=DOWN_URL)
 		event = self.make_event("menu_updated", {})
-		for _attempt in range(len(plugin_events.RETRY_DELAYS_IN_MINUTES) + 1):
+		for _attempt in range(len(event_delivery.RETRY_DELAYS_IN_MINUTES) + 1):
 			self.deliver_and_fail(event)
 
 		[log] = get_logs(down.name)
@@ -299,12 +302,14 @@ class TestWebhooks(ProductDetailPriceTestCase):
 
 	def test_a_replay_posts_the_logged_body_signed_with_the_current_secret(self):
 		webhook = make_webhook(["menu_updated"])
-		with patch("commera.webhooks.http_post", return_value=make_response()):
+		with patch("commera.events.webhooks.http_post", return_value=make_response()):
 			deliver(self.make_event("menu_updated", {}))
 		[original] = get_logs(webhook.name)
 		secret = webhooks_api.rotate_secret(webhook.name)["secret"]
 
-		with patch("commera.webhooks.http_post", return_value=make_response(500, "Server Error")) as post:
+		with patch(
+			"commera.events.webhooks.http_post", return_value=make_response(500, "Server Error")
+		) as post:
 			row = webhooks_api.replay(original.name)
 
 		headers = post.call_args.kwargs["headers"]
@@ -319,7 +324,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 	def test_a_test_is_logged_and_never_counts_as_a_failure(self):
 		webhook = make_webhook(["menu_updated"], url=DOWN_URL)
 
-		with patch("commera.webhooks.http_post", side_effect=post_unless_down) as post:
+		with patch("commera.events.webhooks.http_post", side_effect=post_unless_down) as post:
 			row = webhooks_api.send_test(webhook.name)
 
 		payload = frappe.parse_json(post.call_args.kwargs["data"])
@@ -331,7 +336,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 
 	def test_retry_failed_queues_the_event_now(self):
 		webhook = make_webhook(["menu_updated"], url=DOWN_URL)
-		plugin_events.fire_event("menu_updated", "Commera Settings", "Commera Settings", repeatable=True)
+		fire_event("menu_updated", "Commera Settings", "Commera Settings", repeatable=True)
 		event_key = frappe.db.get_value(
 			"Commera Event", {"event": "menu_updated"}, "name", order_by="creation desc"
 		)
@@ -341,7 +346,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 			"Commera Event Delivery", delivery, "next_retry_at", add_to_date(now_datetime(), hours=1)
 		)
 
-		with patch.object(plugin_events, "enqueue_app_deliveries") as enqueue:
+		with patch.object(event_delivery, "enqueue_app_deliveries") as enqueue:
 			self.assertEqual(webhooks_api.retry_failed(webhook.name), {"count": 1})
 
 		self.assertLessEqual(
@@ -365,7 +370,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 		self.assertEqual((log.status, log.next_retry_at), ("Failed", None))
 
 	def retrying_log_and_delivery(self, webhook):
-		plugin_events.fire_event("menu_updated", "Commera Settings", "Commera Settings", repeatable=True)
+		fire_event("menu_updated", "Commera Settings", "Commera Settings", repeatable=True)
 		event_key = frappe.db.get_value(
 			"Commera Event", {"event": "menu_updated"}, "name", order_by="creation desc"
 		)
@@ -380,7 +385,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 		_event_key, delivery = self.retrying_log_and_delivery(webhook)
 		frappe.db.set_value("Commera Event Delivery", delivery, "status", "Done")
 
-		with patch.object(plugin_events, "enqueue_app_deliveries") as enqueue:
+		with patch.object(event_delivery, "enqueue_app_deliveries") as enqueue:
 			self.assertEqual(webhooks_api.retry_failed(webhook.name), {"count": 0})
 
 		enqueue.assert_not_called()
@@ -393,12 +398,12 @@ class TestWebhooks(ProductDetailPriceTestCase):
 		frappe.db.set_value("Commera Event Delivery", delivery, "status", "Running")
 		row = frappe._dict(
 			name=delivery,
-			attempts=len(plugin_events.RETRY_DELAYS_IN_MINUTES),
+			attempts=len(event_delivery.RETRY_DELAYS_IN_MINUTES),
 			handler=HANDLER,
 			event_key=event_key,
 		)
 
-		self.assertTrue(plugin_events.save_failed_attempt(row, None))
+		self.assertTrue(event_delivery.save_failed_attempt(row, None))
 
 		self.assertEqual(frappe.db.get_value("Commera Event Delivery", delivery, "status"), "Failed")
 		self.assertEqual(get_logs(webhook.name)[0].status, "Failed")
@@ -467,7 +472,9 @@ class TestWebhooks(ProductDetailPriceTestCase):
 		):
 			with self.subTest(url=url), self.assertRaises(frappe.ValidationError):
 				make_webhook(["menu_updated"], url=url)
-		with patch("commera.webhooks.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("10.0.0.5", 0))]):
+		with patch(
+			"commera.events.webhooks.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("10.0.0.5", 0))]
+		):
 			with self.assertRaisesRegex(frappe.ValidationError, "public address"):
 				make_webhook(["menu_updated"], url="https://internal.example.com/hook")
 
@@ -479,8 +486,10 @@ class TestWebhooks(ProductDetailPriceTestCase):
 	def test_a_name_that_now_points_inside_is_not_posted_to(self):
 		webhook = make_webhook(["menu_updated"])
 		with (
-			patch("commera.webhooks.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("127.0.0.1", 0))]),
-			patch("commera.webhooks.http_post") as post,
+			patch(
+				"commera.events.webhooks.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("127.0.0.1", 0))]
+			),
+			patch("commera.events.webhooks.http_post") as post,
 		):
 			self.deliver_and_fail(self.make_event("menu_updated", {}), post=post)
 
@@ -499,7 +508,7 @@ class TestWebhooks(ProductDetailPriceTestCase):
 
 	def test_deleting_a_webhook_deletes_its_logs(self):
 		webhook = make_webhook(["menu_updated"])
-		with patch("commera.webhooks.http_post", return_value=make_response()):
+		with patch("commera.events.webhooks.http_post", return_value=make_response()):
 			deliver(self.make_event("menu_updated", {}))
 
 		webhooks_api.delete_webhook(webhook.name)
@@ -507,18 +516,18 @@ class TestWebhooks(ProductDetailPriceTestCase):
 		self.assertFalse(frappe.db.exists(LOG_DOCTYPE, {"webhook": webhook.name}))
 
 	def test_storefront_changes_wait_for_a_subscriber_and_batch_per_transaction(self):
-		frappe.local.flags.pop(plugin_events.CHANGED_STOREFRONT_FLAG, None)
-		self.addCleanup(frappe.local.flags.pop, plugin_events.CHANGED_STOREFRONT_FLAG, None)
-		plugin_events.add_storefront_change("menu_updated", "Commera Settings", "Commera Settings")
-		self.assertIsNone(frappe.local.flags.get(plugin_events.CHANGED_STOREFRONT_FLAG))
+		frappe.local.flags.pop(catalog_events.CHANGED_STOREFRONT_FLAG, None)
+		self.addCleanup(frappe.local.flags.pop, catalog_events.CHANGED_STOREFRONT_FLAG, None)
+		catalog_events.add_storefront_change("menu_updated", "Commera Settings", "Commera Settings")
+		self.assertIsNone(frappe.local.flags.get(catalog_events.CHANGED_STOREFRONT_FLAG))
 
 		make_webhook(["menu_updated", "collection_updated"])
-		plugin_events.add_storefront_change("menu_updated", "Commera Settings", "Commera Settings")
-		plugin_events.add_storefront_change("menu_updated", "Commera Settings", "Commera Settings")
-		plugin_events.on_item_group_change(frappe.get_doc("Item Group", self.item_group))
+		catalog_events.add_storefront_change("menu_updated", "Commera Settings", "Commera Settings")
+		catalog_events.add_storefront_change("menu_updated", "Commera Settings", "Commera Settings")
+		catalog_events.on_item_group_change(frappe.get_doc("Item Group", self.item_group))
 
 		self.assertEqual(
-			set(frappe.local.flags[plugin_events.CHANGED_STOREFRONT_FLAG]),
+			set(frappe.local.flags[catalog_events.CHANGED_STOREFRONT_FLAG]),
 			{
 				("menu_updated", "Commera Settings", "Commera Settings"),
 				("collection_updated", "Item Group", self.item_group),
@@ -540,12 +549,12 @@ class TestWebhookOrderEvents(IntegrationTestCase):
 
 	def test_a_store_order_save_fires_order_updated_only_when_subscribed(self):
 		sales_order = make_test_sales_order(order_type=STORE_ORDER_TYPE)
-		plugin_events.on_sales_order_update_after_submit(sales_order)
+		on_sales_order_update_after_submit(sales_order)
 		self.assertNotIn("order_updated", self.get_events(sales_order.name))
 
 		make_webhook(["order_updated"])
-		plugin_events.on_sales_order_update_after_submit(sales_order)
-		plugin_events.on_sales_order_update_after_submit(sales_order)
+		on_sales_order_update_after_submit(sales_order)
+		on_sales_order_update_after_submit(sales_order)
 
 		self.assertEqual(self.get_events(sales_order.name).count("order_updated"), 1)
 

@@ -4335,13 +4335,6 @@ This order cannot be refunded. {0},لا يمكن استرداد مبلغ هذا 
 {0} shows no Commera Settings,لا يعرض {0} أي إعدادات من Commera
 These images are not available. Upload them again: {0},هذه الصور غير متاحة. ارفعها مجددًا: {0}
 This image is not available. Upload it again: {0},هذه الصورة غير متاحة. ارفعها مجددًا: {0}
-You already have an account at {0},لديك حساب بالفعل في {0}
-You already have an account at {0}. Log in instead.,لديك حساب بالفعل في {0}. سجّل الدخول بدلًا من ذلك.
-You already have an account,لديك حساب بالفعل
-"Someone tried to sign up at {0} with this email address. It already has an account, so log in instead.","حاول أحدهم إنشاء حساب في {0} بعنوان البريد الإلكتروني هذا. لهذا العنوان حساب بالفعل، لذا سجّل الدخول بدلًا من ذلك."
-Didn't try to sign up? You can ignore this email. Your account is safe.,لم تحاول إنشاء حساب؟ يمكنك تجاهل هذه الرسالة. حسابك في أمان.
-You're receiving this because someone tried to sign up at {0} with this email address.,تصلك هذه الرسالة لأن أحدهم حاول إنشاء حساب في {0} بعنوان البريد الإلكتروني هذا.
-"Check your email. If you already have an account, we sent you a link to sign in instead.","تحقق من بريدك الإلكتروني. إذا كان لديك حساب بالفعل، فقد أرسلنا إليك رابطًا لتسجيل الدخول بدلًا من ذلك."
 "If this email has an account, we sent a code to it.","إذا كان لهذا البريد الإلكتروني حساب، فقد أرسلنا إليه رمزًا."
 Payments changed while preparing the refund. Please try again.,تغيّرت الدفعات أثناء إعداد الاسترداد. يُرجى المحاولة مرة أخرى.
 "Commera replaces webshop, but {0} still needs it on this site.",يحل Commera محل webshop، لكن {0} ما زال يحتاج إليه على هذا الموقع.
@@ -5185,7 +5178,6 @@ personal information,المعلومات الشخصية
 PO box,صندوق البريد
 Please enter a valid email,يُرجى إدخال بريد إلكتروني صالح
 Please enter a valid 6-digit OTP,يُرجى إدخال رمز تحقق صالح من 6 أرقام
-Account created successfully,تم إنشاء الحساب بنجاح
 Logged in successfully,تم تسجيل الدخول بنجاح
 "OTP sent successfully, please check your email.",تم إرسال رمز التحقق بنجاح، يُرجى مراجعة بريدك الإلكتروني.
 Order cancelled successfully!,تم إلغاء الطلب بنجاح!
@@ -5375,7 +5367,7 @@ Compare-at sale pricing is not allowed on gift card products.,لا يُسمح ب
 Timezone offset must be a whole number of minutes.,يجب أن يكون فرق المنطقة الزمنية عددًا صحيحًا من الدقائق.
 Timezone offset must be between {0} and {1} minutes.,يجب أن يتراوح فرق المنطقة الزمنية بين {0} و{1} دقيقة.
 Line attributes must be a JSON object.,يجب أن تكون سمات البند كائن JSON.
-Enter a recipient email address to send this gift card as a gift.,أدخل عنوان البريد الإلكتروني للمستلم لإرسال بطاقة الهدايا كهدية.
+Enter an email address.,أدخل عنوان البريد الإلكتروني للمستلم.
 Recipient name cannot exceed {0} characters.,لا يمكن أن يتجاوز اسم المستلم {0} حرفًا.
 Personal message cannot exceed {0} characters.,لا يمكن أن تتجاوز الرسالة الشخصية {0} حرفًا.
 Enter a valid send date in YYYY-MM-DD format.,أدخل تاريخ إرسال صالحًا بصيغة YYYY-MM-DD.
@@ -5769,12 +5761,10 @@ Recent activity,النشاط الأخير
 Balance: {0},الرصيد: {0}
 Gift cards you purchase for yourself or receive will appear here with their live balance and activity.,ستظهر بطاقات الهدايا التي تشتريها لنفسك أو تستلمها هنا مع رصيدها المباشر ونشاطها.
 Check a gift card balance,تحقق من رصيد بطاقة هدية
-Delivered by email · {0},التسليم عبر البريد الإلكتروني · {0}
+By email · {0},عبر البريد الإلكتروني · {0}
 Digital gift cards are delivered by email. No shipping address is needed.,يتم تسليم بطاقات الهدايا الرقمية عبر البريد الإلكتروني. لا حاجة لعنوان شحن.
 Covered by gift card.,مغطى ببطاقة الهدية.
-Digital delivery by email. No shipping required.,التسليم رقميًا عبر البريد الإلكتروني. لا حاجة للشحن.
 Send as a gift,إرسال كهدية
-Send this gift card to someone else,أرسل بطاقة الهدية هذه إلى شخص آخر
 Send on,إرسال في
 This gift card has been fully used.,تم استخدام بطاقة الهدية هذه بالكامل.
 This gift card has expired and can no longer be redeemed.,انتهت صلاحية بطاقة الهدية هذه ولم يعد بالإمكان استبدالها.
@@ -5784,7 +5774,6 @@ This gift card is scheduled for delivery and will activate when sent.,بطاقة
 Unknown,غير معروف
 Credited,تم الإيداع
 Debited,تم الخصم
-Recipient: {0},المستلم: {0}
 Sends on {0},تُرسل في {0}
 Apply discount or gift card,تطبيق خصم أو بطاقة هدية
 Please enter a discount code or gift card code,يرجى إدخال رمز خصم أو رمز بطاقة هدية
@@ -6056,6 +6045,13 @@ Back to themes,العودة إلى السمات
 Colour scheme,نظام الألوان
 Brand colour,لون العلامة التجارية
 Text on brand colour,لون النص فوق لون العلامة التجارية
+Card colour,لون البطاقة
+Previous month,الشهر السابق
+Next month,الشهر التالي
+Text on card,لون النص على البطاقة
+Background image,صورة الخلفية
+Card logo,شعار البطاقة
+Empty uses the brand colour.,اتركه فارغًا لاستخدام لون العلامة التجارية.
 Heading font,خط العناوين
 "Without a logo, the header shows your store name.",بدون شعار، يعرض رأس الصفحة اسم متجرك.
 Each top-level entry is a footer column.,كل عنصر في المستوى الأعلى هو عمود في التذييل.
@@ -6935,3 +6931,158 @@ Ask a site admin to install or update the Insights app. Your dashboards then sho
 Save page,حفظ الصفحة
 Save translation,حفظ الترجمة
 Import / Export,استيراد / تصدير
+Set a Charge Account Head in Commera Settings before adding charges to a cart.,حدّد حساب الرسوم في إعدادات Commera قبل إضافة رسوم إلى السلة.
+"A cart token is 32 to 128 letters, digits, hyphens or underscores.",يتكوّن رمز السلة من 32 إلى 128 حرفًا أو رقمًا أو شرطة أو شرطة سفلية.
+"Cannot invoice a Shopping Cart Quotation directly. Create a Sales Order first, then create the Sales Invoice from that Sales Order.",لا يمكن إصدار فاتورة لعرض سعر سلة التسوق مباشرةً. أنشئ أمر بيع أولًا، ثم أنشئ فاتورة المبيعات منه.
+Shipping Rule {0} could not be checked,تعذّر التحقق من قاعدة الشحن {0}
+Shipping Rule {0} was deleted,حُذفت قاعدة الشحن {0}
+Shipping Rule {0} was not applied again without the shipping address,لم تُطبَّق قاعدة الشحن {0} مجددًا لعدم وجود عنوان الشحن
+Shipping Rule {0} no longer covers {1},لم تعد قاعدة الشحن {0} تشمل {1}
+Shipping Rule {0} now charges a different amount,أصبح مبلغ قاعدة الشحن {0} مختلفًا
+Address {0} was edited,عُدّل العنوان {0}
+the {0} market no longer ships to {1},لم يعد السوق {0} يشحن إلى {1}
+Address {0} is no longer linked to {1},لم يعد العنوان {0} مرتبطًا بـ {1}
+Address {0} was deleted,حُذف العنوان {0}
+Placed as paid with the accepted addresses and totals. Check delivery: {0}.,سُجّل الطلب مدفوعًا بالعناوين والمبالغ التي قُبلت. تحقق من التوصيل: {0}.
+{0} sells in multiples of {1} in this market.,يُباع {0} بمضاعفات {1} في هذا السوق.
+Not Available,غير متاح
+Taxes for {0} cannot be calculated: its tax template {1} is disabled or belongs to another company.,لا يمكن حساب ضرائب {0}: قالب الضريبة {1} معطّل أو يخص شركة أخرى.
+Taxes Not Available,الضرائب غير متاحة
+We're getting the store ready. Check back soon.,نجهّز المتجر الآن. عُد إلينا قريبًا.
+{0} adds nothing to the storefront.,لا يضيف {0} شيئًا إلى المتجر.
+Could not load product detail for this variant.,تعذّر تحميل تفاصيل هذا المنتج.
+We'll resume packing once this hold is resolved,سنستأنف التجهيز بمجرد رفع هذا التعليق
+{0} · You can cancel before preparation starts,{0} · يمكنك الإلغاء قبل بدء التجهيز
+We'll confirm your order shortly · You can cancel before preparation starts,سنؤكد طلبك قريبًا · يمكنك الإلغاء قبل بدء التجهيز
+In transit,في الطريق
+Package,الطرد
+This cannot be undone. {0} will be refunded across your original payment methods (gift card and {1}).,لا يمكن التراجع عن هذا الإجراء. سيُسترد مبلغ {0} عبر وسائل الدفع الأصلية (بطاقة الهدية و{1}).
+This cannot be undone. {0} will be refunded via {1}.,لا يمكن التراجع عن هذا الإجراء. سيُسترد مبلغ {0} عبر {1}.
+Any gift cards bought in this order will be disabled.,سيتم تعطيل أي بطاقات هدايا تم شراؤها في هذا الطلب.
+Order items,منتجات الطلب
+{0} + {1} more,{0} + {1} أخرى
+Store connected to Commera Cloud,تم ربط المتجر بـ Commera Cloud
+Connect again,إعادة الربط
+Commera Cloud is off for this store,Commera Cloud متوقف لهذا المتجر
+Connecting your store,جارٍ ربط متجرك
+Connect now,الربط الآن
+Your store has a new address,لمتجرك عنوان جديد
+Continue with email,المتابعة بالبريد الإلكتروني
+Could not load your plan,تعذّر تحميل خطتك
+Waiting for approval,في انتظار الموافقة
+Current plan,الخطة الحالية
+Limits reset on {0},تتجدد الحدود في {0}
+Higher plans,خطط أعلى
+Disconnect from Commera Cloud?,هل تريد فصل المتجر عن Commera Cloud؟
+Disconnect,فصل
+Store disconnected,تم فصل المتجر
+Connection,الاتصال
+6-digit code,رمز من 6 أرقام
+We sent a new code.,أرسلنا رمزًا جديدًا.
+Send a new code,إرسال رمز جديد
+Push notifications,الإشعارات الفورية
+"New orders and low stock, sent to the Commera app on your phone.",الطلبات الجديدة والمخزون المنخفض، تصل إلى تطبيق Commera على هاتفك.
+Unlimited,غير محدود
+{0} a month,{0} شهريًا
+This store is no longer connected,لم يعد هذا المتجر مرتبطًا
+This store is turned off,هذا المتجر متوقف
+"Frappe Cloud connects this store on its own, so it cannot be disconnected here.",يربط Frappe Cloud هذا المتجر تلقائيًا، لذا لا يمكن فصله من هنا.
+Commera Cloud could not do this now. Try again later.,تعذّر على Commera Cloud تنفيذ ذلك الآن. حاول لاحقًا.
+Your sign-in expired. Get a new code to continue.,انتهت صلاحية تسجيل دخولك. احصل على رمز جديد للمتابعة.
+This code is wrong or has expired.,هذا الرمز خاطئ أو انتهت صلاحيته.
+"Too many tries. Wait a minute, then try again.",محاولات كثيرة جدًا. انتظر دقيقة ثم حاول مرة أخرى.
+Commera Cloud turned off this store. Contact support.,أوقف Commera Cloud هذا المتجر. تواصل مع الدعم.
+This link request has expired.,انتهت صلاحية طلب الربط هذا.
+Only a Commera Admin can see Commera Cloud.,يمكن لمسؤول Commera فقط رؤية Commera Cloud.
+"Enter a full email address, such as name@example.com.",أدخل عنوان بريد إلكتروني كاملًا، مثل name@example.com.
+Check your email,تحقق من بريدك الإلكتروني
+Enter the code we sent to {0}.,أدخل الرمز الذي أرسلناه إلى {0}.
+Checking the code…,جارٍ التحقق من الرمز…
+Send a new code in {0}s,إرسال رمز جديد خلال {0} ث
+Choose your business,اختر نشاطك التجاري
+Name your business,سمِّ نشاطك التجاري
+Your store joins the business you choose.,ينضم متجرك إلى النشاط التجاري الذي تختاره.
+You can add more stores to it later.,يمكنك إضافة متاجر أخرى إليه لاحقًا.
+New business,نشاط تجاري جديد
+Enter your business name.,أدخل اسم نشاطك التجاري.
+Accept the terms to continue.,اقبل الشروط للمتابعة.
+terms of service,شروط الخدمة
+privacy policy,سياسة الخصوصية
+Limit reached. Alerts start again on {0}.,بلغت الحد. تعود التنبيهات في {0}.
+"We are reviewing your business. Alerts start once we approve it, with nothing more to set up.",نراجع نشاطك التجاري. تبدأ التنبيهات فور موافقتنا، دون أي إعداد إضافي.
+Connect it again to use Commera Cloud.,أعد ربطه لاستخدام Commera Cloud.
+{0} was not approved,لم تتم الموافقة على {0}
+You can connect again with another business.,يمكنك إعادة الربط بنشاط تجاري آخر.
+{0} is suspended,{0} موقوف
+Order alerts are off for this store.,تنبيهات الطلبات متوقفة لهذا المتجر.
+Connected through Frappe Cloud,مرتبط عبر Frappe Cloud
+Your phone stops getting order alerts. You can connect again with the same email.,يتوقف هاتفك عن تلقي تنبيهات الطلبات. يمكنك إعادة الربط بالبريد الإلكتروني نفسه.
+Monthly limits,الحدود الشهرية
+Sell on Amazon and manage the orders in Commera.,بِع على أمازون وأدِر الطلبات في Commera.
+Another Commera Cloud account already uses this store's address. Contact support to move it.,يستخدم حساب آخر في Commera Cloud عنوان هذا المتجر. تواصل مع الدعم لنقله.
+You already have a business that waits for approval. Choose that one instead.,لديك بالفعل نشاط تجاري ينتظر الموافقة. اختره بدلًا من ذلك.
+This business can connect one store until we approve it.,يمكن لهذا النشاط التجاري ربط متجر واحد حتى نوافق عليه.
+Commera Cloud suspended this business. Contact support.,أوقف Commera Cloud هذا النشاط التجاري. تواصل مع الدعم.
+We email you a 6-digit code. No password needed.,نرسل إليك رمزًا من 6 أرقام بالبريد الإلكتروني. لا حاجة إلى كلمة مرور.
+We check that {0} is public.,نتحقق من أن {0} متاح للعامة.
+WhatsApp (our number),واتساب (رقمنا)
+WhatsApp (your number),واتساب (رقمك)
+Enter all {0} digits.,أدخل الأرقام الـ {0} كلها.
+Checking that {0} is public. This can take up to 10 seconds.,نتحقق من أن {0} متاح للعامة. قد يستغرق ذلك حتى 10 ثوانٍ.
+Near the limit. Alerts pause at {0}.,اقتربت من الحد. تتوقف التنبيهات عند {0}.
+Connect your store,اربط متجرك
+A site admin can turn it on in Commera Cloud Settings.,يمكن لمدير الموقع تشغيلها من إعدادات Commera Cloud.
+Choose a business,اختر نشاطًا تجاريًا
+Choose a business.,اختر نشاطًا تجاريًا.
+Connected. Opening your plan…,تم الربط. جارٍ فتح خطتك…
+"Continue with this email, or enter another one.",تابع بهذا البريد الإلكتروني، أو أدخل بريدًا آخر.
+I accept the terms and the privacy policy,أوافق على الشروط وسياسة الخصوصية
+Terms of service,شروط الخدمة
+Privacy policy,سياسة الخصوصية
+"Commera Cloud could not open {0}. Check that your store is public and uses HTTPS, then try again.",تعذّر على Commera Cloud فتح {0}. تأكد من أن متجرك متاح للعامة ويستخدم HTTPS، ثم حاول مرة أخرى.
+"New orders and low stock, on your phone.",الطلبات الجديدة والمخزون المنخفض، على هاتفك.
+WhatsApp messages,رسائل واتساب
+Order updates to your customers.,تحديثات الطلبات لعملائك.
+New order,طلب جديد
+Start on the Free plan,ابدأ بالخطة المجانية
+Higher limits for push notifications and WhatsApp.,حدود أعلى للإشعارات الفورية وواتساب.
+SMS codes,رموز SMS
+{0} is your sign-in code.,{0} هو رمز تسجيل الدخول.
+Handbag,حقيبة يد
+Sneakers,حذاء رياضي
+Blue mug,كوب أزرق
+Available now,متاح الآن
+Your store connects on its own,يُربط متجرك تلقائيًا
+Frappe Cloud stores usually connect within an hour. A System Manager can also connect it now.,تُربط متاجر Frappe Cloud عادةً خلال ساعة. ويمكن لمدير النظام أيضًا ربطه الآن.
+It moved from {0} to {1}. Connect it again to get push notifications.,انتقل من {0} إلى {1}. أعد ربطه لتلقي الإشعارات الفورية.
+It moved from {0} to {1}. Ask a System Manager to connect it again.,انتقل من {0} إلى {1}. اطلب من مدير النظام إعادة ربطه.
+Ask a System Manager to connect this store,اطلب من مدير النظام ربط هذا المتجر
+It starts on the Free plan. We review each new business before push notifications start.,يبدأ على الخطة المجانية. نراجع كل نشاط تجاري جديد قبل بدء الإشعارات الفورية.
+Connecting your store…,جارٍ ربط متجرك…
+More coming soon,المزيد قريبًا
+More push notifications and WhatsApp messages each month.,المزيد من الإشعارات الفورية ورسائل واتساب كل شهر.
+Extra services for your store.,خدمات إضافية لمتجرك.
+Customer sign-in by mobile number.,تسجيل دخول العملاء برقم الجوال.
+Red shirt,قميص أحمر
+Frappe Cloud stores usually connect within an hour.,تُربط متاجر Frappe Cloud عادةً خلال ساعة.
+Could not connect your store,تعذّر ربط متجرك
+We review each new business before push notifications start.,نراجع كل نشاط تجاري جديد قبل بدء الإشعارات الفورية.
+Loading Commera Cloud…,جارٍ تحميل Commera Cloud…
+Store connected. Push notifications start once we approve it.,تم ربط المتجر. تبدأ الإشعارات الفورية بعد موافقتنا عليه.
+This can take a few seconds.,قد يستغرق هذا بضع ثوانٍ.
+Delivered by email,تصل عبر البريد الإلكتروني
+Who is it for?,لمن هذه البطاقة؟
+Me,لي
+Someone else,لشخص آخر
+Message,الرسالة
+Send,الإرسال
+Now,الآن
+Your message,رسالتك
+For someone special,لشخص مميز
+Choose a send date.,اختر تاريخ الإرسال.
+Order successful,تم الطلب بنجاح
+We could not send your gift card,تعذّر إرسال بطاقة الهدية
+Contact the store to get it sent again.,تواصل مع المتجر لإعادة إرسالها.
+We will email it once your payment is confirmed,سنرسلها عبر البريد الإلكتروني بمجرد تأكيد الدفع
+This gift card is no longer active,لم تعد بطاقة الهدية هذه نشطة
+Billing & contact,الفوترة والتواصل

@@ -30,7 +30,7 @@ class CommeraCollection(Document):
 		self.validate_route_slug()
 
 	def validate_route_slug(self):
-		from commera.product_collections import get_route_slug
+		from commera.catalog.collection_products import get_route_slug
 
 		typed = self.route_slug
 		self.route_slug = frappe.scrub(self.route_slug or self.title)

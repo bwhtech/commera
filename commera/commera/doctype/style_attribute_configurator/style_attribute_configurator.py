@@ -5,7 +5,7 @@ import frappe
 from frappe.database.database import savepoint
 from frappe.model.document import Document
 
-from commera.product_options import get_product_name, get_size_label
+from commera.catalog.option_rules import get_product_name, get_size_label
 
 
 class StyleAttributeConfigurator(Document):

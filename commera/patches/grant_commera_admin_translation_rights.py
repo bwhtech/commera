@@ -1,7 +1,7 @@
 import frappe
 from frappe.core.doctype.doctype.doctype import validate_permissions_for_doctype
 
-from commera.roles import COMMERA_ADMIN, add_admin_permission
+from commera.platform.roles import COMMERA_ADMIN, add_admin_permission
 
 # Rights translation writes check. Granted once here; a migrate never grants them again.
 TRANSLATION_RIGHTS = {

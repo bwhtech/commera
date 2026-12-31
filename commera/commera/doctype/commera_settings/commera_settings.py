@@ -10,6 +10,8 @@ from frappe.website.utils import clear_cache as clear_website_cache
 
 from commera.commera.doctype.commera_settings.headless_storefront import sync_headless_oauth_client
 from commera.commera_payment_gateways.connectors import get_available_payment_modes
+from commera.discovery.robots import is_robots_txt_managed, setup_robots_txt
+from commera.emails.notifications import validate_customer_emails
 from commera.localization.languages import (
 	MAX_STOREFRONT_LANGUAGES,
 	StorefrontLanguages,
@@ -17,7 +19,7 @@ from commera.localization.languages import (
 )
 from commera.localization.market_setup import validate_markets_for_store, validate_store_tax_template
 from commera.localization.markets import clear_market_cache, find_market_by_prefix
-from commera.notifications import validate_customer_emails
+from commera.platform.store_config import get_store_currency
 from commera.search.build import enqueue_full_rebuild
 from commera.search.engine_cache import clear_search_engine, get_engine_class
 from commera.search.http_client import SearchServerError
@@ -32,9 +34,8 @@ from commera.search.result_card import (
 )
 from commera.search.sync import enqueue_upsert_many
 from commera.search.translations import search_languages_changed
-from commera.storefront_cache import bump_catalog, bump_prices_and_shop
-from commera.storefront_plugins import clear_storefront_plugin_cache, get_enabled_storefront_apps
-from commera.utils import get_store_currency
+from commera.storefront.cache import bump_catalog, bump_prices_and_shop
+from commera.storefront.plugins import clear_storefront_plugin_cache, get_enabled_storefront_apps
 
 # Theme colors land inside a <style> block, where HTML escaping is no defence: only a hex value is safe.
 HEX_COLOR = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
@@ -309,8 +310,6 @@ class CommeraSettings(Document):
 
 	def warn_about_own_robots_txt(self, before):
 		"""An admin's own robots.txt is never rewritten, so a new AI crawler policy has no effect."""
-		from commera.migrate import is_robots_txt_managed
-
 		if before is None or not self.has_value_changed("ai_crawlers") or is_robots_txt_managed():
 			return
 		frappe.msgprint(
@@ -330,8 +329,6 @@ class CommeraSettings(Document):
 			# Cached guest pages carry the old language list.
 			clear_website_cache()
 		if storefront_languages_changed(before, self) or self.has_value_changed("ai_crawlers"):
-			from commera.migrate import setup_robots_txt
-
 			self.warn_about_own_robots_txt(before)
 			setup_robots_txt(StorefrontLanguages.from_settings(self))
 		if frappe.flags.in_install or frappe.flags.in_migrate:
@@ -419,7 +416,7 @@ class CommeraSettings(Document):
 			enqueue_upsert_many("Style Attribute Variant", changed)
 
 	def onload(self):
-		from commera.install_store_demo import can_install_demo
+		from commera.setup.demo.store import can_install_demo
 
 		self.set_onload("can_install_demo", can_install_demo() and "System Manager" in frappe.get_roles())
 
@@ -430,7 +427,7 @@ class CommeraSettings(Document):
 		"""
 		self.check_permission("write")
 		frappe.only_for("System Manager")
-		from commera.install_store_demo import (
+		from commera.setup.demo.store import (
 			get_currency_profile,
 			get_demo_company,
 			install_store_demo,
@@ -455,7 +452,7 @@ class CommeraSettings(Document):
 	def publish_all_items(self):
 		"""Publish all items to website"""
 		self.check_permission("write")
-		from commera.publish_demo_items import publish_all_demo_items
+		from commera.setup.demo.publish import publish_all_demo_items
 
 		frappe.enqueue(
 			publish_all_demo_items,

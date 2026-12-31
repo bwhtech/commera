@@ -21,26 +21,26 @@ from commera.api.admin.catalog import (
 	set_variant_published,
 	update_product,
 )
+from commera.api.admin.desk_forms import get_stock_for_items
 from commera.api.admin.inventory import LOW_STOCK_THRESHOLD, get_inventory, receive_stock
 from commera.api.admin.inventory import set_stock as set_stock_counts
 from commera.api.admin.orders import get_overview
-from commera.api.utils import get_stock_for_items
-from commera.api.variant_pricing import set_variant_prices
-from commera.card_prices import get_card_price
-from commera.catalog.pricing import get_size_prices
-from commera.catalog.publish import get_publish_blockers
-from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import (
-	set_variants_published,
-)
-from commera.product_options import (
+from commera.api.admin.variant_pricing import set_variant_prices
+from commera.catalog.card_prices import get_card_price
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
 )
-from commera.roles import COMMERA_ADMIN
+from commera.catalog.pricing import get_size_prices
+from commera.catalog.publish import get_publish_blockers
+from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import (
+	set_variants_published,
+)
+from commera.platform.roles import COMMERA_ADMIN
 from commera.search.price_sync import PENDING_PRICES_FLAG
-from commera.storefront_cache import is_domain_dirty
+from commera.storefront.cache import is_domain_dirty
 
 # "L" is deliberately unused by the variant under test, leaving a second leaf SKU available.
 ATTRIBUTE_VALUES = ["S", "M", "L"]
@@ -929,7 +929,7 @@ class TestCreateSingleItemProduct(ProductOnboardingTestCase):
 
 	def test_the_leaf_item_is_sellable_rather_than_a_template(self):
 		"""ERPNext refuses a has_variants template on a Quotation, so the cart's item_code must be
-		the leaf — api/payments.py reads it straight off the cart line."""
+		the leaf — checkout reads it straight off the cart line."""
 		book = self.add_book(options=[{"attribute": self.format_attribute, "values": ["Paperback"]}])
 
 		leaf_item_code = frappe.get_all("Item", filters={"variant_of": book["name"]}, pluck="name")[0]

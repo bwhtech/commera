@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="460" viewBox="0 0 500 460">
+	<title>Gift card tied with an orange ribbon</title>
+	<g stroke="#452616" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+		<g transform="rotate(-11 250 230)">
+			<rect x="63" y="126" width="375" height="232" rx="29" fill="#ffbd78"/>
+			<rect x="63" y="117" width="375" height="232" rx="29" fill="#fff9ed"/>
+			<rect x="79" y="133" width="343" height="200" rx="16" fill="none" stroke="#f5ab57" stroke-width="3.5"/>
+			<rect x="60" y="184" width="381" height="39" rx="6" fill="#ff771e"/>
+			<rect x="145" y="114" width="43" height="238" rx="5" fill="#ff771e"/>
+			<path fill="#ff771e" d="M162 204q-23 13-72 74l27-4 6 23 49-89 43 88 9-24 27 2q-40-59-75-71Z"/>
+			<path fill="#ff771e" d="M169 206c-50 8-106-10-110-43-3-26 7-49 25-52 35-7 74 51 85 95Z"/>
+			<path fill="#ff771e" d="M165 205c8-40 56-104 90-91 21 8 28 53 10 69-23 21-58 24-100 22Z"/>
+			<path fill="#cf4c08" d="M159 202c-54 4-89-15-92-33 10-24 70 2 92 33Zm17 0c33 6 86-12 93-32-7-26-75 6-93 32Z"/>
+			<rect x="145" y="177" width="44" height="44" rx="14" fill="#ff913f"/>
+			<path d="M154 193q0-7 8-7" stroke="#ffe5bf" fill="none" stroke-width="4"/>
+			<g transform="translate(304 244) scale(5.55)" stroke="#ff771e" fill="none">
+				<path stroke-width="1.55" d="M4.066 4.75H14.25l-1.566 5.088a2 2 0 0 1-1.911 1.412H6.55a2 2 0 0 1-1.99-1.79l-.623-5.92A2 2 0 0 0 1.95 1.75H1.75"/>
+				<path stroke-width="2" d="M6 14h.01M11 14h.01"/>
+			</g>
+		</g>
+		<path fill="#ffb742" d="M316 23q4 30 29 34-25 4-29 34-4-30-29-34 25-4 29-34ZM444 335q4 36 34 40-30 4-34 40-4-36-34-40 30-4 34-40ZM41 300q2 19 19 22-17 2-19 22-3-20-19-22 16-3 19-22Z"/>
+	</g>
+</svg>

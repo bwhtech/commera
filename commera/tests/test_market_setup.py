@@ -6,8 +6,8 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.compat import get_company_account
 from commera.localization.market_setup import MULTI_CURRENCY_FIELD, MarketStoreFit, validate_markets_for_store
+from commera.platform.compat import get_company_account
 from commera.tests.test_admin_orders import make_shipping_rule, make_test_sales_order
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_market_prices import get_other_currency, make_price_list
@@ -246,7 +246,7 @@ class TestMarketRepairs(MarketSetupTestCase):
 			validate_markets_for_store(settings)
 
 	def test_party_group_and_company_receivable_currency_routes(self):
-		from commera.core import get_default_customer_group
+		from commera.customers.party import get_default_customer_group
 		from commera.localization.market_setup import get_receivable_currencies
 
 		allow_multi_currency_invoices(self, 0)

@@ -81,7 +81,7 @@ def validate_recipient_attributes(
 	offset, has_offset = parse_timezone_offset(attributes.get("timezone_offset"))
 
 	if send_to_recipient and not recipient_email:
-		frappe.throw(_("Enter a recipient email address to send this gift card as a gift."))
+		frappe.throw(_("Enter an email address."))
 
 	if recipient_email:
 		recipient_email = validate_email_address(recipient_email, throw=False)

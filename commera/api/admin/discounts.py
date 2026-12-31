@@ -4,7 +4,6 @@ from frappe.query_builder import Case
 from frappe.query_builder.functions import Count, Sum
 from frappe.utils.data import cint, cstr, flt, getdate, today
 
-from commera import telemetry
 from commera.commera.doctype.commera_cart.commera_cart import get_selection_reason
 from commera.discounts.activity import get_code_change_note
 from commera.discounts.allocations import get_allocations
@@ -31,7 +30,8 @@ from commera.discounts.selection import (
 from commera.discounts.selection import (
 	get_discount as get_live_discount,
 )
-from commera.list_query import parse_list_conditions
+from commera.platform import telemetry
+from commera.platform.list_query import parse_list_conditions
 
 DOCTYPE = "Commera Discount"
 PAGE_LENGTH = 20
@@ -736,13 +736,13 @@ def preview_payable(quotation, delivery: float, payment_kind: str) -> dict:
 	"""The test rate is the final delivery charge after any shipping discounts."""
 	from math import isfinite
 
-	from commera.cart_charges import (
+	from commera.checkout.charges import (
 		add_cod_charge,
 		get_charge_amount,
 		get_cod_charge,
 		set_delivery_charge_row,
 	)
-	from commera.utils import get_charge_account_head
+	from commera.checkout.cod import get_charge_account_head
 
 	if not isfinite(delivery) or delivery < 0:
 		frappe.throw(_("Enter a non-negative delivery charge."))

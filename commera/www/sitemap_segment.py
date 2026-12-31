@@ -1,8 +1,7 @@
 import frappe
 from frappe.utils.data import cint
 
-from commera.localization.urls import SiteLocales
-from commera.sitemap import (
+from commera.discovery.sitemap import (
 	DEFAULT_URLS_PER_SITEMAP,
 	SEGMENT_CONFIG,
 	URL_SAFE_CHARACTERS,
@@ -15,6 +14,7 @@ from commera.sitemap import (
 	latest_lastmod,
 	segment_page_count,
 )
+from commera.localization.urls import SiteLocales
 
 __all__ = [
 	"DEFAULT_URLS_PER_SITEMAP",

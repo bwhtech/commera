@@ -9,7 +9,6 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.nestedset import get_root_of
 
-from commera import migrate
 from commera.api.admin import menus
 from commera.commera.doctype.commera_menu.commera_menu import (
 	FOOTER,
@@ -25,7 +24,8 @@ from commera.commera.doctype.commera_menu.legacy_menus import FOOTER_MENU, MAIN_
 from commera.commera.doctype.commera_settings.navbar import navbar_manager
 from commera.patches import create_menus_from_categories_and_footer
 from commera.patches import move_item_group_links_onto_the_menu_entry as link_migration
-from commera.store_frame import get_storefront_footer
+from commera.setup import migrate
+from commera.storefront.frame import get_storefront_footer
 
 PREFIX = "Test Seed"
 # The shape the app briefly shipped between the single link and the table it is back on.
@@ -156,14 +156,15 @@ class TestStarterFooter(IntegrationTestCase):
 
 	def run_after_install(self):
 		# These steps alter tables, and the implicit commit would end the test's savepoint.
-		for step in (
-			"sync_for",
-			"create_customizations",
-			"ensure_performance_indexes",
-			"ensure_storefront_search_index",
-		):
-			self.enterContext(patch.object(migrate, step))
-		migrate.after_install()
+		skipped = (
+			migrate.sync_doctypes,
+			migrate.create_customizations,
+			migrate.ensure_performance_indexes,
+			migrate.ensure_storefront_search_index,
+		)
+		steps = [step for step in migrate.STEPS if step.run not in skipped]
+		with patch.object(migrate, "STEPS", steps):
+			migrate.after_install()
 
 	def get_footer(self):
 		return [

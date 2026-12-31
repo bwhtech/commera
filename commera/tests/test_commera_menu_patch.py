@@ -9,6 +9,7 @@ from frappe.database.schema import add_column
 from frappe.model.document import get_document_cache_key
 
 from commera.api.admin.catalog import create_product
+from commera.catalog.collection_products import COLLECTION_PRODUCT, get_product_configurators
 from commera.catalog.collections import save_category
 from commera.commera.doctype.commera_menu import legacy_menus
 from commera.commera.doctype.commera_menu.commera_menu import (
@@ -28,7 +29,6 @@ from commera.patches import (
 	move_category_item_groups_into_collections,
 	move_collections_into_ecommerce_categories,
 )
-from commera.product_collections import COLLECTION_PRODUCT, get_product_configurators
 from commera.tests.test_commera_menu import PREFIX, CommeraMenuTestCase, find_by_label
 
 CATEGORY = legacy_menus.CATEGORY

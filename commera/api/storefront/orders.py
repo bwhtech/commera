@@ -4,7 +4,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cstr
 
 from commera.api.storefront import rate_limited_guest_api
-from commera.core import retry_on_deadlock
+from commera.platform.db import retry_on_deadlock
 from commera.sdk import account
 from commera.sdk.types import OrderTracking, ReturnOptions, ShopperOrderDetail
 

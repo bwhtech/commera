@@ -1,7 +1,7 @@
 import frappe
 
+from commera.catalog.option_rules import sort_by_size_order
 from commera.localization.market_prices import MarketPrices
-from commera.product_options import sort_by_size_order
 from commera.search.engine_cache import get_search_engine
 from commera.search.http_client import SearchServerError
 
@@ -43,7 +43,7 @@ def get_matched_products(filters, sort_by="default"):
 
 def build_product_cards(product_names):
 	"""Product cards from the index, in rank order, priced in the request's market."""
-	from commera.utils import shape_product_cards
+	from commera.catalog.grid import shape_product_cards
 
 	if not product_names:
 		return []

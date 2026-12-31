@@ -27,8 +27,10 @@ class TestOGImageTemplate(IntegrationTestCase):
 		values.update(kwargs)
 		doc = frappe.get_doc(values).insert(ignore_permissions=True)
 		self.addCleanup(
-			lambda: frappe.db.exists("OG Image Template", doc.name)
-			and frappe.delete_doc("OG Image Template", doc.name, force=True)
+			lambda: (
+				frappe.db.exists("OG Image Template", doc.name)
+				and frappe.delete_doc("OG Image Template", doc.name, force=True)
+			)
 		)
 		return doc
 
@@ -67,7 +69,7 @@ class TestOGImageTemplate(IntegrationTestCase):
 		fixed_jpeg = jpeg_bytes("red")
 
 		with patch(
-			"commera.og.generator.render_card_for_doc",
+			"commera.discovery.og.generator.render_card_for_doc",
 			return_value=fixed_jpeg,
 		) as mocked:
 			file_url = doc.generate_preview()
@@ -95,12 +97,12 @@ class TestOGImageTemplate(IntegrationTestCase):
 
 		doc = self.make_template()
 		with patch(
-			"commera.og.generator.render_card_for_doc",
+			"commera.discovery.og.generator.render_card_for_doc",
 			return_value=jpeg_bytes("red"),
 		):
 			doc.generate_preview()
 		with patch(
-			"commera.og.generator.render_card_for_doc",
+			"commera.discovery.og.generator.render_card_for_doc",
 			return_value=jpeg_bytes("blue"),
 		):
 			doc.reload()

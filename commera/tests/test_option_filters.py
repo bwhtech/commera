@@ -5,7 +5,7 @@ from unittest.mock import patch
 import frappe
 
 from commera.api.admin.catalog import create_product
-from commera.option_filters import get_option_params, get_selected_options
+from commera.catalog.option_filters import get_option_params, get_selected_options
 from commera.sdk import catalog
 from commera.tests.test_admin_catalog import DeleteProductTestCase
 

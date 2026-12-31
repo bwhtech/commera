@@ -10,6 +10,7 @@ from frappe.model.document import Document
 from frappe.query_builder import DocType
 from frappe.website.utils import clear_cache as clear_website_cache
 
+from commera.discovery.robots import setup_robots_txt
 from commera.localization.languages import StorefrontLanguages
 from commera.localization.market_setup import MarketStoreFit, market_field, validates_field
 from commera.localization.markets import PRIMARY_MARKET, clear_market_cache, is_market_language
@@ -317,8 +318,6 @@ def get_price_list_currency(price_list: str | None) -> str | None:
 
 
 def refresh_market_surfaces():
-	from commera.migrate import setup_robots_txt
-
 	clear_market_cache()
 	# Cached guest pages carry the old hreflang tags.
 	clear_website_cache()

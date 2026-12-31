@@ -6,10 +6,9 @@ from frappe.utils.nestedset import get_descendants_of
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera import seo, utils
 from commera.api.admin.catalog import create_product
-from commera.commera.doctype.commera_menu.commera_menu import create_entry
-from commera.product_collections import (
+from commera.catalog import grid as product_grid
+from commera.catalog.collection_products import (
 	CATEGORY,
 	STORE_COLLECTIONS,
 	add_category_collection,
@@ -17,8 +16,10 @@ from commera.product_collections import (
 	add_store_collections_parent,
 	get_item_collections,
 )
+from commera.commera.doctype.commera_menu.commera_menu import create_entry
+from commera.discovery import seo
 from commera.sdk import catalog
-from commera.storefront_cache import is_domain_dirty
+from commera.storefront.cache import is_domain_dirty
 from commera.tests import pick_test_menu
 from commera.tests.test_product_details import ProductDetailPriceTestCase
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
@@ -72,7 +73,7 @@ class TestCollectionStorefront(ProductOnboardingTestCase):
 	def www_routes(self, **filters):
 		filters = {"category": "", "subcategory": [], **filters}
 		www_list.apply_category_scope(filters)
-		return {card["route"] for card in utils.get_product_list(filters, page_length=100)}
+		return {card["route"] for card in product_grid.get_product_list(filters, page_length=100)}
 
 	def test_a_collection_no_menu_links_lists_exactly_its_products(self):
 		outerwear = self.make_group("Outerwear")
