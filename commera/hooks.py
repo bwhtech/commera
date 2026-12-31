@@ -337,6 +337,9 @@ doc_events = {
 			"commera.storefront.cache.bump_prices",
 		],
 	},
+	"Account": {
+		"on_update": "commera.gift_cards.accounting.cover_tax_account",
+	},
 	"Item Tax Template": {
 		"on_update": "commera.discounts.preview.clear_item_tax_cache",
 		"on_trash": "commera.discounts.preview.clear_item_tax_cache",
