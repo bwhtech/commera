@@ -20,6 +20,7 @@ import AppsSettings from './AppsSettings.vue'
 import CloudSettingsPanel from './CloudSettingsPanel.vue'
 import CashOnDeliverySettings from './CashOnDeliverySettings.vue'
 import CheckoutSettings from './CheckoutSettings.vue'
+import CommeraCloudSettings from './cloud/CommeraCloudSettings.vue'
 import B2BSettings from './B2BSettings.vue'
 import GiftCardSettings from './GiftCardSettings.vue'
 import CustomerEmailsSettings from './CustomerEmailsSettings.vue'
@@ -216,6 +217,10 @@ watch(
           <GiftCardSettings :active="settings.open && settings.tab === 'gift-cards'" />
         </SettingsPanel>
 
+        <SettingsPanel value="commera-cloud" class="min-w-0">
+          <CommeraCloudSettings :active="settings.open && settings.tab === 'commera-cloud'" />
+        </SettingsPanel>
+
         <SettingsPanel value="analytics" class="min-w-0">
           <AppsSettings :active="settings.open && settings.tab === 'analytics'" />
         </SettingsPanel>
@@ -298,6 +303,13 @@ watch(
 
   .commera-settings .px-\[4\.4rem\].pt-10 {
     padding-top: 1.25rem;
+  }
+}
+
+/* The menu stands beside the page here, so wide margins would leave a page narrower than a phone. */
+@media (min-width: 640px) and (max-width: 767.98px) {
+  .commera-settings .px-\[4\.4rem\] {
+    padding-inline: 1.5rem;
   }
 }
 </style>
