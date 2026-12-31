@@ -20,8 +20,12 @@ CONNECT_TOKEN_CACHE_KEY = "commera_cloud_connect_token"
 TIMEOUT_SECONDS = 30
 
 
-class CloudSignInExpired(frappe.ValidationError):
-	"""The dashboard asks for a new email code when it gets this one."""
+class CloudSignInError(frappe.ValidationError):
+	"""The dashboard asks for a new email code. It strips only names that end in Error from a message."""
+
+
+class CloudCodeError(frappe.ValidationError):
+	"""The code is wrong, so the dashboard clears it. After any other refusal, the same code can work."""
 
 
 def send_code(email: str) -> dict:
@@ -121,7 +125,8 @@ def throw_refusal(response: requests.Response) -> None:
 	if refusal.get("code") == "unauthenticated":
 		throw_sign_in_expired()
 	message = get_refusal_messages().get(refusal.get("code")) or refusal.get("detail")
-	frappe.throw(message or _("Commera Cloud could not do this now. Try again later."))
+	exception = CloudCodeError if refusal.get("code") == "invalid_credentials" else frappe.ValidationError
+	frappe.throw(message or _("Commera Cloud could not do this now. Try again later."), exception)
 
 
 def read_refusal(response: requests.Response) -> dict:
@@ -133,7 +138,7 @@ def read_refusal(response: requests.Response) -> dict:
 
 
 def throw_sign_in_expired() -> None:
-	frappe.throw(_("Your sign-in expired. Get a new code to continue."), CloudSignInExpired)
+	frappe.throw(_("Your sign-in expired. Get a new code to continue."), CloudSignInError)
 
 
 def get_refusal_messages() -> dict[str, str]:
@@ -141,11 +146,16 @@ def get_refusal_messages() -> dict[str, str]:
 	return {
 		"invalid_credentials": _("This code is wrong or has expired."),
 		"rate_limited": _("Too many tries. Wait a minute, then try again."),
+		"verification_failed": _(
+			"Commera Cloud could not open {0}. Check that your store is public and uses HTTPS, then try again."
+		).format(link.get_site_name()),
 		"hostname_conflict": _(
-			"Another Commera Cloud team already uses this store's address. Contact support to move it."
+			"Another Commera Cloud account already uses this store's address. Contact support to move it."
 		),
-		"pending_team_limit": _("You already have a team that waits for approval. Choose that team instead."),
-		"pending_site_limit": _("This team can connect one store until it is approved."),
+		"pending_team_limit": _(
+			"You already have a business that waits for approval. Choose that one instead."
+		),
+		"pending_site_limit": _("This business can connect one store until we approve it."),
 		"site_disabled": _("Commera Cloud turned off this store. Contact support."),
-		"team_suspended": _("Commera Cloud suspended this team. Contact support."),
+		"team_suspended": _("Commera Cloud suspended this business. Contact support."),
 	}

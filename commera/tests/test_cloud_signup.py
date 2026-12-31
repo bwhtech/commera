@@ -129,24 +129,40 @@ class TestSignup(SignupTestCase):
 			link.verify_link("unknown-state")
 
 	def test_a_connect_without_a_verified_email_asks_for_a_new_code(self):
-		with self.assertRaises(signup.CloudSignInExpired):
+		with self.assertRaises(signup.CloudSignInError):
 			signup.connect_site(team_title="Acme")
 		self.post.assert_not_called()
 
 	def test_an_expired_connect_token_asks_for_a_new_code(self):
 		self.answers[CONNECT_PATH] = (401, {"code": "unauthenticated", "detail": "Expired."})
-		with self.assertRaises(signup.CloudSignInExpired):
+		with self.assertRaises(signup.CloudSignInError):
 			self.connect()
 		self.assertFalse(is_linked())
 
 	def test_a_refusal_shows_what_to_do(self):
 		self.answers[CONNECT_PATH] = (409, {"code": "pending_site_limit", "detail": "Raw detail."})
-		with self.assertRaisesRegex(frappe.ValidationError, "one store until it is approved"):
+		with self.assertRaisesRegex(frappe.ValidationError, "one store until we approve it"):
 			self.connect()
 
 		self.answers[CONNECT_PATH] = (422, {"code": "verification_failed", "detail": "Port 443 is closed."})
-		with self.assertRaisesRegex(frappe.ValidationError, "Port 443 is closed"):
+		with self.assertRaisesRegex(
+			frappe.ValidationError, f"could not open {SITE}. Check that your store is public"
+		):
 			self.connect()
+
+		self.answers[CONNECT_PATH] = (422, {"code": "new_code", "detail": "Raw detail."})
+		with self.assertRaisesRegex(frappe.ValidationError, "Raw detail"):
+			self.connect()
+
+	def test_only_a_wrong_code_is_refused_as_a_code(self):
+		self.answers[VERIFY_CODE_PATH] = (401, {"code": "invalid_credentials"})
+		with self.assertRaises(signup.CloudCodeError):
+			signup.verify_code("challenge", "000000")
+
+		self.answers[VERIFY_CODE_PATH] = (429, {"code": "rate_limited"})
+		with self.assertRaises(frappe.ValidationError) as refusal:
+			signup.verify_code("challenge", "000000")
+		self.assertNotIsInstance(refusal.exception, signup.CloudCodeError)
 
 	def test_a_cloud_that_is_down_is_not_a_server_error(self):
 		self.post.side_effect = requests.ConnectionError("Unavailable")

@@ -2,6 +2,8 @@
 import { count } from './format.js'
 import { __ } from './translation.js'
 
+export const SUPPORT_EMAIL = 'team@bwh.tech'
+
 const UNLIMITED = -1
 const NEAR_LIMIT_PERCENT = 80
 
@@ -11,14 +13,14 @@ const SERVICES = {
     description: __('New orders and low stock, sent to the Commera app on your phone.'),
     icon: 'lucide-bell',
   },
-  // Commera cannot send WhatsApp messages yet, so its limit shows with no usage.
+  // Commera cannot send WhatsApp messages yet, so its limit shows only in the comparison.
   whatsapp_shared: {
-    label: __('WhatsApp from the Commera number'),
+    label: __('WhatsApp (our number)'),
     icon: 'lucide-message-circle',
     comingSoon: true,
   },
   whatsapp_own: {
-    label: __('WhatsApp from your own number'),
+    label: __('WhatsApp (your number)'),
     icon: 'lucide-message-circle',
     comingSoon: true,
   },
@@ -30,32 +32,55 @@ export function describeService({ service, monthly_limit: limit, used = 0 }) {
   return {
     ...SERVICES[service],
     key: service,
+    limit: limitText(limit),
     allowance: isUnlimited ? __('Unlimited') : __('{0} a month', [count(limit)]),
     usage: isUnlimited ? __('{0} used', [count(used)]) : __('{0} of {1} used', [count(used), count(limit)]),
     percent,
     isNearLimit: percent >= NEAR_LIMIT_PERCENT,
+    isAtLimit: percent === 100,
   }
 }
 
-const ACCESS_PROBLEMS = {
-  refused: {
-    title: __('This store is no longer connected'),
-    description: __('Commera Cloud stopped accepting this store. Connect it again to use its services.'),
-    canReconnect: true,
-  },
-  team_rejected: {
-    title: __('Your team was not approved'),
-    description: __('Contact support, or connect again with another team.'),
-    canReconnect: true,
-  },
-  team_suspended: {
-    title: __('Your team is suspended'),
-    description: __('Commera Cloud services are off for this store. Contact support to turn them on.'),
-  },
-  site_disabled: {
-    title: __('This store is turned off'),
-    description: __('Commera Cloud services are off for this store. Contact support to turn them on.'),
-  },
+const limitText = (limit) => (limit === UNLIMITED ? __('Unlimited') : count(limit))
+
+// One row for each service, with one limit for each plan: null where a plan does not include it.
+export function comparePlans(plans) {
+  const services = [...new Set(plans.flatMap((plan) => plan.services.map((row) => row.service)))]
+  return services.map((service) => ({
+    key: service,
+    label: SERVICES[service].label,
+    limits: plans.map((plan) => {
+      const row = plan.services.find((candidate) => candidate.service === service)
+      return row ? limitText(row.monthly_limit) : null
+    }),
+  }))
 }
 
-export const accessProblem = (access) => ACCESS_PROBLEMS[access] ?? null
+const ACCESS_PROBLEMS = {
+  refused: () => ({
+    title: __('This store is no longer connected'),
+    description: __('Connect it again to use Commera Cloud.'),
+    canReconnect: true,
+  }),
+  team_rejected: (business) => ({
+    title: __('{0} was not approved', [business]),
+    description: __('You can connect again with another business.'),
+    canReconnect: true,
+    hasSupport: true,
+  }),
+  team_suspended: (business) => ({
+    title: __('{0} is suspended', [business]),
+    description: __('Order alerts are off for this store.'),
+    hasSupport: true,
+  }),
+  site_disabled: () => ({
+    title: __('This store is turned off'),
+    description: __('Order alerts are off for this store.'),
+    hasSupport: true,
+  }),
+}
+
+// Keeps a name or an address in its own direction inside an Arabic sentence.
+export const isolate = (text) => `\u2068${text}\u2069`
+
+export const accessProblem = (access, business = '') => ACCESS_PROBLEMS[access]?.(isolate(business)) ?? null

@@ -1,202 +1,218 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
-import { Button, Checkbox, ErrorMessage, FormControl, SettingsBody } from 'frappe-ui'
+import { computed, nextTick, onMounted, reactive, ref, useTemplateRef } from 'vue'
+import { SettingsBody } from 'frappe-ui'
 import SettingsConfigHeader from '../SettingsConfigHeader.vue'
+import ConnectCodeStep from './ConnectCodeStep.vue'
+import ConnectEmailStep from './ConnectEmailStep.vue'
+import ConnectStoreStep from './ConnectStoreStep.vue'
 import { storeName } from '../../../data/boot'
 import { cloudActions } from '../../../data/commeraCloud'
 import { errorMessage } from '../../../data/errors'
 import { __ } from '../../../data/translation'
+import { useCountdown } from '../../../utils/useCountdown'
 
 const props = defineProps({
   connection: { type: Object, required: true },
+  // Runs once the store is connected, and ends when the page behind this one is ready to show it.
+  onConnected: { type: Function, required: true },
 })
 
-const emit = defineEmits(['back', 'connected'])
+const emit = defineEmits(['back'])
 
-const CODE_LENGTH = 6
-const NEW_TEAM = 'new'
+// The code belongs to the email step, so Back from the store is one step and not two.
+const STEPS = ['email', 'code', 'store']
+const STEP_NUMBERS = { email: 1, code: 1, store: 2 }
+const RESEND_SECONDS = 30
 
 const step = ref('email')
-const formRef = ref(null)
-const error = ref('')
-const loading = ref(false)
-const isCodeResent = ref(false)
-const challenge = ref('')
+const isForward = ref(true)
+const stepView = useTemplateRef('stepView')
+const running = ref('')
+const refusal = ref(null)
+const refusedMethod = ref('')
+const resend = useCountdown()
+
+const email = ref(props.connection.user.email)
+const code = ref('')
+// The last code sent, and the account it opened. Both hold for one email address.
+const sent = reactive({ email: '', challenge: '', isRepeat: false })
 const account = ref(null)
+const store = ref(null)
+let storeOwner = ''
 
-const form = reactive({
-  email: props.connection.user.email,
-  code: '',
-  team: NEW_TEAM,
-  teamTitle: storeName.value,
-  fullName: '',
-  hasAcceptedTerms: false,
-})
+const error = computed(() => (refusal.value ? errorMessage(refusal.value) : ''))
+// Going back with the same address sends nothing, so the button must not say that it does.
+const isSameEmail = computed(() => email.value.trim() === sent.email && Boolean(account.value || sent.challenge))
+const isCodeRefused = computed(() => refusal.value?.type === 'CloudCodeError')
 
-const teamOptions = computed(() => [
-  ...(account.value?.teams ?? []).map((team) => ({ label: team.title, value: team.id })),
-  { label: __('New team'), value: NEW_TEAM },
-])
-const isNewTeam = computed(() => form.team === NEW_TEAM)
-const canConnect = computed(() => {
-  if (isNewTeam.value && !form.teamTitle.trim()) return false
-  return !account.value?.needs_profile || Boolean(form.fullName.trim() && form.hasAcceptedTerms)
-})
+const focusStep = () => nextTick(() => stepView.value?.focus())
+onMounted(focusStep)
+
+function goTo(name) {
+  if (name !== step.value) {
+    isForward.value = STEPS.indexOf(name) > STEPS.indexOf(step.value)
+    step.value = name
+  }
+  focusStep()
+}
+
+function goBack() {
+  refusal.value = null
+  if (step.value === 'email') emit('back')
+  else goTo('email')
+}
 
 async function run(method, params) {
-  loading.value = true
-  error.value = ''
-  const { data, error: refusal } = await cloudActions.attempt(method, params, { quiet: true })
-  loading.value = false
-  if (!refusal) return { data }
-  if (refusal.type === 'CloudSignInExpired') step.value = 'email'
-  error.value = errorMessage(refusal)
-  return null
+  running.value = method
+  refusal.value = null
+  const { data, error: refused } = await cloudActions.attempt(method, params, { quiet: true })
+  running.value = ''
+  refusal.value = refused
+  refusedMethod.value = refused ? method : ''
+  if (refused?.type === 'CloudSignInError') {
+    account.value = null
+    sent.challenge = ''
+    goTo('email')
+  } else if (refused) focusStep()
+  return refused ? null : { data }
+}
+
+// The same address asks for no second code: the code step has its own button for that.
+function submitEmail() {
+  if (!isSameEmail.value) return sendCode()
+  goTo(account.value ? 'store' : 'code')
 }
 
 async function sendCode() {
-  const answer = await run('send_code', { email: form.email })
+  const address = email.value.trim()
+  const isRepeat = step.value === 'code'
+  const answer = await run('send_code', { email: address })
   if (!answer) return
-  challenge.value = answer.data.challenge
-  isCodeResent.value = step.value === 'code'
-  form.code = ''
-  step.value = 'code'
+  Object.assign(sent, { email: address, challenge: answer.data.challenge, isRepeat })
+  account.value = null
+  code.value = ''
+  resend.start(RESEND_SECONDS)
+  goTo('code')
 }
 
 async function verifyCode() {
-  if (loading.value) return
-  const answer = await run('verify_code', { challenge: challenge.value, code: form.code })
+  if (running.value) return
+  const answer = await run('verify_code', { challenge: sent.challenge, code: code.value })
   if (!answer) {
-    form.code = ''
-    focusFirstField()
+    if (isCodeRefused.value) code.value = ''
     return
   }
   account.value = answer.data
-  form.team = answer.data.teams[0]?.id ?? NEW_TEAM
-  form.fullName = answer.data.full_name || props.connection.user.full_name
-  step.value = 'store'
+  draftStore(answer.data)
+  code.value = ''
+  goTo('store')
+}
+
+// What the merchant typed and accepted holds for one account, and for one version of the terms.
+function draftStore({ teams, full_name: fullName, terms_version: termsVersion }) {
+  const owner = `${sent.email} ${termsVersion}`
+  if (owner === storeOwner) return
+  storeOwner = owner
+  store.value = {
+    // With more than one business, the merchant chooses, so no store joins the wrong one.
+    team: teams.length > 1 ? null : (teams[0]?.id ?? ''),
+    teamTitle: storeName.value,
+    fullName: fullName || props.connection.user.full_name,
+    hasAcceptedTerms: false,
+  }
 }
 
 async function connectStore() {
-  const needsProfile = account.value.needs_profile
+  const { team, teamTitle, fullName } = store.value
   const answer = await run('connect_store', {
-    ...(isNewTeam.value ? { team_title: form.teamTitle } : { team_id: form.team }),
-    ...(needsProfile && { full_name: form.fullName, terms_version: account.value.terms_version }),
+    ...(team ? { team_id: team } : { team_title: teamTitle.trim() }),
+    ...(account.value.needs_profile && { full_name: fullName.trim(), terms_version: account.value.terms_version }),
   })
-  if (answer) emit('connected')
-}
-
-// A pasted or autofilled code goes on without a click.
-watch(
-  () => form.code,
-  (code) => {
-    const digits = code.replace(/\D/g, '').slice(0, CODE_LENGTH)
-    if (digits !== code) form.code = digits
-    else if (digits.length === CODE_LENGTH) verifyCode()
-  },
-)
-
-// `autofocus` works only as a page loads, and each step replaces the form.
-async function focusFirstField() {
-  await nextTick()
-  formRef.value?.querySelector('input')?.focus()
-}
-onMounted(focusFirstField)
-watch(step, focusFirstField)
-
-function changeEmail() {
-  error.value = ''
-  step.value = 'email'
+  if (!answer) return
+  running.value = 'open_page'
+  await props.onConnected()
 }
 </script>
 
 <template>
   <SettingsConfigHeader
-    :title="__('Connect to Commera Cloud')"
-    :description="__('Your store must be public at {0}, because Commera Cloud checks that address.', [`https://${connection.hostname}`])"
-    @back="$emit('back')"
+    :title="__('Connect your store')"
+    :description="__('Step {0} of {1}', [STEP_NUMBERS[step], STEP_NUMBERS.store])"
+    :is-back-disabled="Boolean(running)"
+    @back="goBack"
   />
 
   <SettingsBody v-scroll-fade>
-    <form v-if="step === 'email'" ref="formRef" class="flex max-w-sm flex-col gap-4 pt-2" @submit.prevent="sendCode">
-      <FormControl
-        v-model="form.email"
-        type="email"
-        size="md"
-        autocomplete="email"
-        required
-        :label="__('Email')"
-        :description="__('We send a 6-digit code to this address.')"
-      />
-      <ErrorMessage :message="error" />
-      <Button class="self-start" type="submit" variant="solid" size="md" :label="__('Send code')" :loading="loading" />
-    </form>
-
-    <form v-else-if="step === 'code'" ref="formRef" class="flex max-w-sm flex-col gap-4 pt-2" @submit.prevent="verifyCode">
-      <FormControl
-        v-model="form.code"
-        size="md"
-        inputmode="numeric"
-        autocomplete="one-time-code"
-        dir="ltr"
-        required
-        :label="__('6-digit code')"
-        :description="__('Sent to {0}', [form.email])"
-        :disabled="loading"
-      />
-      <ErrorMessage :message="error" />
-      <p v-if="isCodeResent && !error" class="text-base text-ink-gray-6" role="status">{{ __('We sent a new code.') }}</p>
-      <div class="flex flex-wrap gap-2">
-        <Button
-          type="submit"
-          variant="solid"
-          size="md"
-          :label="__('Continue')"
-          :loading="loading"
-          :disabled="form.code.length < CODE_LENGTH"
+    <div class="pt-3">
+      <Transition appear :name="isForward ? 'step-forward' : 'step-back'">
+        <ConnectEmailStep
+          v-if="step === 'email'"
+          ref="stepView"
+          v-model="email"
+          :error="error"
+          :is-same-email="isSameEmail"
+          :loading="running === 'send_code'"
+          @edit="refusal = null"
+          @submit="submitEmail"
         />
-        <Button size="md" variant="ghost" :label="__('Send a new code')" :disabled="loading" @click="sendCode" />
-        <Button size="md" variant="ghost" :label="__('Use another email')" :disabled="loading" @click="changeEmail" />
-      </div>
-    </form>
-
-    <form v-else ref="formRef" class="flex max-w-sm flex-col gap-5 pt-2" @submit.prevent="connectStore">
-      <FormControl
-        v-if="account.teams.length"
-        v-model="form.team"
-        type="select"
-        size="md"
-        :label="__('Team')"
-        :options="teamOptions"
-      />
-      <FormControl
-        v-if="isNewTeam"
-        v-model="form.teamTitle"
-        size="md"
-        required
-        :label="__('Business name')"
-        :description="__('Names the team that owns this store in Commera Cloud.')"
-      />
-      <template v-if="account.needs_profile">
-        <FormControl v-model="form.fullName" size="md" autocomplete="name" required :label="__('Your name')" />
-        <div>
-          <Checkbox v-model="form.hasAcceptedTerms" :label="__('I accept the terms of service and the privacy policy')" />
-          <p class="mt-2 flex gap-4 ps-[1.35rem] text-sm">
-            <a class="text-ink-gray-7 underline" :href="account.terms_url" target="_blank" rel="noopener noreferrer">{{ __('Terms of service') }}</a>
-            <a class="text-ink-gray-7 underline" :href="account.privacy_url" target="_blank" rel="noopener noreferrer">{{ __('Privacy policy') }}</a>
-          </p>
-        </div>
-      </template>
-      <ErrorMessage :message="error" />
-      <Button
-        class="self-start"
-        type="submit"
-        variant="solid"
-        size="md"
-        :label="__('Connect store')"
-        :loading="loading"
-        :disabled="!canConnect"
-      />
-    </form>
+        <ConnectCodeStep
+          v-else-if="step === 'code'"
+          ref="stepView"
+          v-model="code"
+          :email="sent.email"
+          :error="error"
+          :is-refused="isCodeRefused"
+          :can-retry="refusedMethod === 'verify_code' && !isCodeRefused"
+          :is-checking="running === 'verify_code'"
+          :is-sending="running === 'send_code'"
+          :has-resent="sent.isRepeat"
+          :seconds-to-resend="resend.seconds.value"
+          @edit="refusal = null"
+          @submit="verifyCode"
+          @resend="sendCode"
+        />
+        <ConnectStoreStep
+          v-else
+          ref="stepView"
+          v-model="store"
+          :account="account"
+          :hostname="connection.hostname"
+          :error="error"
+          :loading="Boolean(running)"
+          :is-connected="running === 'open_page'"
+          @submit="connectStore"
+        />
+      </Transition>
+    </div>
   </SettingsBody>
 </template>
+
+<style scoped>
+.step-forward-enter-active,
+.step-back-enter-active {
+  transition: opacity 200ms theme('transitionTimingFunction.out-strong'), transform 200ms theme('transitionTimingFunction.out-strong');
+}
+
+/* The old step goes at once, so two titles never overlap. */
+.step-forward-leave-active,
+.step-back-leave-active {
+  display: none;
+}
+
+.step-forward-enter-from,
+.step-back-enter-from {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .step-forward-enter-from,
+  [dir='rtl'] .step-back-enter-from {
+    transform: translateX(16px);
+  }
+
+  .step-back-enter-from,
+  [dir='rtl'] .step-forward-enter-from {
+    transform: translateX(-16px);
+  }
+}
+</style>

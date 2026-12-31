@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Button } from 'frappe-ui'
 import commeraLogo from '../../../assets/commera.svg'
+import { isolate } from '../../../data/cloudPlan'
 import { __ } from '../../../data/translation'
 
 const props = defineProps({
@@ -25,35 +26,35 @@ const copy = computed(() => {
   if (hasMoved.value) {
     return {
       title: __('Your store has a new address'),
-      description: __('It was connected as {0}. Connect it again to keep using Commera Cloud.', [
-        props.connection.linked_site,
+      description: __('It was connected as {0}. Connect it again to keep getting order alerts.', [
+        isolate(props.connection.linked_site),
       ]),
       action: __('Connect again'),
     }
   }
   return {
     title: __('Get order alerts on your phone'),
-    description: __('Connect your store with your email to start on the Free plan. We review each new team before its services start.'),
+    description: __('Start on the Free plan with your email. We review each new business before its alerts start.'),
     action: __('Continue with email'),
   }
 })
 </script>
 
 <template>
-  <section class="rounded-7 border border-outline-gray-1 bg-surface-gray-1 p-5 sm:p-6">
+  <section data-cloud-focus class="cloud-arrive rounded-7 border border-outline-gray-2 p-5">
     <img :src="commeraLogo" alt="" class="size-10" />
     <h3 class="mt-4 text-balance text-xl font-semibold text-ink-gray-9">{{ copy.title }}</h3>
-    <p class="mt-1.5 max-w-md text-pretty text-base leading-5 text-ink-gray-6">{{ copy.description }}</p>
+    <p class="mt-1.5 max-w-md text-pretty text-base leading-5 text-ink-gray-6 [overflow-wrap:anywhere]">{{ copy.description }}</p>
 
     <Button
       v-if="connection.can_manage"
-      class="mt-5 touch-manipulation max-sm:h-11 max-sm:w-full"
+      class="mt-5 max-sm:h-11 max-sm:w-full"
       variant="solid"
       size="md"
       :label="copy.action"
       :loading="loading"
       @click="$emit('connect')"
     />
-    <p v-else class="mt-5 text-base text-ink-gray-7">{{ __('Ask a System Manager to connect this store.') }}</p>
+    <p v-else class="mt-5 text-base text-ink-gray-8">{{ __('Ask a System Manager to connect this store.') }}</p>
   </section>
 </template>

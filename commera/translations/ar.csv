@@ -6957,71 +6957,89 @@ This cannot be undone. {0} will be refunded via {1}.,لا يمكن التراج�
 Any gift cards bought in this order will be disabled.,سيتم تعطيل أي بطاقات هدايا تم شراؤها في هذا الطلب.
 Order items,منتجات الطلب
 "Hosted services for your store, such as push notifications.",خدمات مُستضافة لمتجرك، مثل الإشعارات الفورية.
-Could not load Commera Cloud,تعذّر تحميل Commera Cloud
 Store connected to Commera Cloud,تم ربط المتجر بـ Commera Cloud
 Connect again,إعادة الربط
 Commera Cloud is off for this store,Commera Cloud متوقف لهذا المتجر
-A site admin turned it off in Commera Cloud Settings in Desk.,أوقفه أحد مسؤولي الموقع من إعدادات Commera Cloud في Desk.
 Connecting your store,جارٍ ربط متجرك
 "Frappe Cloud stores connect on their own, usually within an hour. You can also connect now.",ترتبط متاجر Frappe Cloud تلقائيًا، عادةً خلال ساعة. يمكنك أيضًا الربط الآن.
 Connect now,الربط الآن
 Your store has a new address,لمتجرك عنوان جديد
-It was connected as {0}. Connect it again to keep using Commera Cloud.,كان مرتبطًا باسم {0}. أعد ربطه لمواصلة استخدام Commera Cloud.
 Get order alerts on your phone,تلقَّ تنبيهات الطلبات على هاتفك
-Connect your store with your email to start on the Free plan. We review each new team before its services start.,اربط متجرك ببريدك الإلكتروني للبدء بالخطة المجانية. نراجع كل فريق جديد قبل بدء خدماته.
 Continue with email,المتابعة بالبريد الإلكتروني
 Ask a System Manager to connect this store.,اطلب من مدير النظام ربط هذا المتجر.
 Could not load your plan,تعذّر تحميل خطتك
 Waiting for approval,في انتظار الموافقة
-"We review each new self-hosted team. Services start for {0} once we approve it, with nothing more to set up.",نراجع كل فريق جديد ذاتي الاستضافة. تبدأ الخدمات لفريق {0} فور موافقتنا، دون أي إعداد إضافي.
 Current plan,الخطة الحالية
 Limits reset on {0},تتجدد الحدود في {0}
 Higher plans,خطط أعلى
-More room as your store grows. You stay on your current plan until you choose one.,مساحة أكبر مع نمو متجرك. تبقى على خطتك الحالية حتى تختار غيرها.
-Sales channels,قنوات البيع
-Sell your products on Amazon and manage the orders in Commera.,بِع منتجاتك على أمازون وأدِر الطلبات في Commera.
-"Larger monthly limits, and WhatsApp messages to your customers.",حدود شهرية أكبر، ورسائل واتساب إلى عملائك.
-"{0}, through Frappe Cloud",{0}، عبر Frappe Cloud
 Disconnect from Commera Cloud?,هل تريد فصل المتجر عن Commera Cloud؟
-Phones stop getting order notifications. You can connect again with the same email.,تتوقف إشعارات الطلبات عن الوصول إلى الهواتف. يمكنك إعادة الربط بالبريد الإلكتروني نفسه.
 Disconnect,فصل
 Store disconnected,تم فصل المتجر
 Connection,الاتصال
-New team,فريق جديد
-Connect to Commera Cloud,الربط بـ Commera Cloud
-"Your store must be public at {0}, because Commera Cloud checks that address.",يجب أن يكون متجرك متاحًا للعامة على {0}، لأن Commera Cloud يتحقق من هذا العنوان.
-We send a 6-digit code to this address.,نرسل رمزًا من 6 أرقام إلى هذا العنوان.
 6-digit code,رمز من 6 أرقام
-Sent to {0},أُرسل إلى {0}
 We sent a new code.,أرسلنا رمزًا جديدًا.
 Send a new code,إرسال رمز جديد
-Use another email,استخدام بريد إلكتروني آخر
-Names the team that owns this store in Commera Cloud.,اسم الفريق الذي يملك هذا المتجر في Commera Cloud.
-I accept the terms of service and the privacy policy,أوافق على شروط الخدمة وسياسة الخصوصية
-Terms of service,شروط الخدمة
-Privacy policy,سياسة الخصوصية
 Push notifications,الإشعارات الفورية
 "New orders and low stock, sent to the Commera app on your phone.",الطلبات الجديدة والمخزون المنخفض، تصل إلى تطبيق Commera على هاتفك.
-WhatsApp from the Commera number,واتساب من رقم Commera
-WhatsApp from your own number,واتساب من رقمك الخاص
 Unlimited,غير محدود
 {0} a month,{0} شهريًا
 This store is no longer connected,لم يعد هذا المتجر مرتبطًا
-Commera Cloud stopped accepting this store. Connect it again to use its services.,لم يعد Commera Cloud يقبل هذا المتجر. أعد ربطه لاستخدام خدماته.
-Your team was not approved,لم تتم الموافقة على فريقك
-"Contact support, or connect again with another team.",تواصل مع الدعم، أو أعد الربط بفريق آخر.
-Your team is suspended,فريقك موقوف
-Commera Cloud services are off for this store. Contact support to turn them on.,خدمات Commera Cloud متوقفة لهذا المتجر. تواصل مع الدعم لتشغيلها.
 This store is turned off,هذا المتجر متوقف
 "Frappe Cloud connects this store on its own, so it cannot be disconnected here.",يربط Frappe Cloud هذا المتجر تلقائيًا، لذا لا يمكن فصله من هنا.
 Commera Cloud could not do this now. Try again later.,تعذّر على Commera Cloud تنفيذ ذلك الآن. حاول لاحقًا.
 Your sign-in expired. Get a new code to continue.,انتهت صلاحية تسجيل دخولك. احصل على رمز جديد للمتابعة.
 This code is wrong or has expired.,هذا الرمز خاطئ أو انتهت صلاحيته.
 "Too many tries. Wait a minute, then try again.",محاولات كثيرة جدًا. انتظر دقيقة ثم حاول مرة أخرى.
-Another Commera Cloud team already uses this store's address. Contact support to move it.,يستخدم فريق آخر في Commera Cloud عنوان هذا المتجر. تواصل مع الدعم لنقله.
-You already have a team that waits for approval. Choose that team instead.,لديك بالفعل فريق ينتظر الموافقة. اختر ذلك الفريق بدلًا من ذلك.
-This team can connect one store until it is approved.,يمكن لهذا الفريق ربط متجر واحد حتى تتم الموافقة عليه.
 Commera Cloud turned off this store. Contact support.,أوقف Commera Cloud هذا المتجر. تواصل مع الدعم.
-Commera Cloud suspended this team. Contact support.,أوقف Commera Cloud هذا الفريق. تواصل مع الدعم.
 This link request has expired.,انتهت صلاحية طلب الربط هذا.
 Only a Commera Admin can see Commera Cloud.,يمكن لمسؤول Commera فقط رؤية Commera Cloud.
+"Enter a full email address, such as name@example.com.",أدخل عنوان بريد إلكتروني كاملًا، مثل name@example.com.
+Check your email,تحقق من بريدك الإلكتروني
+Enter the code we sent to {0}.,أدخل الرمز الذي أرسلناه إلى {0}.
+Checking the code…,جارٍ التحقق من الرمز…
+Send a new code in {0}s,إرسال رمز جديد خلال {0} ث
+Choose your business,اختر نشاطك التجاري
+Name your business,سمِّ نشاطك التجاري
+Your store joins the business you choose.,ينضم متجرك إلى النشاط التجاري الذي تختاره.
+You can add more stores to it later.,يمكنك إضافة متاجر أخرى إليه لاحقًا.
+New business,نشاط تجاري جديد
+Enter your business name.,أدخل اسم نشاطك التجاري.
+Accept the terms to continue.,اقبل الشروط للمتابعة.
+terms of service,شروط الخدمة
+privacy policy,سياسة الخصوصية
+Limit reached. Alerts start again on {0}.,بلغت الحد. تعود التنبيهات في {0}.
+"We are reviewing your business. Alerts start once we approve it, with nothing more to set up.",نراجع نشاطك التجاري. تبدأ التنبيهات فور موافقتنا، دون أي إعداد إضافي.
+Connect it again to use Commera Cloud.,أعد ربطه لاستخدام Commera Cloud.
+{0} was not approved,لم تتم الموافقة على {0}
+You can connect again with another business.,يمكنك إعادة الربط بنشاط تجاري آخر.
+{0} is suspended,{0} موقوف
+Order alerts are off for this store.,تنبيهات الطلبات متوقفة لهذا المتجر.
+Start on the Free plan with your email. We review each new business before its alerts start.,ابدأ بالخطة المجانية ببريدك الإلكتروني. نراجع كل نشاط تجاري جديد قبل بدء تنبيهاته.
+It was connected as {0}. Connect it again to keep getting order alerts.,كان مرتبطًا باسم {0}. أعد ربطه لمواصلة تلقي تنبيهات الطلبات.
+Connected through Frappe Cloud,مرتبط عبر Frappe Cloud
+Your phone stops getting order alerts. You can connect again with the same email.,يتوقف هاتفك عن تلقي تنبيهات الطلبات. يمكنك إعادة الربط بالبريد الإلكتروني نفسه.
+Monthly limits,الحدود الشهرية
+Sell on Amazon and manage the orders in Commera.,بِع على أمازون وأدِر الطلبات في Commera.
+Another Commera Cloud account already uses this store's address. Contact support to move it.,يستخدم حساب آخر في Commera Cloud عنوان هذا المتجر. تواصل مع الدعم لنقله.
+You already have a business that waits for approval. Choose that one instead.,لديك بالفعل نشاط تجاري ينتظر الموافقة. اختره بدلًا من ذلك.
+This business can connect one store until we approve it.,يمكن لهذا النشاط التجاري ربط متجر واحد حتى نوافق عليه.
+Commera Cloud suspended this business. Contact support.,أوقف Commera Cloud هذا النشاط التجاري. تواصل مع الدعم.
+We email you a 6-digit code. No password needed.,نرسل إليك رمزًا من 6 أرقام بالبريد الإلكتروني. لا حاجة إلى كلمة مرور.
+We check that {0} is public.,نتحقق من أن {0} متاح للعامة.
+WhatsApp (our number),واتساب (رقمنا)
+WhatsApp (your number),واتساب (رقمك)
+Higher limits and WhatsApp messages to your customers.,حدود أعلى ورسائل واتساب إلى عملائك.
+Enter all {0} digits.,أدخل الأرقام الـ {0} كلها.
+Checking that {0} is public. This can take up to 10 seconds.,نتحقق من أن {0} متاح للعامة. قد يستغرق ذلك حتى 10 ثوانٍ.
+Near the limit. Alerts pause at {0}.,اقتربت من الحد. تتوقف التنبيهات عند {0}.
+Connect your store,اربط متجرك
+Store connected. Alerts start once we approve it.,تم ربط المتجر. تبدأ التنبيهات بعد موافقتنا عليه.
+A site admin can turn it on in Commera Cloud Settings.,يمكن لمدير الموقع تشغيلها من إعدادات Commera Cloud.
+Choose a business,اختر نشاطًا تجاريًا
+Choose a business.,اختر نشاطًا تجاريًا.
+Connected. Opening your plan…,تم الربط. جارٍ فتح خطتك…
+"Continue with this email, or enter another one.",تابع بهذا البريد الإلكتروني، أو أدخل بريدًا آخر.
+I accept the terms and the privacy policy,أوافق على الشروط وسياسة الخصوصية
+Terms of service,شروط الخدمة
+Privacy policy,سياسة الخصوصية
+"Commera Cloud could not open {0}. Check that your store is public and uses HTTPS, then try again.",تعذّر على Commera Cloud فتح {0}. تأكد من أن متجرك متاح للعامة ويستخدم HTTPS، ثم حاول مرة أخرى.
