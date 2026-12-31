@@ -106,7 +106,7 @@
 			<p class="mt-1.5 text-base text-ink-gray-6">{% if store_tax.prices_include_tax %}{{ _("Inclusive of all taxes. Shipping calculated at checkout.") }}{% elif store_tax.taxes_enabled %}{{ _("Shipping and taxes calculated at checkout.") }}{% else %}{{ _("Shipping calculated at checkout.") }}{% endif %}</p>
 			{% endif %}
 			{% if section.settings.show_rating and product.rating.count %}
-			<p class="mt-2 flex items-center gap-1.5 text-base text-ink-gray-6">{{ icon("star", "size-4 fill-current text-ink-gray-9") }}{{ _("{0} · {1} reviews").format(product.rating.average | round(1), product.rating.count) }}</p>
+			<p class="mt-2 flex items-center gap-1.5 text-base text-ink-gray-6">{{ icon("star", "size-4 fill-current text-ink-gray-9") }}{{ _("{0} · 1 review").format(product.rating.average | round(1)) if product.rating.count == 1 else _("{0} · {1} reviews").format(product.rating.average | round(1), product.rating.count) }}</p>
 			{% endif %}
 
 			{% if colour_option %}
@@ -289,7 +289,7 @@
 				{% for block in visible_blocks %}
 				<div class="border-b border-outline-gray-2" data-accordion-key="block-{{ loop.index }}"{{ block.editor_attributes }}>
 					<button type="button" @click="open = open === 'block-{{ loop.index }}' ? '' : 'block-{{ loop.index }}'" :aria-expanded="open === 'block-{{ loop.index }}'" class="flex h-14 w-full items-center justify-between text-md font-medium"><bdi>{{ _("Shipping & returns") if block.settings.title == "Shipping & returns" else block.settings.title | e }}</bdi><span :class="open === 'block-{{ loop.index }}' && 'rotate-180'" class="transition-transform duration-200 motion-reduce:transition-none">{{ icon("down", "size-4") }}</span></button>
-					<div x-cloak x-show="open === 'block-{{ loop.index }}'" x-collapse.duration.300ms><p dir="auto" class="max-w-[62ch] pb-5 text-p-md text-ink-gray-7">{{ _("Delivery and return options are shown at checkout.") if block.settings.text == "Delivery and return options are shown at checkout." else block.settings.text | e }}</p></div>
+					<div x-cloak x-show="open === 'block-{{ loop.index }}'" x-collapse.duration.300ms><p dir="auto" class="max-w-[62ch] pb-5 text-p-md text-ink-gray-7">{{ _("Delivery options and shipping rates are shown at checkout.") if block.settings.text in ("Delivery options and shipping rates are shown at checkout.", "Delivery and return options are shown at checkout.") else block.settings.text | e }}</p></div>
 				</div>
 				{% endfor %}
 			</div>

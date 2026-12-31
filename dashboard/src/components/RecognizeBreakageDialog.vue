@@ -34,6 +34,12 @@ const recognizeAction = useAdminAction('gift_cards.recognize_breakage')
 
 const preview = computed(() => previewRequest.data ?? null)
 const eligibleCards = computed(() => preview.value?.gift_cards ?? [])
+const recognizedEntries = computed(() => {
+  const result = recognizedResult.value
+  if (!result) return []
+  if (result.journal_entries?.length) return result.journal_entries
+  return result.journal_entry ? [result.journal_entry] : []
+})
 const canSubmit = computed(
   () => !previewRequest.loading && !recognizeAction.loading && eligibleCards.value.length > 0,
 )
@@ -84,15 +90,13 @@ async function submit() {
 
   recognizedResult.value = recognizeAction.data
   if (recognizeAction.data.recognized_count > 0) {
+    const amount = moneyIn(recognizeAction.data.total_breakage, recognizeAction.data.currency)
     toast.success(
-      __('Recognized {0} across {1} gift cards', [
-        moneyIn(recognizeAction.data.total_breakage, recognizeAction.data.currency),
-        count(recognizeAction.data.recognized_count),
-      ]),
+      recognizeAction.data.recognized_count === 1
+        ? __('Recognized {0} on 1 gift card', [amount])
+        : __('Recognized {0} across {1} gift cards', [amount, count(recognizeAction.data.recognized_count)]),
     )
     emit('recognized', recognizeAction.data)
-  } else {
-    toast.info(__('No eligible gift cards remained to recognize.'))
   }
 }
 </script>
@@ -109,7 +113,7 @@ async function submit() {
               ? __('1 gift card closed and posted to breakage income')
               : __('{0} gift cards closed and posted to breakage income', [count(recognizedResult.recognized_count)])
           "
-          :description="__('Expired cards were transitioned to Disabled and their remaining balances were zeroed out.')"
+          :description="__('Remaining balances were zeroed out, expired cards were permanently disabled, and breakage income was posted.')"
         />
         <Alert
           v-else
@@ -122,22 +126,31 @@ async function submit() {
           v-if="recognizedResult.recognized_count > 0"
           class="divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-1 px-4 text-sm"
         >
-          <div class="flex items-center justify-between gap-3 py-2.5">
+          <div class="flex items-start justify-between gap-3 py-2.5">
             <dt class="text-ink-gray-6">{{ __('Total breakage recognized') }}</dt>
-            <dd class="font-medium tabular-nums text-ink-gray-9">
-              {{ moneyIn(recognizedResult.total_breakage, recognizedResult.currency) }}
+            <dd class="text-end">
+              <p class="font-medium tabular-nums text-ink-gray-9">
+                {{ moneyIn(recognizedResult.total_breakage, recognizedResult.currency) }}
+              </p>
+              <p v-if="recognizedResult.unconverted_currencies?.length" class="mt-0.5 text-xs text-ink-gray-5">
+                {{ __('Excludes {0} (no exchange rate to {1}).', [recognizedResult.unconverted_currencies.join(', '), recognizedResult.currency]) }}
+              </p>
             </dd>
           </div>
-          <div v-if="recognizedResult.journal_entry" class="flex items-center justify-between gap-3 py-2.5">
-            <dt class="text-ink-gray-6">{{ __('Journal Entry') }}</dt>
-            <dd>
+          <div v-if="recognizedEntries.length" class="flex items-start justify-between gap-3 py-2.5">
+            <dt class="text-ink-gray-6">
+              {{ recognizedEntries.length === 1 ? __('Accounting entry') : __('Accounting entries') }}
+            </dt>
+            <dd class="flex flex-wrap justify-end gap-x-3 gap-y-1">
               <a
-                :href="erpnextLink('Journal Entry', recognizedResult.journal_entry)"
+                v-for="entry in recognizedEntries"
+                :key="entry"
+                :href="erpnextLink('Journal Entry', entry)"
                 target="_blank"
                 rel="noopener"
                 class="inline-flex items-center gap-1 font-medium text-ink-gray-9 hover:underline"
               >
-                <span>{{ recognizedResult.journal_entry }}</span>
+                <span>{{ entry }}</span>
                 <span class="lucide-arrow-up-right size-3.5 text-ink-gray-5" aria-hidden="true" />
               </a>
             </dd>
@@ -146,11 +159,11 @@ async function submit() {
       </div>
 
       <div v-else class="space-y-4">
-        <div v-if="!isSingleCard" class="sm:w-60">
+        <div v-if="!isSingleCard" class="sm:w-72">
           <DatePicker
             v-model="asOfDate"
             :label="__('As of date (optional)')"
-            :description="__('Include expired or disabled cards up to this date.')"
+            :description="__('Include expired or disabled cards up to this date. Leave blank to include all eligible cards.')"
           />
         </div>
 
@@ -188,6 +201,9 @@ async function submit() {
               <p class="text-xs text-ink-gray-5">{{ __('Total breakage amount') }}</p>
               <p class="mt-1 text-xl font-semibold tabular-nums text-ink-gray-9">
                 {{ moneyIn(preview.total_breakage, preview.currency) }}
+              </p>
+              <p v-if="preview.unconverted_currencies?.length" class="mt-1 text-xs text-ink-gray-5">
+                {{ __('Excludes {0} (no exchange rate to {1}).', [preview.unconverted_currencies.join(', '), preview.currency]) }}
               </p>
             </div>
           </div>
@@ -246,8 +262,15 @@ async function submit() {
             v-if="eligibleCards.length"
             v-model="note"
             :rows="2"
-            :label="__('Journal Entry note (optional)')"
+            :label="__('Accounting note (optional)')"
             :placeholder="__('e.g. Q4 expired gift card breakage recognition')"
+          />
+
+          <Alert
+            v-if="eligibleCards.length"
+            theme="amber"
+            :title="__('This posts accounting entries and cannot be undone')"
+            :description="__('Remaining balances will be zeroed out, expired cards will be permanently disabled and can no longer be reactivated, and an accounting entry will be posted for each currency.')"
           />
         </template>
       </div>

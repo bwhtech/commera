@@ -6,7 +6,7 @@ import frappe
 from frappe.desk.doctype.sidebar.sidebar import get_sidebar_bases
 from frappe.tests import IntegrationTestCase
 
-MODULES = ("Commera Ecommerce", "Shop Themes", "Discounts", "Shipping")
+MODULES = ("Commera", "Shop Themes", "Discounts", "Shipping")
 
 
 def read_shipped_sidebar(module: str) -> dict:

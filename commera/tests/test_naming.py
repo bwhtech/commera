@@ -6,7 +6,7 @@ import frappe
 from frappe.model.naming import NamingSeries
 from frappe.tests import IntegrationTestCase
 
-from commera.naming import (
+from commera.orders.naming import (
 	FIRST_ORDER_NUMBER,
 	RETURN_SERIES,
 	TRANSACTION_SERIES,

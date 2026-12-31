@@ -102,7 +102,7 @@ watch(
         </div>
         <Button
           class="shrink-0 max-sm:mt-4 max-sm:h-10 max-sm:w-full"
-          :label="__('Install')"
+          :label="__('Install theme')"
           size="md"
           variant="solid"
           theme="gray"

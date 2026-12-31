@@ -6,6 +6,7 @@ import { CATEGORIES, draft, flow } from '../../../ia/onboarding'
 import { abbreviate, asksForGstin, missingField, storePicks, toOptions } from '../../../ia/onboardingSteps'
 import { isGstin } from '../../../ia/gstAddress'
 import { monthName } from '../../../data/format'
+import { errorMessage } from '../../../data/errors'
 import { __ } from '../../../data/translation'
 import { useGstinLookup } from '../../../data/useGstinLookup'
 import GstAddressFields from '../../GstAddressFields.vue'
@@ -120,14 +121,14 @@ async function dropLogo(event) {
 async function uploadLogoFile(file) {
   if (!file) return
   if (!file.type.startsWith('image/')) {
-    toast.error(__('Could not upload {0}', [file.name]))
+    toast.error(__('{0} is not an image file. Choose an image to use as your logo.', [file.name]))
     return
   }
   try {
     const uploaded = await upload(file, { private: false })
     draft.brandLogo = uploaded.file_url
-  } catch {
-    toast.error(__('Could not upload {0}', [file.name]))
+  } catch (error) {
+    toast.error(__('Could not upload {0}', [file.name]), { description: errorMessage(error) })
   }
 }
 
@@ -310,17 +311,22 @@ watch(
             <Select v-model="draft.chartOfAccounts" :label="__('Chart of accounts')" :options="chartOptions" :disabled="isLocked" />
             <Select
               v-model="draft.fiscalYearStartMonth"
-              :label="__('Year starts')"
+              :label="__('Fiscal year starts')"
               :placeholder="__('Country default')"
               :options="MONTHS"
               :disabled="isLocked"
             />
             <TextInput
               v-model="draft.companyAbbr"
-              :label="__('Short code')"
+              class="col-span-2"
+              :label="__('Company abbreviation')"
+              :description="__('Appended to account and warehouse names.')"
               :placeholder="abbreviate(draft.storeName)"
               :disabled="isLocked"
             />
+            <p v-if="!isLocked" class="col-span-2 text-xs text-ink-gray-5">
+              {{ __('Country, currency, and accounting settings lock once your store is created.') }}
+            </p>
           </div>
         </div>
       </div>
@@ -342,7 +348,7 @@ watch(
         <p v-if="gstProfile?.business_name" class="text-sm text-ink-gray-6">{{ gstProfile.business_name }}</p>
         <GstAddressFields :address="draft.gstAddress" :states="record.gst_states" />
         <p v-if="missing === 'gstAddress'" class="text-sm text-ink-red-7" role="alert">
-          {{ __('Fill in the address, city, state and PIN code.') }}
+          {{ __('Fill in the address, city, state, and PIN code.') }}
         </p>
       </template>
     </div>

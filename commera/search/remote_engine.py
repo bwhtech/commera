@@ -9,8 +9,8 @@ from abc import abstractmethod
 import frappe
 from frappe.utils import create_batch, flt
 
+from commera.catalog.product_page import size_sort_key
 from commera.localization.content import SHOP_WIDE
-from commera.product_detail import size_sort_key
 from commera.search.engine import CARD_COLUMNS, SearchEngineBase, empty_facets, empty_typeahead
 from commera.search.http_client import SearchServerError
 from commera.search.price_markets import get_price_market

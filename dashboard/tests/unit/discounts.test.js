@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadWithBoot } from '../helpers/loadWithBoot.js'
 
-const { blankDiscount, dateLine, listLine, storeToday, summaryLines, toPayload, validateDiscount } = await loadWithBoot(
+const { blankDiscount, dateLine, discountHeading, listLine, storeToday, summaryLines, toPayload, validateDiscount } = await loadWithBoot(
   'data/discounts.js',
   { language: 'en' },
   {
@@ -110,6 +110,12 @@ test('the summary names the deliveries a shipping discount covers', () => {
 test('the summary says how often Buy X get Y applies to one order', () => {
   assert.ok(summaryLines(discount('Buy X Get Y', { uses_per_order: 2 })).includes('Up to 2 times per order'))
   assert.ok(!summaryLines(discount('Buy X Get Y')).some((line) => line.includes('per order')))
+  assert.ok(summaryLines(discount('Buy X Get Y', { buy_requirement: 'Amount', buy_value: 5000 })).includes('Once per order'))
+  assert.ok(
+    summaryLines(discount('Buy X Get Y', { buy_requirement: 'Amount', buy_value: 5000, uses_per_order: 3 })).includes(
+      'Once per order',
+    ),
+  )
 })
 
 test('a saved code can be replaced but not cleared, unique codes or not', () => {
@@ -132,4 +138,14 @@ test('limits and quantities must be whole, and an empty limit is no limit', () =
   assert.deepEqual([free({ usage_limit: '0.5' }), free({ usage_limit: 0 }), free({ usage_limit: 5 })], [['usage_limit'], [], []])
   assert.deepEqual(free({ minimum_requirement: 'Quantity', minimum_quantity: '1.5' }), ['minimum'])
   assert.ok(problems('Buy X Get Y', { uses_per_order: '1.5' }).includes('uses_per_order'))
+  assert.ok(!problems('Buy X Get Y', { buy_requirement: 'Amount', buy_value: 500, uses_per_order: '1.5' }).includes('uses_per_order'))
+})
+
+test('singular counts use singular nouns in discount headings and summaries', () => {
+  assert.equal(discountHeading(discount('Amount Off Order', { code: '', generated_codes: 1 })), '1 unique code')
+  assert.equal(discountHeading(discount('Amount Off Order', { code: '', generated_codes: 3 })), '3 unique codes')
+  assert.ok(summaryLines(discount('Amount Off Order', { minimum_requirement: 'Quantity', minimum_quantity: 1 })).includes('At least 1 item'))
+  assert.ok(summaryLines(discount('Amount Off Order', { minimum_requirement: 'Quantity', minimum_quantity: 3 })).includes('At least 3 items'))
+  assert.ok(summaryLines(discount('Amount Off Order', { usage_limit: 1 })).includes('1 use in total'))
+  assert.ok(summaryLines(discount('Amount Off Order', { usage_limit: 4 })).includes('4 uses in total'))
 })

@@ -5,8 +5,8 @@ from functools import cached_property
 import frappe
 from frappe import _
 
+from commera.platform.roles import has_app_permission, is_commera_admin
 from commera.plugins.studio import has_island_build, is_building
-from commera.roles import has_app_permission, is_commera_admin
 
 
 class PluginState(StrEnum):

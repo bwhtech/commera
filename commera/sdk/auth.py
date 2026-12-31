@@ -2,20 +2,32 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr
 
-from commera.sdk.account import get_profile
-from commera.sdk.types import CustomerProfile
-from commera.shopper_auth import (
+from commera.customers.one_time_codes import send_otp
+from commera.customers.sign_in import (
+	CHECKOUT,
 	LOGIN,
 	SIGNUP,
+	can_receive_otp,
 	create_shopper_user,
 	enqueue_shopper_otp,
+	get_placeholder_first_name,
 	start_shopper_session,
 	validate_single_email,
 	validate_user_names,
 	verify_otp,
 )
+from commera.sdk.account import get_profile
+from commera.sdk.types import CustomerProfile
 
-__all__ = ["log_in", "log_out", "send_login_code", "send_signup_code", "sign_up"]
+__all__ = [
+	"log_in",
+	"log_out",
+	"send_checkout_code",
+	"send_login_code",
+	"send_signup_code",
+	"sign_in_at_checkout",
+	"sign_up",
+]
 
 
 def send_login_code(email: str) -> None:
@@ -35,7 +47,7 @@ def log_in(email: str, code: str) -> CustomerProfile:
 def send_signup_code(email: str, first_name: str, last_name: str | None = None) -> None:
 	email = get_clean_email(email)
 	validate_user_names(first_name, last_name)
-	enqueue_shopper_otp(email, signup=True, purpose=SIGNUP, sign_in_existing=True)
+	enqueue_shopper_otp(email, signup=True, purpose=SIGNUP)
 
 
 def sign_up(email: str, first_name: str, code: str, last_name: str | None = None) -> CustomerProfile:
@@ -54,6 +66,22 @@ def sign_up(email: str, first_name: str, code: str, last_name: str | None = None
 		else:
 			frappe.db.release_savepoint(savepoint)
 		account = frappe._dict(name=user_name, enabled=1)
+	return start_session(account)
+
+
+def send_checkout_code(email: str) -> None:
+	email = get_clean_email(email)
+	if can_receive_otp(email):
+		send_otp(email, CHECKOUT)
+
+
+def sign_in_at_checkout(email: str, code: str) -> CustomerProfile:
+	"""Sign the shopper in, creating their account when the email is new."""
+	email = get_clean_email(email)
+	verify_otp(email, code, CHECKOUT)
+	account = get_account(email) or frappe._dict(
+		name=create_shopper_user(email, get_placeholder_first_name(email)), enabled=1
+	)
 	return start_session(account)
 
 

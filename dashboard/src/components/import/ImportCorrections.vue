@@ -18,6 +18,13 @@ const replacements = ref(new Map())
 const prices = ref({})
 const adding = ref(false)
 const source = ref('')
+const missingCategory = __('Missing category')
+
+function missingCollectionLabel(name) {
+  const count = imp.rows.filter((row) => row.collection === name).length
+  const label = name || missingCategory
+  return count === 1 ? __('Replace {0} · 1 row', [label]) : __('Replace {0} · {1} rows', [label, count])
+}
 const dirty = computed(() => [...replacements.value.values(), ...Object.values(prices.value)].some(Boolean))
 watch(dirty, (value) => (imp.pendingCorrections = value), { flush: 'sync' })
 onBeforeUnmount(() => (imp.pendingCorrections = false))
@@ -67,10 +74,10 @@ function download() {
     </div>
     <div v-for="name in missing" :key="name" class="grid items-center gap-2 sm:grid-cols-2">
       <span class="text-sm text-ink-gray-7">
-        {{ __('Replace {0} · {1} rows', [name || __('Missing collection'), imp.rows.filter((row) => row.collection === name).length]) }}
+        {{ missingCollectionLabel(name) }}
       </span>
       <div class="flex gap-2">
-        <Select class="min-w-0 flex-1" :aria-label="__('Replacement collection')" :options="choices" :model-value="replacements.get(name) || ''" :disabled="importBusy" @update:model-value="replacements.set(name, $event)" />
+        <Select class="min-w-0 flex-1" :aria-label="__('Replacement category')" :options="choices" :model-value="replacements.get(name) || ''" :disabled="importBusy" @update:model-value="replacements.set(name, $event)" />
         <Button :label="__('New')" :disabled="importBusy" @click="source = name; adding = true" />
       </div>
     </div>

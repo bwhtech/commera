@@ -84,14 +84,14 @@ async function submit() {
 <template>
   <SettingsConfigHeader
     :title="__('Add users')"
-    :description="__('People who already have an account join right away. Everyone else gets an email invite.')"
+    :description="__('Everyone you add gets full store admin access, including store settings and user management. Existing accounts join right away; everyone else gets a 3-day email invite.')"
     @back="emit('back')"
   >
     <template #actions>
       <Button
         variant="solid"
         theme="gray"
-        :label="__('Add users')"
+        :label="filledRows.length === 1 ? __('Add store admin') : __('Add store admins')"
         :loading="userActions.loading.value"
         :disabled="!filledRows.length"
         @click="submit"

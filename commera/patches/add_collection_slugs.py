@@ -1,8 +1,13 @@
 import frappe
 from frappe.query_builder import DocType
 
-from commera.commera_ecommerce.doctype.commera_menu.menu_links import clear_menu_tree_cache
-from commera.product_collections import CATEGORY, COLLECTION_PRODUCT, add_collection_products, get_route_slug
+from commera.catalog.collection_products import (
+	CATEGORY,
+	COLLECTION_PRODUCT,
+	add_collection_products,
+	get_route_slug,
+)
+from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
 from commera.search.build import enqueue_full_rebuild
 
 

@@ -1,9 +1,9 @@
 import frappe
 from frappe import _
 
+from commera.customers.addresses import get_addresses, get_country_list
 from commera.localization import url
 from commera.localization.address_countries import AddressCountries
-from commera.utils import get_addresses, get_country_list
 
 no_cache = True
 

@@ -12,7 +12,7 @@ from frappe.utils.password import check_password
 
 from commera.api import store_invite
 from commera.api.admin import users as users_api
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 from commera.www import commera_join
 
 PASSWORD = "Terracotta-Lamp-47"
@@ -52,6 +52,7 @@ class TestStoreInvite(IntegrationTestCase):
 		for _ in range(3):
 			context = self.open_page(self.key)
 		self.assertEqual(context.invite["email"], self.email)
+		self.assertTrue(context.needs_name)
 		self.assertTrue(context.needs_password)
 		self.assertEqual(self.invitation.reload().status, "Pending")
 		self.assertIsNone(get_user_by_email(self.email))
@@ -91,7 +92,9 @@ class TestStoreInvite(IntegrationTestCase):
 		self.login_as.assert_not_called()
 
 		with self.set_user(user), patch.object(User, "_reset_password") as reset_password:
-			self.assertFalse(self.open_page(self.key).needs_login)
+			page = self.open_page(self.key)
+			self.assertFalse(page.needs_login)
+			self.assertFalse(page.needs_name)
 			store_invite.join_store(self.key, PASSWORD)
 		reset_password.assert_not_called()
 		self.login_as.assert_called_once_with(user)

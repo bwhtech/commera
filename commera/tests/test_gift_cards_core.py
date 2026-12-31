@@ -4,7 +4,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.roles import COMMERA_ADMIN, COMMERA_USER
+from commera.platform.roles import COMMERA_ADMIN, COMMERA_USER
 from commera.tests.test_order_access import make_staff_user, make_website_user
 
 
@@ -190,9 +190,9 @@ class TestGiftCardSettingsAndAccounting(IntegrationTestCase):
 
 	def test_get_gift_card_settings_exposes_read_only_email_enabled_flags(self):
 		from commera.api.admin.gift_cards import get_gift_card_settings
+		from commera.emails.notifications import get_customer_email_setting, seed_customer_emails
 		from commera.gift_cards.emails import EMAIL_ISSUED, EMAIL_RECEIVED
 		from commera.gift_cards.settings import save_gift_card_settings_values
-		from commera.notifications import get_customer_email_setting, seed_customer_emails
 
 		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
 		seed_customer_emails()
@@ -506,7 +506,7 @@ class TestGiftCardLifecycleAndAdjustments(IntegrationTestCase):
 		self.assertEqual(disabled["balance"], 0.0)
 		self.assertTrue(disabled["breakage_journal_entry"])
 		tx_types = [tx["transaction_type"] for tx in disabled["transactions"]]
-		self.assertEqual(tx_types, ["Issue", "Disable", "Breakage"])
+		self.assertEqual(tx_types, ["Issue", "Disable", "Unredeemed balance"])
 
 		with self.assertRaises(frappe.ValidationError):
 			unfreeze_gift_card(card_name)
@@ -649,7 +649,6 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 			get_gift_cards,
 			issue_gift_card,
 		)
-		from commera.compat import make_sales_invoice
 		from commera.gift_cards import ledger
 		from commera.gift_cards.accounting import (
 			GIFT_CARD_PAYMENT_MODE,
@@ -657,6 +656,7 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 			post_gift_card_payment_entry,
 		)
 		from commera.orders.refunds import submit_refund_payment_entry
+		from commera.platform.compat import make_sales_invoice
 		from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
 
 		settings = frappe.get_doc("Commera Gift Card Settings")
@@ -820,9 +820,9 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 		from frappe.utils.data import add_days, get_datetime, getdate, today
 
 		from commera.api.admin.gift_cards import get_gift_card, issue_gift_card, update_gift_card
+		from commera.emails.notifications import seed_customer_emails
 		from commera.gift_cards.ledger import activate_scheduled_gift_cards
 		from commera.gift_cards.recipient import compute_scheduled_send_at_utc
-		from commera.notifications import seed_customer_emails
 
 		first_date = add_days(getdate(today()), 4)
 		second_date = add_days(getdate(today()), 8)
@@ -973,7 +973,7 @@ class TestGiftCardAccountingReconciliationAndAccess(IntegrationTestCase):
 					if isinstance(node, ast.ImportFrom) and node.module:
 						self.assertFalse(
 							node.module.startswith(
-								("commera.orders", "commera.api", "commera.www", "commera.telemetry")
+								("commera.orders", "commera.api", "commera.www", "commera.platform.telemetry")
 							),
 							f"gift_cards/refunds.py must not import upward module {node.module}",
 						)

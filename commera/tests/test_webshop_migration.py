@@ -4,12 +4,13 @@ import frappe
 from frappe.utils import now
 from frappe.website.path_resolver import resolve_redirect
 
-from commera import erpnext_import, webshop_migration
 from commera.api.admin.onboarding import get_existing_store
+from commera.catalog.option_rules import SIZE_ATTRIBUTE, ensure_attribute_exists
 from commera.catalog.options import add_missing_attribute_values
-from commera.onboarding import adopt_existing_company
-from commera.product_options import SIZE_ATTRIBUTE, ensure_attribute_exists
-from commera.swatches import COLOUR_ATTRIBUTE
+from commera.catalog.swatches import COLOUR_ATTRIBUTE
+from commera.importers import erpnext_items as erpnext_import
+from commera.importers import webshop as webshop_migration
+from commera.setup.onboarding import adopt_existing_company
 from commera.tests import test_erpnext_import
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 

@@ -539,6 +539,11 @@ test('LabelDialog passes package revision and closes the popup without printing 
         }),
     })
 
+    assert.match(
+      textOf(view.root),
+      /No tracking ID yet\. This label prints the order number as text, with no scannable barcode\./,
+    )
+    assert.doesNotMatch(textOf(view.root), /Summary preview only/)
     findButton(view.root, 'Print label').props.onClick()
     assert.equal(events.length, 1)
     assert.equal(events[0].revision, 'rev-abc123')
@@ -546,6 +551,11 @@ test('LabelDialog passes package revision and closes the popup without printing 
     assert.equal(opened[0].closed, true)
     assert.equal(opened[0].written, '')
 
+    assert.match(
+      textOf(view.root),
+      /No tracking ID yet\. This label prints the order number as text, with no scannable barcode\./,
+    )
+    assert.doesNotMatch(textOf(view.root), /Summary preview only/)
     findButton(view.root, 'Print label').props.onClick()
     events[1].complete(true)
     assert.equal(opened[1].closed, false)
@@ -677,7 +687,11 @@ test('LabelDialog blocks printing a carrier label whose booked COD amount no lon
     })
 
     assert.match(textOf(view.root), /booked to collect ₹200 on delivery, but no cash is due now/)
-    const printBtn = findButton(view.root, 'Print label')
+    assert.match(
+      textOf(view.root),
+      /Summary preview only\. Opening the label loads the carrier's printable file in a new tab\./,
+    )
+    const printBtn = findButton(view.root, 'Open carrier label')
     assert.equal(printBtn.props.disabled, true)
     printBtn.props.onClick()
     assert.equal(events.length, 0)

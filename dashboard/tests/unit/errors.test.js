@@ -16,6 +16,8 @@ test('other refusals and no error are not stale', () => {
 })
 
 test('a server crash reads as the fallback, never as an exception name', () => {
+  assert.equal(errorMessage(new Error('ConnectionError (Traceback)')), 'Could not complete this request. Try again.')
+  assert.equal(errorMessage(null), 'Could not complete this request. Try again.')
   assert.equal(errorMessage(new Error('ConnectionError (Traceback)'), 'Try again.'), 'Try again.')
   assert.equal(errorMessage(new Error('ValidationError: Enter a price above zero.'), 'Try again.'), 'Enter a price above zero.')
 })

@@ -11,7 +11,7 @@
 					"type": "collapsible",
 					"settings": {
 						"title": "Shipping & returns",
-						"text": "Delivery and return options are shown at checkout."
+						"text": "Delivery options and shipping rates are shown at checkout."
 					}
 				}
 			]

@@ -23,7 +23,7 @@ export const storefront_tools = [
 	{
 		name: 'search_catalog',
 		description:
-			'Search the store for products and categories. Returns matching products with prices, availability and page URLs.',
+			'Search the store for products and categories. Returns matching products with prices, availability, and page URLs.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -73,7 +73,7 @@ export const storefront_tools = [
 	{
 		name: 'get_product',
 		description:
-			'Get one product: description, images, options and variants with price and stock. Each variant id is the item_code that update_cart takes.',
+			'Get one product: description, images, options, and variants with price and stock. Each variant id is the item_code that update_cart takes.',
 		inputSchema: HANDLE_INPUT,
 		annotations: READS_STORE_DATA,
 		async run({ handle }) {

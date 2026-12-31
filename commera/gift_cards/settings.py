@@ -9,10 +9,10 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, flt
 
+from commera.emails.notifications import is_customer_email_enabled
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE
 from commera.gift_cards.emails import EMAIL_ISSUED, EMAIL_RECEIVED
-from commera.notifications import is_customer_email_enabled
-from commera.store_config import get_store_company, get_store_currency
+from commera.platform.store_config import get_store_company, get_store_currency
 
 SETTINGS_FIELDS = (
 	"enabled",

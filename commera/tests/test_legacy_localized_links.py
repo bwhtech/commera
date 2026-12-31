@@ -12,35 +12,33 @@ from frappe.website.serve import get_response_content
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera import utils
 from commera.api.admin.theme import activate_theme
-from commera.checkout_state import get_confirmation_url
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import FOOTER, create_entry
+from commera.catalog import grid as product_grid
+from commera.checkout.placement import get_confirmation_url
+from commera.commera.doctype.commera_menu.commera_menu import FOOTER, create_entry
 from commera.localization.routing import localize_request
+from commera.storefront.website_context import update_website_context
 from commera.tests import pick_test_menu
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_product_details import ProductDetailPriceTestCase
-from commera.website_context import update_website_context
 
 APP = Path(frappe.get_app_path("commera"))
 SURFACES = (
 	"templates",
 	"www",
-	"api/payments.py",
 	"api/storefront",
 )
 SKIPPED: set[str] = set()
 # The shared macros, which the theme engine imports; the pages here use only the language one.
 SWITCHER_MACROS = "templates/macros/language_switcher.html"
-THEMES = ("Shop Default Theme",)
+THEMES = ("Shop Base Theme",)
 ARABIC_TITLE = "قميص كتان"
 # Product cards bind the producer's title in every language; a bare item_name drops it.
 CARD_TITLES = {
-	("Shop Default Theme", "/"): 'x-text="product.title || product.item_name"',
-	("Shop Default Theme", "/account/wishlist"): 'x-text="item.title||item.item_name"',
-	("Shop Default Theme", "/account/dashboard"): 'x-text="item.title || item.item_name"',
+	("Shop Base Theme", "/account/wishlist"): 'x-text="item.title||item.item_name"',
+	("Shop Base Theme", "/account/dashboard"): 'x-text="item.title || item.item_name"',
 }
 BARE_ITEM_NAME = re.compile(r'x-text="(?:product|item|wishlist_item)\.item_name"')
 ACCOUNT_PAGES = ("dashboard", "orders", "wishlist", "profile", "address")
@@ -89,7 +87,7 @@ class TestLegacyLocalizedLinks(ProductDetailPriceTestCase):
 	def test_every_internal_link_carries_the_page_language(self):
 		for theme in THEMES:
 			activate_theme(theme)
-			for path in ("/ar", f"/ar/products/{self.route}", "/ar/products"):
+			for path in (f"/ar/products/{self.route}", "/ar/products"):
 				with self.subTest(theme=theme, path=path):
 					links = page_links(self.render_page(path))
 					self.assertIn("/ar/page/shipping", links)
@@ -98,7 +96,7 @@ class TestLegacyLocalizedLinks(ProductDetailPriceTestCase):
 						self.assertRegex(href, r"^/ar(?:[/?#]|$)")
 
 	def test_legacy_account_pages_render_and_link_in_the_page_language(self):
-		activate_theme("Shop Default Theme")
+		activate_theme("Shop Base Theme")
 		user = make_website_user()
 		for page in ACCOUNT_PAGES:
 			with self.subTest(page):
@@ -132,7 +130,7 @@ class TestLegacyLocalizedLinks(ProductDetailPriceTestCase):
 		use_storefront_languages(self, "ar", published=("ar", "en"))
 		product = frappe.db.get_value("Style Attribute Variant", {"route": self.route})
 		frappe.db.set_value("Style Attribute Variant", product, "display_name", ARABIC_TITLE)
-		[card] = utils.get_product_list(product_list=[product], page_length=1)
+		[card] = product_grid.get_product_list(product_list=[product], page_length=1)
 		self.assertEqual(card["title"], ARABIC_TITLE)
 
 		user = make_website_user()

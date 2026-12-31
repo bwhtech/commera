@@ -3,19 +3,20 @@
 
 import frappe
 from frappe import _
+from frappe.query_builder import DocType
 from frappe.utils import create_batch
 from frappe.utils.data import cstr, flt
 from frappe.utils.nestedset import get_root_of
 
-from commera.data.product_taxonomy import CATEGORY_PREFIX
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	OPTION_ROW_FIELDS,
 	OPTION_VALUES_FIELD,
 	VARIANT_OPTION_VALUE,
 	get_product_name,
 	get_size_label,
 )
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
+from commera.catalog.product_taxonomy import CATEGORY_PREFIX
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 
 STORE_COLLECTIONS = "Store Collections"
 
@@ -23,7 +24,7 @@ STORE_COLLECTIONS = "Store Collections"
 def get_category(category: str) -> str:
 	category = cstr(category).strip()
 	if category.startswith(CATEGORY_PREFIX):
-		from commera.category_tree import add_taxonomy_item_groups
+		from commera.catalog.category_tree import add_taxonomy_item_groups
 
 		return add_taxonomy_item_groups(category.removeprefix(CATEGORY_PREFIX))
 	if not frappe.db.exists("Item Group", category):
@@ -228,3 +229,34 @@ def save_variant_rows(variant_name: str, listed: list, option_rows: list) -> Non
 		OPTION_VALUES_FIELD, [dict(zip(OPTION_ROW_FIELDS, row, strict=True)) for row in option_rows]
 	)
 	variant_doc.save()
+
+
+def is_listed_item(item_code: str) -> bool:
+	return cstr(item_code) in get_listed_items([item_code])
+
+
+def get_listed_items(item_codes: list[str], sellable_only: bool = False) -> set[str]:
+	"""An item is on the storefront when a published Style Attribute Variant sells it or, unless
+	`sellable_only`, is styled on it: product events fire for the template, but only a size can be bought."""
+	if not item_codes:
+		return set()
+
+	style_attribute_variant = DocType("Style Attribute Variant")
+	color_size_item = DocType("Color Size Item")
+	item_codes = {cstr(item_code) for item_code in item_codes}
+	is_listed = color_size_item.item_code.isin(list(item_codes))
+	if not sellable_only:
+		is_listed |= style_attribute_variant.item_style.isin(list(item_codes))
+	rows = (
+		frappe.qb.from_(style_attribute_variant)
+		.left_join(color_size_item)
+		.on(
+			(color_size_item.parent == style_attribute_variant.name)
+			& (color_size_item.parenttype == "Style Attribute Variant")
+		)
+		.select(color_size_item.item_code, style_attribute_variant.item_style)
+		.distinct()
+		.where((style_attribute_variant.is_published == 1) & is_listed)
+		.run()
+	)
+	return {cstr(code) for row in rows for code in row if cstr(code) in item_codes}

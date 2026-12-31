@@ -229,7 +229,7 @@ function rowActions(item) {
 </script>
 
 <template>
-  <AppPageHeader :title="__('Info Pages')">
+  <AppPageHeader :title="__('Info pages')">
     <template #actions>
       <ResponsiveButton
         :label="__('Create page')"

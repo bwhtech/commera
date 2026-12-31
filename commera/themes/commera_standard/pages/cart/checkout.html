@@ -173,7 +173,11 @@
 					</div>
 					{% endif %}
 					{{ market_offer("accept_market_switch()") }}
-					<button type="submit" :disabled="busy" :aria-busy="busy === 'address'" class="button-primary relative w-full">{{ _("Continue") }}{{ spinner("busy === 'address'", "size-5 text-on-brand") }}</button>
+					<button type="submit" :disabled="busy" :aria-busy="busy === 'address'" class="button-primary relative w-full">
+						<span x-show="!is_digital_only && delivery_method !== 'pickup'">{{ _("Continue to delivery options") }}</span>
+						<span x-cloak x-show="is_digital_only || delivery_method === 'pickup'">{{ _("Continue to payment") }}</span>
+						{{ spinner("busy === 'address'", "size-5 text-on-brand") }}
+					</button>
 				</div>
 				<p x-show="error && step === 'address'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
 			</form>

@@ -163,7 +163,10 @@ class TestThemePageChecks(ProductDetailPriceTestCase):
 				),
 				PAGE_KEYS[PRODUCT_LISTING]["filters"],
 			),
-			"active_filters": (listing.get_active_filters(), PAGE_KEYS[PRODUCT_LISTING]["active_filters"]),
+			"active_filters": (
+				listing.get_active_filters("USD"),
+				PAGE_KEYS[PRODUCT_LISTING]["active_filters"],
+			),
 			"pagination": (listing.get_pagination(2), PAGE_KEYS[PRODUCT_LISTING]["pagination"]),
 			"collections": (listing.get_collection_links(), PAGE_KEYS[PRODUCT_LISTING]["collections"]),
 		}

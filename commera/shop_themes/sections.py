@@ -333,7 +333,7 @@ def get_section_products(settings, limit):
 
 def _cached_section_products(key_parts, compute_fn):
 	from commera.localization.market_prices import MarketPrices
-	from commera.storefront_cache import CATALOG_READ_DOMAINS, _locale_context, get_epoch_cached
+	from commera.storefront.cache import CATALOG_READ_DOMAINS, _locale_context, get_epoch_cached
 
 	if get_editor_preview() or MarketPrices.current().wholesale:
 		return compute_fn()

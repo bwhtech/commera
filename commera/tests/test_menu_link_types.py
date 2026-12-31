@@ -5,13 +5,13 @@ import frappe
 
 from commera.api.admin import menus
 from commera.api.admin.navigation import get_link_options
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
+from commera.commera.doctype.commera_menu.commera_menu import (
 	create_entry,
 	create_menu,
 	delete_subtree,
 	get_menu_tree,
 )
-from commera.commera_ecommerce.doctype.commera_menu.menu_links import clear_menu_tree_cache
+from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
 from commera.sdk.shop import get_menu_link
 from commera.tests.test_menu_item_groups import find_node
 from commera.tests.test_product_onboarding import SIZES, ProductOnboardingTestCase

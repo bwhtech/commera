@@ -39,7 +39,7 @@ function unloadedLabel(app) {
     compact
     icon="lucide-lock"
     :title="__('Hidden from your role')"
-    :description="__('Installed plugins are only listed for a System Manager.')"
+    :description="__('App plugins are only listed for a site admin.')"
   />
   <PluginReadError v-else-if="error" :request="request" :error="error" :title="__('App plugins could not be loaded')" />
 

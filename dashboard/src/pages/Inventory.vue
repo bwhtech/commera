@@ -120,8 +120,10 @@ function addStock() {
 
   dialog.prompt({
     title: itemCodes.length === 1 ? __('Add stock to 1 line') : __('Add stock to {0} lines', [itemCodes.length]),
-    message: __('Adds this quantity to each selected line. There is no way to set stock to an exact number here.'),
+    message: __("Adds this quantity to each selected item. To set an exact count, click an item's On hand number in the table."),
     fields: [{ name: 'value', label: __('Quantity to add'), type: 'number', required: true }],
+    confirmLabel: __('Add stock'),
+    cancelLabel: __('Cancel'),
     onConfirm: async ({ values }) => {
       // An error keeps the dialog open, so a zero or negative quantity is answered, not dropped.
       const qty = Number(values.value) || 0
@@ -140,8 +142,8 @@ function addStock() {
       if (view === list.listView.value) list.endSelecting()
       toast.success(
         itemCodes.length === 1
-          ? __('Adjustment recorded for 1 line')
-          : __('Adjustment recorded for {0} lines', [itemCodes.length]),
+          ? __('Added {0} to 1 item', [qty])
+          : __('Added {0} to each of {1} items', [qty, itemCodes.length]),
       )
       list.reload()
     },
@@ -155,7 +157,7 @@ function addStock() {
       <!-- A real destination, so it stays reachable on a phone rather than dropping out. -->
       <ResponsiveButton :label="__('Adjustments')" icon="lucide-history" route="/inventory/adjustments" />
       <Button
-        :label="__('Add stock')"
+        :label="__('Select items to add stock')"
         icon-left="lucide-plus"
         variant="solid"
         theme="gray"

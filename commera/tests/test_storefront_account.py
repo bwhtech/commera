@@ -4,25 +4,25 @@ import random
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.orders import create_order_refund
+from commera.api.admin.refunds import create_order_refund
 from commera.api.storefront import account, checkout
 from commera.checkout.addresses import add_customer_address
 from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
-from commera.core import get_party
-from commera.order_access import (
+from commera.customers.party import get_party
+from commera.orders.access import (
 	OWNER_ACCESS,
 	get_order_access,
 	get_shopper_order_condition,
 	reset_order_access_key,
+	validate_document_access,
 )
+from commera.orders.shopper_view.order_detail import build_order_detail_view
 from commera.sdk.types import CustomerAddress, CustomerProfile, ShopperOrderDetail, ShopperOrderPage
-from commera.shop_themes.orders_view import build_order_detail_view
 from commera.shop_themes.tests.test_commera_standard_catalog import IntegrationTestCommeraStandardCatalog
 from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
 from commera.tests.test_cod_invoicing import deliver, make_cod_order
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_storefront_api import get_shopper_messages
-from commera.utils import validate_document_access
 from commera.www.account.orders.index import get_orders_list
 
 ADDRESS = {

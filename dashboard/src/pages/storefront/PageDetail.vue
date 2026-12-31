@@ -138,14 +138,14 @@ const urlPrefix = computed(() => form.value.url_prefix || defaultPageUrlPrefix()
 const storefrontOrigin = computed(() => form.value.storefront_origin || '')
 
 const heading = computed(() => {
-  if (status.value === 'error') return __('Info Pages')
+  if (status.value === 'error') return __('Info pages')
   return savedName.value || route.params.name || __('New info page')
 })
 const backTarget = computed(() => listRoute('/storefront/pages'))
 const breadcrumbs = computed(() =>
   status.value === 'error'
-    ? [{ label: __('Info Pages'), route: backTarget.value }]
-    : [{ label: __('Info Pages'), route: backTarget.value }, { label: heading.value }],
+    ? [{ label: __('Info pages'), route: backTarget.value }]
+    : [{ label: __('Info pages'), route: backTarget.value }, { label: heading.value }],
 )
 
 const isDirty = computed(
@@ -182,7 +182,7 @@ const hasErrors = computed(() => Boolean(titleError.value || contentError.value 
 
 const saveLabel = computed(() => {
   if (isNew.value) return form.value.published ? __('Create and publish') : __('Create page')
-  return __('Save')
+  return __('Save page')
 })
 
 const validationSummary = computed(() =>
@@ -309,7 +309,7 @@ useUnsavedGuard({
   dirty: isDirty,
   title: __('Discard unsaved changes?'),
   message: __('The changes to this page have not been saved.'),
-  confirmLabel: __('Discard'),
+  confirmLabel: __('Discard changes'),
   skipUpdate: (to) => Boolean(to.params.name && to.params.name === savedName.value),
 })
 useEventListener(window, 'keydown', (event) => {
@@ -612,7 +612,7 @@ const moreActions = computed(() => [
       </template>
 
       <template v-else-if="isDirty">
-        <Button class="max-sm:hidden" :label="__('Discard')" variant="subtle" theme="gray" :disabled="busy" @click="discard" />
+        <Button class="max-sm:hidden" :label="__('Discard changes')" variant="subtle" theme="gray" :disabled="busy" @click="discard" />
         <Button
           v-if="!savedPublished"
           class="max-sm:hidden"
@@ -907,7 +907,7 @@ const moreActions = computed(() => [
       <Button
         v-if="!isNew"
         class="flex-1"
-        :label="__('Discard')"
+        :label="__('Discard changes')"
         variant="subtle"
         theme="gray"
         :disabled="busy"

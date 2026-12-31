@@ -24,6 +24,8 @@ function addAttribute() {
       { name: 'name', label: __('Name'), required: true },
       { name: 'values', label: __('Values'), description: __('Comma separated') },
     ],
+    confirmLabel: __('Create option'),
+    cancelLabel: __('Cancel'),
     onConfirm: async ({ values }) => {
       const created = await trySubmit(createAction, { name: values.name, values: values.values })
       // A failure already toasted inside useAdminAction; the abbreviation guard cannot fire here,
@@ -119,7 +121,7 @@ function editAttribute(attribute) {
       v-else
       icon="lucide-swatch-book"
       :title="__('No options yet')"
-      :description="__('Options are the choices a shopper picks, like size, colour, or format.')"
+      :description="__('Options are the choices a shopper picks, like size, color, or format.')"
     >
       <Button :label="__('New option')" icon-left="lucide-plus" variant="solid" theme="gray" @click="addAttribute" />
     </EmptyState>

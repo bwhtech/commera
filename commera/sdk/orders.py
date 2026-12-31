@@ -3,13 +3,14 @@ from frappe import _
 from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 
-from commera.cart_charges import get_charge_lines, read_order_taxes
+from commera.checkout.charges import get_charge_lines, read_order_taxes
 from commera.commera_payment_gateways.shopper_payment import get_order_gateway_details
 from commera.discounts.allocations import get_allocations
-from commera.gift_cards.redemption import get_gift_card_allocations
+from commera.gift_cards.allocations import get_gift_card_allocations
 from commera.orders.lifecycle import MAX_PAGE_LENGTH, describe_state, read_orders
 from commera.orders.payments import describe_payment_state, read_paid_orders
-from commera.plugin_events import read_shipping_addresses, validate_plugin_fieldnames
+from commera.orders.snapshot import read_shipping_addresses
+from commera.plugins.fields import validate_plugin_fieldnames
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import Order
 from commera.shipping.fulfilment import get_provider_pickup_address, new_shipment

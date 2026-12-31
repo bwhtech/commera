@@ -1,6 +1,6 @@
 from frappe import _
 
-from commera import seo
+from commera.discovery import seo
 from commera.sdk import catalog
 
 

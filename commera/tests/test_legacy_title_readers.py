@@ -7,8 +7,8 @@ from frappe.website.serve import get_response_content
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera import utils
 from commera.api.admin.theme import activate_theme
+from commera.catalog import grid as product_grid
 from commera.localization import register
 from commera.localization.routing import localize_request
 from commera.search import record_builder
@@ -76,7 +76,7 @@ class TestLegacyTitleReaders(ProductDetailPriceTestCase):
 		self.assertEqual(product_document(record)["title_ar"], "")
 
 	def test_the_legacy_product_page_shows_the_arabic_title_escaped(self):
-		activate_theme("Shop Default Theme")
+		activate_theme("Shop Base Theme")
 		html = render_page(self, f"/ar/products/{self.route}")
 		self.assertIn("قميص &amp; كتان", html)
 		self.assertIn(ARABIC_DESCRIPTION, html)
@@ -87,7 +87,7 @@ class TestLegacyTitleReaders(ProductDetailPriceTestCase):
 		self.assertIn('_lang: "en",', english)
 
 	def card(self):
-		return utils.get_product_list(product_list=[self.product.name], page_length=1)[0]
+		return product_grid.get_product_list(product_list=[self.product.name], page_length=1)[0]
 
 
 def render_page(test, path):

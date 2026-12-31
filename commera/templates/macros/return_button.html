@@ -26,7 +26,7 @@ cursor-pointer ' + classes %}
             const reason = refs[`${code}_return_reason`].value;
             const error_span = refs[`${code}_error`];
             if (!reason) {
-                error_span.textContent = "Reason is required.";
+                error_span.textContent = commera.t("Reason is required.");
                 valid = false;
 
             } else {
@@ -40,10 +40,9 @@ cursor-pointer ' + classes %}
         });
         if (!valid) return;
         state.return_status = 'saving';
-        let response;
         try {
-            response = await frappe_call('/api/v2/method/commera.api.return.return_items', {
-                sales_order_id: order_id,
+            await frappe_call('/api/v2/method/commera.api.storefront.orders.request_return', {
+                name: order_id,
                 items: items_to_return
             });
         } catch (error) {
@@ -51,23 +50,18 @@ cursor-pointer ' + classes %}
             state.return_status = 'idle';
             return;
         }
-        if (!response.data.success) {
-            toast(commera.t('Something went wrong'), { "type": "danger" })
-            state.return_status = 'idle';
-            return
-        }
         // The return is raised: the button stays off, so it cannot be raised twice while the page reloads.
         state.return_status = 'leaving';
-        toast(commera.t('Return raised successfully!'), { "type": "success" })
+        toast(commera.t("Return request submitted."), { "type": "success" })
         await new Promise(resolve => setTimeout(resolve, 1000));
         window.location.reload()
     }
 </script>
 
 {% call modal(
-button_text='Return Order',
+button_text=_('Return items'),
 button_classes=button_classes,
-modal_header='Select items to return',
+modal_header=_('Choose items to return'),
 modal_classes='w-full md:max-w-1/2'
 ) %}
 
@@ -106,7 +100,7 @@ modal_classes='w-full md:max-w-1/2'
         <template x-if="returned_items_in_draft.includes('{{ item.item_code }}')">
             <span
                 class="text-xs font-semibold border bg-yellow-50 text-yellow-600 border-yellow-600  px-2 py-0.5 rounded-lg ms-4 md:me-20">
-                {{_('Processing')}}
+                {{ _('Return requested') }}
             </span>
         </template>
         <template
@@ -119,9 +113,9 @@ modal_classes='w-full md:max-w-1/2'
                 <label class="block text-xs font-normal text-gray-600 mt-3 mb-1">
                     {{ _('Comment') }}
                 </label>
-                <textarea type="text" x-ref="{{item.item_code}}_return_comment" name="{{id}}_return_comment" required
+                <textarea type="text" x-ref="{{item.item_code}}_return_comment" name="{{id}}_return_comment"
                     class="w-full border-gray-300 rounded-md border p-1 text-sm text-gray-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-                    placeholder="Enter your comment..."></textarea>
+                    placeholder="{{ _('Add a note (optional)') }}"></textarea>
                 <span class="text-secondary-accent text-xs" x-ref="{{item.item_code}}_error" x-transition></span>
             </div>
         </template>
@@ -133,7 +127,7 @@ modal_classes='w-full md:max-w-1/2'
         <button type="button" x-on:click="return_items('{{ order_id }}', selected_items, $data, $refs)"
             :disabled="return_status !== 'idle'"
             class="whitespace-nowrap rounded-lg bg-primary px-4 py-2 text-center text-sm font-medium tracking-wide text-white transition hover:opacity-75 active:opacity-100 disabled:opacity-75 flex items-center justify-center">
-            {{ _('Return') }} <div x-show="return_status !== 'idle'" x-cloak
+            {{ _('Request return') }} <div x-show="return_status !== 'idle'" x-cloak
                 class="animate-spin  size-4 border-3 border-current border-t-transparent  rounded-full ms-2"
                 role="status" aria-label="loading">
             </div>

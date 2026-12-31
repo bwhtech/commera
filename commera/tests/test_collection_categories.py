@@ -10,7 +10,7 @@ from commera.api.admin.catalog import (
 	delete_product,
 	remove_products_from_collection,
 )
-from commera.product_collections import (
+from commera.catalog.collection_products import (
 	CATEGORY,
 	COLLECTION_PRODUCT,
 	STORE_COLLECTIONS,

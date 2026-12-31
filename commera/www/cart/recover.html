@@ -8,7 +8,7 @@
 	{# Mail link scanners do not execute script, so only a real browser restores the cart. #}
 	<form
 		method="post"
-		action="/api/v2/method/commera.api.checkout.restore_abandoned_checkout"
+		action="/api/v2/method/commera.api.storefront.abandoned_checkout.restore_abandoned_checkout"
 		class="mt-6"
 		x-data
 		x-init="if (!history.state?.abandoned_cart_restored) { history.replaceState({ ...history.state, abandoned_cart_restored: true }, ''); $el.submit(); }"

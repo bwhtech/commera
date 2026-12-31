@@ -98,7 +98,7 @@ frappe.ui.form.on('Sales Order', {
 async function get_refund_status(order_id) {
 	try {
 		const res = await frappe.call({
-			method: 'commera.api.orders.get_sales_order_refund_status',
+			method: 'commera.api.admin.refunds.get_sales_order_refund_status',
 			args: { order_id },
 		});
 		return res.message;
@@ -117,7 +117,7 @@ async function confirm_and_process_refund(frm, amount, review) {
 		: __('Refund {0} to the customer?', [displayed]);
 	frappe.confirm(message, async () => {
 		const response = await frappe.call({
-			method: 'commera.api.orders.create_order_refund',
+			method: 'commera.api.admin.refunds.create_order_refund',
 			error: () => frm.reload_doc(),
 			args: {
 				order_id: frm.doc.name,

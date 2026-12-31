@@ -1,3 +1,5 @@
+from unittest import mock
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -11,6 +13,8 @@ class TestRenamePaymentGatewaysModule(IntegrationTestCase):
 		self.addCleanup(frappe.clear_cache)
 		self.addCleanup(frappe.db.rollback)
 		self.doctypes = patch.get_module_doctypes()
+		# In developer mode, Frappe writes a new module into its app's folder, and payments is not installed.
+		self.enterContext(mock.patch.dict(frappe.conf, {"developer_mode": 0}))
 		# A bench with frappe/payments installed already files its doctypes under the old name.
 		doctype = frappe.qb.DocType("DocType")
 		frappe.qb.update(doctype).set(doctype.module, "Core").where(doctype.module == patch.OLD_MODULE).run()

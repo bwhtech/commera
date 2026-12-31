@@ -3,8 +3,8 @@ from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Count, Max, Sum
 from frappe.utils.data import cint
 
-from commera import webhooks
-from commera.commera_ecommerce.doctype.commera_webhook.commera_webhook import generate_secret
+from commera.commera.doctype.commera_webhook.commera_webhook import generate_secret
+from commera.events import webhooks
 
 DOCTYPE = "Commera Webhook"
 MAX_PAGE_LENGTH = 100

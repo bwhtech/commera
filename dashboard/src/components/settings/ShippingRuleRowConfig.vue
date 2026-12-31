@@ -79,9 +79,11 @@ async function save() {
 function confirmDelete() {
   dialog.confirm({
     title: __('Delete this rule row?'),
-    message: __('The row before it for the same service runs on in its place.'),
+    message: __(
+      'If a lower price step exists for this service, it will cover these orders instead. Otherwise, shoppers will no longer see this service for these order totals.',
+    ),
     theme: 'red',
-    confirmLabel: __('Delete'),
+    confirmLabel: __('Delete row'),
     onConfirm: async () => {
       const saved = await props.remove()
       if (!saved) return
@@ -105,7 +107,7 @@ function confirmDelete() {
         variant="solid"
         theme="gray"
         :loading="saving"
-        :label="isEdit ? __('Save') : __('Add')"
+        :label="isEdit ? __('Save row') : __('Add row')"
       />
     </template>
   </SettingsConfigHeader>

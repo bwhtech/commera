@@ -2,7 +2,7 @@ import frappe
 from frappe.contacts.doctype.address.address import get_company_address
 from frappe.utils.data import getdate
 
-from commera.customizations import create_customizations
+from commera.setup.customizations import create_customizations
 from commera.shipping.shipment import sync_erpnext_status
 
 OLD_DOCTYPES = ("Shipping Request", "Shipping Parcel")

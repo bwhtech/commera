@@ -16,7 +16,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['finish', 'build'])
 
-const CAPTIONS = [__('Creating your store'), __('Setting up your storefront'), __('Turning on payments'), __('Almost ready')]
+const CAPTIONS = [__('Creating your store'), __('Setting up your storefront'), __('Setting up store defaults'), __('Almost ready')]
 
 const shownBuild = ref(0)
 const isWelcome = ref(false)
@@ -77,22 +77,17 @@ onBeforeUnmount(() => clearTimeout(beatTimer))
         <h1 class="text-3xl-semibold text-ink-gray-9">{{ __('Welcome to Commera') }}</h1>
         <p v-if="storeName" class="mt-2 text-p-base text-ink-gray-6">{{ storeName }}</p>
       </div>
-      <p
-        v-else
-        :key="caption"
-        class="text-3xl-semibold"
-        :class="isFailed ? 'text-ink-red-6' : 'text-ink-gray-9'"
-        aria-live="polite"
-      >
+      <div v-else-if="isFailed" key="failed" aria-live="polite">
+        <h1 class="text-3xl-semibold text-ink-red-6">{{ __('Store setup stopped') }}</h1>
+        <p class="mt-2 text-p-base text-ink-gray-6">{{ __('Use Retry setup above to try again.') }}</p>
+      </div>
+      <p v-else :key="caption" class="text-3xl-semibold text-ink-gray-9" aria-live="polite">
         {{ caption }}
       </p>
     </Transition>
 
-    <p v-if="isFailed" class="text-p-base text-ink-red-6">
-      {{ __('Your store could not be set up. Retry it above, then come back here.') }}
-    </p>
     <Button
-      v-else-if="finishRequested && !finishing"
+      v-if="!isFailed && finishRequested && !finishing"
       variant="solid"
       size="md"
       class="w-full"

@@ -10,14 +10,11 @@ from frappe.utils import cint, cstr, flt
 from frappe.utils.background_jobs import get_job_status
 from rq.job import JobStatus
 
-from commera.core import latest_committed_reads
+from commera.events.outbox import fire_event, get_event_handlers
 from commera.orders.invoicing import invoice_cod_order
-from commera.plugin_events import (
-	STORE_ORDER_TYPE,
-	fire_event,
-	get_handlers,
-	get_order_snapshot,
-)
+from commera.orders.snapshot import get_order_snapshot
+from commera.platform.db import latest_committed_reads
+from commera.sdk import STORE_ORDER_TYPE
 from commera.shipping.shipment import get_shipment_sales_orders
 
 SHIPMENT_STATUS_LADDER = {
@@ -65,6 +62,11 @@ def update_so_status_from_related_doc(doc, method):
 		sales_orders.update(get_shipment_sales_orders(doc))
 	for so in sales_orders:
 		enqueue_ecommerce_status_update(so)
+
+
+def update_so_status_when_closed(doc, method=None):
+	if doc.has_value_changed("status") and "Closed" in (doc.status, doc.get_value_before_save("status")):
+		update_so_status_from_related_doc(doc, method)
 
 
 def enqueue_ecommerce_status_update(sales_order_name):
@@ -133,7 +135,7 @@ def fire_status_events(sales_order_name, status: str, modified):
 		"Delivery Note Item", {"against_sales_order": sales_order_name, "docstatus": 1, "qty": ["<", 0]}
 	):
 		events.remove("order_returned")
-	if get_handlers("commera_events", "order_updated"):
+	if get_event_handlers("order_updated"):
 		events.append("order_updated")
 	if not events:
 		return

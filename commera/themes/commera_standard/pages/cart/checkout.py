@@ -1,13 +1,13 @@
 import frappe
 from frappe import _
 
-from commera import seo
+from commera.customers.addresses import get_country_list
+from commera.discovery import seo
 from commera.localization.address_countries import AddressCountries, get_market_switches
 from commera.localization.address_states import get_address_format, get_phone_countries
 from commera.sdk import account, checkout, shop
 from commera.sdk.format import url
-from commera.taxes import get_store_tax_context
-from commera.utils import get_country_list
+from commera.taxes.service import get_store_tax_context
 from commera.www.cart.checkout import get_checkout_prefill
 
 no_cache = True

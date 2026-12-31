@@ -9,8 +9,8 @@ from werkzeug.wrappers import Request
 from commera.api.admin import menus
 from commera.api.storefront import images
 from commera.api.storefront import search as search_api
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
-from commera.product_collections import add_collection_products
+from commera.catalog.collection_products import add_collection_products
+from commera.commera.doctype.commera_menu.commera_menu import create_entry
 from commera.sdk import catalog, format, shop
 from commera.sdk.types import Menu, MenuItem, ProductCard, SearchResults, Typeahead
 from commera.tests import pick_test_menu

@@ -225,6 +225,24 @@ const commentMenu = (event) => [
       </div>
     </div>
 
+    <div
+      v-if="timelineRequest.error"
+      role="alert"
+      class="mt-4 flex flex-wrap items-center gap-2 rounded-4 bg-surface-amber-1 px-3 py-2"
+    >
+      <span class="lucide-triangle-alert size-4 shrink-0 text-ink-amber-6" aria-hidden="true" />
+      <p class="min-w-0 flex-1 text-p-sm text-ink-amber-7">
+        {{ __('Could not load team comments and emails. Fulfilment events are still shown.') }}
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        :label="__('Try again')"
+        :loading="timelineRequest.loading"
+        @click="timelineRequest.reload()"
+      />
+    </div>
+
     <TransitionGroup
       tag="ol"
       class="mt-5"

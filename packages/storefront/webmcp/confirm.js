@@ -110,7 +110,37 @@ function can_show_dialog(document) {
 	);
 }
 
+function get_copy(action) {
+	if (action === 'phone_prompt') {
+		return {
+			title: t('Send M-Pesa payment prompt?'),
+			intro: t(
+				'An AI assistant wants to send an M-Pesa payment prompt for this order.',
+			),
+			confirm: t('Send prompt'),
+			cancel: t('Decline'),
+		};
+	}
+	if (action === 'redirect') {
+		return {
+			title: t('Continue to payment?'),
+			intro: t(
+				"An AI assistant wants to open the payment page for this order. You won't be charged until you pay there.",
+			),
+			confirm: t('Go to payment'),
+			cancel: t('Decline'),
+		};
+	}
+	return {
+		title: t('Place this order?'),
+		intro: t('An AI assistant wants to place this order for you.'),
+		confirm: t('Place order'),
+		cancel: t('Decline'),
+	};
+}
+
 function build_dialog(document, review) {
+	const copy = get_copy(review.action);
 	const dialog = document.createElement('dialog');
 	dialog.className = 'commera-agent-review';
 	const id = `commera-agent-review-${++next_dialog_id}`;
@@ -121,13 +151,9 @@ function build_dialog(document, review) {
 	);
 	const style = document.createElement('style');
 	style.textContent = DIALOG_STYLE;
-	const title = element(document, 'h2', t('Place this order?'));
+	const title = element(document, 'h2', copy.title);
 	title.id = `${id}-title`;
-	const intro = element(
-		document,
-		'p',
-		t('An AI assistant wants to place this order for you.'),
-	);
+	const intro = element(document, 'p', copy.intro);
 	intro.id = `${id}-intro`;
 	const order = review_list(document, review);
 	order.id = `${id}-order`;
@@ -137,7 +163,7 @@ function build_dialog(document, review) {
 	total.className = 'commera-agent-total';
 	const form = document.createElement('form');
 	form.method = 'dialog';
-	form.append(title, intro, order, total, buttons(document));
+	form.append(title, intro, order, total, buttons(document, copy));
 	dialog.append(style, form);
 	return dialog;
 }
@@ -150,13 +176,13 @@ function review_list(document, review) {
 	return list;
 }
 
-function buttons(document) {
+function buttons(document, copy) {
 	const actions = document.createElement('div');
 	actions.className = 'commera-agent-actions';
-	const cancel = element(document, 'button', t('Cancel'));
+	const cancel = element(document, 'button', copy.cancel);
 	cancel.value = 'cancel';
 	cancel.type = 'button';
-	const confirm = element(document, 'button', t('Place order'));
+	const confirm = element(document, 'button', copy.confirm);
 	confirm.value = 'confirm';
 	confirm.type = 'button';
 	actions.append(cancel, confirm);
@@ -172,5 +198,6 @@ function element(document, tag, text) {
 }
 
 export function get_review_text(review) {
-	return [t('Place this order?'), '', ...review.lines, review.total].join('\n');
+	const copy = get_copy(review.action);
+	return [copy.title, copy.intro, '', ...review.lines, review.total].join('\n');
 }

@@ -117,6 +117,12 @@ Open [inventory-management.blend](artwork/inventory-management.blend) in Blender
 
 For the [animated station](src/components/inventory/InventoryHeroArt.astro), export registered 640 and 1280px transparent layers under [motion](src/assets/inventory/motion/): `rack-back`, `bin-shadow`, `stock-bin`, `rack-front` (including the two lower-left cartons so they sit in front of the sliding bin, with both side hoops as holdouts), `counter-7` and `counter-8`, plus `scan-light` from the lit-minus-unlit scanner pass. Project the barcode quad, lower-shelf shadow clip, bin slide vector, and third digit slot at 1280 × 1024 resolution.
 
+### Rendering the gift card
+
+Open [gift-cards.blend](artwork/gift-cards.blend) in Blender 4.5. Keep the saved camera, Khronos PBR Neutral colour transform, and transparent 1280 × 1024 frame. Render the bare `card` in Cycles with the wrapping and shadow hidden. Render the `horizontal` and `vertical` bands separately, with the card as a holdout to hide the back of the ribbon. Export the shadow cast by the bow on the bare paper as `shade` so it appears as the loops open. Use Camera under Ray Visibility to isolate the remaining passes, `shadow`, `tails`, `left`, `right`, and `knot`.
+
+Export the [layers](src/assets/gift-cards/motion/) at 640 and 1280px wide without cropping. If you move the camera, update the ribbon reveals and the knot and shadow pivots in [GiftCard](src/components/GiftCard.astro).
+
 ### Feature pages
 
 The [shared layout](src/layouts/Feature.astro) uses the entries in [features.ts](src/data/features.ts). Add the route to [landing.ts](src/data/landing.ts) and include its examples in [the Markdown renderer](src/lib/markdown/features.ts). Keep the order of the examples consistent with the page.

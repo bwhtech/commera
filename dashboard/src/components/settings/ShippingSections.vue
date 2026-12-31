@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Button, SettingsBody, dialog, toast } from 'frappe-ui'
+import { Alert, Button, SettingsBody, dialog, toast } from 'frappe-ui'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import SettingsSkeleton from './SettingsSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
@@ -11,6 +11,7 @@ import DeliveryTest from './DeliveryTest.vue'
 import ShippingRuleTable from './ShippingRuleTable.vue'
 import ShippingServicesList from './ShippingServicesList.vue'
 import { useDeliveryOptions } from '../../data/deliveryOptions'
+import { errorMessage } from '../../data/errors'
 import { shippingIntegrations } from '../../data/integrations'
 import { __ } from '../../data/translation'
 import { onSettingsClose } from '../../ia/settings'
@@ -180,6 +181,11 @@ async function toggleService(option, enabled) {
   toast.success(enabled ? __('{0} is on', [option.title]) : __('{0} is off', [option.title]))
 }
 
+function reloadShipping() {
+  store.load()
+  if (carriers.loadError.value) carriers.load()
+}
+
 function confirmDeleteService(option) {
   dialog.confirm({
     title: __('Delete {0}?', [option.title]),
@@ -187,7 +193,7 @@ function confirmDeleteService(option) {
       'Shoppers stop being offered it at checkout, and its rule rows go with it. Orders already placed with it keep the name they were placed under.',
     ),
     theme: 'red',
-    confirmLabel: __('Delete'),
+    confirmLabel: __('Delete service'),
     onConfirm: async () => {
       const saved = await store.mutate('delete_delivery_option', { name: option.name })
       if (!saved) return
@@ -236,71 +242,103 @@ function confirmDeleteService(option) {
   </div>
 
   <div v-else v-scroll-fade class="flex min-h-0 flex-1 flex-col overflow-y-auto">
-    <div class="shrink-0 [&_[data-slot=scroll-area-viewport]]:pb-0">
-      <SettingsPanelHeader
-        :title="__('Shipping services')"
-        :description="__('The ways you ship, grouped by who delivers. Use them in the rule below.')"
-      />
-      <SettingsBody>
-        <SettingsSkeleton v-if="!store.loaded.value && !store.loadError.value" :rows="3" :lines="2" />
-        <DeliveryTest v-if="store.loaded.value" :country="store.country.value" :currency="store.currency.value" />
-        <ShippingServicesList
-          v-if="store.loaded.value"
-          :groups="groups"
-          :row-counts="store.rowCounts.value"
-          :busy="store.loading.value || carriers.loading.value"
-          @add-service="addService"
-          @edit="editService"
-          @delete="confirmDeleteService"
-          @toggle="toggleService"
-          @add-to-rule="(option) => addRow({ shipping_service: option.name })"
-          @configure="openCarrier"
-          @connect="(card) => setCarrier(card, true)"
-          @toggle-carrier="setCarrier"
-        />
-      </SettingsBody>
-    </div>
-    <div class="shrink-0">
-      <SettingsPanelHeader
-        :title="__('Shipping rule')"
-        :description="__('What checkout charges. Each row prices one service by order total.')"
-      >
-        <template #actions>
-          <Button
-            v-if="store.loaded.value"
-            :label="__('Add row')"
-            icon-left="lucide-plus"
-            variant="solid"
-            theme="gray"
-            @click="addRow()"
-          />
-        </template>
-      </SettingsPanelHeader>
-
+    <template v-if="store.loadError.value && !store.loaded.value">
+      <SettingsPanelHeader :title="__('Shipping')" />
       <SettingsBody>
         <EmptyState
-          v-if="store.loadError.value"
+          v-if="store.loadError.value?.type === 'PermissionError'"
+          compact
+          icon="lucide-lock"
+          :title="__('Hidden from your role')"
+          :description="__('Shipping services, carriers, and shipping rules are only managed by a site admin.')"
+        />
+        <EmptyState
+          v-else
           compact
           icon="lucide-triangle-alert"
-          :title="__('These could not be loaded')"
-          :description="__('Shoppers are still offered whatever is stored. This panel just cannot say what.')"
+          :title="__('Shipping settings could not be loaded')"
+          :description="errorMessage(store.loadError.value, __('Shoppers are still offered your saved shipping options. Try again.'))"
         >
-          <Button :label="__('Try again')" variant="subtle" theme="gray" @click="store.load()" />
+          <Button
+            :label="__('Try again')"
+            variant="subtle"
+            theme="gray"
+            :loading="store.loading.value"
+            @click="reloadShipping"
+          />
         </EmptyState>
-
-        <SettingsSkeleton v-else-if="!store.loaded.value" :rows="3" :lines="1" />
-
-        <EmptyState
-          v-else-if="!store.ruleRows.value.length"
-          compact
-          icon="lucide-receipt"
-          :title="__('No rule rows yet')"
-          :description="__('Checkout shows only services with a live price. Add a row to charge for the rest.')"
-        />
-
-        <ShippingRuleTable v-else :rows="store.ruleRows.value" :options="store.options.value" @edit="editRow" />
       </SettingsBody>
-    </div>
+    </template>
 
+    <template v-else>
+      <div class="shrink-0 [&_[data-slot=scroll-area-viewport]]:pb-0">
+        <SettingsPanelHeader
+          :title="__('Shipping services')"
+          :description="__('The ways you ship, grouped by who delivers. Use them in the rule below.')"
+        />
+        <SettingsBody>
+          <SettingsSkeleton v-if="!store.loaded.value" :rows="3" :lines="2" />
+          <template v-else>
+            <Alert
+              v-if="carriers.loadError.value"
+              class="mb-4"
+              theme="amber"
+              :title="__('Carriers could not be loaded')"
+              :description="errorMessage(carriers.loadError.value)"
+              :primary-action="
+                carriers.loadError.value?.type === 'PermissionError'
+                  ? undefined
+                  : { label: __('Try again'), loading: carriers.loading.value, onClick: () => carriers.load() }
+              "
+            />
+            <DeliveryTest :country="store.country.value" :currency="store.currency.value" />
+            <ShippingServicesList
+              :groups="groups"
+              :row-counts="store.rowCounts.value"
+              :busy="store.loading.value || carriers.loading.value"
+              @add-service="addService"
+              @edit="editService"
+              @delete="confirmDeleteService"
+              @toggle="toggleService"
+              @add-to-rule="(option) => addRow({ shipping_service: option.name })"
+              @configure="openCarrier"
+              @connect="(card) => setCarrier(card, true)"
+              @toggle-carrier="setCarrier"
+            />
+          </template>
+        </SettingsBody>
+      </div>
+      <div class="shrink-0">
+        <SettingsPanelHeader
+          :title="__('Shipping rule')"
+          :description="__('What checkout charges. Each row prices one service by order total.')"
+        >
+          <template #actions>
+            <Button
+              v-if="store.loaded.value"
+              :label="__('Add row')"
+              icon-left="lucide-plus"
+              variant="solid"
+              theme="gray"
+              @click="addRow()"
+            />
+          </template>
+        </SettingsPanelHeader>
+
+        <SettingsBody>
+          <SettingsSkeleton v-if="!store.loaded.value" :rows="3" :lines="1" />
+
+          <EmptyState
+            v-else-if="!store.ruleRows.value.length"
+            compact
+            icon="lucide-receipt"
+            :title="__('No rule rows yet')"
+            :description="__('Checkout shows only services with a live price. Add a row to charge for the rest.')"
+          />
+
+          <ShippingRuleTable v-else :rows="store.ruleRows.value" :options="store.options.value" @edit="editRow" />
+        </SettingsBody>
+      </div>
+    </template>
   </div>
 </template>

@@ -7,7 +7,7 @@ export const isConnectionError = (error) => NO_ANSWER.test(error?.message?.trim(
 
 // Frappe prefixes every thrown message with its exception class, which is for
 // a traceback, not for a shop owner.
-export function errorMessage(error, fallback = __('Something went wrong')) {
+export function errorMessage(error, fallback = __('Could not complete this request. Try again.')) {
   if (isConnectionError(error)) return __('Could not reach the store. Check your connection, then try again.')
   // Frappe marks up method names with <strong>, which a screen renders as text rather than as bold.
   const message = error?.message

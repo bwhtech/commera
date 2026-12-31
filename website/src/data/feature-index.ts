@@ -1,4 +1,5 @@
 import { FEATURES } from './features';
+import { INDIA } from './india';
 
 export const introduction = 'Build your storefront, ship orders, and keep stock and accounts in sync with every sale.';
 
@@ -28,6 +29,21 @@ export const highlights = [
 	{
 		...FEATURES.customisations,
 		summary: 'Design pages, automate follow-ups, and build apps for the way your team works.',
+	},
+	{
+		...FEATURES.giftCards,
+		summary: 'Let shoppers send a gift card today or pick a date for it to arrive.',
+	},
+];
+
+export const audiences = [
+	{
+		...FEATURES.business,
+		summary: 'Give each business its own prices and credit limit. Send quotes for bulk orders.',
+	},
+	{
+		...INDIA,
+		summary: 'Accept UPI, issue GST invoices, and ship across India with Shiprocket.',
 	},
 ];
 

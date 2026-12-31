@@ -83,7 +83,7 @@ const notPublishedNotice = computed(() => {
   if (form.value.link_type === 'Collection' && form.value.collection && form.value.collection === entry.collection)
     return __('This collection is not published yet, so shoppers do not see this entry.')
   if (form.value.link_type === 'Product' && form.value.product && form.value.product === entry.product)
-    return __('No colour of this product is published yet, so shoppers do not see this entry.')
+    return __('No color of this product is published yet, so shoppers do not see this entry.')
   if (form.value.link_type === 'Page' && form.value.page && form.value.page === entry.page)
     return __('This page is not published yet, so shoppers do not see this entry.')
   return ''

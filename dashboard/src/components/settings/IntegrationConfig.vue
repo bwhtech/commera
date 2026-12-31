@@ -77,7 +77,7 @@ async function copyWebhookUrl() {
         @click="runTest"
       />
       <Button
-        :label="turningOn ? __('Turn on') : __('Save')"
+        :label="turningOn ? __('Save and turn on') : __('Save settings')"
         variant="solid"
         theme="gray"
         :loading="saving"

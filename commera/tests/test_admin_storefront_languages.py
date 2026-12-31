@@ -7,7 +7,7 @@ from commera.api.admin import storefront_languages as api
 from commera.localization.languages import MAX_STOREFRONT_LANGUAGES
 from commera.tests.test_localization import use_storefront_languages
 
-SETTINGS_REBUILD = "commera.commera_ecommerce.doctype.commera_settings.commera_settings.enqueue_full_rebuild"
+SETTINGS_REBUILD = "commera.commera.doctype.commera_settings.commera_settings.enqueue_full_rebuild"
 
 
 def rows(screen):

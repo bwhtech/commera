@@ -2,7 +2,7 @@ import frappe
 from frappe.utils import now
 from pypika.terms import ExistsCriterion
 
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	DEFAULT_SIZE_VALUE,
 	OPTION_VALUES_FIELD,
 	SIZE_ATTRIBUTE,

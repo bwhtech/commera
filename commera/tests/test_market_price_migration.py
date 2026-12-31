@@ -4,7 +4,8 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import get_files_path
 
-from commera import seo
+from commera.discovery import seo
+from commera.discovery.og import generator
 from commera.localization import formatter as formatter_module
 from commera.localization import markets as markets_module
 from commera.localization import pin_localization, resolve
@@ -12,14 +13,13 @@ from commera.localization.formatter import Formatter
 from commera.localization.languages import Language
 from commera.localization.market_prices import MarketPrices
 from commera.localization.market_setup import validate_price_list as validate_market_price_list
-from commera.og import generator
 from commera.patches import set_market_price_lists
 from commera.sdk import cart as cart_sdk
 from commera.sdk import catalog
+from commera.shop_themes.listing import get_price_label
 from commera.tests.test_market_prices import MarketPriceTestCase, make_price_list, starter_money
 from commera.tests.test_markets import make_market
 from commera.themes.commera_standard.pages.products import details as starter_details
-from commera.themes.commera_standard.pages.products import list as starter_list
 from commera.www import og_image_render
 
 
@@ -131,8 +131,8 @@ class TestListingCurrency(MarketPriceTestCase):
 			patch.object(Formatter, "current", return_value=Formatter(english, "#,###.##")),
 			patch.object(formatter_module, "get_money_precision", lambda currency: 2),
 		):
-			facet = starter_list.catalog.get_market_price_facet()
-			label = starter_list.get_price_label(frappe._dict(min=10, max=20), facet["currency"])
+			facet = catalog.get_market_price_facet()
+			label = get_price_label(frappe._dict(min=10, max=20), facet["currency"])
 
 		self.assertEqual(facet["currency"], self.currency)
 		self.assertEqual(

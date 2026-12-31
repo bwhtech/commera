@@ -2,14 +2,15 @@
 import Layout from '../../layouts/Layout.astro';
 import Icon from '../../components/Icon.astro';
 import FeatureGallery from '../../components/FeatureGallery.astro';
-import { introduction, moreFeatures } from '../../data/feature-index';
+import { audiences, introduction, moreFeatures } from '../../data/feature-index';
 import { LINKS } from '../../data/landing';
 import { ogImagePath } from '../../data/og';
+import { illustrationUrl } from '../../lib/illustration';
 ---
 
 <Layout
 	title="Ecommerce features | Commera"
-	description="Explore Commera’s storefront, inventory management, order fulfilment, accounting, AI agents, and customisations."
+	description="Explore Commera’s storefront, inventory management, order fulfilment, gift cards, accounting, AI agents, and customisations."
 	canonicalPath={LINKS.features}
 	markdownPath="/features.md"
 	socialImage={{
@@ -27,6 +28,20 @@ import { ogImagePath } from '../../data/og';
 			<p>{introduction}</p>
 		</div>
 		<FeatureGallery />
+		<section id="who-its-for">
+			<h2>Who it’s for</h2>
+			<div class="audiences">
+				{audiences.map(({ label, href, summary, og }) => (
+					<a href={href}>
+						<img src={illustrationUrl(og.illustration)} width="500" height="460" alt="" />
+						<div>
+							<h3>{label} <Icon id="arrow-right" size={20} /></h3>
+							<p>{summary}</p>
+						</div>
+					</a>
+				))}
+			</div>
+		</section>
 		<section>
 			<h2>More features</h2>
 			<div class="links">
@@ -56,37 +71,73 @@ import { ogImagePath } from '../../data/og';
 	h1 svg { height: .16em; bottom: -.12em; }
 	.heading p { max-width: 490px; margin: 26px auto 0; text-wrap: balance; }
 	section { margin-top: clamp(48px, 5.5vw, 84px); }
+	.audiences {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 20px;
+	}
+	.audiences a {
+		display: flex;
+		align-items: center;
+		background: var(--wash);
+		box-shadow: inset 0 0 0 1px var(--border);
+		border-radius: 18px;
+		gap: clamp(20px, 2vw, 32px);
+		padding: clamp(24px, 2.5vw, 38px);
+	}
+	.audiences img { flex: none; width: 27%; transition: transform .25s var(--ease-out); }
+	@media (min-width: 981px) {
+		.audiences a > div { align-self: start; padding-top: 8px; }
+	}
+	.audiences h3 {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: clamp(21px, 1.8vw, 26px);
+		letter-spacing: -.045em;
+		line-height: 1.2;
+	}
+	.audiences p { margin-top: 9px; font-size: 16px; line-height: 24px; }
+	.audiences :global(svg) { transition: transform .2s var(--ease-out), color .2s; }
 	.links {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		column-gap: clamp(24px, 4vw, 64px);
 	}
 	h2 { font-size: clamp(28px, 2.55vw, 36px); margin-bottom: 24px; }
-	a {
+	.links a {
 		display: grid;
 		grid-template-columns: auto 1fr auto;
 		gap: 12px;
 		padding-block: 22px;
 		border-top: 1px solid var(--border);
 	}
-	a :global(svg:first-child) { margin-top: 2px; color: light-dark(#c45108, #ff9d59); }
-	a :global(svg:last-child) { margin-top: 4px; color: var(--quiet); transition: transform .2s var(--ease-out); }
+	.links a :global(svg:first-child) { margin-top: 2px; color: light-dark(#c45108, #ff9d59); }
+	.links a :global(svg:last-child) { margin-top: 4px; color: var(--quiet); transition: transform .2s var(--ease-out); }
 	h3 { font-size: 19px; letter-spacing: -.03em; line-height: 24px; }
 	.links p { margin-top: 5px; font-size: 15px; line-height: 22px; }
 	@media (hover: hover) and (pointer: fine) {
+		.audiences a:hover img { transform: translateY(-5px) rotate(-3deg); }
 		a:hover :global(svg:last-child) { transform: translateX(4px); color: var(--accent); }
-		a:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
+		.links a:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
 	}
 	@media (max-width: 980px) {
+		.audiences { grid-template-columns: 1fr; gap: 14px; }
+		.audiences img { width: min(21vw, 112px); }
 		.links { grid-template-columns: repeat(2, 1fr); column-gap: 36px; }
 	}
 	@media (max-width: 800px) {
 		.heading p { margin-top: 20px; }
 		h1 { font-size: clamp(40px, 10vw, 60px); }
 	}
+	@media (max-width: 540px) {
+		.audiences a { flex-direction: column; align-items: start; gap: 14px; padding: 22px; }
+		.audiences h3 { justify-content: space-between; }
+		.audiences p { font-size: 15px; line-height: 22px; }
+	}
 	@media (max-width: 680px) {
 		.links { display: block; }
 		h2 { margin-bottom: 18px; }
-		a { padding-block: 17px; }
+		.links a { padding-block: 17px; }
 	}
 </style>
