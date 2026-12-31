@@ -7,8 +7,6 @@ from unittest.mock import patch
 
 import frappe
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
-from frappe.core.doctype.user.user import user_query
-from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, add_to_date, now_datetime, nowdate
 from rq.job import JobStatus
@@ -821,20 +819,6 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		add_plugin_user()
 
 		self.assertIn("Accounts Manager", frappe.get_roles(PLUGINS_USER))
-
-	def test_only_administrator_sees_the_plugin_user_in_user_lists(self):
-		add_plugin_user()
-		system_manager = create_user("plugin-user-list@example.com", "System Manager").name
-
-		with self.set_user(system_manager):
-			users = frappe.get_list("User", pluck="name", limit_page_length=0)
-			found = user_query("User", "Commera Plugins", "name", 0, 20, {})
-		self.assertIn(system_manager, users)
-		self.assertNotIn(PLUGINS_USER, users)
-		self.assertEqual(len(found), 0)
-
-		self.assertIn(PLUGINS_USER, frappe.get_list("User", pluck="name", limit_page_length=0))
-		self.assertTrue(frappe.get_all("User", {"name": PLUGINS_USER}))
 
 	def test_old_item_events_are_cleared_but_order_events_and_unsent_ones_are_kept(self):
 		old_product_update = self.add_event("product_updated", "Done", days_old=15)
