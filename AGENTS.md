@@ -20,7 +20,7 @@ Only `hooks.py` and `commands.py` sit at the root. Put every other module in the
 - `orders/`: placing an order, its status, shipments, returns, credit notes, and refunds. `orders/shopper_view/` shapes orders for the shopper's order pages.
 - `taxes/`, `discounts/`, `gift_cards/`, `shipping/`, and `b2b/`: what their names say.
 - `customers/`: the shopper's Customer, addresses, and sign-in.
-- `storefront/`: private-store access, the page cache, navigation data, URLs, and paging.
+- `storefront/`: private-store access, the page cache, navigation data, URLs, paging, and the product listing (`product_listing.py`). Both kinds of theme shape that one listing: `shop_themes/listing.py` for Jinja, and `builder_themes/listing.py` for Builder.
 - `discovery/`: SEO tags, sitemap, product feed, `llms.txt`, Markdown pages, and social images (`og/`).
 - `events/`: the outbox, delivery with retries, the producers of each event, and the webhook and push channels. A new channel is one entry in `events/channels.py`.
 - `emails/`: customer emails.

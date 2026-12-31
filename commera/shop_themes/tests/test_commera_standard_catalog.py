@@ -217,7 +217,7 @@ class IntegrationTestCommeraStandardCatalog(IntegrationTestCase):
 		self.assertIn("noindex", html)
 
 	def test_price_chip_translations_are_escaped_before_adding_money_html(self):
-		from commera.shop_themes import listing
+		from commera.storefront import product_listing
 
 		payload = "<img src=x onerror=alert(1)>"
 		for values, message in (
@@ -228,7 +228,9 @@ class IntegrationTestCommeraStandardCatalog(IntegrationTestCase):
 			with (
 				self.subTest(message=message),
 				patch.object(
-					listing, "_", side_effect=lambda text: payload + " " + text if text == message else text
+					product_listing,
+					"_",
+					side_effect=lambda text: payload + " " + text if text == message else text,
 				),
 			):
 				status, html = self.render("pages/products/list.html", "/products", **values)
