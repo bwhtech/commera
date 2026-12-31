@@ -1,22 +1,22 @@
 import frappe
 from frappe.utils import flt
 
+from commera.events.outbox import fire_event
+from commera.orders.packages import read_package_shipments
+from commera.orders.status import get_fulfilment_status
 from commera.platform.compat import make_sales_return
 from commera.platform.db import latest_committed_reads
 from commera.platform.session import system_user_session
+from commera.sdk import STORE_ORDER_TYPE
 
 
-def on_submit(delivery_note, method=None):
+def on_return_note_submit(delivery_note, method=None):
 	if delivery_note.is_return:
 		create_credit_notes(delivery_note)
 		announce_returns(delivery_note)
 
 
 def announce_returns(note):
-	from commera.events.outbox import fire_event
-	from commera.orders.packages import read_package_shipments
-	from commera.orders.status import get_fulfilment_status
-
 	if note.return_against:
 		shipment = read_package_shipments([note.return_against]).get(note.return_against)
 		if shipment and shipment.custom_shipment_status == "RTO":
@@ -36,8 +36,6 @@ def announce_returns(note):
 
 
 def get_store_orders(note) -> set:
-	from commera.sdk import STORE_ORDER_TYPE
-
 	order_names = {item.against_sales_order for item in note.items if item.against_sales_order}
 	if not order_names:
 		return set()

@@ -13,7 +13,7 @@ from commera.api.admin.catalog import (
 )
 from commera.catalog.category_tree import add_taxonomy_item_groups
 from commera.catalog.collection_products import CATEGORY
-from commera.data.product_taxonomy import CATEGORY_PREFIX, get_taxonomy
+from commera.catalog.product_taxonomy import CATEGORY_PREFIX, get_taxonomy
 from commera.tests.test_admin_add_product import AddProductTestCase
 
 SHIRTS = "aa-1-13-7"

@@ -15,7 +15,7 @@ from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	read_gateway_refunds,
 )
-from commera.doc_events.payment_entry import (
+from commera.commera_payment_gateways.payment_entry import (
 	is_manual_refund_gateway,
 	read_gateway_requests,
 	read_order_gateway_requests,

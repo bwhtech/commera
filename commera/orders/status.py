@@ -64,6 +64,11 @@ def update_so_status_from_related_doc(doc, method):
 		enqueue_ecommerce_status_update(so)
 
 
+def update_so_status_when_closed(doc, method=None):
+	if doc.has_value_changed("status") and "Closed" in (doc.status, doc.get_value_before_save("status")):
+		update_so_status_from_related_doc(doc, method)
+
+
 def enqueue_ecommerce_status_update(sales_order_name):
 	# Decided after commit: a job already queued could otherwise run in between and miss this change.
 	frappe.db.after_commit.add(partial(queue_ecommerce_status_update, sales_order_name))

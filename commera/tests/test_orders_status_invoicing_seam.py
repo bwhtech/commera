@@ -115,6 +115,7 @@ class TestOrdersStatusAndInvoicingSeam(IntegrationTestCase):
 		checks = (
 			("Sales Order", "on_submit"),
 			("Sales Order", "on_cancel"),
+			("Sales Order", "on_update_after_submit"),
 			("Sales Invoice", "on_submit"),
 			("Delivery Note", "after_insert"),
 			("Delivery Note", "on_submit"),
@@ -126,10 +127,9 @@ class TestOrdersStatusAndInvoicingSeam(IntegrationTestCase):
 			self.assertIn(canonical, handlers, f"{doctype}.{event} should reference {canonical}")
 			self.assertNotIn(legacy, handlers, f"{doctype}.{event} still references {legacy}")
 
-		for rel_path in (Path("doc_events") / "sales_order.py", Path("doc_events") / "shipment.py"):
-			imports = _collect_imported_modules(APP_ROOT / rel_path)
-			self.assertIn("commera.orders.status.update_so_status_from_related_doc", imports)
-			self.assertNotIn("commera.utils.update_so_status_from_related_doc", imports)
+		imports = _collect_imported_modules(APP_ROOT / "orders" / "shipments.py")
+		self.assertIn(canonical, imports)
+		self.assertNotIn(legacy, imports)
 
 	def test_queue_ecommerce_status_update_enqueues_orders_status_handler(self):
 		from commera.orders.status import queue_ecommerce_status_update

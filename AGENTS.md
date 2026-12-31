@@ -13,20 +13,22 @@ ERPNext e-commerce app: Jinja + Tailwind + Alpine storefront (`commera/`, `packa
 
 ## Python packages (`commera/`)
 
-Only `hooks.py` and `commands.py` sit at the root. Put every other module in the package of its domain:
+Only `hooks.py` and `commands.py` sit at the root. Put every other module in the package of its domain, document event handlers too:
 
-- `catalog/`: products, options, collections, categories, prices, stock, photos, reviews, and the product grid.
+- `catalog/`: products, options, collections, categories, prices, stock, photos, reviews, the category taxonomy, and the product grid.
 - `checkout/`: the cart quotation, its charges, taxes, stock checks, addresses, and payments. Change a cart only after `lock_for_edit` (`session.py`), and start a payment only through `payments.py`.
-- `orders/`, `taxes/`, `discounts/`, `gift_cards/`, `shipping/`, and `b2b/`: what their names say.
+- `orders/`: placing an order, its status, shipments, returns, credit notes, and refunds. `orders/shopper_view/` shapes orders for the shopper's order pages.
+- `taxes/`, `discounts/`, `gift_cards/`, `shipping/`, and `b2b/`: what their names say.
 - `customers/`: the shopper's Customer, addresses, and sign-in.
 - `storefront/`: private-store access, the page cache, navigation data, URLs, and paging.
-- `discovery/`: SEO tags, sitemap, product feed, and `llms.txt`.
+- `discovery/`: SEO tags, sitemap, product feed, `llms.txt`, Markdown pages, and social images (`og/`).
 - `events/`: the outbox, delivery with retries, the producers of each event, and the webhook and push channels. A new channel is one entry in `events/channels.py`.
 - `emails/`: customer emails.
 - `plugins/`: what plugins declare (hooks, fields, dashboard pages, and services) and the user they run as.
 - `importers/`: products from ERPNext items and from Webshop.
 - `setup/`: install, migrate, onboarding, and the demo store (`setup/demo/`). `setup/migrate.py` only lists the steps in order. Each step lives in its own domain.
 - `api/`: the HTTP endpoints. `api/storefront/` serves shoppers and every theme, and `api/admin/` serves staff.
+- `localization/`: languages, markets, translations, and localized URLs.
 - `platform/`: helpers with no domain, such as roles, store config, transactions, and version shims.
 
 ## Domain pointers (read only when touching that area)

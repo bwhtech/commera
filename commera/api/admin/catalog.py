@@ -42,6 +42,13 @@ from commera.catalog.listing import (
 from commera.catalog.media import parse_image_urls
 from commera.catalog.options import save_product_options_for_template
 from commera.catalog.pricing import get_size_item_codes
+from commera.catalog.product_taxonomy import (
+	find_category,
+	get_category_options,
+	get_option_names,
+	get_store_category_groups,
+	search_categories,
+)
 from commera.catalog.products import (
 	delete_product_chain,
 	save_product,
@@ -53,13 +60,6 @@ from commera.catalog.publish import get_publish_blockers
 from commera.catalog.stock import stock_receipt_payload
 from commera.catalog.variant_jobs import get_variant_job_status as read_variant_job_status
 from commera.catalog.variant_jobs import retry_variant_job_run
-from commera.data.product_taxonomy import (
-	find_category,
-	get_category_options,
-	get_option_names,
-	get_store_category_groups,
-	search_categories,
-)
 from commera.platform import telemetry
 from commera.platform.db import retry_on_deadlock
 from commera.platform.request_keys import run_once_per_request_key

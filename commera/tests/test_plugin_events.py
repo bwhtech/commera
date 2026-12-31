@@ -18,11 +18,11 @@ from commera.api.admin.catalog import (
 	set_variant_price,
 	set_variant_published,
 )
+from commera.checkout.payment_request import on_payment_request_update
 from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import (
 	set_variants_published,
 )
 from commera.commera.doctype.commera_event.commera_event import CommeraEvent
-from commera.doc_events.payment_request import on_payment_request_update
 from commera.events.catalog_events import fire_inventory_changed, reset_changed_products
 from commera.events.delivery import (
 	STALE_CLAIM_MINUTES,

@@ -7,6 +7,7 @@ from frappe.utils import cstr, flt, get_url, nowdate
 from commera.catalog.base_prices import memoize_public_rates
 from commera.catalog.grid import get_product_list
 from commera.commera.doctype.shop_web_page.shop_web_page import translate_pages
+from commera.discovery.markdown_pages.pages import inline_text
 from commera.discovery.merchant_feed import FEED_PATH
 from commera.discovery.seo import default_store_description, truncate_description
 from commera.discovery.sitemap import SEGMENT_CONFIG, get_segment_filters
@@ -14,7 +15,6 @@ from commera.localization.formatter import get_fraction_precision
 from commera.localization.languages import Language
 from commera.localization.markets import Market, StorefrontMarkets
 from commera.localization.urls import url as localized_url
-from commera.markdown_pages.pages import inline_text
 from commera.platform.store_config import get_store_currency
 from commera.sdk import catalog
 from commera.sdk.shop import get_shop_name

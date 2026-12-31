@@ -44,7 +44,6 @@ SOURCES = (
 	"commera/platform/list_query.py",
 	"commera/analytics/queries.py",
 	"commera/storefront",
-	"commera/markdown_pages",
 	"commera/discovery",
 	"packages/storefront",
 	"packages/plugin-kit",

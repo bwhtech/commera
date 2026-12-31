@@ -510,7 +510,7 @@ class TestGiftCardCheckoutAndHolds(GiftCardCheckoutBase):
 		)
 
 	def test_split_tender_hold_capture_release_expiry_and_late_payment_safety(self):
-		from commera.doc_events.payment_request import (
+		from commera.checkout.payment_request import (
 			on_payment_request_update,
 			validate_charged_amount_matches_cart,
 		)
@@ -936,8 +936,8 @@ class TestGiftCardCheckoutConcurrency(GiftCardCheckoutBase):
 		)
 
 	def test_parallel_split_tender_open_checkout_and_webhook_poll_never_overdraw_or_leak_holds(self):
+		from commera.checkout.payment_request import on_payment_request_update
 		from commera.checkout.payments import resolve_checkout_payment
-		from commera.doc_events.payment_request import on_payment_request_update
 
 		self.enable_stripe_gateway()
 		card_name, card_code = self.issue_card(50.0)

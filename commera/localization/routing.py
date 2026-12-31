@@ -62,7 +62,7 @@ def localize_request():
 	if localized.redirect_to:
 		raise StorefrontRedirect(encode_target(localized.redirect_to))
 
-	from commera.markdown_pages.negotiation import negotiate
+	from commera.discovery.markdown_pages.negotiation import negotiate
 
 	request.commera_localized = localized = negotiate(request, localized)
 	if localized.route_path == "/":

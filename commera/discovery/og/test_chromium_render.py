@@ -17,8 +17,8 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import get_files_path
 from PIL import Image
 
+from commera.discovery.og import generator
 from commera.localization import pin_localization, resolve
-from commera.og import generator
 from commera.tests.test_localization import use_storefront_languages
 
 PHOTO_COLOUR = (40, 120, 220)

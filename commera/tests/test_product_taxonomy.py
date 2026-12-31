@@ -15,7 +15,7 @@ from commera.api.admin.catalog import (
 	get_taxonomy_option_names,
 	search_product_categories,
 )
-from commera.data.product_taxonomy import (
+from commera.catalog.product_taxonomy import (
 	ATTRIBUTE_NAMES,
 	CATEGORY_OPTIONS,
 	EVERY_STORE_OPTIONS,
@@ -160,7 +160,7 @@ class TestProductTaxonomyData(UnitTestCase):
 
 	def test_the_file_is_parsed_once(self):
 		get_taxonomy.cache_clear()
-		with patch("commera.data.product_taxonomy.json.load", wraps=json.load) as load:
+		with patch("commera.catalog.product_taxonomy.json.load", wraps=json.load) as load:
 			find_category("Dresses")
 			search_categories("Smartphones", 5)
 			get_category_options(find_category("aa-1-13-8"))

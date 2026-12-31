@@ -138,7 +138,7 @@ class TestPaidOrderConfirmation(test_market_orders.TestPaidMarketOrders):
 		self.assertEqual(get_pending_confirmations(), [])
 
 	def pay_amount(self, quotation, amount):
-		from commera.doc_events.payment_request import on_payment_request_update
+		from commera.checkout.payment_request import on_payment_request_update
 
 		on_payment_request_update(self.make_payment_request(quotation, amount))
 

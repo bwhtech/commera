@@ -471,7 +471,7 @@ class TestMpesaPaymentRequest(IntegrationTestCase):
 		self.assertEqual(StubMpesaClient.queried_requests, [])
 
 	def test_manual_mpesa_refund_payment_entry_does_not_fail_on_submit(self):
-		from commera.doc_events.payment_entry import on_submit
+		from commera.commera_payment_gateways.payment_entry import on_submit
 
 		payment_request = self.make_mpesa_request(amount=600)
 		StubMpesaClient.pay(payment_request.order_ref)

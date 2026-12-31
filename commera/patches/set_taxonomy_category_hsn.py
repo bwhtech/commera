@@ -1,7 +1,7 @@
 import frappe
 
 from commera.catalog.category_tree import get_item_group_index
-from commera.data.product_taxonomy import get_taxonomy
+from commera.catalog.product_taxonomy import get_taxonomy
 
 
 def execute():

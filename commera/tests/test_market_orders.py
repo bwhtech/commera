@@ -10,8 +10,8 @@ from commera.checkout import item_price_guard
 from commera.checkout.charges import get_charge_amount
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.item_price_guard import install_guard, skip_auto_item_price
+from commera.checkout.payment_request import on_payment_request_update
 from commera.checkout.refusals import CheckoutPriceChangedError
-from commera.doc_events.payment_request import on_payment_request_update
 from commera.localization.markets import delete_cached_rows
 from commera.platform.compat import _make_sales_order, make_delivery_note, make_sales_invoice
 from commera.sdk import cart as cart_sdk

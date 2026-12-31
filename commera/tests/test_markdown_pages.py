@@ -14,9 +14,9 @@ from werkzeug.wrappers import Request
 
 from commera.catalog.collection_products import add_category_collection
 from commera.commera.doctype.commera_menu.commera_menu import create_entry
+from commera.discovery.markdown_pages import pages
+from commera.discovery.markdown_pages.negotiation import MarkdownRoute, prefers_markdown
 from commera.localization.routing import localize_request
-from commera.markdown_pages import pages
-from commera.markdown_pages.negotiation import MarkdownRoute, prefers_markdown
 from commera.storefront import cache as storefront_cache
 from commera.tests import pick_test_menu
 from commera.tests.test_market_prices import MarketPriceTestCase

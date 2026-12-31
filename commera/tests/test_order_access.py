@@ -12,9 +12,9 @@ from commera.api.storefront.orders import cancel_order
 from commera.customers.sign_in import verify_otp
 from commera.orders.access import reset_order_access_key
 from commera.orders.refunds import refund_order, resolve_refund_amount
+from commera.orders.shopper_view.order_detail import build_order_detail_view
 from commera.patches import set_guest_order_link_days
 from commera.sdk import account
-from commera.shop_themes.orders_view import build_order_detail_view
 from commera.tests.test_admin_orders import make_test_sales_order
 
 

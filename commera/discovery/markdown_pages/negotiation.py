@@ -120,7 +120,7 @@ def add_alternate_link(response, request):
 	response.vary.add("Accept")
 	if response.status_code != 200 or response.mimetype != "text/html" or not supports_markdown(route):
 		return
-	from commera.markdown_pages.pages import PAGES
+	from commera.discovery.markdown_pages.pages import PAGES
 
 	if PAGES[route.kind](route).exists():
 		response.headers.add("Link", f'<{route.markdown_url()}>; rel="alternate"; type="text/markdown"')
