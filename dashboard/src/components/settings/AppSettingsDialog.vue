@@ -20,6 +20,7 @@ import AppsSettings from './AppsSettings.vue'
 import CloudSettingsPanel from './CloudSettingsPanel.vue'
 import CashOnDeliverySettings from './CashOnDeliverySettings.vue'
 import CheckoutSettings from './CheckoutSettings.vue'
+import CommeraCloudSettings from './cloud/CommeraCloudSettings.vue'
 import B2BSettings from './B2BSettings.vue'
 import GiftCardSettings from './GiftCardSettings.vue'
 import CustomerEmailsSettings from './CustomerEmailsSettings.vue'
@@ -214,6 +215,10 @@ watch(
 
         <SettingsPanel value="gift-cards" class="min-w-0">
           <GiftCardSettings :active="settings.open && settings.tab === 'gift-cards'" />
+        </SettingsPanel>
+
+        <SettingsPanel value="commera-cloud" class="min-w-0">
+          <CommeraCloudSettings :active="settings.open && settings.tab === 'commera-cloud'" />
         </SettingsPanel>
 
         <SettingsPanel value="analytics" class="min-w-0">

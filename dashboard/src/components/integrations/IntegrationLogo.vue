@@ -1,12 +1,6 @@
 <script setup>
-/**
- * A provider's plate: its real logo where the registry has one, and its letter on its own
- * colour where it does not, so a provider the dashboard has never heard of still renders.
- *
- * The markup handed to `v-html` is composed entirely from `logos.js`'s own string
- * literals; the only server value that reaches it is the label, which is XML-escaped into
- * the accessible name and never into markup of its own.
- */
+// A provider's plate: its logo where the registry has one, its letter on its own colour where it does
+// not. `v-html` gets only `logos.js` literals, plus the server's label, which is XML-escaped.
 import { computed } from 'vue'
 import { brandFor } from '../../data/integrations'
 import { escapeXml, getIntegrationLogo } from './logos'
@@ -24,7 +18,8 @@ const plateClass = computed(() => (props.size === 'sm' ? 'h-7 w-[4.5rem]' : 'h-9
 
 const markup = computed(() => {
   const { plate } = brandFor(props.slug)
-  return `<svg viewBox="0 0 112 40" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeXml(props.label)}" focusable="false"><rect width="112" height="40" rx="8" fill="${plate.background}" />${plate.svg}</svg>`
+  // A brand's wordmark reads left to right in every language: under rtl its text anchor would flip.
+  return `<svg direction="ltr" viewBox="0 0 112 40" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeXml(props.label)}" focusable="false"><rect width="112" height="40" rx="8" fill="${plate.background}" />${plate.svg}</svg>`
 })
 </script>
 
