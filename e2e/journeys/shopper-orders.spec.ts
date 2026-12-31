@@ -287,7 +287,6 @@ test.describe('shopper orders', () => {
 	test('check out asks a guest to sign in when guest checkout is off', async ({
 		page,
 	}) => {
-		test.fail(true, 'the Check out button does nothing');
 		await withSettings(adminApi, { allow_guest_checkout: 0 }, async () => {
 			await addToCart(page, PRODUCT);
 			await page.goto(`${SHOP}/cart`);
@@ -295,19 +294,13 @@ test.describe('shopper orders', () => {
 				.getByRole('main')
 				.getByRole('button', { name: 'Check out' })
 				.click();
-			await expect(
-				page
-					.getByRole('heading', { name: 'Sign in to check out' })
-					.or(page.getByRole('textbox', { name: 'Email address' }))
-					.first(),
-			).toBeVisible();
+			await expect(page.getByText('Sign in to check out')).toBeVisible();
 		});
 	});
 
 	test('a buy 2, get 1 free discount shows on the confirmation page', async ({
 		page,
 	}) => {
-		test.fail(true, 'the subtotal is reduced instead, with no discount line');
 		await withDiscount(
 			{
 				method: 'Automatic',
