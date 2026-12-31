@@ -3,6 +3,7 @@ import re
 from frappe import _
 from frappe.utils.data import cstr, flt
 
+from commera.orders.shopper_view.digital import build_digital_headline
 from commera.orders.shopper_view.labels import format_day_label, format_money_plain
 
 
@@ -20,6 +21,8 @@ def build_headline(
 	key = badge["key"]
 	currency = order["currency"]
 
+	if key.startswith("gift_card_"):
+		return build_digital_headline(sig["digital"])
 	if key == "on_hold":
 		hold_reason = cstr((sig.get("held") or {}).get("reason") or "").lower()
 		subline = (

@@ -14,6 +14,7 @@ from commera.orders.access import OWNER_ACCESS
 from commera.orders.cancellation import can_cancel_order
 from commera.orders.packages import read_order_packages
 from commera.orders.payments import describe_payment_method, describe_payment_state, read_paid_orders
+from commera.orders.shopper_view.digital import read_digital_orders
 from commera.orders.shopper_view.headline import build_headline
 from commera.orders.shopper_view.labels import (
 	format_day_label,
@@ -102,6 +103,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 			"title": base.get("title") or code,
 			"size": base.get("size"),
 			"image": base.get("image"),
+			"is_gift_card": bool(base.get("is_gift_card")),
 			"qty": int(qty) if qty.is_integer() else qty,
 			"rate": rate,
 			"amount": amount,
@@ -236,6 +238,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		"allocated_qty": sum(flt(l["qty"]) for p in packages for l in p["lines"]),
 		"delivered_at": max((p["delivered_at"] for p in packages if p.get("delivered_at")), default=None),
 	}
+	sig["digital"] = read_digital_orders([order]).get(order_name)
 	badge = resolve_customer_stage(order, sig)
 
 	paid_orders = read_paid_orders([order_name], orders={order_name: so_doc})

@@ -2,6 +2,7 @@
 {% from "components/account_shell.html" import account_shell with context %}
 {% from "components/macros/order_status.html" import order_status %}
 {% from "components/macros/image.html" import image with context %}
+{% from "components/macros/gift_card.html" import gift_card_thumb with context %}
 {% from "components/macros/icons.html" import icon, spinner %}
 {% set v = order_view %}
 {% set order = v.order %}
@@ -29,13 +30,17 @@
 
 {% macro item_row(line, muted=False, suppress_returned_badge=False) %}
 <li class="flex items-start gap-4 px-5 py-4 sm:items-center sm:px-6 {{ 'opacity-75' if muted else '' }}">
+	{% if line.is_gift_card and not line.image %}
+	<span class="w-20 shrink-0">{{ gift_card_thumb() }}</span>
+	{% else %}
 	{{ image(line.image, alt=line.title, width=160, class="aspect-square size-16 shrink-0 rounded-xl object-cover dark:brightness-[0.93]") }}
+	{% endif %}
 	<div class="min-w-0 flex-1">
 		<div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 			<div class="min-w-0">
 				<p class="text-md font-medium text-ink-gray-9 [overflow-wrap:anywhere]"><bdi>{{ line.title | e | replace(" — ", "\u00a0— ") }}</bdi></p>
 				<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-gray-6">
-					{% if line.size %}<span>{{ _("Size") }} <bdi>{{ line.size | e }}</bdi></span><span aria-hidden="true">·</span>{% endif %}
+					{% if line.size and not line.is_gift_card %}<span>{{ _("Size") }} <bdi>{{ line.size | e }}</bdi></span><span aria-hidden="true">·</span>{% endif %}
 					{% if line.qty == 1 %}
 					<span class="tabular">{{ _("Qty 1") }}</span>
 					{% else %}
@@ -47,7 +52,7 @@
 					<span x-cloak x-show='pending_items.includes({{ line.item_code | tojson }})' class="inline-flex h-6 items-center gap-1.5 rounded-full bg-surface-amber-2 px-2.5 text-xs font-medium text-ink-amber-9"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ _("Return requested") }}</span>
 				</div>
 				{% if line.recipient_summary %}
-				<p class="mt-1 text-sm text-ink-gray-6 [overflow-wrap:anywhere]"><bdi>{{ line.recipient_summary | e }}</bdi></p>
+				<p class="mt-1 whitespace-pre-line text-sm text-ink-gray-6 [overflow-wrap:anywhere]"><bdi>{{ line.recipient_summary | replace(" · ", "\n") | e }}</bdi></p>
 				{% endif %}
 			</div>
 			<p class="tabular shrink-0 whitespace-nowrap text-md font-medium text-ink-gray-9"><bdi>{{ commera.format.money_html(line.amount, order.currency) }}</bdi></p>
@@ -398,7 +403,7 @@
 			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
 				<div class="border-b border-outline-gray-2 bg-surface-gray-1 px-5 py-4 dark:bg-surface-gray-2/70 sm:px-6">
 					<h3 class="text-md font-medium text-ink-gray-9">{{ _("Digital gift cards") }}</h3>
-					<p class="mt-1 text-sm text-ink-gray-6">{{ _("Delivered by email · {0}").format(v.digital_count_label) }}</p>
+					<p class="mt-1 text-sm text-ink-gray-6">{{ _("By email · {0}").format(v.digital_count_label) }}</p>
 				</div>
 				<ul class="divide-y divide-outline-gray-2">
 					{% for line in v.digital_items %}
@@ -562,7 +567,7 @@
 				{# Compact collapsible delivery/contact disclosure on closed (Returned / Cancelled) orders #}
 				<details class="group rounded-2xl border border-outline-gray-2 bg-surface-base">
 					<summary class="flex list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9 sm:px-6 [&::-webkit-details-marker]:hidden">
-						<span class="eyebrow">{{ _("Pickup & contact") if v.is_store_pickup else _("Delivery & contact") }}</span>
+						<span class="eyebrow">{{ _("Billing & contact") if v.is_digital_only else _("Pickup & contact") if v.is_store_pickup else _("Delivery & contact") }}</span>
 						<span class="text-ink-gray-5 transition-transform group-open:rotate-180">{{ icon("down", "size-4") }}</span>
 					</summary>
 					<div class="flex flex-col gap-4 border-t border-outline-gray-2 px-5 py-4 sm:px-6">
@@ -582,7 +587,7 @@
 						</div>
 						{% elif address %}
 						<div>
-							<p class="text-xs font-medium text-ink-gray-6">{{ _("Delivery address") }}</p>
+							<p class="text-xs font-medium text-ink-gray-6">{{ _("Billing address") if v.is_digital_only else _("Delivery address") }}</p>
 							<address class="mt-1.5 not-italic text-sm leading-relaxed text-ink-gray-7">
 								{% if v.recipient_name %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.recipient_name | e }}</bdi></span>{% endif %}
 								<span class="block"><bdi>{{ ", ".join([address.address_line1, address.address_line2] | select) | e }}</bdi></span>
@@ -604,7 +609,7 @@
 				<section class="flex flex-col gap-5 rounded-2xl border {{ 'border-outline-red-3' if v.hold_is_address else 'border-outline-gray-2' }} bg-surface-base p-5 sm:p-6">
 					<div>
 						<div class="flex items-center justify-between gap-2">
-							<h2 class="eyebrow">{{ _("Pickup from") if v.is_store_pickup else _("Delivery address") }}</h2>
+							<h2 class="eyebrow">{{ _("Billing address") if v.is_digital_only else _("Pickup from") if v.is_store_pickup else _("Delivery address") }}</h2>
 							{% if v.hold_is_address and not v.is_store_pickup %}
 							<span class="text-xs font-medium text-ink-red-8">{{ _("Needs confirmation") }}</span>
 							{% endif %}

@@ -12,6 +12,7 @@ from commera.orders.packages import (
 )
 from commera.orders.payments import describe_payment_state, read_paid_orders
 from commera.orders.returns import read_return_windows
+from commera.orders.shopper_view.digital import build_digital_headline, read_digital_orders
 from commera.orders.shopper_view.labels import (
 	format_day_label,
 	format_item_count,
@@ -70,6 +71,8 @@ def build_order_list_view(page: int = 1, page_size: int = 10, status_filter: str
 	raw_orders = read_order_results(all_names, (), include_tags=False)
 	str_names = [cstr(name) for name in all_names if cstr(name) in raw_orders]
 	signals = read_orders_package_signals(str_names)
+	for name, digital in read_digital_orders([raw_orders[name] for name in str_names]).items():
+		signals[name]["digital"] = digital
 	so_meta = {
 		cstr(r.name): r
 		for r in frappe.get_all(
@@ -248,6 +251,11 @@ def build_list_next_step(
 		reason = cstr(sig["held"].get("reason") or _("Needs your confirmation"))
 		return _("Action needed · {0}").format(reason), True, reason
 
+	if key.startswith("gift_card_"):
+		headline, subline = build_digital_headline(sig["digital"])
+		is_failed = key == "gift_card_failed"
+		return headline if is_failed else subline or headline, is_failed, ""
+
 	if key == "cancelled":
 		if payment_state["key"] == "refunded":
 			return _("Refunded {0}").format(format_money_plain(total_amount, currency)), False, ""
@@ -328,7 +336,7 @@ def build_list_next_step(
 
 def build_product_summary(items: list[dict]) -> dict:
 	if not items:
-		return {"primary_title": _("Order items"), "extra_count": 0, "thumbnails": []}
+		return {"primary_title": _("Order items"), "extra_count": 0, "thumbnails": [], "is_gift_card": False}
 	primary_title = cstr(items[0].get("title") or items[0].get("item_code"))
 	extra_count = max(len(items) - 1, 0)
 	thumbnails = [item.get("image") for item in items[:3]]
@@ -336,4 +344,5 @@ def build_product_summary(items: list[dict]) -> dict:
 		"primary_title": primary_title,
 		"extra_count": extra_count,
 		"thumbnails": thumbnails,
+		"is_gift_card": bool(items[0].get("is_gift_card")),
 	}
