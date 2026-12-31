@@ -249,5 +249,9 @@ export async function removeOrder(api: Api, orderName: string) {
 	]);
 	await retireDocuments(api, 'Payment Entry', payments);
 	await retireDocuments(api, 'Sales Invoice', invoices);
+	const deliveryNotes = await getNames(api, 'Delivery Note', [
+		['Delivery Note Item', 'against_sales_order', '=', orderName],
+	]);
+	await retireDocuments(api, 'Delivery Note', deliveryNotes);
 	await retireDocuments(api, 'Sales Order', [orderName]);
 }

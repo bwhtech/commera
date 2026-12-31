@@ -25,6 +25,7 @@ import {
 	placeOrder,
 	readConfirmation,
 	saveAddress,
+	viewOrder,
 } from '../lib/storefront';
 
 const PHYSICAL_PRODUCT = 'solid-cutaway-shirt-gray';
@@ -336,6 +337,45 @@ test.describe('gift cards lifecycle', () => {
 
 		expect(realProblems(merchantProblems)).toEqual([]);
 		await merchant.close();
+	});
+
+	test('an order with only a gift card shows no delivery progress', async ({
+		browser,
+	}) => {
+		await setTestGateway(adminApi, true);
+		gatewayOn = true;
+		const label = `only-${test.info().retry}`;
+		const merchant = await newContext(browser, 'merchant');
+		const merchantPage = await merchant.newPage();
+		await ensureGiftCardsEnabled(merchantPage);
+		const product = await createGiftCardProduct(merchantPage, e2eName(label));
+		createdProducts.push(product);
+
+		const email = await createShopper(adminApi, label);
+		users.push(email);
+		const shopper = await signInShopper(browser, email);
+		const page = await shopper.context.newPage();
+		await addGiftCardToCart(page, product.handle, String(DENOMINATION), {
+			email,
+			name: RECIPIENT_NAME,
+			message: RECIPIENT_MESSAGE,
+		});
+		await openCheckout(page);
+		await saveDigitalBillingAddress(page, makeAddress(email));
+		await choosePayment(page, TEST_GATEWAY);
+		const { orderName } = await completeOnlineGatewayCheckout(page, email);
+		orders.push(orderName);
+		const { card } = await waitForRecipientGiftCardEmail(
+			adminApi,
+			orderName,
+			email,
+		);
+		giftCards.push(card.name);
+
+		await viewOrder(page, orderName);
+		await expect(
+			page.getByRole('list', { name: 'Order progress' }),
+		).toHaveCount(0);
 	});
 });
 

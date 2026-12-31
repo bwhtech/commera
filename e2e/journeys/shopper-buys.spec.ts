@@ -20,6 +20,7 @@ import {
 import {
 	SHOP,
 	addToCart,
+	checkoutWithCod,
 	chooseDelivery,
 	choosePayment,
 	getAppliedDiscount,
@@ -157,15 +158,6 @@ test.describe('shopper buys', () => {
 		expect(email_row.recipients.map((row) => row.recipient)).toEqual([email]);
 		expect(email_row.message).toContain(`Order ${orderName} confirmed`);
 		return { order, queued: email_row };
-	}
-
-	async function checkoutWithCod(page: Page, email: string) {
-		await saveAddress(page, makeAddress(email));
-		await chooseDelivery(page);
-		await choosePayment(page, 'Cash on Delivery');
-		const total = await getShownTotal(page);
-		await placeOrder(page);
-		return { orderName: await readConfirmation(page), total };
 	}
 
 	test('a new shopper signs up and pays cash on delivery', async ({
