@@ -12,9 +12,8 @@ from commera.automation.reference_flows import (
 	get_abandoned_checkout_flow_config,
 	update_abandoned_checkout_flow_config,
 )
-from commera.core import OTP_EXPIRY_SECONDS
-from commera.localization import StorefrontLanguages
-from commera.notifications import (
+from commera.customers.one_time_codes import OTP_EXPIRY_SECONDS
+from commera.emails.notifications import (
 	ALWAYS_ON_EMAILS,
 	EMAIL_LABELS,
 	deliver_customer_email,
@@ -25,6 +24,7 @@ from commera.notifications import (
 	get_order_context,
 	render_customer_email,
 )
+from commera.localization import StorefrontLanguages
 from commera.sdk import STORE_ORDER_TYPE
 
 SETTINGS_DOCTYPE = "Commera Settings"
@@ -92,7 +92,9 @@ def send_test_email(email: str) -> dict:
 		frappe.throw(_("Place a test order on your store first. This email shows an order."))
 	language = sales_order.language if sales_order else None
 	with print_language(language):
-		deliver_customer_email(email, [recipient], get_preview_args(email, sales_order), language=language)
+		deliver_customer_email(
+			email, [recipient], get_preview_args(email, sales_order), language=language, now=True
+		)
 	return {"recipient": recipient}
 
 

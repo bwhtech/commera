@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr
 
-from commera.guest import is_guest
+from commera.checkout.guest import is_guest
 from commera.localization import url
 
 no_cache = True

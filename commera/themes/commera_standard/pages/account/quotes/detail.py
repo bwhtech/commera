@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 
 from commera.b2b.quotes import format_quote_detail, get_quote_address_countries, load_buyer_quote
-from commera.cart_prices import get_document_market
+from commera.checkout.prices import get_document_market
 from commera.localization.address_countries import AddressCountries
 from commera.sdk.shop import get_country_options
 

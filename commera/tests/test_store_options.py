@@ -11,14 +11,18 @@ from commera.api.admin.catalog import (
 )
 from commera.api.admin.settings import save_store_settings
 from commera.catalog.attributes import get_picker_values
-from commera.data.product_taxonomy import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS
-from commera.product_options import DEFAULT_OPTION_ATTRIBUTE, DEFAULT_OPTION_VALUE, ensure_attribute_exists
-from commera.store_options import (
+from commera.catalog.option_rules import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	ensure_attribute_exists,
+)
+from commera.catalog.product_taxonomy import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS
+from commera.catalog.store_options import (
 	add_install_store_options,
 	add_store_options,
 	append_attribute_values,
 )
-from commera.swatches import CACHE_KEY
+from commera.catalog.swatches import CACHE_KEY
 
 FASHION_ATTRIBUTES = ["Color", "Size", "Material", "Fit", "Sleeve"]
 TEST_SIZE = "Zz Store Options Size"
@@ -109,7 +113,7 @@ class TestStoreOptions(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_single_value("Commera Settings", "store_category"), "Fashion")
 
 	def test_empty_category_gets_only_the_every_store_set(self):
-		with patch("commera.store_options.CATEGORY_OPTIONS", {"Fashion": {"Zz Only Fashion": ["A"]}}):
+		with patch("commera.catalog.store_options.CATEGORY_OPTIONS", {"Fashion": {"Zz Only Fashion": ["A"]}}):
 			add_store_options("")
 			add_store_options("Other")
 		self.assertFalse(frappe.db.exists("Item Attribute", "Zz Only Fashion"))
@@ -119,8 +123,8 @@ class TestStoreOptions(IntegrationTestCase):
 		make_attribute(TEST_SIZE, [("Small", "S"), ("Large", "L")])
 
 		with (
-			patch("commera.store_options.EVERY_STORE_OPTIONS", {TEST_SIZE: ["S", "M", "L"]}),
-			patch("commera.store_options.CATEGORY_OPTIONS", {}),
+			patch("commera.catalog.store_options.EVERY_STORE_OPTIONS", {TEST_SIZE: ["S", "M", "L"]}),
+			patch("commera.catalog.store_options.CATEGORY_OPTIONS", {}),
 		):
 			add_store_options("")
 
@@ -166,7 +170,10 @@ class TestStoreOptions(IntegrationTestCase):
 		add_store_options("")
 
 		with (
-			patch("commera.store_options.get_value_usage_counts", side_effect=AssertionError("unexpected")),
+			patch(
+				"commera.catalog.store_options.get_value_usage_counts",
+				side_effect=AssertionError("unexpected"),
+			),
 			patch("frappe.get_doc", side_effect=AssertionError("unexpected")),
 		):
 			add_store_options("")
@@ -203,35 +210,11 @@ class TestStoreOptions(IntegrationTestCase):
 		self.assertEqual(len(values), len({abbr.casefold() for abbr in values.values()}))
 
 	def test_after_install_preseeds_color_and_guards_collection_root(self):
-		from commera import migrate
+		from commera.setup import migrate
 
-		for step in (
-			"sync_for",
-			"release_payment_gateways_module",
-			"create_customizations",
-			"ensure_performance_indexes",
-			"create_payment_modes",
-			"add_commera_roles",
-			"add_naming_series",
-			"seed_customer_emails",
-			"ensure_abandoned_checkout_flow",
-			"set_default_invoice_print_format",
-			"populate_search_settings",
-			"ensure_storefront_search_index",
-			"seed_default_storefront_language",
-			"setup_robots_txt",
-			"ensure_oauth_client",
-			"seed_default_routes",
-			"set_live_theme",
-			"seed_menu_when_empty",
-			"add_default_menus",
-			"seed_footer_when_empty",
-			"add_plugin_user",
-			"set_default_app",
-			"enable_commera_flow_skill",
-			"get_offline_profile",
-		):
-			self.enterContext(patch.object(migrate, step))
+		tested = (migrate.add_install_store_options, migrate.add_collections_parent)
+		steps = [step for step in migrate.STEPS if step.run in tested]
+		self.enterContext(patch.object(migrate, "STEPS", steps))
 
 		for attribute in ("Color", "Size"):
 			if frappe.db.exists("Item Attribute", attribute):

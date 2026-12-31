@@ -12,7 +12,7 @@ from frappe import _
 from frappe.query_builder.functions import Abs, Sum
 from frappe.utils.data import cint, cstr, flt, fmt_money
 
-from commera.core import latest_committed_reads, system_user_session
+from commera.emails.notifications import get_order_recipient
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.codes import mask_gift_card_code
@@ -22,7 +22,8 @@ from commera.gift_cards.gl import (
 )
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE, TRANSACTION_DOCTYPE
 from commera.gift_cards.settings import is_gift_cards_enabled
-from commera.notifications import get_order_recipient
+from commera.platform.db import latest_committed_reads
+from commera.platform.session import system_user_session
 
 try:
 	from erpnext.accounts.doctype.sales_invoice.mapper import make_sales_return
@@ -270,6 +271,20 @@ def get_used_gift_cards_refusal(context: dict) -> str | None:
 	return next((message for message in messages if message), None)
 
 
+def _format_refund_cap_error(formatted_cap: str, *, untargeted_items: int, untargeted_cards: int) -> str:
+	if untargeted_items == 1 and untargeted_cards == 1:
+		return _(
+			"Refund amount exceeds the {0} refundable without disabling an additional purchased gift card. Include the purchased gift card item to refund more."
+		).format(formatted_cap)
+	if untargeted_items == 1:
+		return _(
+			"Refund amount exceeds the {0} refundable without disabling additional purchased gift cards. Include the purchased gift card item to refund more."
+		).format(formatted_cap)
+	return _(
+		"Refund amount exceeds the {0} refundable without disabling additional purchased gift cards. Include the purchased gift card items to refund more."
+	).format(formatted_cap)
+
+
 def resolve_and_lock_purchased_gift_cards_for_refund(
 	order_id: str,
 	target_amount: float,
@@ -298,10 +313,17 @@ def resolve_and_lock_purchased_gift_cards_for_refund(
 		targeted_paid_total = flt(sum(line_paid_by_detail[detail] for detail in target_details), precision)
 		allowed_cap = flt(non_gift_card_cap + targeted_paid_total, precision)
 		if requested > allowed_cap:
+			untargeted_items = len(line_paid_by_detail) - len(target_details)
+			target_detail_set = set(target_details)
+			untargeted_cards = sum(
+				1 for card in context["cards"] if cstr(card.sales_order_item) not in target_detail_set
+			)
 			frappe.throw(
-				_(
-					"Refund amount exceeds the {0} refundable without disabling additional purchased gift cards. Include the purchased gift card item(s) to refund more."
-				).format(fmt_money(allowed_cap, precision=precision, currency=currency))
+				_format_refund_cap_error(
+					fmt_money(allowed_cap, precision=precision, currency=currency),
+					untargeted_items=untargeted_items,
+					untargeted_cards=untargeted_cards,
+				)
 			)
 		if not target_details:
 			return []

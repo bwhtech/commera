@@ -115,7 +115,7 @@
         if (state.notify_status !== "idle") return;
         state.notify_status = "saving";
         try {
-            await frappe_call("/api/v2/method/commera.api.utils.notify_user_product", { item: item });
+            await frappe_call("/api/v2/method/commera.api.storefront.products.notify_when_in_stock", { item_code: item });
             state.notify_status = "subscribed";
             toast({{ _('You will be notified when item is available') | tojson }}, { type: "success" });
         } catch (error) {

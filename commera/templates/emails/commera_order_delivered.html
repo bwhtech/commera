@@ -3,7 +3,7 @@
 {{ email.header(brand, _("Order {0}").format(order.name)) }}
 {%- call email.card(first=True) %}
 {{ email.heading(_("Delivered. Enjoy it, {0}.").format(first_name) if first_name else _("Delivered. Enjoy it.")) }}
-{{ email.intro(_("Your order reached your shipping address. We hope everything fits just right.")) }}
+{{ email.intro(_("Your order was picked up.") if order.is_store_pickup else _("Your order has been delivered.")) }}
 {{ email.progress_steps(_("Delivered"), 4, 4) }}
 {%- if order.link %}
 {{ email.button(order.link, _("View your order")) }}
@@ -16,14 +16,14 @@
 {%- call email.card() %}
 {{ email.section_title(_("How did it go?")) }}
 {%- if order.return_coverage == "all" %}
-{{ email.paragraph(_("If something doesn't fit or isn't what you hoped, you can return it until {0}.").format(order.return_by), 0) }}
+{{ email.paragraph(_("If something isn't right with your order, you can return eligible items until {0}.").format(order.return_by), 0) }}
 {%- else %}
-{{ email.paragraph(_("If something doesn't fit or isn't what you hoped, you can still return these items. Each package has its own return date."), 0) }}
+{{ email.paragraph(_("If something isn't right with your order, you can still return eligible items. Each package has its own return date."), 0) }}
 {%- for window in order.return_dates %}
 {{ email.paragraph(_("{0}: return by {1}").format(window["items"], window.return_by), 8) }}
 {%- endfor %}
 {%- endif %}
-{{ email.text_link(order.link, _("Start a return")) }}
+{{ email.text_link(order.link, _("View order and return options")) }}
 {%- endcall %}
 {%- endif %}
 {{ email.footer(brand, _("You're receiving this because you placed an order at {0}.").format(brand.name), _("Didn't get your parcel? Reply to this email and we'll look into it."), order.links) }}

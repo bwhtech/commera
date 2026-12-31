@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { Button, FormControl, TabButtons, TextInput, toast } from 'frappe-ui'
 import FormDialog from '../FormDialog.vue'
 import FormSection from '../FormSection.vue'
@@ -10,12 +10,21 @@ import { __ } from '../../data/translation'
 import { useIsMobile } from '../../utils/useIsMobile'
 
 const discount = defineModel('discount', { type: Object, required: true })
-defineProps({
+const props = defineProps({
   errors: { type: Object, default: () => ({}) },
   // A saved code discount keeps its codes, so it cannot become an automatic one.
   methodLocked: { type: Boolean, default: false },
+  savedCode: { type: String, default: '' },
 })
 const emit = defineEmits(['codes-created'])
+
+const codeDescription = computed(() => {
+  if (props.errors.code) return undefined
+  if (discount.value.name && props.savedCode) {
+    return __('Changing this stops {0} from working at checkout as soon as you save.', [props.savedCode])
+  }
+  return __('Shoppers type this at checkout.')
+})
 
 const METHODS = [
   { label: __('Discount code'), value: 'Code' },
@@ -48,7 +57,7 @@ async function generateBulk() {
     const result = await createCodes(discount.value.name, bulk.value.count, bulk.value.prefix)
     if (!result) return
     if (result.queued) toast.success(__('Making {0} codes. Reload in a minute to download them.', [count(result.queued)]))
-    else toast.success(__('{0} codes created', [count(result.created)]))
+    else toast.success(result.created === 1 ? __('1 code created') : __('{0} codes created', [count(result.created)]))
     emit('codes-created', result.created)
     generating.value = false
   } finally {
@@ -72,7 +81,7 @@ async function generateBulk() {
             spellcheck="false"
             :label="__('Code')"
             :placeholder="__('Such as {0}', ['WELCOME10'])"
-            :description="errors.code ? undefined : __('Shoppers type this at checkout.')"
+            :description="codeDescription"
             :error="errors.code"
             @blur="discount.code = discount.code?.trim().toUpperCase()"
           />

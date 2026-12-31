@@ -8,7 +8,7 @@ from commera.shop_themes.doctype.shop_theme.shop_theme import (
 )
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import clear_settings_cache
 from commera.shop_themes.sections import get_section_schema
-from commera.storefront_cache import bump_theme
+from commera.storefront.cache import bump_theme
 
 REMOVED_THEMES = ("Summer Theme", "Pixio Theme")
 FALLBACK_THEME = "Commera Standard"

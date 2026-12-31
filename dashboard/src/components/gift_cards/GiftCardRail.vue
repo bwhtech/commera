@@ -238,9 +238,14 @@ async function saveNote() {
         </div>
 
         <form v-else class="mt-3 space-y-3 rounded-4 bg-surface-gray-1 p-3" @submit.prevent="submitAdjust">
-          <p class="text-sm font-medium text-ink-gray-8">
-            {{ adjustMode === 'credit' ? __('Add balance') : __('Deduct balance') }}
-          </p>
+          <div>
+            <p class="text-sm font-medium text-ink-gray-8">
+              {{ adjustMode === 'credit' ? __('Add balance') : __('Deduct balance') }}
+            </p>
+            <p v-if="card.status === 'Exhausted' && adjustMode === 'credit'" class="mt-0.5 text-xs text-ink-gray-6">
+              {{ __('Adding balance reactivates this card.') }}
+            </p>
+          </div>
           <FormControl
             v-model="adjustAmount"
             type="number"
@@ -313,6 +318,9 @@ async function saveNote() {
               @click="freezingOpen = true"
             />
             <form v-else class="space-y-2.5 rounded-4 bg-surface-gray-1 p-3" @submit.prevent="submitFreeze">
+              <p class="text-xs text-ink-gray-6">
+                {{ __('Temporarily blocks redemptions at checkout until you unfreeze it.') }}
+              </p>
               <FormControl
                 v-model="freezeReason"
                 type="text"
@@ -333,7 +341,7 @@ async function saveNote() {
                   theme="gray"
                   size="sm"
                   type="submit"
-                  :label="__('Freeze')"
+                  :label="__('Freeze gift card')"
                   :loading="freezeAction.loading"
                 />
               </div>
@@ -368,13 +376,13 @@ async function saveNote() {
               :loading="customerSearch.results.loading"
               :placeholder="__('Search customers')"
             />
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <Button
                 v-if="card.customer"
                 variant="ghost"
                 theme="red"
                 size="sm"
-                :label="__('Remove')"
+                :label="__('Remove customer')"
                 :disabled="updateAction.loading"
                 @click="saveCustomer('')"
               />
@@ -392,7 +400,7 @@ async function saveNote() {
                   variant="solid"
                   theme="gray"
                   size="sm"
-                  :label="__('Apply')"
+                  :label="__('Save customer')"
                   :loading="updateAction.loading"
                   @click="saveCustomer()"
                 />
@@ -470,13 +478,19 @@ async function saveNote() {
 
           <div v-if="editingExpiry" class="mt-2 space-y-2.5">
             <DatePicker v-model="expiryDraft" />
-            <div class="flex items-center justify-between gap-2">
+            <p
+              v-if="card.status === 'Expired' && Number(card.balance) > 0 && !card.breakage_journal_entry"
+              class="text-xs text-ink-gray-6"
+            >
+              {{ __('Setting a future date or removing expiration reactivates this gift card.') }}
+            </p>
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <Button
                 v-if="card.expires_on"
                 variant="ghost"
                 theme="red"
                 size="sm"
-                :label="__('Remove')"
+                :label="__('Remove expiration')"
                 :disabled="updateAction.loading"
                 @click="saveExpiry('')"
               />
@@ -494,7 +508,7 @@ async function saveNote() {
                   variant="solid"
                   theme="gray"
                   size="sm"
-                  :label="__('Apply')"
+                  :label="__('Save date')"
                   :loading="updateAction.loading"
                   @click="saveExpiry()"
                 />

@@ -72,7 +72,7 @@
 					<p class="flex flex-col gap-0.5 text-sm text-ink-gray-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
 						<span>
 							{% if card.formatted_expires_on %}
-							{{ _("Expires {0}").format("<bdi>" ~ (card.formatted_expires_on | e) ~ "</bdi>") }}
+							{{ (_("Expired {0}") if (card.expired or card.status == "Expired") else _("Expires {0}")).format("<bdi>" ~ (card.formatted_expires_on | e) ~ "</bdi>") }}
 							{% else %}
 							{{ _("Never expires") }}
 							{% endif %}

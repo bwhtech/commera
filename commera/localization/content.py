@@ -13,9 +13,9 @@ from frappe.query_builder.functions import Count, IfNull
 from frappe.utils import create_batch, cstr
 from frappe.utils.data import sha256_hash
 
-from commera.compat import find_name_ignoring_case, sha256_sql
 from commera.localization.markets import MARKET_DOCTYPE, PRIMARY_MARKET, Market
 from commera.localization.resolver import Localization, get_localization
+from commera.platform.compat import find_name_ignoring_case, sha256_sql
 
 DOCTYPE = "Content Translation"
 MISSING, OUTDATED, CURRENT = "missing", "outdated", "current"

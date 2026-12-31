@@ -50,7 +50,7 @@ class TestRtlMerchantContent(ProductDetailPriceTestCase):
 
 	def test_the_legacy_page_isolates_english_content(self):
 		route = self.make_product("RTLLEGACY", ENGLISH)
-		activate_theme("Shop Default Theme")
+		activate_theme("Shop Base Theme")
 		html = render_page(self, f"/ar/products/{route}")
 		self.assert_description_descendants(html, ENGLISH["description"])
 		self.assertRegex(html, rf"<bdi>{re.escape(ENGLISH['title'].title())}</bdi>")

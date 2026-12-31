@@ -61,7 +61,7 @@ export function timeLabel(row) {
 // Every delivery is retried even when one is refused, and the list is re-read either way: the
 // ones before a refusal were already queued, and stopping there left the screen showing them failed.
 export function useDeliveryRetry(onRetried) {
-  const retryAction = useMethodAction('commera.plugin_events.retry_delivery', { quiet: true })
+  const retryAction = useMethodAction('commera.events.delivery.retry_delivery', { quiet: true })
   const retrying = ref(null)
 
   async function retry(key, app, deliveries) {

@@ -62,7 +62,7 @@ const showsUses = ref(Boolean(Number(discount.value.uses_per_order)))
   </FormSection>
 
   <FormSection :title="__('Customer gets')">
-    <template #actions>
+    <template v-if="discount.buy_requirement !== 'Amount'" #actions>
       <OptionalFieldButton
         v-model:open="showsUses"
         :add-label="__('Limit uses per order')"
@@ -90,7 +90,10 @@ const showsUses = ref(Boolean(Number(discount.value.uses_per_order)))
           :error="errors.get_value"
         />
       </Reveal>
-      <Reveal :open="showsUses" focus>
+      <p v-if="discount.buy_requirement === 'Amount'" class="text-p-sm text-ink-gray-6">
+        {{ __('Applies once per order when using an amount spent requirement.') }}
+      </p>
+      <Reveal :open="discount.buy_requirement !== 'Amount' && showsUses" focus>
         <NumberField v-model="discount.uses_per_order" whole class="sm:w-48" :label="__('Uses per order')" :placeholder="__('No limit')" :error="errors.uses_per_order" />
       </Reveal>
     </div>

@@ -240,7 +240,7 @@ test.describe('storefront', () => {
 
 		await openRowMenu(page, entry, 'Entry actions');
 		await byText(page, '[role="menuitem"]', 'Delete').click();
-		await confirmDialog(page, 'Delete');
+		await confirmDialog(page, 'Delete entry');
 
 		await openMenu(page, menu);
 		await expect(
@@ -349,7 +349,7 @@ test.describe('storefront', () => {
 			.toBe(true);
 
 		await page.getByRole('button', { name: 'Menu settings' }).click();
-		await byText(page, 'aside button', 'Delete').click();
+		await byText(page, 'aside button', 'Delete menu').click();
 		await confirmDialog(page, 'Delete menu');
 		await expect(
 			page.locator(`a[href$="/storefront/menus/${menu}"]`),

@@ -3,9 +3,10 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera import branding, seo
 from commera.api.admin import settings as admin_settings
+from commera.discovery import seo
 from commera.patches import sync_brand_assets_to_website_settings
+from commera.storefront import branding
 
 WEBSITE_BRAND_FIELDS = ("banner_image", "footer_logo", "favicon")
 LEGACY_BRAND_FIELDS = ("brand_logo", "footer_logo", "favicon")

@@ -14,7 +14,7 @@ from commera.api.admin.sample_products import (
 	remove_sample_products,
 )
 from commera.catalog.listing import get_product_chain
-from commera.install_fashion_demo_data import FASHION_PRODUCTS
+from commera.setup.demo.fashion import FASHION_PRODUCTS
 from commera.taxes.regional import india
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
 

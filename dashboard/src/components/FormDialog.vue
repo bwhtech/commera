@@ -1,10 +1,6 @@
 <script setup>
 /**
- * A create or edit dialog whose footer never leaves the screen: a title (with an optional
- * description under it), a body that scrolls, and Cancel + one primary task verb. A disabled
- * primary names its reason on the same footer. From `sm` it is a centred dialog, below it a
- * bottom sheet (DialogShell). With `dirty`, every way of closing asks before typed work is lost,
- * unless the caller `keepsDraft`: then only Cancel and the × ask, as only they throw the draft away.
+ * Create/edit dialog with sticky footer; `dirty` guards every close, and `keepsDraft` guards only Cancel/×.
  */
 import { Button } from 'frappe-ui'
 import { DialogDescription } from 'reka-ui'
@@ -54,9 +50,8 @@ watch(
   },
 )
 
-// From `sm`, Escape and a click outside still ask to close, and the ask is answered below. A
-// sheet's swipe cannot be asked: frappe-ui flings the sheet off screen before it reports the
-// dismissal. So a dirty sheet turns its swipe and outside tap off and leaves Cancel, which asks.
+// frappe-ui flings a swiped sheet off screen before reporting dismissal, so a dirty sheet disables
+// swipe/outside tap and leaves Cancel to run the unsaved guard.
 const shellDismissible = computed(
   () => props.dismissible && !props.loading && !(isMobile.value && props.dirty && !props.keepsDraft),
 )
@@ -65,7 +60,7 @@ async function discard() {
   if (props.loading) return
   if (
     props.dirty &&
-    !(await confirmLeave(__('Discard changes?'), __('What you entered here is not saved.'), __('Discard')))
+    !(await confirmLeave(__('Discard changes?'), __('Your unsaved changes will be lost.'), __('Discard changes')))
   ) {
     return
   }

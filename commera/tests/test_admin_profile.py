@@ -8,7 +8,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.password import check_password, update_password
 
 from commera.api.admin import settings
-from commera.roles import COMMERA_USER, add_commera_roles
+from commera.platform.roles import COMMERA_USER, add_commera_roles
 
 PASSWORD = "Terracotta-Lamp-47"
 NEW_PASSWORD = "Copper-Kettle-Moon-81"

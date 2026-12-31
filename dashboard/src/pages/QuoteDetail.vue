@@ -34,6 +34,7 @@ import {
 } from '../data/format'
 import { orderRoute, quoteRoute } from '../ia/routes'
 import { __ } from '../data/translation'
+import { askConfirm } from '../utils/confirmDialog'
 import { useIsMobile } from '../utils/useIsMobile'
 import { listRoute } from '../utils/useListQuery'
 import { useUnsavedGuard } from '../utils/useUnsavedGuard'
@@ -198,11 +199,31 @@ async function saveDraft() {
 
 async function sendQuote() {
   if (!(await trySubmit(sendAction, buildPayload()))) return
+  const result = sendAction.data
+  const recipient = result?.contact_email || quote.value?.contact_email
   await quoteRequest.reload()
-  toast.success(__('Quote sent to buyer'))
+  if (result?.emailed && recipient) {
+    toast.success(__('Quote sent and emailed to {0}', [recipient]))
+  } else {
+    toast.warning(
+      __('Quote published. Email could not be sent — check email settings or share the quote with the buyer.'),
+    )
+  }
 }
 
 async function reviseQuote() {
+  if (quote.value.status === 'Quoted') {
+    const confirmed = await askConfirm({
+      title: __('Cancel {0} and create a revision?', [displayId.value]),
+      message: __(
+        'This cancels {0} right away so the buyer cannot pay at the old prices, and opens a new draft you can edit and send.',
+        [displayId.value],
+      ),
+      confirmLabel: __('Cancel and revise'),
+      cancelLabel: __('Keep current quote'),
+    })
+    if (!confirmed) return
+  }
   if (!(await trySubmit(reviseAction, { quote: quote.value.name }))) return
   toast.success(__('Draft revision created'))
   router.push(quoteRoute(reviseAction.data.name))
@@ -219,7 +240,12 @@ async function confirmDecline() {
 }
 
 const declineActions = computed(() => [
-  { label: __('Cancel'), variant: 'subtle', theme: 'gray', onClick: () => (declineOpen.value = false) },
+  {
+    label: isRequested.value ? __('Keep request') : __('Keep quote'),
+    variant: 'subtle',
+    theme: 'gray',
+    onClick: () => (declineOpen.value = false),
+  },
   { label: closeActionLabel.value, variant: 'solid', theme: 'red', loading: declineAction.loading, onClick: confirmDecline },
 ])
 
@@ -271,7 +297,7 @@ useUnsavedGuard({
         />
         <Button
           v-else-if="quote.can_revise"
-          :label="__('Revise quote')"
+          :label="quote.status === 'Expired' ? __('Create revised draft') : __('Revise quote')"
           variant="solid"
           :disabled="isBusy"
           :loading="reviseAction.loading"
@@ -344,7 +370,9 @@ useUnsavedGuard({
                     moneyIn(quote.revision.old_total, quote.currency),
                     moneyIn(quote.revision.new_total, quote.currency),
                   ])
-                : __('Review updated terms and send when ready.')
+                : quote.can_edit
+                  ? __('Review updated terms and send when ready.')
+                  : undefined
             "
           >
             <template #actions>
@@ -485,12 +513,12 @@ useUnsavedGuard({
                   <dt class="text-ink-gray-6">{{ __('Shipping') }}</dt>
                   <dd
                     class="tabular-nums"
-                    :class="isRequested && Number(activeSummary.shipping || 0) <= 0 ? 'text-ink-gray-5' : 'text-ink-gray-8'"
+                    :class="isRequested && !quote.can_edit && Number(activeSummary.shipping || 0) <= 0 ? 'text-ink-gray-5' : 'text-ink-gray-8'"
                   >
                     {{
                       Number(activeSummary.shipping || 0) > 0
                         ? moneyIn(activeSummary.shipping, quote.currency)
-                        : isRequested
+                        : isRequested && !quote.can_edit
                           ? __('Set when quoted')
                           : __('Free')
                     }}
@@ -518,7 +546,7 @@ useUnsavedGuard({
                 </div>
               </dl>
               <p v-if="draftSavings > 0" class="ms-auto mt-1.5 max-w-xs text-end text-xs font-medium text-ink-green-7 tabular-nums">
-                {{ __('Saved {0} vs. list', [moneyIn(draftSavings, quote.currency)]) }}
+                {{ __('{0} off regular price', [moneyIn(draftSavings, quote.currency)]) }}
               </p>
             </div>
           </section>
@@ -549,6 +577,7 @@ useUnsavedGuard({
                       <span class="text-sm text-ink-gray-5">{{ currencySymbol }}</span>
                     </template>
                   </TextInput>
+                  <p class="mt-1 text-xs text-ink-gray-5">{{ __('Leave blank or 0 for free shipping.') }}</p>
                 </div>
 
                 <div>
@@ -558,6 +587,7 @@ useUnsavedGuard({
                     v-model="validTill"
                     format="MMM D, YYYY"
                   />
+                  <p class="mt-1 text-xs text-ink-gray-5">{{ __('Defaults to 14 days from today if left blank.') }}</p>
                 </div>
               </div>
 
@@ -599,14 +629,14 @@ useUnsavedGuard({
     <p class="mb-3 text-sm text-ink-gray-6">
       {{
         isRequested
-          ? __('Closing this request tells the buyer you will not send a quote.')
-          : __('Withdrawing this quote stops the buyer from checking out with these prices.')
+          ? __('Closes this request permanently. The buyer is not emailed — they will see it marked Declined in their account.')
+          : __('Cancels {0} so the buyer can no longer pay at these prices. This cannot be undone, and the buyer is not emailed.', [displayId])
       }}
     </p>
     <Textarea
       v-model="declineReason"
       :rows="2"
-      :placeholder="__('Reason (optional)')"
+      :placeholder="__('Internal note (optional — saved in ERPNext, not shown to the buyer)')"
     />
   </Dialog>
 </template>

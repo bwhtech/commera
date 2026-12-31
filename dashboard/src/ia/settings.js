@@ -192,7 +192,7 @@ export const SETTINGS_NAV_GROUPS = [
   { id: 'store', label: __('Store') },
   { id: 'selling', label: __('Selling') },
   { id: 'connections', label: __('Connections') },
-  { id: 'installed-plugins', label: __('Installed plugins') },
+  { id: 'installed-plugins', label: __('App plugins') },
   { id: 'system', divider: true },
 ]
   .map((group) => ({ ...group, tabs: SETTINGS_TABS.filter((tab) => tab.group === group.id) }))

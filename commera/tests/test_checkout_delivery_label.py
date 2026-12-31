@@ -2,11 +2,10 @@ from unittest.mock import patch
 
 import frappe
 
-from commera.api.payments import update_quotation_address
-from commera.api.shipping import get_shipping_options
-from commera.cart_charges import get_checkout_summary
-from commera.checkout.addresses import update_delivery_charges
-from commera.core import get_cart_quotation
+from commera.api.storefront.browser_checkout import get_shipping_options, update_quotation_address
+from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.review import update_delivery_charges
+from commera.checkout.totals import get_checkout_summary
 from commera.sdk import checkout
 from commera.tests.test_cart_currency import CartCurrencyTestCase
 from commera.tests.test_delivery_option_charges import make_store_rule, set_store_rule
@@ -74,7 +73,7 @@ class TestCheckoutDeliveryLabel(CartCurrencyTestCase):
 			}
 		)
 		summaries.append(response["checkout_summary"])
-		with patch("commera.cart_charges.has_delivery_options", return_value=False):
+		with patch("commera.checkout.delivery.has_delivery_options", return_value=False):
 			options = get_shipping_options()
 		self.assertTrue(options["connector_missing"])
 		summaries.append(options["checkout_summary"])

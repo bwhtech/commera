@@ -1,0 +1,18 @@
+{
+	"creation": "2026-07-15 12:00:00.000000",
+	"docstatus": 0,
+	"doctype": "Number Card",
+	"filters_json": "[]",
+	"idx": 0,
+	"is_public": 1,
+	"is_standard": 1,
+	"label": "FB Purchase (30d)",
+	"method": "commera.api.admin.analytics_cards.purchase_count",
+	"modified": "2026-12-30 14:30:00.000000",
+	"modified_by": "Administrator",
+	"module": "Commera",
+	"name": "FB Purchase (30d)",
+	"owner": "Administrator",
+	"show_percentage_stats": 0,
+	"type": "Custom"
+}

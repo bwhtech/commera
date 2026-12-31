@@ -119,7 +119,7 @@ const menu = computed(() => {
       ...(canSplit.value && !splitting.value ? [{ label: __('Split package'), icon: 'lucide-split', onClick: enterSplit }] : []),
       packingSlip,
       putOnHold,
-      { label: __('Unpack'), icon: 'lucide-undo-2', onClick: () => emit('unpack', id) },
+      { label: __('Unpack package'), icon: 'lucide-undo-2', onClick: () => emit('unpack', id) },
     ]
   } else if (pkg.status === 'fulfilled') {
     items = [

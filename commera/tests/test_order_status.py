@@ -8,8 +8,10 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
 from commera.api.admin.orders import get_order
-from commera.compat import make_sales_invoice
+from commera.api.admin.refunds import return_items
+from commera.orders.returns import can_return
 from commera.orders.status import update_sales_order_ecommerce_status
+from commera.platform.compat import make_sales_invoice
 from commera.sdk import STORE_ORDER_TYPE
 from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import (
@@ -19,7 +21,6 @@ from commera.tests.test_admin_orders import (
 	to_fulfil_names,
 )
 from commera.tests.test_order_access import make_website_user
-from commera.utils import can_return
 
 try:
 	from erpnext.selling.doctype.sales_order.mapper import make_delivery_note
@@ -27,8 +28,6 @@ try:
 except ImportError:
 	from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 	from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_return
-
-return_items = frappe.get_module("commera.api.return").return_items
 
 
 def make_paid_order():

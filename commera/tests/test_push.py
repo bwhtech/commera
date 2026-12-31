@@ -6,10 +6,13 @@ from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 
-from commera import plugin_events, push
 from commera.api.admin.mobile import register_device_token, unregister_device_token
-from commera.order_confirmation import get_handlers
-from commera.roles import COMMERA_USER, add_commera_roles
+from commera.events import push
+from commera.events.catalog_events import fire_low_stock
+from commera.events.delivery import RETRY_DELAYS_IN_MINUTES
+from commera.events.outbox import get_event_handlers
+from commera.orders.confirmation import get_handlers
+from commera.platform.roles import COMMERA_USER, add_commera_roles
 from commera.sdk.events import CommeraEvent
 
 STAFF = "zz-push-staff@example.com"
@@ -30,9 +33,9 @@ class TestPush(IntegrationTestCase):
 		frappe.db.set_value("User", STAFF, "enabled", 1)
 		# A rolled-back test can leave the staff user's roles cached as they were before the rollback.
 		frappe.clear_cache(user=STAFF)
-		self.enterContext(patch("commera.push.is_cloud_on", return_value=True))
-		self.enterContext(patch("commera.push.get_store_name", return_value="Acme"))
-		self.cloud = self.enterContext(patch("commera.push.call_cloud", side_effect=self.reply))
+		self.enterContext(patch("commera.events.push.is_cloud_on", return_value=True))
+		self.enterContext(patch("commera.events.push.get_store_name", return_value="Acme"))
+		self.cloud = self.enterContext(patch("commera.events.push.call_cloud", side_effect=self.reply))
 		# send commits each batch's logs, which would commit the test's fixtures with them.
 		self.commit = self.enterContext(patch.object(frappe.db, "commit"))
 		self.statuses = {}
@@ -65,13 +68,13 @@ class TestPush(IntegrationTestCase):
 	def fire_low_stock(self, stock_qty: float, unlimited: int = 0) -> list[dict]:
 		stock = {"stock_qty": stock_qty, "in_stock": int(stock_qty > 0), "unlimited": unlimited}
 		with (
-			patch("commera.push.frappe.get_all", return_value=["ZZ-ITEM"]),
-			patch("commera.catalog.listing.get_low_stock_levels", return_value={"ZZ-ITEM": 5}),
-			patch("commera.plugin_events.get_ecommerce_warehouse", return_value="ZZ-WH"),
-			patch("commera.utils.get_available_stocks", return_value={"ZZ-ITEM": stock}),
-			patch("commera.plugin_events.fire_event") as fire_event,
+			patch("commera.events.catalog_events.frappe.get_all", return_value=["ZZ-ITEM"]),
+			patch("commera.events.catalog_events.get_low_stock_levels", return_value={"ZZ-ITEM": 5}),
+			patch("commera.events.catalog_events.get_ecommerce_warehouse", return_value="ZZ-WH"),
+			patch("commera.events.catalog_events.get_available_stocks", return_value={"ZZ-ITEM": stock}),
+			patch("commera.events.catalog_events.fire_event") as fire_event,
 		):
-			push.fire_low_stock("ZZ-SO-1")
+			fire_low_stock("ZZ-SO-1")
 		return fire_event.call_args_list
 
 	def send_and_retry_later(self):
@@ -153,16 +156,14 @@ class TestPush(IntegrationTestCase):
 		self.assertTrue(sold_out.kwargs["key"].startswith("out-"))
 
 	def test_stock_is_checked_when_an_order_is_confirmed(self):
-		with patch("commera.push.frappe.enqueue") as enqueue:
+		with patch("commera.events.push.frappe.enqueue") as enqueue:
 			push.schedule_low_stock_check("ZZ-SO-1")
 			enqueue.assert_not_called()
 
 			self.register("one")
 			push.schedule_low_stock_check("ZZ-SO-1")
-			enqueue.assert_called_once_with(
-				push.fire_low_stock, sales_order="ZZ-SO-1", enqueue_after_commit=True
-			)
-		self.assertIn("commera.push.schedule_low_stock_check", get_handlers())
+			enqueue.assert_called_once_with(fire_low_stock, sales_order="ZZ-SO-1", enqueue_after_commit=True)
+		self.assertIn("commera.events.push.schedule_low_stock_check", get_handlers())
 
 	def test_a_retry_only_reaches_the_phones_that_failed(self):
 		self.register("one")
@@ -181,7 +182,7 @@ class TestPush(IntegrationTestCase):
 		self.register("one")
 		self.cloud.side_effect = requests.ConnectionError("refused")
 
-		for _attempt in plugin_events.RETRY_DELAYS_IN_MINUTES:
+		for _attempt in RETRY_DELAYS_IN_MINUTES:
 			self.send_and_retry_later()
 		self.assertEqual(self.get_statuses(), [("Retrying", 5)])
 
@@ -210,7 +211,7 @@ class TestPush(IntegrationTestCase):
 	def test_more_phones_than_one_call_allows_are_split(self):
 		self.register("one")
 		self.register("two")
-		with patch("commera.push.TOKENS_PER_CALL", 1):
+		with patch("commera.events.push.TOKENS_PER_CALL", 1):
 			self.send()
 		self.assertEqual(self.cloud.call_count, 2)
 
@@ -234,7 +235,7 @@ class TestPush(IntegrationTestCase):
 					return self.reply(path, data) if self.cloud.call_count == 1 else malformed
 
 				self.cloud.side_effect = reply_then_break
-				with patch("commera.push.TOKENS_PER_CALL", 1):
+				with patch("commera.events.push.TOKENS_PER_CALL", 1):
 					self.send_and_retry_later()
 
 				self.assertCountEqual(self.get_statuses(), [("Sent", 1), ("Retrying", 1)])
@@ -260,14 +261,14 @@ class TestPush(IntegrationTestCase):
 
 	def test_a_store_without_cloud_sends_nothing(self):
 		self.register("one")
-		with patch("commera.push.is_cloud_on", return_value=False):
+		with patch("commera.events.push.is_cloud_on", return_value=False):
 			self.send()
 		self.cloud.assert_not_called()
 
 	def test_an_order_queues_a_push_only_when_a_phone_is_registered(self):
-		self.assertNotIn(push.HANDLER, plugin_events.get_handlers("commera_events", "order_placed"))
+		self.assertNotIn(push.HANDLER, get_event_handlers("order_placed"))
 		self.register("one")
-		self.assertIn(push.HANDLER, plugin_events.get_handlers("commera_events", "order_placed"))
+		self.assertIn(push.HANDLER, get_event_handlers("order_placed"))
 
 	def test_registering_again_moves_the_phone_to_the_signed_in_user(self):
 		self.register("one")

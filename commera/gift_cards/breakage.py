@@ -21,7 +21,7 @@ from commera.gift_cards.queries import (
 	get_customer_names,
 	serialize_gift_card,
 )
-from commera.store_config import get_store_company, get_store_currency
+from commera.platform.store_config import get_store_company, get_store_currency
 
 ELIGIBLE_BREAKAGE_STATUSES = (STATUS_EXPIRED, STATUS_DISABLED)
 

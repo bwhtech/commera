@@ -11,22 +11,23 @@ from dataclasses import dataclass, field
 from typing import Literal, NoReturn, TypeVar
 
 import frappe
-from bwh_payments_core.currency import get_minor_unit_exponent
 from frappe import _
 from frappe.utils.data import add_to_date, cint, cstr, flt, get_datetime, now_datetime
 
-from commera.cart_charges import get_charge_amount
-from commera.checkout_state import CheckoutPriceChangedError
+from commera.checkout.charges import get_charge_amount
+from commera.checkout.refusals import CheckoutPriceChangedError
 from commera.commera_payment_gateways.late_payments import alert_store_owners
-from commera.core import latest_committed_reads, system_user_session
 from commera.discounts.codes import get_code_discount, normalize_code
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE
+from commera.gift_cards.allocations import get_doc_precision, get_gift_card_allocations, get_gift_card_amount
 from commera.gift_cards.checkout import has_gift_card_items
 from commera.gift_cards.codes import find_gift_card_by_code, mask_gift_card_code
 from commera.gift_cards.ledger import get_currency_precision
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
 from commera.gift_cards.settings import is_gift_cards_enabled
+from commera.platform.db import latest_committed_reads
+from commera.platform.session import system_user_session
 
 T = TypeVar("T")
 
@@ -112,6 +113,21 @@ def throw_invalid_gift_card() -> NoReturn:
 	)
 
 
+def throw_invalid_code() -> NoReturn:
+	frappe.throw(
+		_(
+			"We couldn't apply that code. Check that it's a valid discount code or active gift card and try again."
+		),
+		GiftCardRedemptionError,
+	)
+
+
+def _format_max_cards_error(max_cards: int) -> str:
+	if max_cards == 1:
+		return _("You can apply at most 1 gift card to an order.")
+	return _("You can apply at most {0} gift cards to an order.").format(max_cards)
+
+
 def apply_code(cart, code: str, *, kind: str = "auto") -> dict:
 	"""Apply a discount or gift card code to `cart` without touching session locks."""
 	raw_code = cstr(code).strip()
@@ -122,7 +138,7 @@ def apply_code(cart, code: str, *, kind: str = "auto") -> dict:
 		frappe.throw(_("Unsupported code kind: {0}.").format(kind), GiftCardRedemptionError)
 
 	if resolved_kind == "gift_card":
-		card_name = _add_gift_card_to_cart(cart, raw_code)
+		card_name = _add_gift_card_to_cart(cart, raw_code, kind="gift_card")
 		return {"kind": "gift_card", "gift_card": card_name}
 
 	normalized_discount = normalize_code(raw_code)
@@ -130,7 +146,7 @@ def apply_code(cart, code: str, *, kind: str = "auto") -> dict:
 		cart.add_discount_code(raw_code)
 		return {"kind": "discount", "code": normalized_discount}
 
-	card_name = _add_gift_card_to_cart(cart, raw_code)
+	card_name = _add_gift_card_to_cart(cart, raw_code, kind="auto")
 	return {"kind": "gift_card", "gift_card": card_name}
 
 
@@ -212,11 +228,7 @@ def allocate_gift_cards_on_quotation(
 	for card_id in card_ids:
 		state = states.get(card_id)
 		if len(allocations) >= max_cards:
-			dropped.append(
-				_build_dropped_entry(
-					card_id, state, _("You can apply at most {0} gift cards to an order.").format(max_cards)
-				)
-			)
+			dropped.append(_build_dropped_entry(card_id, state, _format_max_cards_error(max_cards)))
 			continue
 		usable = state.usable_balance(own_reserved.get(card_id, 0.0), precision=precision) if state else 0.0
 		if reason := _get_ineligible_state_reason(state, usable, quotation.currency):
@@ -239,41 +251,6 @@ def allocate_gift_cards_on_quotation(
 
 	_set_quotation_gift_card_fields(quotation, allocations, dropped)
 	return allocations, dropped
-
-
-def refresh_quotation_gift_cards(quotation, *, persist: bool = True) -> list[dict]:
-	"""Recompute allocations from live balances; returns any cards dropped as ineligible.
-	A saved change sets `flags.gift_cards_refreshed` for `keep_refreshed_gift_cards`."""
-	card_ids = get_cart_gift_card_ids(quotation)
-	if not card_ids:
-		return []
-	precision = get_doc_precision(quotation)
-	previous_allocations = get_gift_card_allocations(quotation)
-	previous_amount = flt(quotation.get("commera_gift_card_amount"), precision)
-	allocations, dropped = allocate_gift_cards_on_quotation(quotation, card_ids)
-	changed = (
-		bool(dropped)
-		or allocations != previous_allocations
-		or flt(quotation.get("commera_gift_card_amount"), precision) != previous_amount
-	)
-	if changed and persist and not quotation.is_new():
-		from commera.checkout_state import save_cart_quotation
-
-		save_cart_quotation(quotation)
-		_prune_session_cart_gift_cards(dropped)
-		quotation.flags.gift_cards_refreshed = True
-	return dropped
-
-
-@contextmanager
-def keep_refreshed_gift_cards(quotation) -> Iterator[None]:
-	"""Keep a saved gift card refresh past a refused checkout, or every retry would refuse again."""
-	try:
-		yield
-	except CheckoutPriceChangedError:
-		if quotation.flags.pop("gift_cards_refreshed", False):
-			frappe.db.commit()  # nosemgrep: frappe-manual-commit
-		raise
 
 
 def reserve_for_gateway(
@@ -413,33 +390,6 @@ def get_cod_refusal_reason(doc) -> str | None:
 	return None
 
 
-def get_gift_card_allocations(doc) -> list[dict]:
-	if not doc:
-		return []
-	raw = doc.get("commera_gift_card_allocations")
-	if not raw:
-		return []
-	parsed = frappe.parse_json(raw) if isinstance(raw, str) else raw
-	return [row for row in parsed if isinstance(row, dict)] if isinstance(parsed, list) else []
-
-
-def get_gift_card_amount(doc) -> float:
-	if not doc:
-		return 0.0
-	precision = get_doc_precision(doc)
-	if stored := flt(doc.get("commera_gift_card_amount"), precision):
-		return stored
-	allocations = get_gift_card_allocations(doc)
-	return flt(sum(flt(row.get("amount"), precision) for row in allocations), precision)
-
-
-def get_amount_due(doc) -> float:
-	if not doc:
-		return 0.0
-	precision = get_doc_precision(doc)
-	return max(flt(get_charge_amount(doc) - get_gift_card_amount(doc), precision), 0.0)
-
-
 def get_cart_gift_card_ids(doc) -> list[str]:
 	if not doc:
 		return []
@@ -455,49 +405,44 @@ def get_max_cards_per_order(settings=None) -> int:
 	return cint(resolved.max_cards_per_order) or DEFAULT_MAX_CARDS_PER_ORDER
 
 
-def get_doc_precision(doc) -> int:
-	currency = doc.get("currency") if doc else None
-	doc_precision = 0
-	if doc and hasattr(doc, "precision"):
-		try:
-			doc_precision = cint(doc.precision("grand_total"))
-		except Exception:
-			pass
-	if not doc_precision:
-		doc_precision = cint(frappe.get_precision("Quotation", "grand_total", currency))
-	if currency:
-		return max(doc_precision or 2, cint(get_minor_unit_exponent(currency)))
-	return doc_precision or 2
-
-
 def deduplicate_ids(values) -> list[str]:
 	return list(dict.fromkeys(cstr(value).strip() for value in (values or ()) if cstr(value).strip()))
 
 
-def _add_gift_card_to_cart(cart, code: str) -> str:
+def _add_gift_card_to_cart(cart, code: str, *, kind: str = "gift_card") -> str:
 	preview = cart.get_quotation_preview()
 	existing_ids = get_cart_gift_card_ids(cart)
 	settings = frappe.get_cached_doc(SETTINGS_DOCTYPE)
 	if not cint(settings.enabled):
 		frappe.throw(_("Gift cards are not enabled for this store."), GiftCardRedemptionError)
+
+	card_name = None
+	state = None
+	precision = get_currency_precision(preview.currency)
+	if kind == "auto":
+		card_name = find_gift_card_by_code(code)
+		if not card_name:
+			throw_invalid_code()
+		state = ledger.inspect(card_name, precision=precision).get(card_name)
+		if not state or not state.is_spendable:
+			throw_invalid_code()
+
 	if has_gift_card_items(preview) and not cint(settings.allow_gift_card_purchase_with_gift_card):
 		frappe.throw(_("Gift cards cannot be used to purchase gift cards."), GiftCardRedemptionError)
 
 	max_cards = get_max_cards_per_order(settings)
 	if len(existing_ids) >= max_cards:
-		frappe.throw(
-			_("You can apply at most {0} gift cards to an order.").format(max_cards),
-			GiftCardRedemptionError,
-		)
+		frappe.throw(_format_max_cards_error(max_cards), GiftCardRedemptionError)
 
-	card_name = find_gift_card_by_code(code)
+	if card_name is None:
+		card_name = find_gift_card_by_code(code)
 	if not card_name:
 		throw_invalid_gift_card()
 	if card_name in existing_ids:
 		frappe.throw(_("This gift card is already applied to your cart."), GiftCardRedemptionError)
 
-	precision = get_currency_precision(preview.currency)
-	state = ledger.inspect(card_name, precision=precision).get(card_name)
+	if state is None:
+		state = ledger.inspect(card_name, precision=precision).get(card_name)
 	if not state or not state.is_spendable:
 		throw_invalid_gift_card()
 	if preview.currency and state.currency != cstr(preview.currency).strip().upper():
@@ -773,16 +718,6 @@ def _get_own_reserved_amounts(quotation, precision: int) -> dict[str, float]:
 		card_name = cstr(row.gift_card)
 		reserved[card_name] = flt(reserved.get(card_name, 0.0) + flt(row.amount, precision), precision)
 	return reserved
-
-
-def _prune_session_cart_gift_cards(dropped: Sequence[dict]) -> None:
-	if not dropped:
-		return
-	from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
-
-	server_cart = get_session_cart()
-	if server_cart and prune_cart_gift_cards(server_cart, dropped):
-		server_cart.save(ignore_permissions=True)
 
 
 def _get_ineligible_state_reason(

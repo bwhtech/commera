@@ -1,6 +1,7 @@
 import { toast } from 'frappe-ui'
 import { askConfirm, askValue } from '../utils/confirmDialog'
 import { DEFAULT_LOW_STOCK_LEVEL } from '../data/format'
+import { productOptions } from '../data/product'
 import { __ } from '../data/translation'
 
 // Secondary product actions for More actions; server writes live in data/productActions.js and arrive via handlers.
@@ -30,14 +31,18 @@ export function askLowStockLevel({ message, level, save, onSaved, returnFocus })
     label: __('Low-stock level'),
     type: 'number',
     value: String(level ?? ''),
-    confirmLabel: __('Save'),
+    confirmLabel: __('Save level'),
     returnFocus,
     submit: async (value) => {
       // Truncate to match server cint(level); the server reads 0 as "use the store default".
       const newLevel = Math.max(0, Math.trunc(Number(value) || 0))
       if (!(await save(newLevel))) return false
 
-      toast.success(__('Low stock now reads at {0} or below', [newLevel || DEFAULT_LOW_STOCK_LEVEL]))
+      toast.success(
+        newLevel
+          ? __('Low stock set to {0} or below', [newLevel])
+          : __('Low stock reset to store default ({0} or below)', [DEFAULT_LOW_STOCK_LEVEL]),
+      )
       onSaved?.()
       return true
     },
@@ -48,6 +53,9 @@ export function buildProductActions(product, router, handlers = {}) {
   const isArchived = product.status === 'archived'
   const isLive = product.variants.some((variant) => variant.is_published)
   const liveUrl = storefrontUrl(product)
+  const { options, sizes } = productOptions(product)
+  const isSingleItem =
+    !options.length && !sizes.length && product.variants.length === 1 && product.variants[0].sizes.length === 1
 
   const groups = [
     {
@@ -78,9 +86,15 @@ export function buildProductActions(product, router, handlers = {}) {
           icon: 'lucide-bell',
           onClick: () =>
             askLowStockLevel({
-              message: __(
-                'Every size of this product reads as Low stock on the Stock screen at or below this number. Nobody is notified.',
-              ),
+              message: isSingleItem
+                ? __(
+                    'This product is marked Low stock on the Stock screen at or below this number. Enter 0 to use the store default ({0}). Nobody is notified.',
+                    [DEFAULT_LOW_STOCK_LEVEL],
+                  )
+                : __(
+                    'Every variant of this product is marked Low stock on the Stock screen at or below this number. Enter 0 to use the store default ({0}). Nobody is notified.',
+                    [DEFAULT_LOW_STOCK_LEVEL],
+                  ),
               level: product.restock_level,
               save: (level) => handlers.onSetRestockLevel?.(level),
               onSaved: () => handlers.onReload?.(),
@@ -104,9 +118,11 @@ export function buildProductActions(product, router, handlers = {}) {
               return
             }
             const confirmed = await askConfirm({
-              title: __('Archive this product?'),
-              message: __('It leaves the storefront. Past orders keep their line items.'),
-              confirmLabel: __('Archive'),
+              title: __('Archive "{0}"?', [product.title]),
+              message: __(
+                'Unpublishes this product and hides it from your storefront. Past orders keep their line items, and you can restore it later.',
+              ),
+              confirmLabel: __('Archive product'),
               cancelLabel: __('Cancel'),
               returnFocus: handlers.returnFocus,
             })
@@ -120,11 +136,11 @@ export function buildProductActions(product, router, handlers = {}) {
           theme: 'red',
           onClick: async () => {
             const confirmed = await askConfirm({
-              title: __('Delete {0}?', [product.title]),
+              title: __('Delete "{0}"?', [product.title]),
               message: __(
-                'This removes the product, its options and every size under it, for good. A product that has ever been ordered cannot be deleted. Archive it instead, and its past orders keep their line items.',
+                'Permanently deletes this product, its options, and all variants. Products with orders, stock history, quotes, or storefront views cannot be deleted — archive them instead.',
               ),
-              confirmLabel: __('Delete'),
+              confirmLabel: __('Delete product'),
               cancelLabel: __('Cancel'),
               returnFocus: handlers.returnFocus,
             })

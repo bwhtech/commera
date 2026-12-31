@@ -4,7 +4,6 @@ import frappe
 from frappe import _
 from frappe.utils.data import flt
 
-from commera.compat import set_payment_schedule
 from commera.discounts.allocations import ALLOCATIONS_FIELD, get_allocation, get_allocations, set_allocations
 from commera.discounts.cart_context import get_cart_context
 from commera.discounts.codes import get_code_owner
@@ -16,6 +15,7 @@ from commera.discounts.selection import (
 	get_discount_codes,
 	get_unmet_reason,
 )
+from commera.platform.compat import set_payment_schedule
 
 MAX_PRICED_COMBINATIONS = 20
 # At most 3^(12/3) = 81 combinations, however many automatic discounts are live.

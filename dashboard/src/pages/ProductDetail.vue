@@ -313,10 +313,17 @@ async function togglePublish() {
 
 async function toggleArchive() {
   const disabled = product.value.status !== 'archived'
+  const willBeLive = !disabled && product.value.variants.some((variant) => variant.is_published)
   const saved = await trySubmit(updateAction, { item_template: product.value.id, disabled: disabled ? 1 : 0 })
   refocusStatusButton()
   if (!saved) return
-  toast.success(disabled ? __('Archived') : __('Restored'))
+  toast.success(
+    disabled
+      ? __('Archived')
+      : willBeLive
+        ? __('Restored and published')
+        : __('Restored as not published'),
+  )
   reloadProduct()
 }
 
@@ -416,7 +423,7 @@ const openStore = () => window.open(storeUrl.value, '_blank', 'noopener')
 const publicationLabel = computed(() => {
   if (!isStorefrontPublished.value) return __('Published · Store private')
   if (!tracksStock.value) return __('Published')
-  return stats.value.onHand > 0 ? __('Published') : __('Published · Sold out')
+  return stats.value.onHand > 0 ? __('Published') : __('Published · Out of stock')
 })
 const statusLabels = { draft: __('Not published'), archived: __('Archived') }
 

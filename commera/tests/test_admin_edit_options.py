@@ -9,7 +9,7 @@ from commera.api.admin.catalog import (
 	get_product,
 	save_product_options,
 )
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	SIZE_ATTRIBUTE,
 	TITLE_MAX_LENGTH,

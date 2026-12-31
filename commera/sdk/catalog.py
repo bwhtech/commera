@@ -4,30 +4,38 @@ from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt, sha256_hash
 from frappe.utils.html_utils import sanitize_html
 
-from commera.base_prices import get_sales_units, memoize_public_rates
-from commera.catalog.recommendations import get_recommended_products
-from commera.localization import get_localization, translate
-from commera.localization.market_prices import MarketPrices
-from commera.option_filters import (
+from commera.catalog.base_prices import get_sales_units, memoize_public_rates
+from commera.catalog.collection_products import (
+	get_first_collections,
+	get_subcategory_collections,
+	product_in_collection,
+)
+from commera.catalog.grid import (
+	get_product_list,
+	get_product_list_with_total,
+	get_total_product_count,
+)
+from commera.catalog.option_filters import (
 	get_option_facets,
 	has_shopper_filters,
 	keep_empty_values,
 	without_shopper_filters,
 )
-from commera.plugin_events import get_ecommerce_warehouse, get_listed_items
-from commera.product_collections import (
-	get_first_collections,
-	get_subcategory_collections,
-	product_in_collection,
-)
-from commera.product_detail import get_product_detail
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
 	size_sort_key,
 )
+from commera.catalog.product_page import get_product_detail
+from commera.catalog.recommendations import get_recommended_products
+from commera.catalog.stock import get_available_stocks, get_quantity_available
+from commera.catalog.swatches import get_swatch_map
+from commera.catalog.variants import get_listed_items
+from commera.localization import get_localization, translate
+from commera.localization.market_prices import MarketPrices
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE, get_ecommerce_warehouse
 from commera.sdk.types import (
 	CatalogItem,
 	Collection,
@@ -44,15 +52,7 @@ from commera.search.facets import get_listing_facet_counts, get_price_range
 from commera.search.price_markets import rates_by_item_code
 from commera.search.record_builder import sizes_for_variants
 from commera.search.typeahead import get_typeahead as get_search_typeahead
-from commera.shop_data import translate_categories
-from commera.swatches import get_swatch_map
-from commera.utils import (
-	IN_CLAUSE_CHUNK_SIZE,
-	get_available_stocks,
-	get_product_list,
-	get_quantity_available,
-	get_total_product_count,
-)
+from commera.storefront.shop_data import translate_categories
 
 __all__ = [
 	"SORT_KEYS",
@@ -182,9 +182,7 @@ def list_products(
 	}
 
 	with memoize_public_rates():
-		from commera import utils as commera_utils
-
-		cards, total = commera_utils.get_product_list_with_total(
+		cards, total = get_product_list_with_total(
 			filters=filters, page=page, page_length=page_size, sort_by=sort, include_total=include_facets
 		)
 		if include_facets and total is None:
@@ -254,7 +252,7 @@ def get_recommendations(handle: str, limit: int = 8) -> list[ProductCard]:
 
 	if not handle or norm_limit > 12 or MarketPrices.current().wholesale:
 		return _compute()
-	from commera.storefront_cache import CATALOG_READ_DOMAINS, _locale_context, get_epoch_cached
+	from commera.storefront.cache import CATALOG_READ_DOMAINS, _locale_context, get_epoch_cached
 
 	return get_epoch_cached(
 		"recommendations",
@@ -322,7 +320,7 @@ def get_facets(filters: dict) -> dict[str, list]:
 			facets = _compute()
 			frappe.cache.set_value(cache_key, facets, expires_in_sec=FACETS_CACHE_SECONDS)
 		return facets
-	from commera.storefront_cache import get_epoch_cached
+	from commera.storefront.cache import get_epoch_cached
 
 	return get_epoch_cached(
 		"facets",
@@ -340,7 +338,7 @@ def get_market_price_facet() -> PriceFacet:
 
 
 def get_price_facet(sale_price_list: str | None, compare_at_price_list: str | None = None) -> dict:
-	from commera.storefront_cache import get_epoch_cached
+	from commera.storefront.cache import get_epoch_cached
 
 	def _compute():
 		price_range = get_price_range(sale_price_list, compare_at_price_list)
@@ -410,7 +408,7 @@ def list_collections(menu_only: bool = True) -> list[Collection]:
 			)
 		)
 
-	from commera.shop_data import get_storefront_menu
+	from commera.storefront.shop_data import get_storefront_menu
 
 	tabs = [node["collection"] for node in get_storefront_menu() if node["link_type"] == "Collection"]
 	rows = {

@@ -5,16 +5,16 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin import menus, theme
-from commera.commera_ecommerce.doctype.commera_menu import commera_menu
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import (
+from commera.commera.doctype.commera_menu import commera_menu
+from commera.commera.doctype.commera_menu.commera_menu import (
 	FOOTER,
 	HEADER,
 	THEME_SETTINGS,
 	get_menu_tree,
 )
-from commera.commera_ecommerce.doctype.commera_menu.menu_links import clear_menu_tree_cache
-from commera.shop_data import get_header_data, get_storefront_menu
-from commera.store_frame import get_storefront_footer
+from commera.commera.doctype.commera_menu.menu_links import clear_menu_tree_cache
+from commera.storefront.frame import get_storefront_footer
+from commera.storefront.shop_data import get_header_data, get_storefront_menu
 from commera.www import footer_editor_preview, navbar_editor_preview
 
 PREFIX = "Test CM"

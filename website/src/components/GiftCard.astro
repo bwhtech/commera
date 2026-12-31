@@ -1,0 +1,125 @@
+---
+import { FEATURES } from '../data/features';
+
+const layers = import.meta.glob<ImageMetadata>('../assets/gift-cards/motion/*.webp', { eager: true, import: 'default' });
+
+function layer(name: string) {
+	const small = layers[`../assets/gift-cards/motion/${name}-640.webp`];
+	const large = layers[`../assets/gift-cards/motion/${name}-1280.webp`];
+	return {
+		src: large.src,
+		srcset: `${small.src} ${small.width}w, ${large.src} ${large.width}w`,
+		sizes: '(max-width: 830px) min(88vw, 480px), min(43vw, 564px)',
+		width: large.width,
+		height: large.height,
+		alt: '',
+	};
+}
+---
+
+<div class="gift" data-waiting>
+	<div role="img" aria-label={FEATURES.giftCards.art}>
+		<img class="shadow" {...layer('shadow')} />
+		<div class="card">
+			<img {...layer('card')} fetchpriority="high" />
+			<img class="shade" {...layer('shade')} />
+			<img class="horizontal" {...layer('horizontal')} />
+			<img class="vertical" {...layer('vertical')} />
+			<img class="tails" {...layer('tails')} />
+			<img class="left" {...layer('left')} />
+			<img class="right" {...layer('right')} />
+			<img class="knot" {...layer('knot')} />
+		</div>
+	</div>
+	<button type="button" aria-label="Replay the gift card animation" hidden></button>
+</div>
+
+<script>
+	const gift = document.querySelector<HTMLElement>('.gift');
+	if (gift && document.documentElement.hasAttribute('data-demos-armed')) {
+		const replay = gift.querySelector('button')!;
+		const observer = new IntersectionObserver(([entry]) => {
+			if (entry.intersectionRatio < .5) return;
+			observer.disconnect();
+			Promise.allSettled(Array.from(gift.querySelectorAll('img'), image => image.decode()))
+				.then(() => {
+					gift.removeAttribute('data-waiting');
+					replay.hidden = false;
+				});
+		}, { threshold: .5 });
+		observer.observe(gift);
+
+		replay.addEventListener('click', () => {
+			const animations = gift.getAnimations({ subtree: true });
+			if (animations.some(animation => animation.playState === 'running')) return;
+			for (const animation of animations) animation.play();
+		});
+	}
+</script>
+
+<style>
+	.gift { position: relative; aspect-ratio: 5 / 4; }
+	.card, img { position: absolute; inset: 0; width: 100%; }
+	.shadow { transform-origin: 47% 87%; }
+	/* Each part of the bow pivots at the centre of the knot. */
+	.tails, .left, .right, .knot { transform-origin: 33.5% 44.5%; }
+	.left { --fold: 36deg; --delay: .46s; }
+	.right { --fold: -36deg; --delay: .53s; }
+	button { display: none; position: absolute; inset: 14% 18% 15% 15%; border-radius: 14%; }
+
+	@media (prefers-reduced-motion: no-preference) {
+		button:not([hidden]) { display: block; }
+		:global(:root[data-demos-armed]) .card { animation: lift 1.08s ease-in-out both; }
+		:global(:root[data-demos-armed]) .shadow { animation: recede 1.08s ease-in-out both; }
+		:global(:root[data-demos-armed]) .shade { animation: cast .22s ease-in-out .56s both; }
+		:global(:root[data-demos-armed]) .horizontal { animation: across .42s ease-in-out .1s both; }
+		:global(:root[data-demos-armed]) .vertical { animation: around .42s ease-in-out .2s both; }
+		:global(:root[data-demos-armed]) .knot { animation: tie .42s var(--ease-out) .42s both; }
+		:global(:root[data-demos-armed]) .tails { animation: drape .62s var(--ease-out) .46s both; }
+		:global(:root[data-demos-armed]) :is(.left, .right) { animation: unfold .56s var(--ease-out) var(--delay) both; }
+		:global(:root[data-demos-armed]) [data-waiting] :is(.card, img) { animation-play-state: paused; }
+	}
+
+	@keyframes lift {
+		0%, 100% { transform: none; }
+		33% { transform: translateY(-6%) rotate(5deg); }
+		65% { transform: translateY(1%) rotate(-2deg); }
+		83% { transform: translateY(-1%) rotate(.5deg); }
+	}
+	@keyframes recede {
+		0%, 100% { transform: none; opacity: 1; }
+		33% { transform: scaleX(.82); opacity: .55; }
+		65% { transform: scaleX(1.04); opacity: 1; }
+	}
+	@keyframes cast {
+		from { opacity: 0; }
+		to { opacity: 1; }
+	}
+	@keyframes across {
+		from { clip-path: inset(0 82% 0 0); }
+		to { clip-path: inset(0); }
+	}
+	@keyframes around {
+		from { clip-path: inset(0 0 75%); }
+		to { clip-path: inset(0); }
+	}
+	@keyframes tie {
+		0% { opacity: 0; transform: scale(.6); }
+		40% { opacity: 1; transform: scale(1.15); }
+		100% { transform: none; }
+	}
+	@keyframes unfold {
+		0% { opacity: 0; transform: rotate(var(--fold)) scale(.15); }
+		20% { opacity: 1; }
+		50% { transform: rotate(calc(var(--fold) * -.2)) scale(1.1); }
+		75% { transform: rotate(calc(var(--fold) * .07)) scale(.98); }
+		100% { transform: none; }
+	}
+	@keyframes drape {
+		0% { opacity: 0; transform: rotate(-14deg) scale(.6, .1); }
+		20% { opacity: 1; }
+		48% { transform: rotate(6deg) scaleY(1.08); }
+		74% { transform: rotate(-3deg); }
+		100% { transform: none; }
+	}
+</style>

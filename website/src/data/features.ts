@@ -1,3 +1,5 @@
+import { INTRO as BUSINESS_INTRO, QUESTIONS as BUSINESS_QUESTIONS } from './business';
+import { QUESTIONS as GIFT_CARD_QUESTIONS } from './gift-cards';
 import { INDIA } from './india';
 import { LINKS } from './landing';
 import { INTRO as FULFILMENT_INTRO, QUESTIONS as FULFILMENT_QUESTIONS } from './fulfilment';
@@ -25,7 +27,7 @@ export interface FeaturePage {
 	title: string;
 	headline: readonly [string, string, string];
 	intro: string;
-	art: string;
+	art?: string;
 	og: FeatureOgMeta;
 	secondaryCta?: string;
 	closingCta?: FeatureClosingCta;
@@ -119,6 +121,47 @@ export const FEATURES = {
 		},
 		faq: 'FAQs',
 		questions: INVENTORY_QUESTIONS,
+	},
+	giftCards: {
+		href: LINKS.giftCards,
+		label: 'Gift cards',
+		icon: 'gift',
+		title: 'Sell digital gift cards online',
+		headline: ['Gift cards.', 'No ', 'guesswork.'],
+		intro: 'Your customers know who else would love your store. A gift card lets friends and family find their own favourites.',
+		art: 'A cream gift card tied with an orange bow.',
+		og: {
+			subtitle: ['Sell a gift card today.', 'Let the recipient choose later.'],
+			illustration: 'gift-card.svg',
+			alt: 'A gift card wrapped in an orange ribbon.',
+		},
+		closingCta: {
+			heading: 'Ready to offer Gift Cards?',
+			text: 'Choose the amounts you want to offer and add gift cards to your store.',
+		},
+		faq: 'FAQs',
+		questions: GIFT_CARD_QUESTIONS,
+		more: ['Explore accounting', LINKS.accounting],
+	},
+	business: {
+		href: LINKS.business,
+		label: 'Sell to businesses',
+		icon: 'store',
+		title: 'Sell to businesses with B2B accounts, pricing, and quotes',
+		headline: ['Sell to businesses', 'from the same ', 'store.'],
+		intro: BUSINESS_INTRO,
+		og: {
+			subtitle: ['Business accounts, custom prices,', 'and quotes for larger orders.'],
+			illustration: 'retail-and-bulk.svg',
+			alt: 'An orange shopping bag beside a pallet of shipping cartons.',
+		},
+		closingCta: {
+			heading: 'Ready to sell to businesses?',
+			text: 'Open your store, set your business prices, and invite your first buyer to apply.',
+		},
+		faq: 'FAQs',
+		questions: BUSINESS_QUESTIONS,
+		more: ['Explore order fulfilment', LINKS.fulfilment],
 	},
 	customisations: {
 		href: LINKS.customisations,

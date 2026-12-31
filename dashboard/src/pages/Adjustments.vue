@@ -100,8 +100,8 @@ const rowRoute = (item) => (item.product_name ? productRoute(item.product_name) 
       :sort-choices="SORT_CHOICES"
       :skeleton="{ lines: 2 }"
       empty-icon="lucide-history"
-      :empty-title="__('No movements yet')"
-      :search-all-label="__('Search all movements')"
+      :empty-title="__('No adjustments yet')"
+      :search-all-label="__('Search all adjustments')"
     >
       <template #cell-date="{ item }">
         <span class="text-base text-ink-gray-7 tabular-nums">{{ shortDate(item.date) }}</span>

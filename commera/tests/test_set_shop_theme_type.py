@@ -26,7 +26,7 @@ class TestSetShopThemeType(IntegrationTestCase):
 
 		theme_types = self.get_theme_types()
 		self.assertEqual(theme_types[STARTER], "Sections")
-		self.assertEqual(theme_types["Shop Default Theme"], "Classic")
+		self.assertEqual(theme_types["Shop Base Theme"], "Classic")
 
 	def test_migrate_restores_a_starter_the_old_patch_set_to_classic(self):
 		frappe.db.set_value(

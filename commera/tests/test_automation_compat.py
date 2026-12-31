@@ -15,7 +15,7 @@ from commera.automation.reference_flows import (
 	update_abandoned_checkout_flow_config,
 )
 from commera.automation.templates import TEMPLATE_CATALOG
-from commera.roles import COMMERA_ADMIN, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, add_commera_roles
 
 
 class TestFlowAuthorsOnFrappe16(IntegrationTestCase):

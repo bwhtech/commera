@@ -7,7 +7,7 @@ from frappe.tests import IntegrationTestCase
 from commera.api.admin import translations as translations_api
 from commera.api.admin.pages import save_page
 from commera.localization import CURRENT, MISSING, OUTDATED, register, translation_items
-from commera.roles import COMMERA_ADMIN, COMMERA_USER, add_commera_roles
+from commera.platform.roles import COMMERA_ADMIN, COMMERA_USER, add_commera_roles
 from commera.tests.test_market_translation import set_up_market_translations
 from commera.tests.test_translation_exchange import NOTE_RESOURCE, make_user
 
@@ -15,7 +15,7 @@ PAGE_RESOURCE = {
 	"type": "page",
 	"doctype": "Shop Web Page",
 	"fields": ["title", "content"],
-	"label": "Info Pages",
+	"label": "Info pages",
 }
 LANDING_RESOURCE = {
 	"type": "landing_page",

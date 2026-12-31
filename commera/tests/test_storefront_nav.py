@@ -10,8 +10,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin import menus
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
-from commera.shop_data import get_category_facets, get_header_data, get_storefront_menu
+from commera.commera.doctype.commera_menu.commera_menu import create_entry
+from commera.storefront.shop_data import get_category_facets, get_header_data, get_storefront_menu
 from commera.tests import pick_test_menu
 
 APP_ROOT = Path(frappe.get_app_path("commera"))
@@ -72,7 +72,7 @@ class TestStorefrontNav(IntegrationTestCase):
 		self.assertEqual(
 			offenders,
 			[],
-			"a nav template queries for its own data; move it into commera/shop_data.py so a theme "
+			"a nav template queries for its own data; move it into commera/storefront/shop_data.py so a theme "
 			"that overrides the template still renders the menu the shop owner built",
 		)
 

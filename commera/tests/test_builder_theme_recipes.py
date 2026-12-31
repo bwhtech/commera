@@ -17,7 +17,7 @@ from commera.builder_themes.pages import HOME, PRODUCT_DETAIL, PRODUCT_LISTING, 
 from commera.builder_themes.recipes import ALL_PAGES, RECIPES, TEMPLATE_INDEX, get_recipes, get_template_index
 from commera.builder_themes.renderer import BuilderThemePageRenderer
 from commera.builder_themes.theme import create_builder_theme
-from commera.commera_ecommerce.doctype.commera_menu.commera_menu import create_entry
+from commera.commera.doctype.commera_menu.commera_menu import create_entry
 from commera.tests import pick_test_menu
 from commera.tests.builder_turns import make_turn, offered
 from commera.tests.test_product_details import ProductDetailPriceTestCase

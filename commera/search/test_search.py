@@ -9,8 +9,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import CallbackManager
 
-from commera import utils
-from commera.product_collections import add_collection_products, remove_collection_products
+from commera.catalog import grid as product_grid
+from commera.catalog.collection_products import add_collection_products, remove_collection_products
 from commera.search import build, record_builder, sync
 from commera.search import query as search_query
 from commera.search.catalogue_fixtures import (
@@ -117,7 +117,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 	# -- typeahead -------------------------------------------------------------------------------
 
 	def test_typeahead_api_returns_cards_and_menu_links(self):
-		from commera.api.search import typeahead
+		from commera.api.storefront.search import get_typeahead_cards as typeahead
 
 		frappe.local.commera_storefront_menu = None
 		result = typeahead(SEARCH_TOKEN)
@@ -139,7 +139,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		self.assertEqual(result["categories"], [])
 
 	def test_typeahead_api_clamps_a_negative_limit(self):
-		from commera.api.search import typeahead
+		from commera.api.storefront.search import get_typeahead_cards as typeahead
 
 		self.assertEqual(len(typeahead("zzw", limit=-1)["products"]), 1)
 
@@ -154,10 +154,9 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 			get_typeahead(SEARCH_TOKEN)
 		self.assertEqual(calls, [])
 
-	def test_get_search_results_keeps_its_card_list(self):
-		from commera.api.utils import get_search_results
-
-		self.assertEqual({card["name"] for card in get_search_results(SEARCH_TOKEN)}, {self.red, self.blue})
+	def test_typeahead_cards_are_the_matching_products(self):
+		cards = get_typeahead(SEARCH_TOKEN)["products"]
+		self.assertEqual({card["name"] for card in cards}, {self.red, self.blue})
 
 	# -- facets ----------------------------------------------------------------------------------
 
@@ -214,8 +213,8 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		engine = SqliteProductSearch()
 		self.assertEqual(engine.search_products(filters), [self.blue])
 		self.assertEqual(engine.search_count(filters), 1)
-		self.assertEqual([card["name"] for card in utils.get_product_list_qb(filters)], [self.blue])
-		self.assertEqual(utils.get_product_count_qb(filters), 1)
+		self.assertEqual([card["name"] for card in product_grid.get_product_list_qb(filters)], [self.blue])
+		self.assertEqual(product_grid.get_product_count_qb(filters), 1)
 
 	def test_category_scope_holds_in_every_facet(self):
 		# Each facet drops its own filter; the tab scope is no facet, so dropping it would offer dead options.
@@ -246,9 +245,9 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 
 		# frappe.qb sees green too: it is published, only kept out of the test index.
 		browse = {"category_collections": [self.blue_collection]}
-		grid = {card["name"] for card in utils.get_product_list_qb(browse)}
+		grid = {card["name"] for card in product_grid.get_product_list_qb(browse)}
 		self.assertEqual(grid, {self.red, self.blue, self.green})
-		self.assertEqual(utils.get_product_count_qb(browse), 3)
+		self.assertEqual(product_grid.get_product_count_qb(browse), 3)
 
 	def add_style_to_collection(self, collection):
 		add_collection_products({collection: [self.configurator]})
@@ -264,12 +263,12 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		filters = {"search": SEARCH_TOKEN, "category": tab}
 		self.assertIsNotNone(product_list_page.apply_category_scope(filters))
 		self.assertEqual(filters["category_collections"], [self.category])
-		self.assertEqual([card["name"] for card in utils.get_product_list(filters)], [self.blue])
+		self.assertEqual([card["name"] for card in product_grid.get_product_list(filters)], [self.blue])
 
 		# Browsing the tab without a term goes through frappe.qb, which must narrow the same way.
 		browse = {"search": "", "category": tab}
 		product_list_page.apply_category_scope(browse)
-		self.assertEqual([card["name"] for card in utils.get_product_list(browse)], [self.blue])
+		self.assertEqual([card["name"] for card in product_grid.get_product_list(browse)], [self.blue])
 
 	def test_unknown_listing_tab_is_dropped(self):
 		from commera.www.products import list as product_list_page
@@ -326,12 +325,12 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		self.assertEqual(len(matched), 2)
 
 	def test_grid_preserves_engine_rank(self):
-		cards = utils.get_product_list({"search": SEARCH_TOKEN})
+		cards = product_grid.get_product_list({"search": SEARCH_TOKEN})
 		ranked = SqliteProductSearch().search_products({"search": SEARCH_TOKEN})
 		self.assertEqual([card["name"] for card in cards], ranked)
 
 	def test_total_count_uses_engine_for_search(self):
-		self.assertEqual(utils.get_total_product_count({"search": SEARCH_TOKEN}), 2)
+		self.assertEqual(product_grid.get_total_product_count({"search": SEARCH_TOKEN}), 2)
 
 	# -- indexed prices --------------------------------------------------------------------------
 
@@ -359,7 +358,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 	def test_both_grids_return_the_same_card_shape(self):
 		# The modal is served by the index on one keystroke and frappe.qb on the next; key sets must match.
 		index_card = search_query.build_product_cards([self.red])[0]
-		qb_card = utils.get_product_list_qb(product_list=[self.red])[0]
+		qb_card = product_grid.get_product_list_qb(product_list=[self.red])[0]
 		self.assertEqual(set(index_card), set(qb_card))
 
 		# attribute_value is the shopper-facing colour on both, not the attribute's label.
@@ -373,12 +372,10 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		self.assertEqual(qb_card["hover_image"], index_card["hover_image"])
 
 	def test_search_endpoint_shape_survives_the_grid_switch(self):
-		from commera.api.utils import get_search_results
-
 		# SEARCH_TOKEN is served by the index; the short term falls back to frappe.qb.
-		indexed = get_search_results(SEARCH_TOKEN)
+		indexed = get_typeahead(SEARCH_TOKEN)["products"]
 		# Below the FTS floor, so this one is served by the retained frappe.qb LIKE grid.
-		fallback = get_search_results("Zzr")
+		fallback = get_typeahead("Zzr")["products"]
 		self.assertTrue(indexed)
 		self.assertTrue(fallback)
 		self.assertEqual(set(indexed[0]), set(fallback[0]))
@@ -395,7 +392,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		for brand in brands:
 			filters = {"search": SEARCH_TOKEN, "brands": [brand]}
 			self.assertTrue(SqliteProductSearch().search_products(filters))
-			self.assertTrue(utils.get_product_list_qb(filters))
+			self.assertTrue(product_grid.get_product_list_qb(filters))
 
 	# -- gotcha: unpublishing must REMOVE, not merely skip ----------------------------------------
 
@@ -576,7 +573,7 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		clear_search_engine()
 		self.assertTrue(search_query.use_qb_fallback({"search": SEARCH_TOKEN}))
 		# A live search must degrade to frappe.qb, not raise, when the index is gone.
-		self.assertIsInstance(utils.get_product_list({"search": SEARCH_TOKEN}), list)
+		self.assertIsInstance(product_grid.get_product_list({"search": SEARCH_TOKEN}), list)
 
 	# -- endpoint hardening --------------------------------------------------------------------------
 

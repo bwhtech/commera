@@ -1,6 +1,6 @@
 import frappe
 
-from commera.product_options import get_product_name
+from commera.catalog.option_rules import get_product_name
 from commera.search.build import enqueue_full_rebuild
 
 PRODUCT = "Style Attribute Variant"

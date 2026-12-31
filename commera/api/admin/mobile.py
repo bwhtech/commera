@@ -1,7 +1,7 @@
 import frappe
 
-from commera.push import DEVICE_DOCTYPE
-from commera.roles import has_app_permission
+from commera.events.push import DEVICE_DOCTYPE
+from commera.platform.roles import has_app_permission
 
 
 @frappe.whitelist(methods=["POST"])

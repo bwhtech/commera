@@ -1,6 +1,6 @@
 import frappe
 
-from commera.utils import get_store_currency
+from commera.platform.store_config import get_store_currency
 
 
 def execute():

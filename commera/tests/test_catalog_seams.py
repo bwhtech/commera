@@ -5,9 +5,9 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.variant_pricing import set_variant_prices
-from commera.base_prices import memoize_public_rates
-from commera.product_options import (
+from commera.api.admin.variant_pricing import set_variant_prices
+from commera.catalog.base_prices import memoize_public_rates
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
@@ -108,7 +108,7 @@ class TestCatalogPricingSeam(ProductOnboardingTestCase):
 			with patch(
 				"commera.catalog.pricing.clear_template_price_cache",
 				wraps=__import__(
-					"commera.base_prices", fromlist=["clear_template_price_cache"]
+					"commera.catalog.base_prices", fromlist=["clear_template_price_cache"]
 				).clear_template_price_cache,
 			) as clear_cache:
 				updated = upsert_item_prices(
@@ -123,9 +123,9 @@ class TestCatalogPricingSeam(ProductOnboardingTestCase):
 			self.assertEqual(get_selling_rates([first])[first], 140.0)
 
 	def test_set_variant_prices_and_save_size_prices_share_upsert_and_clear_cache(self):
-		from commera.api import variant_pricing
-		from commera.base_prices import clear_template_price_cache
+		from commera.api.admin import variant_pricing
 		from commera.catalog import pricing
+		from commera.catalog.base_prices import clear_template_price_cache
 
 		self.assertIs(variant_pricing.apply_variant_prices, pricing.apply_variant_prices)
 		first, second = self.size_item_codes
@@ -176,10 +176,10 @@ class TestCatalogDomainSeams(ProductOnboardingTestCase):
 		return attribute.name
 
 	def test_erpnext_import_add_product_populates_option_values(self):
-		from commera import erpnext_import
+		from commera.catalog.option_rules import VARIANT_OPTION_VALUE
 		from commera.catalog.options import add_missing_attribute_values
-		from commera.product_options import VARIANT_OPTION_VALUE
-		from commera.swatches import COLOUR_ATTRIBUTE
+		from commera.catalog.swatches import COLOUR_ATTRIBUTE
+		from commera.importers import erpnext_items as erpnext_import
 
 		ensure_attribute_exists(COLOUR_ATTRIBUTE, "Red", "RED")
 		ensure_attribute_exists(SIZE_ATTRIBUTE, DEFAULT_SIZE_VALUE, "OS")
