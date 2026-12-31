@@ -124,6 +124,39 @@ class TestBuilderThemes(ProductDetailPriceTestCase):
 		self.assertTrue(filtered["has_active_filters"])
 		self.assertEqual(filtered["active_filters"][0]["url"], url("/products"))
 
+	def test_listing_applies_and_shows_the_price_filter(self):
+		query = {"min": "60", "max": "200"}
+		everything = get_data_for(PRODUCT_LISTING, {})
+		filtered = get_data_for(PRODUCT_LISTING, query)
+
+		self.assertEqual([card["url"] for card in filtered["products"]], [url(f"/products/{self.handle}")])
+		self.assertLess(filtered["total"], everything["total"])
+		self.assertEqual(len(filtered["active_filters"]), 1)
+		self.assertIn(" to ", filtered["active_filters"][0]["label"])
+		self.assertEqual(filtered["active_filters"][0]["url"], url("/products"))
+		self.assertEqual(filtered["clear_filters_url"], url("/products"))
+		self.assertIn("min=60.0", filtered["sort_options"][-1]["url"])
+
+	def test_listing_shows_the_subcategory_and_a_new_collection_drops_it(self):
+		collection = frappe.get_doc(
+			{
+				"doctype": "Commera Collection",
+				"title": "Builder Shirts",
+				"route_slug": "builder-shirts",
+				"enabled": 1,
+			}
+		).insert()
+		listing = get_data_for(PRODUCT_LISTING, {"subcategory": f"{collection.route_slug},made-up"})
+
+		self.assertEqual(listing["total"], 0)
+		self.assertEqual([chip["label"] for chip in listing["active_filters"]], ["Builder Shirts"])
+		self.assertEqual(listing["active_filters"][0]["url"], url("/products") + "?subcategory=made-up")
+		self.assertEqual(listing["clear_filters_url"], url("/products"))
+		self.assertNotIn("subcategory", listing["collections"][0]["url"])
+
+		listing = get_data_for(PRODUCT_LISTING, {"subcategory": collection.route_slug})
+		self.assertEqual(listing["title"], "Builder Shirts")
+
 	def test_page_data_escapes_what_the_shopper_typed(self):
 		attack = "<img src=x onerror=alert(1)>"
 		listing = get_data_for(PRODUCT_LISTING, {"search": attack, "colors": attack})

@@ -1,105 +1,65 @@
-from math import ceil
-from urllib.parse import urlencode
-
-import frappe
 from frappe import _
-from frappe.utils.data import cint, cstr
 
 from commera.builder_themes.cards import get_cards
-from commera.catalog.option_filters import OPTION_PARAM_PREFIX, get_selected_options
-from commera.localization.urls import url
+from commera.catalog.option_filters import OPTION_PARAM_PREFIX
 from commera.sdk import catalog
-
-PAGE_SIZE = 24
-FILTER_KEYS = ("colors", "sizes", "brands")
-
-
-def get_sort_options(is_search: bool) -> tuple:
-	options = (
-		("new_arrival", _("Newest")),
-		("price_low", _("Price, low to high")),
-		("price_high", _("Price, high to low")),
-		("discount", _("Biggest discount")),
-		("name", _("Name")),
-	)
-	return (("default", _("Relevance")), *options) if is_search else options
+from commera.storefront.product_listing import ProductListing
 
 
 class Listing:
-	"""The product listing as a Builder page binds it: the products, plus a finished URL for every filter,
-	sort and page. It reads the same query parameters as the theme's own listing, so links stay shareable."""
+	"""The product listing as a Builder page binds it: display-ready values, with a finished URL for every
+	filter, sort, and page."""
 
 	def __init__(self, form: dict):
-		self.query = cstr(form.get("search")).strip()
-		self.collection = catalog.get_collection(form.get("category")) if form.get("category") else None
-		self.selected = {
-			key: [value for value in cstr(form.get(key)).split(",") if value] for key in FILTER_KEYS
-		}
-		self.options = get_selected_options(form)
-		self.selected |= {f"{OPTION_PARAM_PREFIX}{name}": values for name, values in self.options.items()}
-		self.on_sale = form.get("has_discount") == "1"
-		self.sort_options = get_sort_options(bool(self.query))
-		sort = form.get("sort_by")
-		self.sort = sort if sort in dict(self.sort_options) else self.sort_options[0][0]
-		self.page = max(cint(form.get("page")), 1)
+		self.listing = ProductListing(form)
 
 	def get_data(self) -> dict:
-		listing = self.get_listing()
+		results = self.listing.get_results()
+		active_filters = self.get_active_filters(results["facets"]["price"]["currency"])
 		return {
 			"title": self.get_title(),
-			"query": self.query,
-			"total": listing["total"],
-			"is_empty": not listing["total"],
-			"products": get_cards(listing["products"]),
+			"query": self.listing.query,
+			"total": results["total"],
+			"is_empty": not results["total"],
+			"products": get_cards(results["products"]),
 			"collections": self.get_collection_links(),
-			"filters": self.get_filters(listing["facets"]),
-			"active_filters": self.get_active_filters(),
-			"has_active_filters": bool(self.get_active_filters()),
-			"clear_filters_url": self.get_url(**dict.fromkeys((*self.selected, "has_discount"))),
+			"filters": self.get_filters(results["facets"]),
+			"active_filters": active_filters,
+			"has_active_filters": bool(active_filters),
+			"clear_filters_url": self.listing.get_reset_url(subcategory=None),
 			"sort_options": [
-				{"label": label, "url": self.get_url(sort_by=key), "is_active": key == self.sort}
-				for key, label in self.sort_options
+				{
+					"label": label,
+					"url": self.listing.get_url(sort_by=key),
+					"is_active": key == self.listing.selected.sort_by,
+				}
+				for key, label in self.listing.sort_options
 			],
-			"pagination": self.get_pagination(max(ceil(listing["total"] / PAGE_SIZE), 1)),
+			"pagination": self.get_pagination(max(self.listing.get_last_page(results["total"]), 1)),
 		}
-
-	def get_listing(self) -> dict:
-		arguments = {
-			"brands": self.selected["brands"],
-			"colors": self.selected["colors"],
-			"sizes": self.selected["sizes"],
-			"options": self.options,
-			"on_sale": self.on_sale,
-			"sort": self.sort,
-			"page": self.page,
-			"page_size": PAGE_SIZE,
-		}
-		if self.query:
-			return catalog.search(self.query, **arguments)
-		return catalog.list_products(collection=self.collection_handle, **arguments)
-
-	@property
-	def collection_handle(self) -> str | None:
-		return self.collection["handle"] if self.collection else None
 
 	def get_title(self) -> str:
-		if self.query:
-			return _("Results for “{0}”").format(self.query)
-		return self.collection["title"] if self.collection else _("All products")
+		if self.listing.query:
+			return _("Results for “{0}”").format(self.listing.query)
+		collection = self.listing.subcollection or self.listing.collection
+		return collection["title"] if collection else _("All products")
 
 	def get_collection_links(self) -> list[dict]:
-		links = [
-			{"title": _("All products"), "url": self.get_url(category=None), "is_active": not self.collection}
-		]
+		current = self.listing.collection_handle
+		links = [{"title": _("All products"), "url": self.get_collection_url(None), "is_active": not current}]
 		for collection in catalog.list_collections():
 			links.append(
 				{
 					"title": collection["title"],
-					"url": self.get_url(category=collection["handle"]),
-					"is_active": collection["handle"] == self.collection_handle,
+					"url": self.get_collection_url(collection["handle"]),
+					"is_active": collection["handle"] == current,
 				}
 			)
 		return links
+
+	def get_collection_url(self, handle: str | None) -> str:
+		# A subcategory belongs to the collection the shopper leaves.
+		return self.listing.get_url(category=handle, subcategory=None)
 
 	def get_filters(self, facets: dict) -> list[dict]:
 		filters = [
@@ -121,67 +81,60 @@ class Listing:
 		return [
 			self.get_filter_value(key, facet)
 			for facet in facets
-			if facet["count"] or facet["value"] in self.selected.get(key, [])
+			if facet["count"] or facet["value"] in self.get_selected(key)
 		]
 
 	def get_filter_value(self, key: str, facet: dict) -> dict:
-		selected = self.selected.get(key, [])
+		selected = self.get_selected(key)
 		is_active = facet["value"] in selected
-		values = (
-			[value for value in selected if value != facet["value"]]
-			if is_active
-			else [*selected, facet["value"]]
-		)
+		if is_active:
+			toggled_url = self.listing.get_url_without(key, selected, facet["value"])
+		else:
+			toggled_url = self.listing.get_url(**{key: ",".join([*selected, facet["value"]])})
 		return {
 			"label": facet["value"],
 			"count": facet["count"],
-			"url": self.get_url(**{key: ",".join(values)}),
+			"url": toggled_url,
 			"is_active": is_active,
 		}
 
-	def get_active_filters(self) -> list[dict]:
-		chips = [
+	def get_selected(self, key: str) -> list[str]:
+		if key.startswith(OPTION_PARAM_PREFIX):
+			return self.listing.selected.options.get(key.removeprefix(OPTION_PARAM_PREFIX), [])
+		return self.listing.selected[key]
+
+	def get_active_filters(self, currency: str) -> list[dict]:
+		chips = [*self.get_subcategory_chips(), *self.listing.get_chips(currency)]
+		return [{"label": chip["label"], "url": chip["url"]} for chip in chips]
+
+	def get_subcategory_chips(self) -> list[dict]:
+		handles = self.listing.subcategories
+		return [
 			{
-				"label": value,
-				"url": self.get_url(
-					**{key: ",".join(other for other in self.selected[key] if other != value)}
-				),
+				"label": subcollection["title"],
+				"url": self.listing.get_url_without("subcategory", handles, handle),
 			}
-			for key in self.selected
-			for value in self.selected[key]
+			for handle in handles
+			if (subcollection := catalog.get_subcollection(handle))
 		]
-		if self.on_sale:
-			chips.append({"label": _("On sale"), "url": self.get_url(has_discount=None)})
-		return chips
 
 	def get_pagination(self, last_page: int) -> dict:
 		return {
-			"page": self.page,
+			"page": self.listing.page,
 			"last_page": last_page,
 			"has_pages": last_page > 1,
-			"has_previous": self.page > 1,
-			"previous_url": self.get_url(page=self.page - 1) if self.page > 1 else "",
-			"has_next": self.page < last_page,
-			"next_url": self.get_url(page=self.page + 1) if self.page < last_page else "",
+			"has_previous": self.listing.page > 1,
+			"previous_url": self.listing.get_url(page=self.listing.page - 1) if self.listing.page > 1 else "",
+			"has_next": self.listing.page < last_page,
+			"next_url": self.listing.get_url(page=self.listing.page + 1)
+			if self.listing.page < last_page
+			else "",
 			"pages": [
-				{"number": number, "url": self.get_url(page=number), "is_current": number == self.page}
+				{
+					"number": number,
+					"url": self.listing.get_url(page=number),
+					"is_current": number == self.listing.page,
+				}
 				for number in range(1, last_page + 1)
 			],
 		}
-
-	def get_url(self, **overrides) -> str:
-		"""This listing's URL with some parameters changed; a filter change goes back to page one."""
-		values = {
-			"search": self.query,
-			"category": self.collection_handle,
-			**{key: ",".join(self.selected[key]) for key in self.selected},
-			"has_discount": "1" if self.on_sale else None,
-			"sort_by": self.sort if self.sort != self.sort_options[0][0] else None,
-			"page": None,
-			**overrides,
-		}
-		if values["page"] == 1:
-			values["page"] = None
-		query_string = urlencode({key: value for key, value in values.items() if value not in (None, "")})
-		path = url("/products")
-		return f"{path}?{query_string}" if query_string else path
