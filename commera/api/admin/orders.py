@@ -14,7 +14,7 @@ from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
 from commera.catalog.publish import get_unpublishable_options
 from commera.checkout.charges import get_order_charge_lines
-from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
+from commera.discounts.allocations import get_allocations, get_discount_rows, get_price_discount_rows
 from commera.emails.notifications import get_invoice_print_format
 from commera.gift_cards.codes import mask_gift_card_code
 from commera.gift_cards.refunds import read_gift_card_receipt_map
@@ -412,7 +412,9 @@ def get_order(sales_order: str):
 		"total": flt(order.total),
 		"net_total": flt(order.net_total),
 		"shipping": charges["shipping"],
-		"order_discounts": get_order_discount_rows(order),
+		"items_total": flt(order.total)
+		+ sum(flt(row.custom_code_discount) * flt(row.qty) for row in order.lines),
+		"order_discounts": get_price_discount_rows(order),
 		"shipping_discounts": get_discount_rows(allocations, ("Shipping",)),
 		# The delivery option the shopper actually chose and paid for. Empty on an order placed
 		# before the shipping connector was installed, or one that took the flat Shipping Rule.
