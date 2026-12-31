@@ -16,13 +16,13 @@ from commera.catalog.option_rules import (
 	DEFAULT_OPTION_VALUE,
 	ensure_attribute_exists,
 )
+from commera.catalog.product_taxonomy import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS
 from commera.catalog.store_options import (
 	add_install_store_options,
 	add_store_options,
 	append_attribute_values,
 )
 from commera.catalog.swatches import CACHE_KEY
-from commera.data.product_taxonomy import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS
 
 FASHION_ATTRIBUTES = ["Color", "Size", "Material", "Fit", "Sleeve"]
 TEST_SIZE = "Zz Store Options Size"

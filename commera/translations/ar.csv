@@ -6947,3 +6947,12 @@ Taxes Not Available,الضرائب غير متاحة
 We're getting the store ready. Check back soon.,نجهّز المتجر الآن. عُد إلينا قريبًا.
 {0} adds nothing to the storefront.,لا يضيف {0} شيئًا إلى المتجر.
 Could not load product detail for this variant.,تعذّر تحميل تفاصيل هذا المنتج.
+We'll resume packing once this hold is resolved,سنستأنف التجهيز بمجرد رفع هذا التعليق
+{0} · You can cancel before preparation starts,{0} · يمكنك الإلغاء قبل بدء التجهيز
+We'll confirm your order shortly · You can cancel before preparation starts,سنؤكد طلبك قريبًا · يمكنك الإلغاء قبل بدء التجهيز
+In transit,في الطريق
+Package,الطرد
+This cannot be undone. {0} will be refunded across your original payment methods (gift card and {1}).,لا يمكن التراجع عن هذا الإجراء. سيُسترد مبلغ {0} عبر وسائل الدفع الأصلية (بطاقة الهدية و{1}).
+This cannot be undone. {0} will be refunded via {1}.,لا يمكن التراجع عن هذا الإجراء. سيُسترد مبلغ {0} عبر {1}.
+Any gift cards bought in this order will be disabled.,سيتم تعطيل أي بطاقات هدايا تم شراؤها في هذا الطلب.
+Order items,منتجات الطلب

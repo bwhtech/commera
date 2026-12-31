@@ -15,6 +15,7 @@ from commera.checkout import payments as checkout_payments
 from commera.checkout.charges import get_charge_amount, get_order_charge_lines
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.jobs import delete_old_draft_quotations, sync_pending_gateway_payments
+from commera.checkout.payment_request import on_payment_request_update
 from commera.checkout.placement import get_order_shopper, place_cod_order
 from commera.checkout.review import validate_invoice_currency
 from commera.checkout.session import (
@@ -29,7 +30,6 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gatew
 )
 from commera.discounts.codes import add_code
 from commera.discounts.usage import DiscountLimitError, add_usage
-from commera.doc_events.payment_request import on_payment_request_update
 from commera.events.delivery import (
 	RETRY_DELAYS_IN_MINUTES,
 	retry_delivery,
@@ -1263,7 +1263,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def test_a_failed_payment_reports_its_gateway_once(self):
 		payment_request = self.create_pending_payment_request(self.create_cart_quotation())
-		with patch("commera.doc_events.payment_request.telemetry.capture") as capture:
+		with patch("commera.checkout.payment_request.telemetry.capture") as capture:
 			payment_request.status = "Not Paid"
 			payment_request.save(ignore_permissions=True)
 			payment_request.reload().save(ignore_permissions=True)
@@ -1272,7 +1272,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 
 	def test_a_cancelled_payment_reports_no_failure(self):
 		payment_request = self.create_pending_payment_request(self.create_cart_quotation())
-		with patch("commera.doc_events.payment_request.telemetry.capture") as capture:
+		with patch("commera.checkout.payment_request.telemetry.capture") as capture:
 			payment_request.status = "Cancelled"
 			payment_request.save(ignore_permissions=True)
 
@@ -1399,7 +1399,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		sales_order.flags.ignore_permissions = True
 		sales_order.submit()
 		sales_invoice = self.submit_invoice_for(sales_order, qty=2)
-		with patch("commera.doc_events.payment_entry.on_payment_entry_submit"):
+		with patch("commera.commera_payment_gateways.payment_entry.on_payment_entry_submit"):
 			create_payment_entry(sales_invoice, GATEWAY, sales_invoice.outstanding_amount, None)
 		self.assertEqual(self.plugin_events(sales_order.name), ["order_placed"])
 

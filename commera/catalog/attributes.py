@@ -15,6 +15,7 @@ from commera.catalog.option_rules import (
 	make_unique_abbreviation,
 	size_sort_key,
 )
+from commera.catalog.product_taxonomy import SUPERSEDED_VALUES
 from commera.catalog.swatches import (
 	COLOUR_ATTRIBUTE,
 	DUPLICATE_COLOUR_ATTRIBUTE,
@@ -22,7 +23,6 @@ from commera.catalog.swatches import (
 	get_default_colour,
 	get_swatch_map,
 )
-from commera.data.product_taxonomy import SUPERSEDED_VALUES
 
 
 def read_attribute_values(attribute: str) -> list:

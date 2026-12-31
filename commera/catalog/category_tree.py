@@ -6,7 +6,7 @@ from frappe.model.naming import append_number_if_name_exists
 from frappe.utils.nestedset import get_root_of
 
 from commera.catalog.collection_products import STORE_COLLECTIONS, get_seeded_item_groups
-from commera.data.product_taxonomy import (
+from commera.catalog.product_taxonomy import (
 	CATEGORY_PREFIX,
 	TaxonomyCategory,
 	get_match_rank,

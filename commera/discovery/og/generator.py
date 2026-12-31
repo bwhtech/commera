@@ -11,8 +11,8 @@ import frappe
 from frappe.utils import cstr, flt, get_files_path, get_url
 
 from commera.discovery import seo
+from commera.discovery.og.chromium import get_preview_from_html
 from commera.localization import get_localization
-from commera.og.chromium import get_preview_from_html
 from commera.shop_themes.render import render_themed_template
 from commera.storefront.branding import get_brand_assets
 

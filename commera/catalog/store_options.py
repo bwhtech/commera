@@ -5,8 +5,8 @@ import frappe
 from frappe.utils.data import cstr
 
 from commera.catalog.option_rules import get_value_usage_counts, make_unique_abbreviation
+from commera.catalog.product_taxonomy import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS
 from commera.catalog.swatches import ensure_default_swatch
-from commera.data.product_taxonomy import CATEGORY_OPTIONS, EVERY_STORE_OPTIONS
 
 SETTINGS_DOCTYPE = "Commera Settings"
 

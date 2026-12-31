@@ -16,8 +16,8 @@ from commera.orders.access import (
 	reset_order_access_key,
 	validate_document_access,
 )
+from commera.orders.shopper_view.order_detail import build_order_detail_view
 from commera.sdk.types import CustomerAddress, CustomerProfile, ShopperOrderDetail, ShopperOrderPage
-from commera.shop_themes.orders_view import build_order_detail_view
 from commera.shop_themes.tests.test_commera_standard_catalog import IntegrationTestCommeraStandardCatalog
 from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
 from commera.tests.test_cod_invoicing import deliver, make_cod_order

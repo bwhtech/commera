@@ -41,17 +41,17 @@ class TestHooksAndPaymentDocEvent(IntegrationTestCase):
 			hooks.add_to_apps_screen[0]["has_permission"], "commera.platform.roles.has_app_permission"
 		)
 
-	def test_hooks_payment_request_event_lives_in_doc_events(self):
+	def test_hooks_payment_request_event_lives_in_checkout(self):
 		from commera import hooks
-		from commera.doc_events import payment_request
+		from commera.checkout import payment_request
 
 		self.assertEqual(
 			hooks.doc_events["Gateway Payment Request"]["on_update"],
-			"commera.doc_events.payment_request.on_payment_request_update",
+			"commera.checkout.payment_request.on_payment_request_update",
 		)
 		self.assertTrue(callable(payment_request.on_payment_request_update))
 		self.assertFalse((REPO_ROOT / "commera/api/payment_hooks.py").exists())
-		imports = _imported_commera_modules("commera/doc_events/payment_request.py")
+		imports = _imported_commera_modules("commera/checkout/payment_request.py")
 		self.assertIn("commera.gift_cards.allocations.get_amount_due", imports)
 		self.assertIn(
 			"commera.checkout.charges.get_charge_amount",

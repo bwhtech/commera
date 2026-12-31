@@ -15,7 +15,7 @@ from commera.catalog.option_rules import (
 	get_product_name,
 	get_size_label,
 )
-from commera.data.product_taxonomy import CATEGORY_PREFIX
+from commera.catalog.product_taxonomy import CATEGORY_PREFIX
 from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 
 STORE_COLLECTIONS = "Store Collections"

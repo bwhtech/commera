@@ -12,9 +12,9 @@ from frappe.utils.data import cint, cstr, flt, getdate, today
 from frappe.utils.password import check_password
 
 from commera.b2b.settings import B2B_SETTINGS_FIELDS
+from commera.catalog.product_taxonomy import CATEGORY_OPTIONS
 from commera.catalog.store_options import add_store_options
 from commera.customers.addresses import format_addresses, get_address_lines, get_untranslated_address_name
-from commera.data.product_taxonomy import CATEGORY_OPTIONS
 from commera.platform.roles import has_app_permission
 from commera.setup.demo.store import can_install_demo
 from commera.setup.onboarding import has_password, needs_password_setup

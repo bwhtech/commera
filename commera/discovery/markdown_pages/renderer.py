@@ -2,8 +2,8 @@ import frappe
 from frappe import _
 from werkzeug.wrappers import Response
 
-from commera.markdown_pages.negotiation import MarkdownRoute, get_markdown_route, supports_markdown
-from commera.markdown_pages.pages import PAGES
+from commera.discovery.markdown_pages.negotiation import MarkdownRoute, get_markdown_route, supports_markdown
+from commera.discovery.markdown_pages.pages import PAGES
 
 CONTENT_TYPE = "text/markdown; charset=utf-8"
 

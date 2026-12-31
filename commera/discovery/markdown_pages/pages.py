@@ -11,9 +11,9 @@ from frappe.core.utils import html2text
 from frappe.utils.data import cint, flt
 
 from commera.catalog.option_rules import DEFAULT_SIZE_VALUE
+from commera.discovery.markdown_pages.negotiation import MarkdownRoute
 from commera.discovery.seo import absolute_url
 from commera.localization.formatter import get_money_precision
-from commera.markdown_pages.negotiation import MarkdownRoute
 from commera.sdk import catalog, shop
 from commera.themes.commera_standard.pages.products import list as html_listing
 

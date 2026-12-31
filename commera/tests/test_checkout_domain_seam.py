@@ -71,7 +71,7 @@ class TestCheckoutDomainSeam(IntegrationTestCase):
 	def test_domain_callers_have_zero_upward_api_imports(self):
 		for rel_path in (
 			"commera/b2b/quotes.py",
-			"commera/doc_events/payment_request.py",
+			"commera/checkout/payment_request.py",
 			"commera/sdk/checkout.py",
 		):
 			with self.subTest(module=rel_path):

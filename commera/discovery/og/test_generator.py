@@ -13,7 +13,7 @@ from frappe.utils import flt, get_files_path
 from markupsafe import escape
 
 from commera.discovery import seo
-from commera.og import generator
+from commera.discovery.og import generator
 from commera.storefront import branding
 
 CARD_FONTS = (
@@ -276,7 +276,7 @@ class TestClearOldCards(IntegrationTestCase):
 
 	def test_missing_cache_dir_is_a_no_op(self):
 		with patch(
-			"commera.og.generator.get_files_path",
+			"commera.discovery.og.generator.get_files_path",
 			return_value=os.path.join(self.cache_dir, f"nope-{frappe.generate_hash(length=8)}"),
 		):
 			generator.clear_old_cards(days=30)

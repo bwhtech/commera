@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.doc_events.delivery_note import save_credit_note
+from commera.orders.credit_notes import save_credit_note
 from commera.platform.compat import make_delivery_note, make_sales_invoice
 from commera.sdk import STORE_ORDER_TYPE
 from commera.tests.test_admin_orders import (
@@ -161,7 +161,7 @@ class TestReturnCreditNotes(IntegrationTestCase):
 		stale = make_sales_return(bill.name)
 		return_items(ship(order), 1)
 		request = {order.items[0].name: 2}
-		with patch("commera.doc_events.delivery_note.make_sales_return", return_value=stale):
+		with patch("commera.orders.credit_notes.make_sales_return", return_value=stale):
 			credit = save_credit_note(bill.name, request)
 		self.assertEqual(credit.items[0].qty, -1)
 		self.assertEqual(request[order.items[0].name], 1)

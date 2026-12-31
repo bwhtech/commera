@@ -8,8 +8,8 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from commera.discovery.og import generator
 from commera.localization import pin_localization, resolve
-from commera.og import generator
 from commera.tests.test_localization import use_storefront_languages
 from commera.www import og_image_render
 
