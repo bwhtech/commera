@@ -1,7 +1,7 @@
 import frappe
 import requests
 from frappe import _
-from frappe.utils import cint, create_batch, fmt_money, nowdate
+from frappe.utils import cint, create_batch, fmt_money, get_url, nowdate
 from frappe.utils.data import sha256_hash
 
 from commera.cloud.client import call_cloud
@@ -17,6 +17,7 @@ HANDLER = PUSH.handler
 DEVICE_DOCTYPE = "Commera Push Device"
 LOG_DOCTYPE = "Commera Push Log"
 TOKENS_PER_CALL = 100
+IMAGE_WIDTH = 640
 LOG_STATUSES = {"sent": "Sent", "retry": "Retrying", "dead": "Dead", "failed": "Failed"}
 
 
@@ -70,7 +71,23 @@ def get_message(event: CommeraEvent) -> dict:
 		"body": get_body(event),
 		"tag": event.reference_name,
 		"data": data,
+		**get_image(event),
 	}
+
+
+def get_image(event: CommeraEvent) -> dict:
+	"""The first product's photo, resized because Firebase drops pictures over 1 MB."""
+	# Imported here: these modules import this one.
+	from commera.catalog.images import get_item_images
+	from commera.sdk.format import image_url, is_resizable
+
+	if event.name not in ("order_placed", "order_cancelled"):
+		return {}
+	item_code = frappe.db.get_value(
+		"Sales Order Item", {"parent": event.reference_name}, "item_code", order_by="idx"
+	)
+	image = get_item_images([item_code]).get(item_code) if item_code else None
+	return {"image": get_url(image_url(image, IMAGE_WIDTH))} if is_resizable(image) else {}
 
 
 def get_title(event: CommeraEvent) -> str:
