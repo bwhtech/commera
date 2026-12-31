@@ -166,8 +166,8 @@ def main(options: argparse.Namespace) -> int:
 				print(f"::error::Shard {options.shard} EXCEPTION in {module}", flush=True)
 			finally:
 				reset_meta_cache()
-				if getattr(frappe.local, "request", None) is not None:
-					frappe.local.request = None
+				if hasattr(frappe.local, "request"):
+					del frappe.local.request
 				if getattr(frappe.local, "db", None) is not None:
 					frappe.db.rollback()
 				dt = time.monotonic() - t0
