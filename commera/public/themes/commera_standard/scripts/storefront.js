@@ -32,6 +32,39 @@ function track_add_to_cart({ item_code, price, qty, currency }) {
 	}
 }
 
+function track_begin_checkout({ lines, value, currency }) {
+	const item_codes = lines.map((line) => line.item_code);
+
+	if (typeof globalThis.fbq === 'function') {
+		globalThis.fbq('track', 'InitiateCheckout', {
+			content_ids: item_codes,
+			content_type: 'product',
+			num_items: lines.length,
+			value,
+			currency: currency || globalThis.fb_currency,
+		});
+	}
+	if (typeof globalThis.gtag === 'function') {
+		globalThis.gtag('event', 'begin_checkout', {
+			currency: currency || globalThis.ga4_currency,
+			value,
+			items: item_codes.map((item_code) => ({ item_id: item_code })),
+		});
+	}
+	if (typeof globalThis.lsAnalytics?.track === 'function') {
+		globalThis.lsAnalytics.track('begin_checkout', {
+			value,
+			currency: currency || globalThis.ls_currency,
+			qty: lines.length,
+			items: lines.map((line) => ({
+				item_code: line.item_code,
+				qty: line.qty,
+				price: line.rate,
+			})),
+		});
+	}
+}
+
 function track_purchase(order, details = null) {
 	const order_name = order?.name;
 	if (!order_name) return;
@@ -1125,6 +1158,7 @@ function checkout(config, wholesale = {}) {
 		state: null,
 		ready: false,
 		sign_in_required: false,
+		start_tracked: false,
 		editing_address: true,
 		email: config.email ?? '',
 		last_captured_email: '',
@@ -1185,8 +1219,11 @@ function checkout(config, wholesale = {}) {
 			if (this.state) {
 				this.restore_state();
 			}
+			// A market switch reloads the page; it is still the same checkout visit.
 			if (!this.restore_market_draft()) {
 				this.apply_prefill();
+				this.$watch('$store.cart.status', () => this.track_start());
+				this.track_start();
 			}
 			if (!this.editing_address) {
 				await this.load_options();
@@ -1195,6 +1232,23 @@ function checkout(config, wholesale = {}) {
 			if (!this.config.is_guest) {
 				this.capture_email();
 			}
+		},
+
+		track_start() {
+			const { cart, status } = this.$store.cart;
+			if (this.start_tracked || this.sign_in_required || status !== 'ready') {
+				return;
+			}
+			const lines = (cart?.lines ?? []).filter(
+				(line) => line.selected && line.available !== false,
+			);
+			if (!lines.length) return;
+			this.start_tracked = true;
+			track_begin_checkout({
+				lines,
+				value: this.state?.summary?.total ?? cart.total,
+				currency: this.state?.currency ?? cart.currency,
+			});
 		},
 
 		async capture_email() {
