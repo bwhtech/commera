@@ -2032,9 +2032,14 @@ function order_confirmation(config = {}) {
 		},
 
 		get order_discounts() {
-			return (this.details?.discounts ?? []).filter(
-				(discount) => discount.discount_class === 'Order',
-			);
+			const rows = {};
+			for (const discount of this.details?.discounts ?? []) {
+				if (discount.discount_class === 'Shipping') continue;
+				const label = discount.code || discount.title;
+				rows[label] ??= { ...discount, amount: 0 };
+				rows[label].amount += Number(discount.amount) || 0;
+			}
+			return Object.values(rows);
 		},
 
 		get shipping_discounts() {

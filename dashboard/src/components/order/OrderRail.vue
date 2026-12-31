@@ -95,7 +95,7 @@ function copyFullAddress() {
       <dl v-if="showBreakdown" class="mt-3 space-y-1.5 rounded-4 bg-surface-gray-1 px-3 py-2.5 text-sm">
         <div class="flex justify-between gap-2">
           <dt class="text-ink-gray-6">{{ __('Items') }}</dt>
-          <dd class="tabular-nums text-ink-gray-8">{{ money(order.total) }}</dd>
+          <dd class="tabular-nums text-ink-gray-8">{{ money(order.items_total) }}</dd>
         </div>
         <div
           v-for="(discount, index) in order.order_discounts"
