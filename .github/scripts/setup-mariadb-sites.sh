@@ -68,6 +68,7 @@ if [[ "$mode" == "be" ]]; then
 		mariadb "${client[@]}" -e "FLUSH PRIVILEGES;"
 		pilot frappe --site test_site migrate
 		pilot frappe --site test_site execute commera.setup.testing.before_tests
+		redis-cli -s /tmp/redis_queue.sock flushall
 		mariadb-dump "${client[@]}" --single-transaction --hex-blob "$t_db" > "$snapshot"
 		rm -rf "$cache_dir"
 		mkdir -p "$cache_dir"
