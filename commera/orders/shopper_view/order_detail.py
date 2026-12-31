@@ -7,11 +7,11 @@ from frappe.utils.data import cint, cstr, flt, now_datetime
 from commera.commera_payment_gateways.shopper_payment import get_order_gateway_details
 from commera.discounts.allocations import get_order_discount_rows
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
-from commera.gift_cards.checkout import is_digital_only_doc
 from commera.gift_cards.presentation import format_recipient_summary, get_order_payment_breakdown
 from commera.localization import url as localized_url
 from commera.orders.access import OWNER_ACCESS
 from commera.orders.cancellation import can_cancel_order
+from commera.orders.digital import needs_shipping
 from commera.orders.packages import read_order_packages
 from commera.orders.payments import describe_payment_method, describe_payment_state, read_paid_orders
 from commera.orders.shopper_view.digital import read_digital_orders
@@ -238,7 +238,8 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		"allocated_qty": sum(flt(l["qty"]) for p in packages for l in p["lines"]),
 		"delivered_at": max((p["delivered_at"] for p in packages if p.get("delivered_at")), default=None),
 	}
-	sig["digital"] = read_digital_orders([order]).get(order_name)
+	is_digital_only = not needs_shipping(so_doc)
+	sig["digital"] = read_digital_orders([order_name]).get(order_name) if is_digital_only else None
 	badge = resolve_customer_stage(order, sig)
 
 	paid_orders = read_paid_orders([order_name], orders={order_name: so_doc})
@@ -366,7 +367,6 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 
 	hold_is_address = bool(held_packages and "address" in cstr(held_packages[0].get("reason", "")).lower())
 
-	is_digital_only = is_digital_only_doc(so_doc)
 	is_store_pickup = bool(cint(so_doc.get("custom_is_store_pickup")))
 	pickup_store = (
 		None

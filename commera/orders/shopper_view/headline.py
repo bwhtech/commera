@@ -52,6 +52,8 @@ def build_headline(
 			)
 		if p_key in ("paid", "partially_paid"):
 			return (date_clause, _("Your refund is being processed"))
+		if sig.get("digital"):
+			return date_clause, ""
 		return (date_clause, _("This order was cancelled before shipment"))
 	if key == "returned":
 		if payment_summary["state_key"] == "refunded":

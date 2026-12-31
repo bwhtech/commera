@@ -184,7 +184,7 @@ const orderActions = [
   {
     label: __('Print packing slip'),
     icon: 'lucide-file-text',
-    condition: () => order.value?.state?.key !== 'cancelled',
+    condition: () => order.value?.needs_shipping && order.value.state?.key !== 'cancelled',
     onClick: () => printPackingSlip(),
   },
   {

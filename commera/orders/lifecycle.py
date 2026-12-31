@@ -9,6 +9,7 @@ from frappe.utils.data import cint, cstr, flt, get_datetime, getdate
 
 from commera.catalog.images import get_item_images
 from commera.catalog.option_rules import DEFAULT_OPTION_VALUE
+from commera.orders.digital import needs_shipping, pick_digital_names, read_gift_card_states
 
 PAGE_LENGTH = 20
 
@@ -77,6 +78,13 @@ STAGE_LABELS = {
 	"packed": N_("Packed"),
 	"delivery_note_drafted": N_("Packing"),
 	"to_fulfil": N_("To ship"),
+	# An order of only gift cards never ships: it ends when the cards are issued.
+	"gift_card_unissued": N_("To send"),
+	"gift_card_scheduled": N_("Scheduled"),
+	"gift_card_sending": N_("Issued"),
+	"gift_card_sent": N_("Sent"),
+	"gift_card_failed": N_("Not sent"),
+	"gift_card_disabled": N_("Disabled"),
 	# An unsubmitted order is waiting on the owner, which is what "Draft" failed to tell them.
 	"confirmation_pending": N_("Confirmation pending"),
 }
@@ -232,7 +240,7 @@ def describe_state(order, lifecycle=None, payment_state: dict | None = None):
 	lifecycle = lifecycle or frappe._dict()
 	key = pick_stage(order, lifecycle)
 	# A confirmed order still waiting for its money sits in the Unpaid tab, so it is not "To ship".
-	if key == "to_fulfil" and (payment_state or {}).get("key") == "pending":
+	if key in ("to_fulfil", "gift_card_unissued") and (payment_state or {}).get("key") == "pending":
 		return {"key": "awaiting_payment", "label": _("Awaiting payment")}
 	label = STAGE_LABELS.get(key)
 	return {"key": key, "label": _(label) if label else cstr(order.status)}
@@ -242,6 +250,8 @@ def pick_stage(order, lifecycle) -> str:
 	"""The furthest rung this order has reached, tried from the top of the ladder down."""
 	if cint(order.docstatus) == 2:
 		return "cancelled"
+	if cint(order.docstatus) == 1 and not needs_shipping(order):
+		return pick_gift_card_stage(order, lifecycle)
 	if lifecycle.get("has_return") and lifecycle.get("returned_qty"):
 		if lifecycle.get("unshipped") and order.status != "Closed":
 			return "partly_fulfilled"
@@ -259,9 +269,7 @@ def pick_stage(order, lifecycle) -> str:
 		if lifecycle.get("all_packages_delivered"):
 			return "delivered"
 		return "fulfilled"
-	if order.get("custom_ecommerce_status") == "Fulfilled":
-		return "fulfilled"
-	if cint(order.get("commera_contains_gift_card")) and not cint(order.get("commera_digital_only")):
+	if cint(order.get("commera_contains_gift_card")):
 		if order.get("custom_ecommerce_status") == "Delivered":
 			return "delivered"
 		if order.get("custom_ecommerce_status") == "Shipped":
@@ -281,6 +289,12 @@ def pick_stage(order, lifecycle) -> str:
 	return cstr(order.status)
 
 
+def pick_gift_card_stage(order, lifecycle) -> str:
+	if order.get("custom_ecommerce_status") == "Fulfilled":
+		return lifecycle.get("gift_card_stage") or "gift_card_sending"
+	return "gift_card_unissued" if order.status in OPEN_STATUSES else cstr(order.status)
+
+
 def is_part_shipped(order) -> bool:
 	# A parcel carries only the units on its Delivery Note; closing the order is what settles the rest.
 	return 0 < flt(order.per_delivered) < 100 and order.status != "Closed"
@@ -290,6 +304,8 @@ def describe_progress(order, lifecycle=None) -> list:
 	"""The order's walk along the fulfilment path, as the nodes a stepper draws."""
 	lifecycle = lifecycle or frappe._dict()
 	stage = pick_stage(order, lifecycle)
+	if stage not in TERMINAL_STAGES and not needs_shipping(order):
+		return []
 	timestamps = read_step_timestamps(order, lifecycle)
 	reached = furthest_step_reached(order, lifecycle)
 
@@ -414,7 +430,7 @@ def new_lifecycle():
 	return frappe._dict(delivery_notes=[], printable_delivery_notes=[])
 
 
-def read_order_lifecycles(order_names: list) -> dict:
+def read_order_lifecycles(order_names: list, digital_names: list | None = None) -> dict:
 	"""Fulfilment paperwork behind a page of orders, keyed by `cstr(name)` - an autoincrement name is an int.
 	`delivery_notes` is submitted notes; `printable_delivery_notes` adds drafts but never returns."""
 	if not order_names:
@@ -501,6 +517,8 @@ def read_order_lifecycles(order_names: list) -> dict:
 			lifecycles[cstr(name)].in_transit = True
 
 	read_shipment_stages(order_names, lifecycles)
+	for name, gift_cards in read_gift_card_states(digital_names or []).items():
+		lifecycles[name].gift_card_stage = gift_cards["key"]
 
 	for lifecycle in lifecycles.values():
 		lifecycle.delivery_notes = sorted(set(lifecycle.delivery_notes))
@@ -553,7 +571,7 @@ def read_orders(order_names: list, extra_fields: list | tuple = (), *, include_t
 
 	found_names = list(orders)
 	lines_by_order = read_order_lines(found_names)
-	lifecycles = read_order_lifecycles(found_names)
+	lifecycles = read_order_lifecycles(found_names, pick_digital_names(orders.values()))
 	tags_by_order = {}
 	if include_tags:
 		for row in frappe.get_all(

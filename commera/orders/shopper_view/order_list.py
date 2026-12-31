@@ -3,6 +3,7 @@ from frappe import _, _lt
 from frappe.utils.data import cint, cstr, flt
 
 from commera.orders.access import get_shopper_order_condition
+from commera.orders.digital import pick_digital_names
 from commera.orders.packages import (
 	get_delivered_at,
 	get_undated_shipments,
@@ -71,8 +72,6 @@ def build_order_list_view(page: int = 1, page_size: int = 10, status_filter: str
 	raw_orders = read_order_results(all_names, (), include_tags=False)
 	str_names = [cstr(name) for name in all_names if cstr(name) in raw_orders]
 	signals = read_orders_package_signals(str_names)
-	for name, digital in read_digital_orders([raw_orders[name] for name in str_names]).items():
-		signals[name]["digital"] = digital
 	so_meta = {
 		cstr(r.name): r
 		for r in frappe.get_all(
@@ -86,9 +85,13 @@ def build_order_list_view(page: int = 1, page_size: int = 10, status_filter: str
 				"grand_total",
 				"rounded_total",
 				"custom_ecommerce_payment_mode",
+				"commera_digital_only",
 			],
 		)
 	}
+	digital_names = pick_digital_names(so_meta.values())
+	for name, digital in read_digital_orders(digital_names).items():
+		signals[name]["digital"] = digital
 	paid_orders = read_paid_orders(str_names, orders=so_meta)
 	return_period = cint(frappe.get_cached_value("Commera Settings", "Commera Settings", "return_period"))
 

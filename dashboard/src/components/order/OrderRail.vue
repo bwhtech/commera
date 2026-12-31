@@ -107,7 +107,7 @@ function copyFullAddress() {
           </dt>
           <dd class="shrink-0 tabular-nums text-ink-gray-8">{{ discountMoney(discount.amount, money) }}</dd>
         </div>
-        <div class="flex justify-between gap-2">
+        <div v-if="order.needs_shipping" class="flex justify-between gap-2">
           <dt class="text-ink-gray-6">{{ __('Shipping') }}</dt>
           <dd class="tabular-nums text-ink-gray-8">
             {{ shippingBeforeDiscount ? money(shippingBeforeDiscount) : __('Free') }}
@@ -326,7 +326,7 @@ function copyFullAddress() {
         </div>
       </section>
 
-      <section class="min-w-0 px-4 py-4" :aria-label="__('Ship to')">
+      <section v-if="order.needs_shipping" class="min-w-0 px-4 py-4" :aria-label="__('Ship to')">
         <p class="text-sm text-ink-gray-6">{{ __('Ship to') }}</p>
         <div v-if="addressLines.length" class="mt-2 flex items-start gap-2">
           <p class="min-w-0 flex-1 break-words pt-1 text-p-sm text-ink-gray-8">
