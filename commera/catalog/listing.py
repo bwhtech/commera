@@ -20,7 +20,7 @@ from commera.catalog.collections import (
 )
 from commera.catalog.images import get_first_option_photos, get_product_covers
 from commera.catalog.pricing import get_size_prices
-from commera.catalog.stock import LOW_STOCK_THRESHOLD, get_low_stock_levels
+from commera.catalog.stock import LOW_STOCK_THRESHOLD, get_held_qtys, get_low_stock_levels
 from commera.catalog.variants import get_ecommerce_stock
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 from commera.platform.list_query import get_list_order_by, parse_list_conditions
@@ -618,7 +618,7 @@ def get_item_codes_by_variant(variant_names: list) -> dict:
 
 
 def get_size_stock(item_codes) -> dict:
-	"""On-hand and committed (Bin.reserved_qty) for a set of sizes, keyed by item_code."""
+	"""On-hand and committed (reserved, or held by an unconfirmed order) for a set of sizes, keyed by item_code."""
 	if not item_codes:
 		return {}
 
@@ -631,7 +631,11 @@ def get_size_stock(item_codes) -> dict:
 		filters={"item_code": ["in", item_codes], "warehouse": warehouse},
 		fields=["item_code", "actual_qty", "reserved_qty"],
 	)
+	held_by_item_code = get_held_qtys(item_codes, warehouse)
 	return {
-		cstr(row.item_code): {"stock": flt(row.actual_qty), "committed": flt(row.reserved_qty)}
+		cstr(row.item_code): {
+			"stock": flt(row.actual_qty),
+			"committed": flt(row.reserved_qty) + flt(held_by_item_code.get(cstr(row.item_code))),
+		}
 		for row in rows
 	}

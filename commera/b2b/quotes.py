@@ -71,7 +71,12 @@ from commera.checkout.session import (
 	release_cart_payment_requests,
 	validate_store_gst_address,
 )
-from commera.checkout.stock import MAX_CART_LINES, validate_items_listed, validate_stock_available
+from commera.checkout.stock import (
+	MAX_CART_LINES,
+	hold_order_stock,
+	validate_items_listed,
+	validate_stock_available,
+)
 from commera.checkout.taxes import apply_market_taxes
 from commera.checkout.totals import get_checkout_summary, get_payable_total
 from commera.commera.doctype.commera_cart.commera_cart import (
@@ -1360,6 +1365,7 @@ def place_quote_cod_order(quotation_name: str):
 		sales_order.insert()
 		# Saving recalculates and runs hooks, so the stored total is checked too; a refusal rolls it back.
 		validate_quote_cod_order_total(quotation, sales_order)
+		hold_order_stock(sales_order)
 		set_order_access_key(sales_order)
 		quotation.db_set(
 			{"commera_b2b_quote_status": "Accepted", "commera_b2b_sales_order": sales_order.name},
