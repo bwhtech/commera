@@ -121,13 +121,16 @@ def get_order_result(
 			{
 				"line_id": line.name,
 				"item_code": line.item_code,
-				"title": products.get_order_title(line.item_code, line.item_name),
+				"title": products.get_order_title(
+					line.item_code, line.item_name, with_options=not line.commera_is_gift_card
+				),
 				"size": line.size,
 				"qty": flt(line.qty),
 				"delivered_qty": flt(line.delivered_qty),
 				"rate": flt(line.rate),
 				"amount": flt(line.amount),
 				"image": line.image,
+				"is_gift_card": bool(line.commera_is_gift_card),
 				"discount": flt(line.custom_code_discount) * flt(line.qty),
 				"attributes": frappe.parse_json(line.custom_line_attributes or "{}"),
 			}

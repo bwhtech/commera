@@ -5367,7 +5367,7 @@ Compare-at sale pricing is not allowed on gift card products.,لا يُسمح ب
 Timezone offset must be a whole number of minutes.,يجب أن يكون فرق المنطقة الزمنية عددًا صحيحًا من الدقائق.
 Timezone offset must be between {0} and {1} minutes.,يجب أن يتراوح فرق المنطقة الزمنية بين {0} و{1} دقيقة.
 Line attributes must be a JSON object.,يجب أن تكون سمات البند كائن JSON.
-Enter a recipient email address to send this gift card as a gift.,أدخل عنوان البريد الإلكتروني للمستلم لإرسال بطاقة الهدايا كهدية.
+Enter an email address.,أدخل عنوان البريد الإلكتروني للمستلم.
 Recipient name cannot exceed {0} characters.,لا يمكن أن يتجاوز اسم المستلم {0} حرفًا.
 Personal message cannot exceed {0} characters.,لا يمكن أن تتجاوز الرسالة الشخصية {0} حرفًا.
 Enter a valid send date in YYYY-MM-DD format.,أدخل تاريخ إرسال صالحًا بصيغة YYYY-MM-DD.
@@ -5761,12 +5761,10 @@ Recent activity,النشاط الأخير
 Balance: {0},الرصيد: {0}
 Gift cards you purchase for yourself or receive will appear here with their live balance and activity.,ستظهر بطاقات الهدايا التي تشتريها لنفسك أو تستلمها هنا مع رصيدها المباشر ونشاطها.
 Check a gift card balance,تحقق من رصيد بطاقة هدية
-Delivered by email · {0},التسليم عبر البريد الإلكتروني · {0}
+By email · {0},عبر البريد الإلكتروني · {0}
 Digital gift cards are delivered by email. No shipping address is needed.,يتم تسليم بطاقات الهدايا الرقمية عبر البريد الإلكتروني. لا حاجة لعنوان شحن.
 Covered by gift card.,مغطى ببطاقة الهدية.
-Digital delivery by email. No shipping required.,التسليم رقميًا عبر البريد الإلكتروني. لا حاجة للشحن.
 Send as a gift,إرسال كهدية
-Send this gift card to someone else,أرسل بطاقة الهدية هذه إلى شخص آخر
 Send on,إرسال في
 This gift card has been fully used.,تم استخدام بطاقة الهدية هذه بالكامل.
 This gift card has expired and can no longer be redeemed.,انتهت صلاحية بطاقة الهدية هذه ولم يعد بالإمكان استبدالها.
@@ -5776,7 +5774,6 @@ This gift card is scheduled for delivery and will activate when sent.,بطاقة
 Unknown,غير معروف
 Credited,تم الإيداع
 Debited,تم الخصم
-Recipient: {0},المستلم: {0}
 Sends on {0},تُرسل في {0}
 Apply discount or gift card,تطبيق خصم أو بطاقة هدية
 Please enter a discount code or gift card code,يرجى إدخال رمز خصم أو رمز بطاقة هدية
@@ -6048,6 +6045,13 @@ Back to themes,العودة إلى السمات
 Colour scheme,نظام الألوان
 Brand colour,لون العلامة التجارية
 Text on brand colour,لون النص فوق لون العلامة التجارية
+Card colour,لون البطاقة
+Previous month,الشهر السابق
+Next month,الشهر التالي
+Text on card,لون النص على البطاقة
+Background image,صورة الخلفية
+Card logo,شعار البطاقة
+Empty uses the brand colour.,اتركه فارغًا لاستخدام لون العلامة التجارية.
 Heading font,خط العناوين
 "Without a logo, the header shows your store name.",بدون شعار، يعرض رأس الصفحة اسم متجرك.
 Each top-level entry is a footer column.,كل عنصر في المستوى الأعلى هو عمود في التذييل.
@@ -7066,3 +7070,19 @@ We review each new business before push notifications start.,نراجع كل ن�
 Loading Commera Cloud…,جارٍ تحميل Commera Cloud…
 Store connected. Push notifications start once we approve it.,تم ربط المتجر. تبدأ الإشعارات الفورية بعد موافقتنا عليه.
 This can take a few seconds.,قد يستغرق هذا بضع ثوانٍ.
+Delivered by email,تصل عبر البريد الإلكتروني
+Who is it for?,لمن هذه البطاقة؟
+Me,لي
+Someone else,لشخص آخر
+Message,الرسالة
+Send,الإرسال
+Now,الآن
+Your message,رسالتك
+For someone special,لشخص مميز
+Choose a send date.,اختر تاريخ الإرسال.
+Order successful,تم الطلب بنجاح
+We could not send your gift card,تعذّر إرسال بطاقة الهدية
+Contact the store to get it sent again.,تواصل مع المتجر لإعادة إرسالها.
+We will email it once your payment is confirmed,سنرسلها عبر البريد الإلكتروني بمجرد تأكيد الدفع
+This gift card is no longer active,لم تعد بطاقة الهدية هذه نشطة
+Billing & contact,الفوترة والتواصل

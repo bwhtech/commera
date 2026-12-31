@@ -117,7 +117,7 @@ def format_recipient_summary(raw_attributes: dict | str | None) -> str:
 	if not name and not email:
 		return ""
 	who = f"{name} ({email})" if name and email else (name or email)
-	parts = [_("Recipient: {0}").format(who)]
+	parts = [_("For {0}").format(who)]
 	if send_on:
 		formatted_date = format_sdk.date(send_on, "medium") or send_on
 		parts.append(_("Sends on {0}").format(formatted_date))

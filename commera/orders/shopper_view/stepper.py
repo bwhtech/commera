@@ -22,7 +22,7 @@ def build_stepper(
 ) -> list[dict]:
 	now = now or now_datetime()
 
-	if badge_key == "cancelled":
+	if badge_key == "cancelled" or badge_key.startswith("gift_card_"):
 		return []
 
 	if badge_key == "returned":

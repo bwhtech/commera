@@ -1,4 +1,7 @@
 from frappe import _
+from frappe.utils.data import cstr
+
+from commera.orders.shopper_view.digital import DIGITAL_LABELS
 
 
 def resolve_customer_stage(order: dict, sig: dict) -> dict:
@@ -7,6 +10,9 @@ def resolve_customer_stage(order: dict, sig: dict) -> dict:
 		return {"key": "cancelled", "label": _("Cancelled")}
 	if stage_key == "returned":
 		return {"key": "returned", "label": _("Returned")}
+	if sig.get("digital") and stage_key != "confirmation_pending":
+		key = sig["digital"]["key"]
+		return {"key": key, "label": cstr(DIGITAL_LABELS[key])}
 	if sig.get("held"):
 		return {"key": "on_hold", "label": _("On hold")}
 	if stage_key == "delivered":
@@ -31,10 +37,10 @@ def resolve_customer_stage(order: dict, sig: dict) -> dict:
 
 
 def resolve_bucket(badge_key: str) -> str:
-	if badge_key == "on_hold":
+	if badge_key in ("on_hold", "gift_card_failed"):
 		return "attention"
-	if badge_key in ("delivered", "partially_returned"):
+	if badge_key in ("delivered", "partially_returned", "gift_card_sent"):
 		return "delivered"
-	if badge_key in ("cancelled", "returned"):
+	if badge_key in ("cancelled", "returned", "gift_card_disabled"):
 		return "closed"
 	return "active"

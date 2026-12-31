@@ -1,6 +1,6 @@
 {% extends "components/base.html" %}
 {% from "components/macros/icons.html" import icon, spinner %}
-{% from "components/macros/summary_line.html" import summary_line %}
+{% from "components/macros/summary_line.html" import summary_line with context %}
 {% from "components/macros/skeleton.html" import skeleton %}
 
 {% block uncontained_body %}
@@ -29,7 +29,7 @@
 			<h2 class="mb-5 text-3xl">{{ _("Order summary") }}</h2>
 			<ul class="flex flex-col gap-4 border-b border-outline-gray-2 pb-5">
 				<template x-for="line in details?.items ?? []" :key="line.line_id">
-					{{ summary_line("line.image", "line.title", "line.size", "line.qty", "money(line.amount)", note="recipient_summary(line.attributes)") }}
+					{{ summary_line("line.image", "line.title", "!line.is_gift_card && line.size", "line.qty", "money(line.amount)", note="recipient_summary(line.attributes)", gift_card="line.is_gift_card") }}
 				</template>
 			</ul>
 			<div class="tabular flex flex-col gap-3 pt-4 text-md">

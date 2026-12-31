@@ -67,6 +67,7 @@ def get_owned_order_summary(order_id):
 				"title": item["title"],
 				"size": item["size"],
 				"qty": item["qty"],
+				"is_gift_card": bool(item.get("is_gift_card")),
 				"amount": item["amount"],
 				"attributes": item.get("attributes") or {},
 			}
