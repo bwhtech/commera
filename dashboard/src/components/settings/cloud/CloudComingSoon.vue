@@ -21,7 +21,7 @@ const rows = computed(() => comparePlans(columns.value))
       <div class="pb-1">
         <SettingsRow
           :title="__('Higher plans')"
-          :description="__('Higher limits and WhatsApp messages to your customers.')"
+          :description="__('Higher limits for push notifications and WhatsApp.')"
         />
 
         <table v-if="rows.length" class="w-full text-base">

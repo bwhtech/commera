@@ -116,7 +116,7 @@ const problemActions = computed(() => {
   <template v-else>
     <SettingsPanelHeader
       title="Commera Cloud"
-      :description="__('Hosted services for your store, such as push notifications.')"
+      :description="__('Push notifications, WhatsApp, and more.')"
     />
 
     <SettingsBody v-scroll-fade>

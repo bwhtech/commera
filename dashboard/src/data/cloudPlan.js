@@ -26,6 +26,30 @@ const SERVICES = {
   },
 }
 
+// What the page shows a store before it connects. Drop `comingSoon` once Commera can send the messages.
+export const FEATURES = [
+  {
+    key: 'push',
+    label: __('Push notifications'),
+    description: __('New orders and low stock, on your phone.'),
+    icon: 'lucide-bell',
+  },
+  {
+    key: 'whatsapp_messages',
+    label: __('WhatsApp messages'),
+    description: __('Order updates to your customers.'),
+    icon: 'lucide-message-circle',
+    comingSoon: true,
+  },
+  {
+    key: 'sms',
+    label: __('SMS codes'),
+    description: __('Customers sign in with their mobile number.'),
+    icon: 'lucide-smartphone',
+    comingSoon: true,
+  },
+]
+
 export function describeService({ service, monthly_limit: limit, used = 0 }) {
   const isUnlimited = limit === UNLIMITED
   const percent = isUnlimited || !limit ? 0 : Math.min((used / limit) * 100, 100)

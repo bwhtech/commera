@@ -6956,7 +6956,6 @@ This cannot be undone. {0} will be refunded across your original payment methods
 This cannot be undone. {0} will be refunded via {1}.,لا يمكن التراجع عن هذا الإجراء. سيُسترد مبلغ {0} عبر {1}.
 Any gift cards bought in this order will be disabled.,سيتم تعطيل أي بطاقات هدايا تم شراؤها في هذا الطلب.
 Order items,منتجات الطلب
-"Hosted services for your store, such as push notifications.",خدمات مُستضافة لمتجرك، مثل الإشعارات الفورية.
 Store connected to Commera Cloud,تم ربط المتجر بـ Commera Cloud
 Connect again,إعادة الربط
 Commera Cloud is off for this store,Commera Cloud متوقف لهذا المتجر
@@ -6964,7 +6963,6 @@ Connecting your store,جارٍ ربط متجرك
 "Frappe Cloud stores connect on their own, usually within an hour. You can also connect now.",ترتبط متاجر Frappe Cloud تلقائيًا، عادةً خلال ساعة. يمكنك أيضًا الربط الآن.
 Connect now,الربط الآن
 Your store has a new address,لمتجرك عنوان جديد
-Get order alerts on your phone,تلقَّ تنبيهات الطلبات على هاتفك
 Continue with email,المتابعة بالبريد الإلكتروني
 Ask a System Manager to connect this store.,اطلب من مدير النظام ربط هذا المتجر.
 Could not load your plan,تعذّر تحميل خطتك
@@ -7014,7 +7012,6 @@ Connect it again to use Commera Cloud.,أعد ربطه لاستخدام Commera 
 You can connect again with another business.,يمكنك إعادة الربط بنشاط تجاري آخر.
 {0} is suspended,{0} موقوف
 Order alerts are off for this store.,تنبيهات الطلبات متوقفة لهذا المتجر.
-Start on the Free plan with your email. We review each new business before its alerts start.,ابدأ بالخطة المجانية ببريدك الإلكتروني. نراجع كل نشاط تجاري جديد قبل بدء تنبيهاته.
 It was connected as {0}. Connect it again to keep getting order alerts.,كان مرتبطًا باسم {0}. أعد ربطه لمواصلة تلقي تنبيهات الطلبات.
 Connected through Frappe Cloud,مرتبط عبر Frappe Cloud
 Your phone stops getting order alerts. You can connect again with the same email.,يتوقف هاتفك عن تلقي تنبيهات الطلبات. يمكنك إعادة الربط بالبريد الإلكتروني نفسه.
@@ -7028,7 +7025,6 @@ We email you a 6-digit code. No password needed.,نرسل إليك رمزًا م
 We check that {0} is public.,نتحقق من أن {0} متاح للعامة.
 WhatsApp (our number),واتساب (رقمنا)
 WhatsApp (your number),واتساب (رقمك)
-Higher limits and WhatsApp messages to your customers.,حدود أعلى ورسائل واتساب إلى عملائك.
 Enter all {0} digits.,أدخل الأرقام الـ {0} كلها.
 Checking that {0} is public. This can take up to 10 seconds.,نتحقق من أن {0} متاح للعامة. قد يستغرق ذلك حتى 10 ثوانٍ.
 Near the limit. Alerts pause at {0}.,اقتربت من الحد. تتوقف التنبيهات عند {0}.
@@ -7043,3 +7039,15 @@ I accept the terms and the privacy policy,أوافق على الشروط وسي�
 Terms of service,شروط الخدمة
 Privacy policy,سياسة الخصوصية
 "Commera Cloud could not open {0}. Check that your store is public and uses HTTPS, then try again.",تعذّر على Commera Cloud فتح {0}. تأكد من أن متجرك متاح للعامة ويستخدم HTTPS، ثم حاول مرة أخرى.
+"New orders and low stock, on your phone.",الطلبات الجديدة والمخزون المنخفض، على هاتفك.
+WhatsApp messages,رسائل واتساب
+Order updates to your customers.,تحديثات الطلبات لعملائك.
+New order,طلب جديد
+"2 items, paid",منتجان، مدفوع
+Start on the Free plan,ابدأ بالخطة المجانية
+All you need is your email. We review each new business before its services start.,كل ما تحتاجه هو بريدك الإلكتروني. نراجع كل نشاط تجاري جديد قبل بدء خدماته.
+"Push notifications, WhatsApp, and more.",الإشعارات الفورية وواتساب والمزيد.
+Higher limits for push notifications and WhatsApp.,حدود أعلى للإشعارات الفورية وواتساب.
+SMS codes,رموز SMS
+Customers sign in with their mobile number.,يسجّل العملاء الدخول برقم هاتفهم المحمول.
+{0} is your sign-in code.,{0} هو رمز تسجيل الدخول.

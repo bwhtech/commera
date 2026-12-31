@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Button } from 'frappe-ui'
-import commeraLogo from '../../../assets/commera.svg'
+import CloudFeatures from './CloudFeatures.vue'
 import { isolate } from '../../../data/cloudPlan'
 import { __ } from '../../../data/translation'
 
@@ -33,8 +33,8 @@ const copy = computed(() => {
     }
   }
   return {
-    title: __('Get order alerts on your phone'),
-    description: __('Start on the Free plan with your email. We review each new business before its alerts start.'),
+    title: __('Start on the Free plan'),
+    description: __('All you need is your email. We review each new business before its services start.'),
     action: __('Continue with email'),
   }
 })
@@ -42,19 +42,25 @@ const copy = computed(() => {
 
 <template>
   <section data-cloud-focus class="cloud-arrive rounded-7 border border-outline-gray-2 p-5">
-    <img :src="commeraLogo" alt="" class="size-10" />
-    <h3 class="mt-4 text-balance text-xl font-semibold text-ink-gray-9">{{ copy.title }}</h3>
-    <p class="mt-1.5 max-w-md text-pretty text-base leading-5 text-ink-gray-6 [overflow-wrap:anywhere]">{{ copy.description }}</p>
+    <CloudFeatures v-if="!hasMoved" class="mb-5 border-b border-outline-gray-1 pb-5" />
 
-    <Button
-      v-if="connection.can_manage"
-      class="mt-5 max-sm:h-11 max-sm:w-full"
-      variant="solid"
-      size="md"
-      :label="copy.action"
-      :loading="loading"
-      @click="$emit('connect')"
-    />
-    <p v-else class="mt-5 text-base text-ink-gray-8">{{ __('Ask a System Manager to connect this store.') }}</p>
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <div class="min-w-0">
+        <h3 class="text-balance text-lg font-semibold text-ink-gray-9">{{ copy.title }}</h3>
+        <p class="mt-1 text-pretty text-base leading-5 text-ink-gray-6 [overflow-wrap:anywhere]">{{ copy.description }}</p>
+        <p v-if="!connection.can_manage" class="mt-3 text-base text-ink-gray-8">
+          {{ __('Ask a System Manager to connect this store.') }}
+        </p>
+      </div>
+      <Button
+        v-if="connection.can_manage"
+        class="shrink-0 max-sm:h-11"
+        variant="solid"
+        size="md"
+        :label="copy.action"
+        :loading="loading"
+        @click="$emit('connect')"
+      />
+    </div>
   </section>
 </template>
