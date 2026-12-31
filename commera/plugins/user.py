@@ -1,7 +1,7 @@
 import frappe
 from frappe.permissions import AUTOMATIC_ROLES
 
-PLUGINS_USER = "commera-plugins@commera.local"
+PLUGINS_USER = "commera-plugins@commera.app"
 # ERPNext strips employee roles from users with no linked Employee, which would re-save on every run.
 EXCLUDED_PLUGIN_ROLES = (*AUTOMATIC_ROLES, "Administrator", "Employee", "Employee Self Service")
 

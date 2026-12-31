@@ -142,7 +142,7 @@ event = CommeraEvent(
 )
 ```
 
-- Run a handler as `commera-plugins@commera.local`, as Commera does.
+- Run a handler as `commera-plugins@commera.app`, as Commera does.
 - Use a real order, not a made-up name or `ignore_links`: a Link field to a missing order fails on the next save. Commera has no helper for this, so add one:
 
 ```python
