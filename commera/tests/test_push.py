@@ -106,6 +106,49 @@ class TestPush(IntegrationTestCase):
 		self.assertEqual(message["data"], {"event": "order_placed", "sales_order": "ZZ-SO-1"})
 		self.assertCountEqual(self.get_statuses(), [("Sent", 1), ("Sent", 1)])
 
+	def test_an_order_names_its_products(self):
+		self.register("one")
+		for event, item_names, label in (
+			("order_placed", ["Blue T-shirt"], "Blue T-shirt ·"),
+			("order_cancelled", ["Blue T-shirt", "Cap", "Mug"], "Blue T-shirt + 2 more ·"),
+			("order_returned", ["Blue T-shirt", "Cap"], "ZZ-SO-1 ·"),
+		):
+			with self.subTest(event=event):
+				frappe.db.delete("Sales Order Item", {"parent": "ZZ-SO-1"})
+				for idx, item_name in enumerate(item_names, 1):
+					row = {
+						"doctype": "Sales Order Item",
+						"parent": "ZZ-SO-1",
+						"item_name": item_name,
+						"idx": idx,
+					}
+					frappe.get_doc(row).db_insert()
+				self.send(event)
+				self.assertTrue(self.cloud.call_args.args[1]["body"].startswith(label))
+
+	def test_an_order_shows_the_photo_of_its_first_product(self):
+		self.register("one")
+		frappe.get_doc(
+			{"doctype": "Sales Order Item", "parent": "ZZ-SO-1", "item_code": "ZZ-ITEM", "idx": 1}
+		).db_insert()
+		for event, photo, is_shown in (
+			("order_placed", "/files/zz-shirt.jpg", True),
+			("order_placed", "/private/files/zz-shirt.jpg", False),
+			("order_placed", None, False),
+			("order_returned", "/files/zz-shirt.jpg", False),
+		):
+			with (
+				self.subTest(event=event, photo=photo),
+				patch("commera.catalog.images.get_item_images", return_value={"ZZ-ITEM": photo}),
+			):
+				frappe.db.delete(push.LOG_DOCTYPE)
+				self.send(event)
+				image = self.cloud.call_args.args[1].get("image")
+				self.assertEqual(bool(image), is_shown)
+				if is_shown:
+					self.assertTrue(image.startswith("http"))
+					self.assertIn("zz-shirt.jpg", image)
+
 	def test_a_cancelled_or_returned_order_is_notified(self):
 		self.register("one")
 		for event, title in (("order_cancelled", "Order cancelled"), ("order_returned", "Return received")):

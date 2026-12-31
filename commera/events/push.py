@@ -1,7 +1,7 @@
 import frappe
 import requests
 from frappe import _
-from frappe.utils import cint, create_batch, fmt_money, nowdate
+from frappe.utils import cint, create_batch, fmt_money, get_url, nowdate
 from frappe.utils.data import sha256_hash
 
 from commera.cloud.client import call_cloud
@@ -17,6 +17,7 @@ HANDLER = PUSH.handler
 DEVICE_DOCTYPE = "Commera Push Device"
 LOG_DOCTYPE = "Commera Push Log"
 TOKENS_PER_CALL = 100
+IMAGE_WIDTH = 640
 LOG_STATUSES = {"sent": "Sent", "retry": "Retrying", "dead": "Dead", "failed": "Failed"}
 
 
@@ -70,7 +71,23 @@ def get_message(event: CommeraEvent) -> dict:
 		"body": get_body(event),
 		"tag": event.reference_name,
 		"data": data,
+		**get_image(event),
 	}
+
+
+def get_image(event: CommeraEvent) -> dict:
+	"""The first product's photo, resized because Firebase drops pictures over 1 MB."""
+	# Imported here: these modules import this one.
+	from commera.catalog.images import get_item_images
+	from commera.sdk.format import image_url, is_resizable
+
+	if event.name not in ("order_placed", "order_cancelled"):
+		return {}
+	item_code = frappe.db.get_value(
+		"Sales Order Item", {"parent": event.reference_name}, "item_code", order_by="idx"
+	)
+	image = get_item_images([item_code]).get(item_code) if item_code else None
+	return {"image": get_url(image_url(image, IMAGE_WIDTH))} if is_resizable(image) else {}
 
 
 def get_title(event: CommeraEvent) -> str:
@@ -87,7 +104,21 @@ def get_body(event: CommeraEvent) -> str:
 	if event.name == "stock_low":
 		item_name = frappe.db.get_value("Item", event.reference_name, "item_name")
 		return _("{0} left · {1}").format(max(cint(event.data["available_qty"]), 0), item_name)
-	return f"{event.reference_name} · {fmt_money(event.data['grand_total'], currency=event.data['currency'])}"
+	return (
+		f"{get_order_label(event)} · {fmt_money(event.data['grand_total'], currency=event.data['currency'])}"
+	)
+
+
+def get_order_label(event: CommeraEvent) -> str:
+	"""The products of the order, or its number for a return, which can hold only some of them."""
+	item_names = frappe.get_all(
+		"Sales Order Item", filters={"parent": event.reference_name}, pluck="item_name", order_by="idx"
+	)
+	if not item_names or event.name == "order_returned":
+		return event.reference_name
+	if len(item_names) == 1:
+		return item_names[0]
+	return _("{0} + {1} more").format(item_names[0], len(item_names) - 1)
 
 
 def get_pending_devices(event: CommeraEvent) -> list:
