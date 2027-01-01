@@ -413,15 +413,20 @@ def read_paid_orders(
 		totals.refunded = flt(totals.refunded, allocated.precision)
 		paid_orders[key] = totals
 	missing = [cstr(name) for name in order_names if cstr(name) not in paid_orders]
-	return paid_orders | read_cancelled_order_refunds(missing, permitted_payments=permitted_payments)
-
-
-def read_cancelled_order_refunds(order_names: list[str], *, permitted_payments=None) -> dict:
-	cancelled = (
-		frappe.get_all("Sales Order", {"name": ["in", order_names], "docstatus": 2}, pluck="name")
-		if order_names
-		else []
+	return paid_orders | read_cancelled_order_refunds(
+		missing, orders=orders, permitted_payments=permitted_payments
 	)
+
+
+def read_cancelled_order_refunds(
+	order_names: list[str], *, orders: dict | list | None = None, permitted_payments=None
+) -> dict:
+	rows = orders.values() if isinstance(orders, dict) else orders or ()
+	docstatus_by_order = {cstr(row.name): row.get("docstatus") for row in rows}
+	cancelled = [name for name in order_names if docstatus_by_order.get(name) == 2]
+	unknown = [name for name in order_names if docstatus_by_order.get(name) is None]
+	if unknown:
+		cancelled += frappe.get_all("Sales Order", {"name": ["in", unknown], "docstatus": 2}, pluck="name")
 	if not cancelled:
 		return {}
 	order = frappe.qb.DocType("Sales Order")
