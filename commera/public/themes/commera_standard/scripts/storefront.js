@@ -2111,7 +2111,10 @@ function order_confirmation(config = {}) {
 		get payment_mode_label() {
 			const mode = this.details?.payment_mode;
 			if (!mode) return '';
-			return mode === 'COD' ? commera.t('Cash on delivery') : mode;
+			if (mode !== 'COD') return mode;
+			return this.details.is_store_pickup
+				? commera.t('Pay at pickup')
+				: commera.t('Cash on delivery');
 		},
 
 		async check_again() {

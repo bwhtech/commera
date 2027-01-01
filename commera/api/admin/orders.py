@@ -59,6 +59,7 @@ from commera.orders.payments import (
 	read_paid_orders,
 	zero_due_orders_query,
 )
+from commera.orders.pickup import get_pickup_store, is_store_pickup
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
 from commera.orders.refunds import cancel_order as cancel_order_and_refund
 from commera.orders.status import get_lines_the_store_ships
@@ -139,6 +140,7 @@ def get_orders(
 			"custom_ecommerce_status",
 			"commera_contains_gift_card",
 			"commera_digital_only",
+			"custom_is_store_pickup",
 		],
 		order_by=order_by,
 		start=cint(start),
@@ -253,6 +255,7 @@ def get_order_row(order, lifecycle, paid_orders: dict, item_count: float) -> dic
 		"payment_mode": order.custom_ecommerce_payment_mode,
 		"payment_method": describe_payment_method(order.custom_ecommerce_payment_mode),
 		"deliveries": lifecycle.get("printable_delivery_notes") or [],
+		"is_store_pickup": is_store_pickup(order),
 	}
 
 
@@ -450,6 +453,8 @@ def get_order(sales_order: str):
 		"customer_summary": get_customer_summary(order.customer),
 		"tags": order.tags,
 		"needs_shipping": needs_shipping(order),
+		"is_store_pickup": is_store_pickup(order),
+		"pickup_store": get_pickup_store(order),
 		"can_fulfil": can_fulfil_order(order, state),
 		"items": [
 			{

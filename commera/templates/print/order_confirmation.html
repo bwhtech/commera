@@ -8,6 +8,9 @@
 
 <section class="facts">
 	<div class="fact">
+		{% if doc.pickup_store %}
+		{{ ui.address_block(_("Pick up from"), {"name": doc.pickup_store.title, "lines": doc.pickup_store.lines}, extra_lines=[doc.pickup_store.phone, doc.pickup_store.hours]) }}
+		{% endif %}
 		{{ ui.address_block(_("Shipping to"), doc.shipping, extra_lines=[doc.contact_email, doc.contact_mobile]) }}
 	</div>
 	<div class="fact">

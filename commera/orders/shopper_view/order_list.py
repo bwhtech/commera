@@ -12,6 +12,7 @@ from commera.orders.packages import (
 	resolve_package_status,
 )
 from commera.orders.payments import describe_payment_state, read_paid_orders
+from commera.orders.pickup import get_pickup_stores, is_store_pickup
 from commera.orders.returns import read_return_windows
 from commera.orders.shopper_view.digital import build_digital_headline, read_digital_orders
 from commera.orders.shopper_view.labels import (
@@ -21,6 +22,7 @@ from commera.orders.shopper_view.labels import (
 	format_return_label,
 	short_order_id,
 )
+from commera.orders.shopper_view.pickup import describe_pickup_next_step
 from commera.orders.shopper_view.stages import resolve_bucket, resolve_customer_stage
 from commera.sdk import account as shopper_account
 from commera.sdk.orders import read_order_results
@@ -86,12 +88,20 @@ def build_order_list_view(page: int = 1, page_size: int = 10, status_filter: str
 				"rounded_total",
 				"custom_ecommerce_payment_mode",
 				"commera_digital_only",
+				"custom_is_store_pickup",
+				"custom_store",
 			],
 		)
 	}
 	digital_names = pick_digital_names(so_meta.values())
 	for name, digital in read_digital_orders(digital_names).items():
 		signals[name]["digital"] = digital
+	pickup_orders = {name: order for name, order in so_meta.items() if is_store_pickup(order)}
+	pickup_stores = get_pickup_stores(
+		list({order.custom_store for order in pickup_orders.values() if order.custom_store})
+	)
+	for name, order in pickup_orders.items():
+		signals[name] |= {"is_store_pickup": True, "pickup_store": pickup_stores.get(order.custom_store)}
 	paid_orders = read_paid_orders(str_names, orders=so_meta)
 	return_period = cint(frappe.get_cached_value("Commera Settings", "Commera Settings", "return_period"))
 
@@ -275,9 +285,19 @@ def build_list_next_step(
 			return _("Refund partially issued"), False, ""
 		return _("Return completed"), False, ""
 
+	pickup_step = None
+	if sig.get("is_store_pickup"):
+		amount_to_pay = format_money_plain(total_amount, currency) if payment_state["key"] == "cod" else ""
+		pickup_step = describe_pickup_next_step(key, sig, count_unfulfilled(order, sig), amount_to_pay)
+		if pickup_step and key != "delivered":
+			return pickup_step, False, ""
+
 	if key == "delivered":
 		delivered_date = format_day_label(sig.get("delivered_at"), lowercase_relative=True)
-		parts = [_("Delivered {0}").format(delivered_date)] if delivered_date else [_("All items delivered")]
+		parts = [
+			pickup_step
+			or (_("Delivered {0}").format(delivered_date) if delivered_date else _("All items delivered"))
+		]
 		if return_period:
 			windows = read_return_windows(order["name"], return_period)
 			if label := format_return_label(windows, RETURN_SUMMARIES):
@@ -285,8 +305,7 @@ def build_list_next_step(
 		return " · ".join(parts), False, ""
 
 	if key in ("partly_delivered", "partly_fulfilled"):
-		total_qty = sum(flt(item["qty"]) for item in order["items"])
-		unfulfilled = max(int(round(total_qty - sig.get("allocated_qty", 0.0))), 0)
+		unfulfilled = count_unfulfilled(order, sig)
 		parts = []
 		if sig.get("delivered_count"):
 			n = sig["delivered_count"]
@@ -335,6 +354,11 @@ def build_list_next_step(
 		return _("Awaiting store confirmation"), False, ""
 
 	return "", False, ""
+
+
+def count_unfulfilled(order: dict, sig: dict) -> int:
+	total_qty = sum(flt(item["qty"]) for item in order["items"])
+	return max(int(round(total_qty - sig.get("allocated_qty", 0.0))), 0)
 
 
 def build_product_summary(items: list[dict]) -> dict:

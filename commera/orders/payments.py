@@ -17,6 +17,7 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_pa
 )
 from commera.commera_payment_gateways.payment_entry import is_manual_refund_gateway, read_gateway_requests
 from commera.orders.packages import locking_reads, payable_total
+from commera.orders.pickup import is_store_pickup
 from commera.platform.roles import is_commera_admin
 
 PAYMENT_REMARK_PREFIX = "Commera payment · "
@@ -423,7 +424,10 @@ def describe_payment_state(order, paid_orders: dict) -> dict:
 	if totals and totals.get("zero_due"):
 		return {"key": "paid", "label": _("Paid")}
 	if not (totals and totals.received) and order.custom_ecommerce_payment_mode == "COD":
-		return {"key": "cod", "label": _("Cash on delivery")}
+		return {
+			"key": "cod",
+			"label": _("Pay at pickup") if is_store_pickup(order) else _("Cash on delivery"),
+		}
 	if not (totals and totals.received):
 		return {"key": "pending", "label": _("Payment pending")}
 	if totals.refunded >= totals.received:

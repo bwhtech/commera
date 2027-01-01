@@ -6459,6 +6459,84 @@ Questions about this cancellation? Reply to this email and we'll help.,لديك 
 We've received your order. Your digital gift card details are delivered by email.,استلمنا طلبك. تُرسل تفاصيل بطاقة الهدية الرقمية عبر البريد الإلكتروني.
 We've received your order and our team is getting it ready for pickup.,استلمنا طلبك ويعمل فريقنا على تجهيزه للاستلام.
 Your order was picked up.,تم استلام طلبك.
+Your order {order_number} was picked up,تم استلام طلبك {order_number}
+Pay at pickup,الدفع عند الاستلام من المتجر
+Package {0} unpacked · items back in To prepare,تم فك تعبئة الطرد {0} · عادت العناصر إلى بانتظار التجهيز
+Removed {0} from Package {1} · back in To prepare,تمت إزالة {0} من الطرد {1} · عادت إلى بانتظار التجهيز
+Package {0} is ready for pickup · {1},الطرد {0} جاهز للاستلام · {1}
+Package {0} is no longer ready · items back in To prepare,لم يعد الطرد {0} جاهزًا · عادت العناصر إلى بانتظار التجهيز
+Package {0} picked up,تم استلام الطرد {0}
+Package {0} marked as not picked up,تم تعليم الطرد {0} كغير مُستلَم
+This order was cancelled before pickup,أُلغي هذا الطلب قبل الاستلام
+Preparing for pickup,قيد التجهيز للاستلام
+Picked up {0},تم الاستلام {0}
+Ready for pickup,جاهز للاستلام
+Picked up,تم الاستلام
+Partly ready,جاهز جزئيًا
+Partly picked up,تم الاستلام جزئيًا
+"There is nothing to pick up, and you don't need to do anything.",لا يوجد ما تستلمه، ولا يلزمك فعل أي شيء.
+Order {0} was picked up.,تم استلام الطلب {0}.
+"Picked up. Enjoy it, {0}.",تم الاستلام. استمتع به يا {0}.
+Picked up. Enjoy it.,تم الاستلام. استمتع به.
+What you picked up,ما استلمته
+Pick up by,المستلِم
+Your order page shows when it is ready to collect.,تعرض صفحة طلبك متى يصبح جاهزًا للاستلام.
+"This order link is older, so the pickup address and payment details are hidden.",رابط الطلب هذا قديم، لذا أُخفي عنوان الاستلام وتفاصيل الدفع.
+Contact support with your order number so we can resolve this hold.,تواصل مع الدعم واذكر رقم طلبك حتى نتمكن من حل سبب التعليق.
+Picked up items only,المنتجات المُستلَمة فقط
+picked up,تم استلامها
+Still being prepared,لا يزال قيد التجهيز
+Not ready for pickup yet · {0},غير جاهز للاستلام بعد · {0}
+"Questions about pickup, returns, or billing for this order?",هل لديك أسئلة حول الاستلام أو الإرجاع أو الفوترة لهذا الطلب؟
+Mark as picked up,ضع علامة كمُستلَم
+Did {0} pay {1} at pickup?,هل دفع {0} مبلغ {1} عند الاستلام من المتجر؟
+Suggested amount for this package,المبلغ المقترح لهذا الطرد
+{0} is still due. Someone with payment access can record it after pickup.,لا يزال {0} مستحقًا. يمكن لمن لديه صلاحية المدفوعات تسجيله بعد الاستلام.
+Collected at pickup.,يُحصَّل عند الاستلام من المتجر.
+No pickup location on file.,لا يوجد موقع استلام مسجّل.
+Move them to a new package or return them to To prepare.,انقلها إلى طرد جديد أو أعدها إلى بانتظار التجهيز.
+"Leave at least 1 unit to split, or unpack all back to To prepare.",اترك وحدة واحدة على الأقل للتقسيم، أو فك تعبئة الكل وأعده إلى بانتظار التجهيز.
+Move to a new package or return to To prepare.,انقل إلى طرد جديد أو أعد إلى بانتظار التجهيز.
+Mark as not ready,ضع علامة كغير جاهز
+Mark as not picked up,ضع علامة كغير مُستلَم
+Mark as ready for pickup,ضع علامة كجاهز للاستلام
+Mark the rest as ready,ضع علامة على الباقي كجاهز
+Packs into a new package. 1 unit stays in To prepare.,يُعبَّأ في طرد جديد. تبقى وحدة واحدة في بانتظار التجهيز.
+Packs into a new package. {0} units stay in To prepare.,يُعبَّأ في طرد جديد. تبقى {0} وحدات في بانتظار التجهيز.
+To prepare,بانتظار التجهيز
+Items to prepare actions,إجراءات العناصر بانتظار التجهيز
+Confirm this order before packing items.,أكّد هذا الطلب قبل تعبئة العناصر.
+Mark selected as ready,ضع علامة على المحدد كجاهز
+Mark Package {0} as not ready?,هل تريد تعليم الطرد {0} كغير جاهز؟
+"Returns these items to To prepare, restores their stock in ERPNext, and cancels this Delivery Note.",يعيد هذه العناصر إلى بانتظار التجهيز، ويستعيد مخزونها في ERPNext، ويلغي إشعار التسليم هذا.
+Keep ready,الإبقاء كجاهز
+Mark Package {0} as not picked up?,هل تريد تعليم الطرد {0} كغير مُستلَم؟
+"Moves Package {0} back to Ready for pickup. Any payment or invoice already recorded stays in place, and the customer is not emailed.",يعيد الطرد {0} إلى جاهز للاستلام. تبقى أي دفعة أو فاتورة مسجّلة كما هي، ولا يُرسل بريد إلى العميل.
+Keep picked up,الإبقاء كمُستلَم
+of {0} ready or picked up,من {0} جاهزة أو تم استلامها
+Mark as shipped or ready,ضع علامة كمشحون أو جاهز
+1 order updated,تم تحديث طلب واحد
+{0} orders updated,تم تحديث {0} من الطلبات
+{0} of {1} orders updated. {2} failed,تم تحديث {0} من {1} من الطلبات. فشل {2}
+All items in this order have been picked up,تم استلام جميع منتجات هذا الطلب
+Part of your order is ready for pickup,جزء من طلبك جاهز للاستلام
+Part of your order was picked up,تم استلام جزء من طلبك
+The rest of your order is ready for pickup,باقي طلبك جاهز للاستلام
+Your order is ready for pickup,طلبك جاهز للاستلام
+We are packing your items. They are not ready to collect yet.,نقوم بتعبئة منتجاتك. ليست جاهزة للاستلام بعد.
+Being packed for pickup,قيد التعبئة للاستلام
+Collect it from {0},استلمه من {0}
+1 package picked up,تم استلام طرد واحد
+{0} packages picked up,تم استلام {0} من الطرود
+1 package ready,طرد واحد جاهز
+{0} packages ready,{0} من الطرود جاهزة
+1 unit not ready yet,وحدة واحدة غير جاهزة بعد
+{0} units not ready yet,{0} وحدات غير جاهزة بعد
+All items picked up,تم استلام جميع المنتجات
+Pay {0} at pickup,ادفع {0} عند الاستلام من المتجر
+Packing your items for pickup,نقوم بتعبئة منتجاتك للاستلام
+Confirmed · Not ready to collect yet,تم التأكيد · غير جاهز للاستلام بعد
+Awaiting store confirmation · Pay at pickup,بانتظار تأكيد المتجر · الدفع عند الاستلام من المتجر
 Your order has been delivered.,تم تسليم طلبك.
 "If something isn't right with your order, you can return eligible items until {0}.",إذا كان هناك خطب ما في طلبك، يمكنك إرجاع المنتجات المؤهلة حتى {0}.
 "If something isn't right with your order, you can still return eligible items. Each package has its own return date.",إذا كان هناك خطب ما في طلبك، فلا يزال بإمكانك إرجاع المنتجات المؤهلة. لكل طرد موعد إرجاع خاص به.

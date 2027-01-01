@@ -90,6 +90,7 @@ const itemsByDetail = computed(() => {
   return map
 })
 
+const isStorePickup = computed(() => Boolean(order.value?.is_store_pickup))
 const packages = computed(() => order.value?.packages ?? [])
 const unfulfilledLines = computed(() => order.value?.unfulfilled_lines ?? [])
 const supplierItems = computed(() => (order.value?.items ?? []).filter((item) => item.delivered_by_supplier))
@@ -137,8 +138,9 @@ const canActOnPool = computed(
 const metaLine = computed(() => {
   if (!order.value) return ''
   const parts = [__('Placed {0}', [shortDate(order.value.placed_on)])]
-  if (order.value.delivery_option) parts.push(sentenceCase(order.value.delivery_option))
-  if (order.value.is_cod) parts.push(__('Cash on delivery'))
+  if (isStorePickup.value) parts.push(__('Store pickup'))
+  else if (order.value.delivery_option) parts.push(sentenceCase(order.value.delivery_option))
+  if (order.value.is_cod) parts.push(isStorePickup.value ? __('Pay at pickup') : __('Cash on delivery'))
   // A buyer's own PO number often starts with "PO" already, so the prefix is added only when missing.
   const po = order.value.po_no
   if (po) parts.push(/^PO\b/i.test(po) ? po : __('PO {0}', [po]))
@@ -296,6 +298,19 @@ async function confirmOrder() {
   }
 }
 
+const shippedMessage = (no, units) =>
+  isStorePickup.value
+    ? __('Package {0} is ready for pickup · {1}', [no, unitsLabel(units)])
+    : __('Package {0} marked as shipped · {1}', [no, unitsLabel(units)])
+
+const deliveredMessage = (no) =>
+  isStorePickup.value ? __('Package {0} picked up', [no]) : __('Package {0} marked as delivered', [no])
+
+const unpackedMessage = (no) =>
+  isStorePickup.value
+    ? __('Package {0} unpacked · items back in To prepare', [no])
+    : __('Package {0} unpacked · items back in To ship', [no])
+
 async function handleCancelOrder() {
   if (busyAction.value) return
   const salesOrder = order.value.name
@@ -335,7 +350,7 @@ function handleFulfilNow(items) {
     'fulfil_items',
     fulfilItemsAction,
     { sales_order: order.value.name, items: items ? JSON.stringify(items) : undefined },
-    (res) => __('Package {0} marked as shipped · {1}', [res?.package_no ?? nextNo, unitsLabel(units)]),
+    (res) => shippedMessage(res?.package_no ?? nextNo, units),
   )
 }
 
@@ -400,7 +415,7 @@ function handleRemoveFromPackage({ deliveryNote, items }) {
     },
     (res) => {
       const no = res?.package_no ?? pkg?.no ?? ''
-      if (res?.unpacked) return __('Package {0} unpacked · items back in To ship', [no])
+      if (res?.unpacked) return unpackedMessage(no)
       return res?.label_invalidated
         ? {
             title: __('Removed {0} from Package {1}', [unitsLabel(units), no]),
@@ -417,7 +432,7 @@ function handleMarkPackageFulfilled(deliveryNote) {
     `fulfil:${deliveryNote}`,
     markPackageFulfilledAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Package {0} marked as shipped · {1}', [pkg?.no ?? '', unitsLabel(sumLinesUnits(pkg?.lines))]),
+    shippedMessage(pkg?.no ?? '', sumLinesUnits(pkg?.lines)),
   )
 }
 
@@ -427,7 +442,7 @@ function handleUnpack(deliveryNote) {
     `unpack:${deliveryNote}`,
     unpackPackageAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Package {0} unpacked · items back in To ship', [pkg?.no ?? '']),
+    unpackedMessage(pkg?.no ?? ''),
   )
 }
 
@@ -435,20 +450,31 @@ async function handleCancelFulfilment(deliveryNote) {
   if (busyAction.value) return
   const pkg = packages.value.find((entry) => entry.id === deliveryNote)
   const no = pkg?.no ?? ''
-  const confirmed = await askConfirm({
-    title: __('Cancel Package {0} shipment?', [no]),
-    message: __(
-      'Returns these items to To ship, restores their stock in ERPNext, and cancels this Delivery Note. Re-shipping creates a new package.',
-    ),
-    confirmLabel: __('Cancel shipment'),
-    cancelLabel: __('Keep shipped'),
-  })
+  const confirmed = await askConfirm(
+    isStorePickup.value
+      ? {
+          title: __('Mark Package {0} as not ready?', [no]),
+          message: __('Returns these items to To prepare, restores their stock in ERPNext, and cancels this Delivery Note.'),
+          confirmLabel: __('Mark as not ready'),
+          cancelLabel: __('Keep ready'),
+        }
+      : {
+          title: __('Cancel Package {0} shipment?', [no]),
+          message: __(
+            'Returns these items to To ship, restores their stock in ERPNext, and cancels this Delivery Note. Re-shipping creates a new package.',
+          ),
+          confirmLabel: __('Cancel shipment'),
+          cancelLabel: __('Keep shipped'),
+        },
+  )
   if (!confirmed) return
   runAction(
     `cancel:${deliveryNote}`,
     cancelFulfilmentAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Shipment of Package {0} cancelled · items back in To ship', [no]),
+    isStorePickup.value
+      ? __('Package {0} is no longer ready · items back in To prepare', [no])
+      : __('Shipment of Package {0} cancelled · items back in To ship', [no]),
   )
 }
 
@@ -472,7 +498,7 @@ function handleDeliverClick(deliveryNote) {
     `deliver:${deliveryNote}`,
     markDeliveredAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Package {0} marked as delivered', [pkg?.no ?? '']),
+    deliveredMessage(pkg?.no ?? ''),
   )
 }
 
@@ -480,21 +506,33 @@ async function handleNotDelivered(deliveryNote) {
   if (busyAction.value) return
   const pkg = packages.value.find((entry) => entry.id === deliveryNote)
   const no = pkg?.no ?? ''
-  const confirmed = await askConfirm({
-    title: __('Mark Package {0} as not delivered?', [no]),
-    message: __(
-      'Moves Package {0} back to Shipped. Any payment or invoice already recorded stays in place, and the customer is not emailed.',
-      [no],
-    ),
-    confirmLabel: __('Mark as not delivered'),
-    cancelLabel: __('Keep delivered'),
-  })
+  const confirmed = await askConfirm(
+    isStorePickup.value
+      ? {
+          title: __('Mark Package {0} as not picked up?', [no]),
+          message: __(
+            'Moves Package {0} back to Ready for pickup. Any payment or invoice already recorded stays in place, and the customer is not emailed.',
+            [no],
+          ),
+          confirmLabel: __('Mark as not picked up'),
+          cancelLabel: __('Keep picked up'),
+        }
+      : {
+          title: __('Mark Package {0} as not delivered?', [no]),
+          message: __(
+            'Moves Package {0} back to Shipped. Any payment or invoice already recorded stays in place, and the customer is not emailed.',
+            [no],
+          ),
+          confirmLabel: __('Mark as not delivered'),
+          cancelLabel: __('Keep delivered'),
+        },
+  )
   if (!confirmed) return
   runAction(
     `undeliver:${deliveryNote}`,
     markNotDeliveredAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Package {0} marked as not delivered', [no]),
+    isStorePickup.value ? __('Package {0} marked as not picked up', [no]) : __('Package {0} marked as not delivered', [no]),
   )
 }
 
@@ -558,7 +596,7 @@ async function handleConfirmDeliver({ deliveryNote, collected, amount, requestKe
     })
     if (!ok) return
     ui.dialog = null
-    toast.success(__('Package {0} marked as delivered', [pkg?.no ?? '']))
+    toast.success(deliveredMessage(pkg?.no ?? ''))
     await orderRequest.reload()
     refundStatusRequest.reload()
   } finally {
@@ -720,7 +758,11 @@ const loadFailure = computed(() =>
                 <span class="flex-1" />
                 <p v-if="partlyFulfilled" class="hidden text-sm text-ink-gray-6 sm:block">
                   <span class="tabular-nums text-ink-gray-9">{{ shippedUnits }}</span>
-                  {{ __('of {0} shipped', [unitsLabel(totalStoreUnits)]) }}
+                  {{
+                    isStorePickup
+                      ? __('of {0} ready or picked up', [unitsLabel(totalStoreUnits)])
+                      : __('of {0} shipped', [unitsLabel(totalStoreUnits)])
+                  }}
                 </p>
               </div>
             </div>
@@ -743,6 +785,7 @@ const loadFailure = computed(() =>
                 :items-by-detail="itemsByDetail"
                 :packages="packages"
                 :can-act="canActOnPool"
+                :is-store-pickup="isStorePickup"
                 :confirmation-pending="isConfirmationPending"
                 :busy-action="busyAction"
                 @mark-processing="handleMarkProcessing"
@@ -756,6 +799,7 @@ const loadFailure = computed(() =>
                 v-for="pkg in packages"
                 :key="pkg.id"
                 :pkg="pkg"
+                :is-store-pickup="isStorePickup"
                 :items-by-detail="itemsByDetail"
                 :busy-action="busyAction"
                 @tracking="openDialog('tracking', $event)"
@@ -927,6 +971,7 @@ const loadFailure = computed(() =>
     />
     <HoldDialog
       v-model:open="holdOpen"
+      :order="order"
       :pkg="activePackage"
       :loading="dialogBusy"
       @save="handleSaveHold"
