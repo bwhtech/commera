@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import get_url
+from frappe.utils import add_days, get_url, now_datetime
 from frappe.utils.jinja import get_email_from_template
 
 from commera.api.admin import users as users_api
@@ -95,6 +95,64 @@ class TestAdminUsers(IntegrationTestCase):
 			outcomes = users_api.add_users([email])
 		self.assertEqual(outcomes[0]["status"], "added")
 		self.assertTrue(self.has_access(invitation.user))
+
+	def invite(self, email: str, admin: str | None = None):
+		with self.set_user(admin or self.admin):
+			users_api.add_users([email])
+		return frappe.get_doc("User Invitation", {"email": email, "status": "Pending"})
+
+	def test_adding_or_removing_a_person_cancels_their_pending_invite(self):
+		email = f"direct-{frappe.generate_hash(length=8)}@example.com"
+		invitation = self.invite(email)
+		member = self.create_user(email=email)
+		self.assertEqual(invitation.reload().status, "Pending")
+
+		with self.set_user(self.admin):
+			users_api.add_users([email])
+			self.assertTrue(self.has_access(member))
+			self.assertEqual(invitation.reload().status, "Cancelled")
+			invitation.db_set("status", "Pending")
+			users_api.remove_users([member])
+
+		self.assertEqual(invitation.reload().status, "Cancelled")
+		self.assertFalse(self.has_access(member))
+
+	def test_an_admin_who_leaves_takes_the_invites_they_sent_along(self):
+		def remove_in_dashboard(user):
+			with self.set_user(self.admin):
+				users_api.remove_users([user])
+
+		def demote(user):
+			doc = frappe.get_doc("User", user)
+			doc.set("roles", [{"role": COMMERA_USER}])
+			doc.save(ignore_permissions=True)
+
+		def disable(user):
+			frappe.get_doc("User", user).update({"enabled": 0}).save(ignore_permissions=True)
+
+		kept = self.invite(f"kept-{frappe.generate_hash(length=8)}@example.com")
+		for end_access in (remove_in_dashboard, demote, disable):
+			with self.subTest(end_access.__name__):
+				leaver = self.create_user(COMMERA_ADMIN)
+				sent = self.invite(f"sent-{frappe.generate_hash(length=8)}@example.com", admin=leaver)
+				end_access(leaver)
+				self.assertEqual(sent.reload().status, "Cancelled")
+		self.assertEqual(kept.reload().status, "Pending")
+
+	def test_an_invite_that_ran_out_can_be_sent_again(self):
+		email = f"late-{frappe.generate_hash(length=8)}@example.com"
+		for send_again in (
+			lambda invitation: users_api.resend_invite(invitation.name),
+			lambda invitation: users_api.add_users([email]),
+		):
+			invitation = self.invite(email)
+			invitation.db_set("creation", add_days(now_datetime(), -4))
+			with self.set_user(self.admin):
+				send_again(invitation)
+			self.assertEqual(invitation.reload().status, "Cancelled")
+			renewed = frappe.get_doc("User Invitation", {"email": email, "status": "Pending"})
+			self.assertTrue(renewed.is_open())
+			renewed.db_set("status", "Cancelled")
 
 	def test_no_email_account_refuses_before_adding_anyone(self):
 		self.find_outgoing.return_value = None

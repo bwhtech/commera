@@ -257,6 +257,10 @@ doc_events = {
 	"Address": {
 		"validate": "commera.customers.addresses.validate_address_links",
 	},
+	"User": {
+		"on_update": "commera.platform.staff_access.on_user_update",
+		"on_trash": "commera.platform.staff_access.on_user_trash",
+	},
 	"Item Group": {
 		"before_validate": "commera.catalog.category_tree.set_item_group_displayname",
 		"on_update": [

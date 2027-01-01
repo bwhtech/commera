@@ -8,6 +8,7 @@ from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.utils import get_user_by_email, validate_email_address
 
 from commera.platform.roles import COMMERA_ADMIN, COMMERA_USER, is_commera_admin
+from commera.platform.staff_access import cancel_store_invites
 from commera.plugins.user import PLUGINS_USER
 
 SYSTEM_MANAGER = "System Manager"
@@ -51,6 +52,10 @@ def remove_users(users: list[str]) -> None:
 @frappe.whitelist(methods=["POST"])
 def resend_invite(name: str) -> None:
 	check_can_manage_users()
+	invitation = frappe.get_doc("User Invitation", name)
+	if is_dead_invite(invitation):
+		invite_stranger(invitation.email)
+		return
 	resend_invitation(name=name, app_name="commera")
 
 
@@ -97,6 +102,7 @@ def add_existing_user(user_name: str, email: str) -> dict:
 	user = frappe.get_doc("User", user_name)
 	if not user.enabled:
 		frappe.throw(_("The account for {0} is disabled. Enable it in ERPNext first.").format(email))
+	cancel_store_invites(email=email)
 	if is_commera_admin(user_name):
 		return {"email": email, "full_name": user.full_name, "status": "already_added"}
 
@@ -104,7 +110,20 @@ def add_existing_user(user_name: str, email: str) -> dict:
 	return {"email": email, "full_name": user.full_name, "status": "added"}
 
 
+def is_dead_invite(invitation) -> bool:
+	return invitation.app_name == "commera" and invitation.status == "Pending" and not invitation.is_open()
+
+
+def cancel_dead_invite(email: str):
+	"""A pending invite whose link stopped working would still block a new one."""
+	filters = {"email": email, "app_name": "commera", "status": "Pending"}
+	name = frappe.db.get_value("User Invitation", filters)
+	if name and is_dead_invite(frappe.get_doc("User Invitation", name)):
+		cancel_store_invites(email=email)
+
+
 def invite_stranger(email: str) -> dict:
+	cancel_dead_invite(email)
 	result = invite_by_email(
 		emails=email, roles=[COMMERA_ADMIN], redirect_to_path="/commera", app_name="commera"
 	)
