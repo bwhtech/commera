@@ -10,6 +10,7 @@ import {
   canRefundAsGiftCard,
   computeRefundSummary,
   createRefundAllocation,
+  returnedRefundableOf,
   setPurchasedGiftCardItemIncluded,
 } from '../data/refundAllocation'
 import { __ } from '../data/translation'
@@ -32,6 +33,7 @@ const summary = computed(() => computeRefundSummary(allocation, status))
 const giftCards = computed(() => status.gift_cards ?? [])
 const purchasedGiftCards = computed(() => status.purchased_gift_cards ?? [])
 const showTenderInputs = computed(() => summary.value.hasGiftCardTenders || summary.value.hasPurchasedGiftCards)
+const returnedRefundable = returnedRefundableOf(status)
 const offerGiftCardRefund = canRefundAsGiftCard(status)
 
 function isPurchasedItemSelected(salesOrderItem) {
@@ -126,6 +128,19 @@ const confirmLabel = computed(() => {
   <Dialog v-model:open="open" :title="__('Refund this order')" size="md" :dismissible="!refunding">
     <template #default>
       <div class="space-y-4">
+        <FormControl
+          v-if="!refundAsGiftCard && !showTenderInputs"
+          v-model="allocation.gatewayAmount"
+          type="number"
+          min="0.01"
+          :max="summary.tenderCap"
+          step="0.01"
+          :label="__('Refund amount')"
+          :description="__('Up to {0} refundable on this order.', [money(summary.tenderCap)])"
+          :error="summary.errors.gateway || summary.errors.total"
+          :disabled="refunding"
+        />
+
         <p v-if="!refundAsGiftCard && summary.manualRefundAmount === 0 && summary.plannedTotal > 0" class="text-p-base text-ink-gray-7">
           {{
             showTenderInputs
@@ -310,6 +325,10 @@ const confirmLabel = computed(() => {
             :title="summary.errors.total"
           />
         </div>
+
+        <p v-if="returnedRefundable" class="text-p-sm text-ink-gray-5">
+          {{ __('{0} of returned items is not refunded yet.', [money(returnedRefundable)]) }}
+        </p>
 
         <p v-if="status.amount_refunded" class="text-p-sm text-ink-gray-5">
           {{ __('{0} has already been refunded on this order.', [money(status.amount_refunded)]) }}

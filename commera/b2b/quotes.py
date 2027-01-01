@@ -29,10 +29,11 @@ from commera.checkout.charges import (
 	CART_CHARGE_FIELD,
 	add_cod_charge,
 	get_charge_amount,
+	get_charge_lines,
 	get_cod_charge,
 	keep_shipping_rule_last,
 )
-from commera.checkout.cod import COD_PAYMENT_MODE, get_charge_account_head, is_cod
+from commera.checkout.cod import COD_CHARGE_ACCOUNT, COD_PAYMENT_MODE, get_charge_account_head, is_cod
 from commera.checkout.gateways import (
 	choose_gateway,
 	create_payment_request,
@@ -71,7 +72,12 @@ from commera.checkout.session import (
 	release_cart_payment_requests,
 	validate_store_gst_address,
 )
-from commera.checkout.stock import MAX_CART_LINES, validate_items_listed, validate_stock_available
+from commera.checkout.stock import (
+	MAX_CART_LINES,
+	hold_order_stock,
+	validate_items_listed,
+	validate_stock_available,
+)
 from commera.checkout.taxes import apply_market_taxes
 from commera.checkout.totals import get_checkout_summary, get_payable_total
 from commera.commera.doctype.commera_cart.commera_cart import (
@@ -247,7 +253,7 @@ def read_quote_lines(lines: list[dict] | None, cart) -> list[dict]:
 
 def get_quote_shipping_account(company: str) -> str:
 	account = frappe.get_cached_value("Commera Settings", "Commera Settings", "charge_account_head")
-	if account:
+	if account and not account.startswith(COD_CHARGE_ACCOUNT):
 		return account
 	account = frappe.db.get_value(
 		"Account",
@@ -469,6 +475,21 @@ def format_address_summary(address_name: str | None) -> dict | None:
 	}
 
 
+def get_quote_cod_fee(quotation, sales_order=None) -> dict | None:
+	fee = total = 0.0
+	if sales_order:
+		fee = get_charge_lines(sales_order.taxes, sales_order.shipping_rule)["cod_charge"]
+		total = get_charge_amount(sales_order)
+	elif (
+		effective_quote_status(quotation) in ("Requested", "Quoted")
+		and get_charge_amount(quotation)
+		and COD_PAYMENT_MODE in get_checkout_payment_methods(quotation)
+	):
+		cash_on_delivery = get_checkout_summary(quotation)["cash_on_delivery"]
+		fee, total = cash_on_delivery["cod_charge"], cash_on_delivery["total"]
+	return {"amount": fee, "total": total} if fee else None
+
+
 def format_quote_detail(quotation, *, for_buyer: bool = False) -> dict:
 	status = effective_quote_status(quotation)
 	item_codes = [row.item_code for row in quotation.items]
@@ -499,9 +520,12 @@ def format_quote_detail(quotation, *, for_buyer: bool = False) -> dict:
 
 	summary = get_checkout_summary(quotation)
 	sales_order = quotation.get("commera_b2b_sales_order") or None
+	order = None
 	order_link = None
 	if sales_order and frappe.db.exists("Sales Order", sales_order):
-		order_link = get_order_link(frappe.get_doc("Sales Order", sales_order))
+		order = frappe.get_doc("Sales Order", sales_order)
+		order_link = get_order_link(order)
+	summary["cod_fee"] = get_quote_cod_fee(quotation, order)
 
 	superseded_by = quotation.get("commera_b2b_superseded_by") or None
 	latest_quote = None
@@ -1360,6 +1384,7 @@ def place_quote_cod_order(quotation_name: str):
 		sales_order.insert()
 		# Saving recalculates and runs hooks, so the stored total is checked too; a refusal rolls it back.
 		validate_quote_cod_order_total(quotation, sales_order)
+		hold_order_stock(sales_order)
 		set_order_access_key(sales_order)
 		quotation.db_set(
 			{"commera_b2b_quote_status": "Accepted", "commera_b2b_sales_order": sales_order.name},

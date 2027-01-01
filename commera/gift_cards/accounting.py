@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.utils.data import cint
+from frappe.utils.data import cint, cstr, flt
 
 from commera.platform.session import system_user_session
 from commera.platform.store_config import get_store_company
@@ -197,12 +197,23 @@ def ensure_gift_card_payment_mode(company: str, liability_account: str) -> str:
 	return payment_mode.name
 
 
-def ensure_tax_exempt_item_template(company: str) -> str:
-	existing = frappe.db.get_value(
+def cover_tax_account(account, method=None) -> None:
+	if account.account_type != "Tax" or cint(account.is_group) or cint(account.disabled):
+		return
+	if get_tax_exempt_item_template(account.company):
+		ensure_tax_exempt_item_template(account.company)
+
+
+def get_tax_exempt_item_template(company: str) -> str | None:
+	return frappe.db.get_value(
 		"Item Tax Template",
 		{"company": company, "title": TAX_EXEMPT_TEMPLATE_TITLE, "disabled": 0},
 		"name",
 	)
+
+
+def ensure_tax_exempt_item_template(company: str) -> str:
+	existing = get_tax_exempt_item_template(company)
 	if existing:
 		cover_new_tax_accounts(existing, company)
 	if non_gst := india.get_untaxed_template(company, GIFT_CARD_GST_TREATMENT):
@@ -236,6 +247,10 @@ def ensure_tax_exempt_item_template(company: str) -> str:
 	return template.name
 
 
+def is_tax_exempt_placeholder(tax) -> bool:
+	return cstr(tax.account_head).startswith(f"{TAX_EXEMPT_ACCOUNT_NAME} - ") and not flt(tax.tax_amount)
+
+
 def cover_new_tax_accounts(template_name: str, company: str) -> None:
 	"""A tax account added after the template, such as GST turned on later, would otherwise tax gift cards."""
 	template = frappe.get_doc("Item Tax Template", template_name)
@@ -246,6 +261,7 @@ def cover_new_tax_accounts(template_name: str, company: str) -> None:
 	for account in missing:
 		template.append("taxes", {"tax_type": account, "tax_rate": 0})
 	set_zero_rate_treatment(template)
+	template.flags.ignore_validate = True
 	template.save(ignore_permissions=True)
 
 

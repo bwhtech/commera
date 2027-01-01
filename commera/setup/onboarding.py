@@ -13,6 +13,7 @@ from frappe.utils.data import add_days, add_years, cint, get_abbr, getdate
 
 from commera.catalog.collection_products import add_first_collection, add_store_collections_parent
 from commera.catalog.store_options import add_store_options
+from commera.checkout.cod import ensure_cod_charge_account
 from commera.commera.doctype.shop_web_page.default_pages import add_default_pages
 from commera.commera_payment_gateways.payment_modes import create_payment_modes
 from commera.importers.webshop import get_webshop_warehouse
@@ -182,6 +183,7 @@ def seed_commera_settings(
 	settings.default_price_list = price_list or settings.default_price_list or DEFAULT_PRICE_LIST
 	settings.sale_price_list = sale_price_list or settings.sale_price_list
 	settings.ecommerce_warehouse = warehouse or settings.ecommerce_warehouse or get_company_warehouse(company)
+	settings.charge_account_head = settings.charge_account_head or ensure_cod_charge_account(company)
 	if tax_defaults:
 		settings.update(tax_defaults)
 	settings.save(ignore_permissions=True)

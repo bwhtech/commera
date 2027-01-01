@@ -19,6 +19,10 @@ class CommeraStandardSettings(Document):
 		corners: DF.Literal["Square", "Subtle", "Default", "Rounded"]
 		facebook_url: DF.Data | None
 		font: DF.Data | None
+		gift_card_color: DF.Color | None
+		gift_card_image: DF.AttachImage | None
+		gift_card_logo: DF.AttachImage | None
+		gift_card_text_color: DF.Color | None
 		heading_font: DF.Data | None
 		instagram_url: DF.Data | None
 		logo: DF.AttachImage | None

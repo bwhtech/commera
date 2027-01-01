@@ -121,6 +121,12 @@ def get_shopper_order_condition(user: str):
 	if user == "Guest":
 		# Match nothing: `owner == "Guest"` would hand a guest every order a guest session owns.
 		return sales_order.name.isnull()
+	email = cstr(frappe.db.get_value("User", user, "email"))
+	return (sales_order.owner == user) | get_guest_order_condition(email)
+
+
+def get_guest_order_condition(email: str):
+	sales_order = DocType("Sales Order")
 	order_line, cart = DocType("Sales Order Item"), DocType("Quotation")
 	guest_orders = (
 		frappe.qb.from_(order_line)
@@ -129,10 +135,18 @@ def get_shopper_order_condition(user: str):
 		.select(order_line.parent)
 		.where((order_line.parenttype == "Sales Order") & (cart.custom_guest_cart_key != ""))
 	)
-	email = cstr(frappe.db.get_value("User", user, "email")).lower()
 	# Checkout lowercases contact_email, but User.email keeps the case the shopper signed up with.
-	return (sales_order.owner == user) | (
-		(Lower(sales_order.contact_email) == email) & sales_order.name.isin(guest_orders)
+	return (Lower(sales_order.contact_email) == email.lower()) & sales_order.name.isin(guest_orders)
+
+
+def has_guest_order(email: str) -> bool:
+	sales_order = DocType("Sales Order")
+	return bool(
+		frappe.qb.from_(sales_order)
+		.select(sales_order.name)
+		.where(get_guest_order_condition(email))
+		.limit(1)
+		.run()
 	)
 
 

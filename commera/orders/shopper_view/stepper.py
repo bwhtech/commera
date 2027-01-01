@@ -19,10 +19,13 @@ def build_stepper(
 	payment_summary: dict | None = None,
 	returned_on=None,
 	now: datetime | None = None,
+	is_store_pickup: bool = False,
 ) -> list[dict]:
 	now = now or now_datetime()
+	shipped_label = _("Ready for pickup") if is_store_pickup else _("Shipped")
+	delivered_label = _("Picked up") if is_store_pickup else _("Delivered")
 
-	if badge_key == "cancelled":
+	if badge_key == "cancelled" or badge_key.startswith("gift_card_"):
 		return []
 
 	if badge_key == "returned":
@@ -31,7 +34,7 @@ def build_stepper(
 		refunded = bool(payment_summary and payment_summary.get("state_key") == "refunded")
 		refunded_label = payment_summary.get("refunded_on_label", "") if payment_summary else ""
 		specs = [
-			("delivered", _("Delivered"), delivered_ts, "done"),
+			("delivered", delivered_label, delivered_ts, "done"),
 			("returned", _("Returned"), returned_on or delivered_ts, "done" if refunded else "current"),
 			("refunded", _("Refunded"), None, "done" if refunded else "upcoming"),
 		]
@@ -96,7 +99,9 @@ def build_stepper(
 	# Fixed 4-step mental model: Placed -> Preparing -> Shipped -> Delivered.
 	# Each step keeps its own factual date (Shipped always uses earliest_ship; partial delivery sits on Delivered).
 	prep_sub = _("On hold") if badge_key == "on_hold" else ""
-	ship_sub = _("Partly shipped") if badge_key == "partly_fulfilled" else ""
+	ship_sub = ""
+	if badge_key == "partly_fulfilled":
+		ship_sub = _("Partly ready") if is_store_pickup else _("Partly shipped")
 
 	delivered_count = sum(1 for p in packages if p.get("status") == "delivered" and not p.get("all_returned"))
 	deliv_sub = ""
@@ -106,8 +111,8 @@ def build_stepper(
 	steps_spec = [
 		("placed", _("Placed"), "", placed_on),
 		("preparing", _("Preparing"), prep_sub, prep_ts),
-		("shipped", _("Shipped"), ship_sub, earliest_ship),
-		("delivered", _("Delivered"), deliv_sub, latest_delivered),
+		("shipped", shipped_label, ship_sub, earliest_ship),
+		("delivered", delivered_label, deliv_sub, latest_delivered),
 	]
 	has_unshipped = bool(unfulfilled_items)
 	result = []

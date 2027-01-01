@@ -124,6 +124,39 @@ test('a cart with a line the market does not price is flagged', () => {
 	assert.equal(cart.has_unavailable, false);
 });
 
+test('a line is over stock once the whole cart asks for more than is left', () => {
+	const { cart } = load_starter();
+	const line = (values) => ({ item_code: 'SKU-1', available: true, ...values });
+	const is_over_stock = (...lines) => {
+		cart.cart = { lines };
+		return lines.map((entry) => cart.is_over_stock(entry));
+	};
+	const cases = [
+		[{ qty: 5, quantity_available: 5 }, false],
+		[{ qty: 5, quantity_available: 1 }, true],
+		[{ qty: 1, quantity_available: 0 }, true],
+		[{ qty: 1, quantity_available: -2 }, true],
+		[{ qty: 3, quantity_available: 2.5 }, true],
+		[{ qty: 5, quantity_available: null }, false],
+		[{ qty: 5, quantity_available: 0, available: false }, false],
+	];
+	for (const [values, expected] of cases) {
+		assert.deepEqual(
+			is_over_stock(line(values)),
+			[expected],
+			JSON.stringify(values),
+		);
+	}
+	assert.deepEqual(
+		is_over_stock(
+			line({ qty: 2, quantity_available: 3 }),
+			line({ qty: 2, quantity_available: 3 }),
+			line({ item_code: 'SKU-2', qty: 2, quantity_available: 3 }),
+		),
+		[true, true, false],
+	);
+});
+
 test('a code a market switch removed is a notice, not a chip', () => {
 	const { context } = load_starter();
 	const summary = context.order_summary();

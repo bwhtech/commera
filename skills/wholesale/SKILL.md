@@ -23,7 +23,7 @@ An approved buyer pays the prices of a wholesale price list: their own, or the d
 |---|---|
 | Waiting for approval, or approved | `customers.get_customers(tab)`. `tab` is b2b_pending or b2b. |
 | One buyer | `b2b.get_customer_b2b(customer)` |
-| Approve, reject, or change the price list | `b2b.save_customer_b2b(customer, b2b_status, price_list)`. `b2b_status` is Approved or Rejected. |
+| Approve, reject, or change the price list | `b2b.save_customer_b2b(customer, b2b_status, price_list)`. `b2b_status` is Approved or Rejected. Approving emails the buyer once; `emailed_to` is null when no email was sent. |
 
 Show the company name, their notes, and the price list they will get, then ask.
 

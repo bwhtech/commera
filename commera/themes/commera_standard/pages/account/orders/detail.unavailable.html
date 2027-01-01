@@ -1,0 +1,11 @@
+{% extends "components/base.html" %}
+{% from "components/account_shell.html" import account_shell with context %}
+
+{% block body %}
+{% call account_shell("", _("This order link no longer works"), show_nav=False, lede=_("A newer link may have replaced it. Enter your order number and email, and we will email you a new link.")) %}
+<div class="flex flex-wrap gap-3">
+	<a href="{{ url('/track-order') | e }}" class="button-primary">{{ _("Track your order") }}</a>
+	{% if login_url %}<a href="{{ login_url | e }}" class="button-secondary">{{ _("Sign in") }}</a>{% endif %}
+</div>
+{% endcall %}
+{% endblock %}

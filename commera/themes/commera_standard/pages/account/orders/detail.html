@@ -2,6 +2,7 @@
 {% from "components/account_shell.html" import account_shell with context %}
 {% from "components/macros/order_status.html" import order_status %}
 {% from "components/macros/image.html" import image with context %}
+{% from "components/macros/gift_card.html" import gift_card_thumb with context %}
 {% from "components/macros/icons.html" import icon, spinner %}
 {% set v = order_view %}
 {% set order = v.order %}
@@ -27,15 +28,31 @@
 <div class="{{ class }} flex justify-between gap-3"><dt class="min-w-0 [overflow-wrap:anywhere]"><bdi>{{ label | e }}</bdi></dt><dd class="shrink-0 whitespace-nowrap"><bdi>{{ commera.format.signed_money_html(-amount, order.currency) if sign else commera.format.money_html(amount, order.currency) }}</bdi></dd></div>
 {%- endmacro %}
 
+{% macro pickup_store_lines(pickup_store) %}
+{% if pickup_store.title %}<span class="block font-medium text-ink-gray-9"><bdi>{{ pickup_store.title | e }}</bdi></span>{% endif %}
+{% set pickup_street = ", ".join([pickup_store.address_line1, pickup_store.address_line2] | select) %}
+{% if pickup_street %}<span class="block"><bdi>{{ pickup_street | e }}</bdi></span>{% endif %}
+{% set pickup_city = ", ".join([pickup_store.city, pickup_store.state, pickup_store.pincode] | select) %}
+{% if pickup_city %}<span class="block"><bdi>{{ pickup_city | e }}</bdi></span>{% endif %}
+{% if pickup_store.country %}<span class="block"><bdi>{{ pickup_store.country | e }}</bdi></span>{% endif %}
+{% if pickup_store.phone %}<span class="mt-1 block text-ink-gray-6"><bdi dir="ltr">{{ pickup_store.phone | e }}</bdi></span>{% endif %}
+{% if pickup_store.hours %}<span class="mt-1 block text-ink-gray-6"><bdi>{{ pickup_store.hours | e }}</bdi></span>{% endif %}
+{% if pickup_store.directions_url %}<a href="{{ pickup_store.directions_url | e }}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-block text-xs font-medium text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Directions") }}</a>{% endif %}
+{%- endmacro %}
+
 {% macro item_row(line, muted=False, suppress_returned_badge=False) %}
 <li class="flex items-start gap-4 px-5 py-4 sm:items-center sm:px-6 {{ 'opacity-75' if muted else '' }}">
+	{% if line.is_gift_card and not line.image %}
+	<span class="w-20 shrink-0">{{ gift_card_thumb() }}</span>
+	{% else %}
 	{{ image(line.image, alt=line.title, width=160, class="aspect-square size-16 shrink-0 rounded-xl object-cover dark:brightness-[0.93]") }}
+	{% endif %}
 	<div class="min-w-0 flex-1">
 		<div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 			<div class="min-w-0">
 				<p class="text-md font-medium text-ink-gray-9 [overflow-wrap:anywhere]"><bdi>{{ line.title | e | replace(" — ", "\u00a0— ") }}</bdi></p>
 				<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-gray-6">
-					{% if line.size %}<span>{{ _("Size") }} <bdi>{{ line.size | e }}</bdi></span><span aria-hidden="true">·</span>{% endif %}
+					{% if line.size and not line.is_gift_card %}<span>{{ _("Size") }} <bdi>{{ line.size | e }}</bdi></span><span aria-hidden="true">·</span>{% endif %}
 					{% if line.qty == 1 %}
 					<span class="tabular">{{ _("Qty 1") }}</span>
 					{% else %}
@@ -47,7 +64,7 @@
 					<span x-cloak x-show='pending_items.includes({{ line.item_code | tojson }})' class="inline-flex h-6 items-center gap-1.5 rounded-full bg-surface-amber-2 px-2.5 text-xs font-medium text-ink-amber-9"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ _("Return requested") }}</span>
 				</div>
 				{% if line.recipient_summary %}
-				<p class="mt-1 text-sm text-ink-gray-6 [overflow-wrap:anywhere]"><bdi>{{ line.recipient_summary | e }}</bdi></p>
+				<p class="mt-1 whitespace-pre-line text-sm text-ink-gray-6 [overflow-wrap:anywhere]"><bdi>{{ line.recipient_summary | replace(" · ", "\n") | e }}</bdi></p>
 				{% endif %}
 			</div>
 			<p class="tabular shrink-0 whitespace-nowrap text-md font-medium text-ink-gray-9"><bdi>{{ commera.format.money_html(line.amount, order.currency) }}</bdi></p>
@@ -107,7 +124,7 @@
 		<div class="flex items-center justify-between gap-3 rounded-xl bg-surface-gray-1 px-4 py-3 text-sm xl:hidden">
 			<span class="text-ink-gray-6">
 				{% if v.payment_summary.state_key == "paid" %}{{ _("Paid") }}
-				{% elif v.payment_summary.state_key == "cod" %}{{ _("Pay on delivery") }}
+				{% elif v.payment_summary.state_key == "cod" %}{{ _("Pay at pickup") if v.is_store_pickup else _("Pay on delivery") }}
 				{% elif v.payment_summary.state_key == "refunded" %}{{ _("Refunded") }}
 				{% elif v.payment_summary.state_key == "not_charged" %}{{ _("Not charged") }}
 				{% elif v.payment_summary.state_key == "partially_paid" %}{{ _("Partly paid") }}
@@ -122,7 +139,7 @@
 	{% if v.is_limited %}
 	<div class="flex items-start gap-3 rounded-2xl border border-outline-gray-2 bg-surface-gray-1 px-5 py-4 text-sm text-ink-gray-7 sm:px-6">
 		<span class="mt-0.5 shrink-0 text-ink-gray-6">{{ icon("alert", "size-5") }}</span>
-		<p>{{ _("This order link is older, so the delivery address and payment details are hidden.") }} <a href="{{ url('/track-order') | e }}" class="font-medium text-ink-gray-9 link">{{ _("Get a new link by email") }}</a></p>
+		<p>{{ _("This order link is older, so the pickup address and payment details are hidden.") if v.is_store_pickup else _("This order link is older, so the delivery address and payment details are hidden.") }} <a href="{{ url('/track-order') | e }}" class="font-medium text-ink-gray-9 link">{{ _("Get a new link by email") }}</a></p>
 	</div>
 	{% endif %}
 
@@ -138,7 +155,7 @@
 						<div class="min-w-0">
 							<h2 class="text-lg font-medium text-ink-red-8">{{ _("Action needed: {0}").format(v.hold_alert.reason | e) }}</h2>
 							<p class="mt-1 text-sm text-ink-gray-8">
-								{% if v.hold_alert.note %}{{ v.hold_alert.note | e }} {% endif %}{% if v.hold_is_address %}{{ _("Contact support with your order number to confirm your delivery details and resume dispatch.") }}{% else %}{{ _("Contact support with your order number so we can resolve this hold and resume dispatch.") }}{% endif %}
+								{% if v.hold_alert.note %}{{ v.hold_alert.note | e }} {% endif %}{% if v.hold_is_address %}{{ _("Contact support with your order number to confirm your delivery details and resume dispatch.") }}{% elif v.is_store_pickup %}{{ _("Contact support with your order number so we can resolve this hold.") }}{% else %}{{ _("Contact support with your order number so we can resolve this hold and resume dispatch.") }}{% endif %}
 							</p>
 						</div>
 					</div>
@@ -169,7 +186,7 @@
 				<div class="border-b border-outline-gray-2 pb-4">
 					<h2 class="text-2xl font-medium text-ink-gray-9">{{ _("Choose items to return") }}</h2>
 					{% if v.return_info.return_headline %}
-					<p class="mt-1 text-sm text-ink-gray-6">{{ v.return_info.return_headline }} · {{ _("Delivered items only") }}</p>
+					<p class="mt-1 text-sm text-ink-gray-6">{{ v.return_info.return_headline }} · {{ _("Picked up items only") if v.is_store_pickup else _("Delivered items only") }}</p>
 					{% endif %}
 				</div>
 
@@ -191,7 +208,7 @@
 												<span class="block text-md font-medium text-ink-gray-9 [overflow-wrap:anywhere]"><bdi x-text="item.title"></bdi></span>
 												<span class="mt-1 block text-sm text-ink-gray-6">
 													<span x-show="item.size"><bdi x-text="item.size"></bdi> · </span>
-													<span class="tabular" x-text="'{{ _('Qty') }} ' + item.max_qty + ' {{ _('delivered') }}'"></span>
+													<span class="tabular" x-text="'{{ _('Qty') }} ' + item.max_qty + ' {{ _('picked up') if v.is_store_pickup else _('delivered') }}'"></span>
 												</span>
 												<span x-show="item.return_by_label" class="tabular mt-1 block text-sm text-ink-gray-6"><bdi x-text="item.return_by_label"></bdi></span>
 											</div>
@@ -264,7 +281,7 @@
 					</div>
 					{% if v.payment_summary.cod_due_amount > 0 %}
 					<div class="inline-flex shrink-0 items-center gap-2 self-start rounded-xl border border-outline-amber-3 bg-surface-amber-1 px-3.5 py-2 sm:self-center">
-						<span class="text-xs font-medium text-ink-amber-9">{{ _("Pay on delivery") }}</span>
+						<span class="text-xs font-medium text-ink-amber-9">{{ _("Pay at pickup") if v.is_store_pickup else _("Pay on delivery") }}</span>
 						<span class="tabular text-sm font-semibold text-ink-gray-9"><bdi>{{ commera.format.money_html(v.payment_summary.cod_due_amount, order.currency) }}</bdi></span>
 					</div>
 					{% endif %}
@@ -398,7 +415,7 @@
 			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
 				<div class="border-b border-outline-gray-2 bg-surface-gray-1 px-5 py-4 dark:bg-surface-gray-2/70 sm:px-6">
 					<h3 class="text-md font-medium text-ink-gray-9">{{ _("Digital gift cards") }}</h3>
-					<p class="mt-1 text-sm text-ink-gray-6">{{ _("Delivered by email · {0}").format(v.digital_count_label) }}</p>
+					<p class="mt-1 text-sm text-ink-gray-6">{{ _("By email · {0}").format(v.digital_count_label) }}</p>
 				</div>
 				<ul class="divide-y divide-outline-gray-2">
 					{% for line in v.digital_items %}
@@ -412,8 +429,8 @@
 			{% if v.unfulfilled_items %}
 			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
 				<div class="border-b border-outline-gray-2 bg-surface-gray-1 px-5 py-4 dark:bg-surface-gray-2/70 sm:px-6">
-					<h3 class="text-md font-medium text-ink-gray-9">{{ _("Awaiting shipment") if v.packages else _("Items in your order") }}</h3>
-					<p class="mt-1 text-sm text-ink-gray-6">{{ _("Dispatch date not confirmed yet · {0}").format(v.unfulfilled_count_label | e) }}</p>
+					<h3 class="text-md font-medium text-ink-gray-9">{{ _("Items in your order") if not v.packages else _("Still being prepared") if v.is_store_pickup else _("Awaiting shipment") }}</h3>
+					<p class="mt-1 text-sm text-ink-gray-6">{{ (_("Not ready for pickup yet · {0}") if v.is_store_pickup else _("Dispatch date not confirmed yet · {0}")).format(v.unfulfilled_count_label | e) }}</p>
 				</div>
 				<ul class="divide-y divide-outline-gray-2">
 					{% for line in v.unfulfilled_items %}
@@ -495,7 +512,7 @@
 					<p class="mt-2 text-sm font-medium text-ink-gray-8">{{ _("Not charged") }}</p>
 					<p class="mt-0.5 text-xs text-ink-gray-6">{{ _("No payment was collected for this order") }}</p>
 					{% elif v.payment_summary.state_key == "cod" %}
-					<p class="mt-2 text-sm font-medium text-ink-gray-9">{{ _("Cash on delivery") }}</p>
+					<p class="mt-2 text-sm font-medium text-ink-gray-9">{{ _("Pay at pickup") if v.is_store_pickup else _("Cash on delivery") }}</p>
 					<p class="mt-0.5 text-xs text-ink-gray-6">{{ _("Pay when you pick up your order") if v.is_store_pickup else _("Pay when your package arrives") }}</p>
 					{% elif v.payment_summary.state_key == "paid" %}
 					<p class="mt-2 flex items-center gap-1.5 text-sm font-medium text-ink-green-8">
@@ -562,7 +579,7 @@
 				{# Compact collapsible delivery/contact disclosure on closed (Returned / Cancelled) orders #}
 				<details class="group rounded-2xl border border-outline-gray-2 bg-surface-base">
 					<summary class="flex list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9 sm:px-6 [&::-webkit-details-marker]:hidden">
-						<span class="eyebrow">{{ _("Pickup & contact") if v.is_store_pickup else _("Delivery & contact") }}</span>
+						<span class="eyebrow">{{ _("Billing & contact") if v.is_digital_only else _("Pickup & contact") if v.is_store_pickup else _("Delivery & contact") }}</span>
 						<span class="text-ink-gray-5 transition-transform group-open:rotate-180">{{ icon("down", "size-4") }}</span>
 					</summary>
 					<div class="flex flex-col gap-4 border-t border-outline-gray-2 px-5 py-4 sm:px-6">
@@ -570,19 +587,12 @@
 						<div>
 							<p class="text-xs font-medium text-ink-gray-6">{{ _("Pickup from") }}</p>
 							<address class="mt-1.5 not-italic text-sm leading-relaxed text-ink-gray-7">
-								{% if v.pickup_store.title %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.pickup_store.title | e }}</bdi></span>{% endif %}
-								{% set pickup_street = ", ".join([v.pickup_store.address_line1, v.pickup_store.address_line2] | select) %}
-								{% if pickup_street %}<span class="block"><bdi>{{ pickup_street | e }}</bdi></span>{% endif %}
-								{% set pickup_city = ", ".join([v.pickup_store.city, v.pickup_store.state, v.pickup_store.pincode] | select) %}
-								{% if pickup_city %}<span class="block"><bdi>{{ pickup_city | e }}</bdi></span>{% endif %}
-								{% if v.pickup_store.country %}<span class="block"><bdi>{{ v.pickup_store.country | e }}</bdi></span>{% endif %}
-								{% if v.pickup_store.phone %}<span class="mt-1 block text-ink-gray-6"><bdi dir="ltr">{{ v.pickup_store.phone | e }}</bdi></span>{% endif %}
-								{% if v.pickup_store.directions_url %}<a href="{{ v.pickup_store.directions_url | e }}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-block text-xs font-medium text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Directions") }}</a>{% endif %}
+								{{ pickup_store_lines(v.pickup_store) }}
 							</address>
 						</div>
 						{% elif address %}
 						<div>
-							<p class="text-xs font-medium text-ink-gray-6">{{ _("Delivery address") }}</p>
+							<p class="text-xs font-medium text-ink-gray-6">{{ _("Billing address") if v.is_digital_only else _("Delivery address") }}</p>
 							<address class="mt-1.5 not-italic text-sm leading-relaxed text-ink-gray-7">
 								{% if v.recipient_name %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.recipient_name | e }}</bdi></span>{% endif %}
 								<span class="block"><bdi>{{ ", ".join([address.address_line1, address.address_line2] | select) | e }}</bdi></span>
@@ -604,7 +614,7 @@
 				<section class="flex flex-col gap-5 rounded-2xl border {{ 'border-outline-red-3' if v.hold_is_address else 'border-outline-gray-2' }} bg-surface-base p-5 sm:p-6">
 					<div>
 						<div class="flex items-center justify-between gap-2">
-							<h2 class="eyebrow">{{ _("Pickup from") if v.is_store_pickup else _("Delivery address") }}</h2>
+							<h2 class="eyebrow">{{ _("Billing address") if v.is_digital_only else _("Pickup from") if v.is_store_pickup else _("Delivery address") }}</h2>
 							{% if v.hold_is_address and not v.is_store_pickup %}
 							<span class="text-xs font-medium text-ink-red-8">{{ _("Needs confirmation") }}</span>
 							{% endif %}
@@ -612,14 +622,7 @@
 						{% if v.is_store_pickup %}
 							{% if v.pickup_store %}
 							<address class="mt-2 not-italic text-sm leading-relaxed text-ink-gray-7">
-								{% if v.pickup_store.title %}<span class="block font-medium text-ink-gray-9"><bdi>{{ v.pickup_store.title | e }}</bdi></span>{% endif %}
-								{% set pickup_street = ", ".join([v.pickup_store.address_line1, v.pickup_store.address_line2] | select) %}
-								{% if pickup_street %}<span class="block"><bdi>{{ pickup_street | e }}</bdi></span>{% endif %}
-								{% set pickup_city = ", ".join([v.pickup_store.city, v.pickup_store.state, v.pickup_store.pincode] | select) %}
-								{% if pickup_city %}<span class="block"><bdi>{{ pickup_city | e }}</bdi></span>{% endif %}
-								{% if v.pickup_store.country %}<span class="block"><bdi>{{ v.pickup_store.country | e }}</bdi></span>{% endif %}
-								{% if v.pickup_store.phone %}<span class="mt-1 block text-ink-gray-6"><bdi dir="ltr">{{ v.pickup_store.phone | e }}</bdi></span>{% endif %}
-								{% if v.pickup_store.directions_url %}<a href="{{ v.pickup_store.directions_url | e }}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-block text-xs font-medium text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Directions") }}</a>{% endif %}
+								{{ pickup_store_lines(v.pickup_store) }}
 							</address>
 							{% else %}
 							<p class="mt-2 text-sm text-ink-gray-6">—</p>
@@ -657,7 +660,7 @@
 			{# Flush-left Need Help card matching ORDER SUMMARY and DELIVERY ADDRESS axis #}
 			<section class="rounded-2xl border border-outline-gray-2 bg-surface-base p-5 sm:p-6">
 				<h2 class="eyebrow flex items-center gap-1.5">{{ icon("help", "size-3.5 shrink-0 text-ink-gray-6") }}<span>{{ _("Need help") }}</span></h2>
-				<p class="mt-2 text-sm text-ink-gray-6">{{ _("Questions about delivery, returns, or billing for this order?") }}</p>
+				<p class="mt-2 text-sm text-ink-gray-6">{{ _("Questions about pickup, returns, or billing for this order?") if v.is_store_pickup else _("Questions about delivery, returns, or billing for this order?") }}</p>
 				<div class="mt-3 flex flex-wrap gap-3 text-sm font-medium">
 					<a href="{{ v.support.href | e }}" class="text-ink-gray-9 link">{{ _("Contact support") }}</a>
 					{% if not is_owner %}

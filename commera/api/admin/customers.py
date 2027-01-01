@@ -33,6 +33,7 @@ from commera.api.admin.orders import (
 	read_paid_orders,
 )
 from commera.b2b.settings import is_b2b_enabled
+from commera.orders.digital import pick_digital_names
 from commera.orders.packages import payable_total
 from commera.orders.payments import describe_payment_method
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
@@ -525,6 +526,10 @@ def read_customer_webshop_orders(customer: str) -> list:
 				"per_delivered",
 				"total_qty",
 				"custom_ecommerce_payment_mode",
+				"custom_ecommerce_status",
+				"commera_contains_gift_card",
+				"commera_digital_only",
+				"custom_is_store_pickup",
 			]
 		)
 		.where(sales_order.order_type == "Shopping Cart")
@@ -631,7 +636,7 @@ def read_customer_orders(webshop_orders: list, paid_orders: dict | None) -> list
 		return []
 
 	order_names = [row.name for row in orders]
-	lifecycles = read_order_lifecycles(order_names)
+	lifecycles = read_order_lifecycles(order_names, pick_digital_names(orders))
 
 	rows = []
 	for row in orders:

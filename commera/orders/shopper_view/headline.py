@@ -3,7 +3,9 @@ import re
 from frappe import _
 from frappe.utils.data import cstr, flt
 
+from commera.orders.shopper_view.digital import build_digital_headline
 from commera.orders.shopper_view.labels import format_day_label, format_money_plain
+from commera.orders.shopper_view.pickup import build_pickup_headline
 
 
 def build_headline(
@@ -20,11 +22,16 @@ def build_headline(
 	key = badge["key"]
 	currency = order["currency"]
 
+	if key.startswith("gift_card_"):
+		return build_digital_headline(sig["digital"])
+	is_store_pickup = sig.get("is_store_pickup")
+	if is_store_pickup and (headline := build_pickup_headline(key, sig, unfulfilled_items, return_info)):
+		return headline
 	if key == "on_hold":
 		hold_reason = cstr((sig.get("held") or {}).get("reason") or "").lower()
 		subline = (
 			_("We'll resume packing as soon as your delivery address is confirmed")
-			if "address" in hold_reason
+			if "address" in hold_reason and not is_store_pickup
 			else _("We'll resume packing once this hold is resolved")
 		)
 		return (_("Fulfilment paused"), subline)
@@ -49,7 +56,14 @@ def build_headline(
 			)
 		if p_key in ("paid", "partially_paid"):
 			return (date_clause, _("Your refund is being processed"))
-		return (date_clause, _("This order was cancelled before shipment"))
+		if sig.get("digital"):
+			return date_clause, ""
+		return (
+			date_clause,
+			_("This order was cancelled before pickup")
+			if is_store_pickup
+			else _("This order was cancelled before shipment"),
+		)
 	if key == "returned":
 		if payment_summary["state_key"] == "refunded":
 			amount_str = format_money_plain(payment_summary["refunded_amount"], currency)
@@ -139,7 +153,7 @@ def build_headline(
 			if can_cancel
 			else confirmed_prefix
 		)
-		return _("Preparing to ship"), sub
+		return _("Preparing for pickup") if is_store_pickup else _("Preparing to ship"), sub
 	if key == "confirmation_pending":
 		sub = (
 			_("We'll confirm your order shortly · You can cancel before preparation starts")

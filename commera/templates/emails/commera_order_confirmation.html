@@ -21,6 +21,9 @@
 {{ email.totals(order.totals, order.currency) }}
 {%- endcall %}
 {%- call email.card() %}
+{%- if order.pickup_store %}
+{{ email.address_block(_("Pick up from"), {"name": order.pickup_store.title, "lines": order.pickup_store.lines}, [order.pickup_store.phone, order.pickup_store.hours]) }}
+{%- endif %}
 {{ email.address_block(_("Shipping to"), order.shipping, [order.contact_mobile]) }}
 {%- if order.billing or order.shipping %}
 {{ email.billing_block(_("Billing to"), order.billing, [order.tax_id], _("Same as shipping address") if order.shipping else "") }}

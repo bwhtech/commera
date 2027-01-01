@@ -1,0 +1,72 @@
+{% macro gift_card_face(amount=None, amount_expression="") %}
+{% set image = theme.gift_card_image if theme is defined else "" %}
+{% set logo = (theme.gift_card_logo if theme is defined) or (get_configured_brand_assets().logo if get_configured_brand_assets is defined) %}
+{% set auto_ink = theme is defined and theme.gift_card_color and not theme.gift_card_text_color %}
+{% set name = shop_name if shop_name is defined and shop_name else _("Gift card") %}
+<div class="@container relative aspect-[1.586/1] w-full overflow-hidden rounded-[inherit] bg-gift-card text-on-gift-card [print-color-adjust:exact]{{ ' gift-card-auto-ink' if auto_ink }}">
+	{% if image %}
+	<img src="{{ image | e }}" alt="" class="absolute inset-0 size-full object-cover">
+	<div class="absolute inset-0 hidden bg-linear-to-t from-gift-card/85 via-gift-card/30 to-gift-card/65 @[7.5rem]:block"></div>
+	{% else %}
+	{% if name | length <= 18 %}
+	<span class="absolute hidden @[7.5rem]:block -end-[2cqw] top-0 select-none font-heading text-[46cqw] font-semibold leading-none text-on-gift-card/8" aria-hidden="true">{{ name[:1] | upper | e }}</span>
+	{% endif %}
+	<div class="absolute inset-0 bg-linear-to-br from-on-gift-card/18 via-transparent via-55% to-on-gift-card/6"></div>
+	{% endif %}
+	{% if not image %}
+	<span class="absolute inset-0 grid place-items-center font-heading text-[36cqw] font-semibold leading-none @[7.5rem]:hidden" aria-hidden="true">{{ name[:1] | upper | e }}</span>
+	{% endif %}
+	<div class="absolute inset-0 hidden flex-col justify-between p-[7cqw] @[7.5rem]:flex">
+		<div class="flex min-w-0">
+			{% if logo %}
+			<img src="{{ logo | e }}" alt="{{ name | e }}" class="h-[11cqw] w-auto max-w-[50cqw] object-contain object-left rtl:object-right">
+			{% else %}
+			<p class="truncate font-heading text-[max(7.5cqw,0.8125rem)] font-semibold leading-tight tracking-tight"><bdi>{{ name | e }}</bdi></p>
+			{% endif %}
+		</div>
+		<div class="flex flex-wrap items-end justify-between gap-x-[4cqw] gap-y-[1.5cqw]">
+			<p class="whitespace-nowrap text-[max(4cqw,0.75rem)] font-medium leading-tight text-on-gift-card/75">{{ _("Gift card") }}</p>
+			{% if amount is not none %}
+			<p x-ref="card_amount" class="tabular whitespace-nowrap text-[10cqw] font-semibold leading-none tracking-tight"{% if amount_expression %} x-html="{{ amount_expression }}"{% endif %}>{{ amount }}</p>
+			{% endif %}
+		</div>
+	</div>
+	<div class="absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-on-gift-card/12"></div>
+</div>
+{%- endmacro %}
+
+{% macro gift_card_thumb(class="w-full rounded-md") %}
+{% set image = theme.gift_card_image if theme is defined else "" %}
+{% set auto_ink = theme is defined and theme.gift_card_color and not theme.gift_card_text_color %}
+<span class="group/card relative block aspect-[1.586/1] overflow-hidden bg-gift-card text-on-gift-card shadow-sm [print-color-adjust:exact] {{ class }}{{ ' gift-card-auto-ink' if auto_ink }}" aria-hidden="true">
+	{% if image %}
+	<img src="{{ image | e }}" alt="" class="absolute inset-0 size-full object-cover">
+	{% else %}
+	<span class="absolute inset-0 bg-linear-to-br from-on-gift-card/18 via-transparent via-55% to-on-gift-card/6"></span>
+	<svg viewBox="0 0 100 63" class="absolute inset-0 size-full rtl:-scale-x-100" fill="none" stroke="currentColor">
+		<path d="M33 0v63M0 28h100" stroke-width="3" class="opacity-75"/>
+		<g transform="translate(33 28) scale(.92)" stroke-width="2.4" stroke-linejoin="round">
+			<path d="m0 0-9 15" stroke-linecap="round" class="transition-[rotate,scale] duration-300 ease-spring motion-safe:group-hover/card:rotate-[16deg]"/>
+			<path d="m0 0 9 15" stroke-linecap="round" class="transition-[rotate,scale] duration-300 ease-spring motion-safe:group-hover/card:-rotate-[16deg]"/>
+			<path d="M0 0C-6-10-18-11-18-4s10 8 18 4Z" class="transition-[rotate,scale] duration-300 ease-spring fill-gift-card motion-safe:group-hover/card:rotate-[14deg] motion-safe:group-hover/card:scale-120"/>
+			<path d="M0 0C6-10 18-11 18-4s-10 8-18 4Z" class="transition-[rotate,scale] duration-300 ease-spring fill-gift-card motion-safe:group-hover/card:-rotate-[14deg] motion-safe:group-hover/card:scale-120"/>
+			<circle r="3" fill="currentColor" stroke="none"/>
+		</g>
+	</svg>
+	{% endif %}
+	<span class="absolute inset-y-0 start-0 w-1/2 -translate-x-full -skew-x-12 bg-linear-to-r from-transparent via-on-gift-card/25 to-transparent motion-safe:group-hover/card:translate-x-[200%] motion-safe:group-hover/card:transition-transform motion-safe:group-hover/card:duration-600 motion-safe:group-hover/card:ease-in-out rtl:translate-x-full rtl:skew-x-12 motion-safe:rtl:group-hover/card:-translate-x-[200%]"></span>
+	<span class="absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-on-gift-card/12"></span>
+</span>
+{%- endmacro %}
+
+{% macro segmented(name, picked, first, second) %}
+<div class="relative grid grid-cols-2 rounded-lg bg-surface-gray-2 p-1">
+	<span :class="{{ picked }} && 'translate-x-full rtl:-translate-x-full'" class="absolute inset-y-1 start-1 w-[calc(50%-0.25rem)] rounded-md bg-surface-elevation-2 shadow-sm transition-transform dark:bg-surface-gray-4 duration-200 ease-out" aria-hidden="true"></span>
+	{% for label, pick, value in [(first[0], first[1], "false"), (second[0], second[1], "true")] %}
+	<label data-{{ name }}="{{ value }}" class="relative flex min-h-11 select-none sm:min-h-10 items-center justify-center rounded-md px-3 text-center text-md font-medium text-ink-gray-6 transition-colors duration-200 hover:text-ink-gray-8 has-[:checked]:text-ink-gray-9 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink-gray-9">
+		<input type="radio" name="{{ name }}" value="{{ value }}" :checked="{{ picked }} === {{ value }}" {{ "checked" if value == "false" }} @change="{{ pick }}" class="sr-only">
+		<span>{{ label }}</span>
+	</label>
+	{% endfor %}
+</div>
+{%- endmacro %}

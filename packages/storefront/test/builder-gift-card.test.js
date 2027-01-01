@@ -266,7 +266,7 @@ test('Builder gift card recipient form delegates localized validation to commera
 	);
 
 	const translations = {
-		'Enter a recipient email address to send this gift card as a gift.':
+		'Enter an email address.':
 			'أدخل البريد الإلكتروني للمستلم لإرسال بطاقة الهدية هذه كهدية.',
 		'Enter a valid send date in YYYY-MM-DD format.':
 			'أدخل تاريخ إرسال صالحاً بصيغة YYYY-MM-DD.',

@@ -3,7 +3,7 @@
 {{ email.header(brand, _("Order {0}").format(order.name)) }}
 {%- call email.card(first=True) %}
 {{ email.heading(_("Your order {0} is cancelled.").format(order.name)) }}
-{{ email.intro(_("Nothing will be shipped, and you don't need to do anything.")) }}
+{{ email.intro(_("There is nothing to pick up, and you don't need to do anything.") if order.is_store_pickup else _("Nothing will be shipped, and you don't need to do anything.")) }}
 {%- if order.paid_amount %}
 {%- if order.payment_mode %}
 {{ email.amount_panel(_("Your refund"), email_money(order.paid_amount, order.currency), _("Back to {0}."), order.payment_mode) }}

@@ -1,14 +1,16 @@
 {% from "components/macros/availability.html" import unavailable_label %}
+{% from "components/macros/gift_card.html" import gift_card_thumb with context %}
 {% from "components/macros/icons.html" import icon %}
 
 {# `amount`: an expression for commera.format.money HTML. `unavailable`: an expression true for a line
    the market has no price for; `remove` then removes it. #}
-{% macro summary_line(image, title, subtitle, qty, amount, unavailable=None, remove=None, note=None) -%}
-<li class="flex items-center gap-3">
+{% macro summary_line(image, title, subtitle, qty, amount, unavailable=None, remove=None, note=None, gift_card="false") -%}
+<li class="flex items-center gap-4">
 	<div class="relative w-14 shrink-0">
-		<div class="media grid aspect-[3/4] place-items-center overflow-hidden rounded-lg text-ink-gray-4">
+		<div :class="!({{ image }}) && {{ gift_card }} || 'media aspect-[3/4] overflow-hidden rounded-lg'" class="grid place-items-center text-ink-gray-4">
 			<img x-show="{{ image }}" :src="{{ image }}" alt="" class="size-full object-cover object-top">
-			<span x-show="!({{ image }})">{{ icon("image", "size-5") }}</span>
+			<span x-show="!({{ image }}) && !({{ gift_card }})">{{ icon("image", "size-5") }}</span>
+			<span x-show="!({{ image }}) && {{ gift_card }}" class="w-full">{{ gift_card_thumb() }}</span>
 		</div>
 		<span class="absolute -end-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full px-1 bg-brand text-xs font-medium text-on-brand" x-text="{{ qty }}"></span>
 	</div>
@@ -19,7 +21,7 @@
 		</div>
 		<p class="mt-1 text-base text-ink-gray-6 [overflow-wrap:anywhere]" x-show="{{ subtitle }}"><bdi x-text="{{ subtitle }}"></bdi></p>
 		{%- if note %}
-		<p class="mt-1 text-sm text-ink-gray-6 [overflow-wrap:anywhere]" x-show="{{ note }}"><bdi x-text="{{ note }}"></bdi></p>
+		<p class="mt-1 whitespace-pre-line text-sm text-ink-gray-6 [overflow-wrap:anywhere]" x-show="{{ note }}"><bdi x-text="{{ note }}"></bdi></p>
 		{%- endif %}
 		{%- if unavailable %}
 		<div x-show="{{ unavailable }}" class="mt-1 flex flex-wrap items-center gap-x-3">
