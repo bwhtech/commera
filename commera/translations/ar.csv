@@ -6568,7 +6568,17 @@ Changes 1 variant in {0}. Saves right away.,يغيّر متغيّرًا واحد
 Changes {0} variants across {1}. Saves right away.,يغيّر {0} متغيّرات عبر {1}. يُحفظ فورًا.
 Leave Price blank to keep each variant's current regular price.,اترك حقل «السعر» فارغًا للاحتفاظ بالسعر الأصلي الحالي لكل متغيّر.
 Price updated for {0} of {1} selected. {2} failed,تم تحديث السعر لـ {0} من {1} محددة. فشل {2}
-Wholesale access given. Email the customer to let them know — no automatic email is sent.,تم منح صلاحية الشراء بالجملة. راسل العميل بالبريد الإلكتروني لإبلاغه — لا تُرسل رسالة تلقائية.
+Wholesale access given and emailed to {0},تم منح صلاحية الشراء بالجملة وإرسال رسالة إلى {0}
+Wholesale access given. No email was sent.,تم منح صلاحية الشراء بالجملة. لم تُرسل رسالة بريد إلكتروني.
+Your {store_name} wholesale account is approved,تمت الموافقة على حساب الجملة الخاص بك في {store_name}
+Wholesale approved,الموافقة على حساب الجملة
+Sent when you give a customer wholesale access.,تُرسل عندما تمنح العميل صلاحية الشراء بالجملة.
+Sign in to see wholesale prices at {0}.,سجّل الدخول لرؤية أسعار الجملة في {0}.
+"{0}, your wholesale account is approved.",{0}، تمت الموافقة على حساب الجملة الخاص بك.
+Your wholesale account is approved.,تمت الموافقة على حساب الجملة الخاص بك.
+Sign in at {0} with {1} to see wholesale prices.,سجّل الدخول إلى {0} باستخدام {1} لرؤية أسعار الجملة.
+See wholesale prices,عرض أسعار الجملة
+You're receiving this because {0} gave your account wholesale access.,تصلك هذه الرسالة لأن {0} منح حسابك صلاحية الشراء بالجملة.
 "They return to retail prices and can no longer open or pay existing wholesale quotes. Past orders stay the same, and they are not emailed.",سيعود إلى أسعار التجزئة ولن يتمكن بعد الآن من فتح عروض أسعار الجملة الحالية أو دفعها. تبقى الطلبات السابقة كما هي، ولا تُرسل إليه رسالة بريد إلكتروني.
 They stay on retail prices and can apply again. They are not emailed automatically.,يبقى على أسعار التجزئة ويمكنه التقديم مرة أخرى. لا تُرسل إليه رسالة بريد إلكتروني تلقائيًا.
 Keep pending,الإبقاء قيد المراجعة
