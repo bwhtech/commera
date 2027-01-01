@@ -1,5 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent, provide, ref, shallowReactive, watch } from 'vue'
+import { DialogTitle } from 'reka-ui'
 import { START_LOCATION, routeLocationKey } from 'vue-router'
 import { useDebounceFn, useEventListener, useMounted } from '@vueuse/core'
 import { FrappeUIProvider, PageHeader, Spinner } from 'frappe-ui'
@@ -16,6 +17,9 @@ import AppSettingsDialog from './components/settings/AppSettingsDialog.vue'
 import SearchPalette from './components/SearchPalette.vue'
 import ImportDialog from './components/import/ImportDialog.vue'
 import AddProductDialog from './components/AddProductDialog.vue'
+import DialogShell from './components/DialogShell.vue'
+import ReleaseTour from './components/whatsNew/ReleaseTour.vue'
+import { whatsNewOpen } from './ia/whatsNew'
 import AppearanceDialog from './components/AppearanceDialog.vue'
 import LanguageDialog from './components/LanguageDialog.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
@@ -37,6 +41,7 @@ const Layout = computed(() => (isMobileViewport.value ? MobileLayout : AppShell)
 // The page renders once, outside both shells, and is teleported into whichever one is up: swapping
 // shells at the breakpoint would otherwise remount the page and drop whatever it held unsaved.
 const pageOutlet = ref(null)
+const tourFooter = ref(null)
 // The outlet ref is set once the app has mounted. A page rendered before that is moved into it,
 // and a moved iframe reloads, so the editors' previews loaded twice.
 const isMounted = useMounted()
@@ -96,6 +101,13 @@ provide(routeLocationKey, shallowReactive(injectedRoute))
     <!-- Both shells share these dialogs. Settings and search fetch on mount and must wait for onboarding. -->
     <AppSettingsDialog v-if="!onboardingOpen" />
     <template v-if="isAdmin">
+      <DialogShell v-model:open="whatsNewOpen" :title="__('What\'s new')" close-button="always" :footer-divider="false">
+        <template #title>
+          <DialogTitle class="min-w-0 flex-1 text-lg-medium leading-7 text-ink-gray-7">{{ __("What's new") }}</DialogTitle>
+        </template>
+        <template #footer><div ref="tourFooter" /></template>
+        <ReleaseTour :footer-target="tourFooter" @done="whatsNewOpen = false" />
+      </DialogShell>
       <SearchPalette v-if="!onboardingOpen" />
       <ImportDialog />
       <AddProductDialog v-if="canAddProducts" />

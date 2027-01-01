@@ -11,6 +11,7 @@ import { storeName } from '../data/boot'
 import { sidebarCollapsed, toggleSidebar } from '../ia/sidebar'
 import NavSection from './NavSection.vue'
 import SidebarEdge from './SidebarEdge.vue'
+import ReleaseNotice from './whatsNew/ReleaseNotice.vue'
 import TrialCard from './TrialCard.vue'
 
 const route = useRoute()
@@ -69,6 +70,7 @@ const headerMenu = computed(() => [
             <ScrollArea v-scroll-fade class="min-h-0 flex-1" viewport-class="pt-1 pb-10">
               <NavSection v-for="section in visibleSections" :key="section.id" :section="section" :active-target="activeTarget" />
             </ScrollArea>
+            <ReleaseNotice :collapsed="sidebarCollapsed" />
             <!-- A narrow icon rail has no room for the card. -->
             <TrialCard v-if="!sidebarCollapsed" />
           </div>

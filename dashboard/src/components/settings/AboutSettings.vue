@@ -1,27 +1,34 @@
 <script setup>
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Avatar, Button, SettingsBody, Skeleton } from 'frappe-ui'
-import latestRelease from 'virtual:latest-release'
+import { latestRelease, updates } from '../../ia/whatsNew'
+import ReleasePreview from '../whatsNew/ReleasePreview.vue'
 import AppVersion from './AppVersion.vue'
+import ReleaseTour from '../whatsNew/ReleaseTour.vue'
+import SettingsConfigHeader from './SettingsConfigHeader.vue'
 import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import EmptyState from '../EmptyState.vue'
 import commeraLogo from '../../assets/commera.svg'
 import { useAdminRead } from '../../data/api'
 import { bootValue } from '../../data/boot'
 import { errorMessage } from '../../data/errors'
-import { monthYear } from '../../data/format'
 import { __ } from '../../data/translation'
 
 const props = defineProps({
   active: { type: Boolean, default: false },
 })
 
+const showTour = ref(false)
+const tourLabel = updates.length > 1 ? __('View all {0} updates', [updates.length]) : __('View update')
 const commeraVersion = bootValue('app_version', '')
 const installedApps = useAdminRead('settings.get_installed_apps', { immediate: false, quiet: true })
 
 watch(
   () => props.active,
-  (isActive) => isActive && !installedApps.isFinished && installedApps.reload(),
+  (isActive) => {
+    if (!isActive) showTour.value = false
+    else if (!installedApps.isFinished) installedApps.reload()
+  },
   { immediate: true },
 )
 
@@ -42,14 +49,18 @@ const links = computed(() => [
 </script>
 
 <template>
-  <SettingsPanelHeader :title="__('About')" />
+  <SettingsConfigHeader v-if="showTour" :title="__('What\'s new')" @back="showTour = false" />
+  <SettingsPanelHeader v-else :title="__('About')" />
 
-  <SettingsBody v-scroll-fade>
+  <SettingsBody v-if="showTour" v-scroll-fade>
+    <ReleaseTour @done="showTour = false" />
+  </SettingsBody>
+  <SettingsBody v-else v-scroll-fade>
     <section
-      class="relative overflow-hidden rounded-7 bg-gradient-to-br from-surface-orange-1 to-surface-orange-3 after:pointer-events-none after:absolute after:inset-0 after:rounded-7 after:border after:border-outline-orange-2"
-      :class="{ 'sm:grid sm:min-h-64 sm:grid-cols-[15rem_1fr]': latestRelease?.image }"
+      class="relative overflow-hidden rounded-7 bg-surface-gray-2 after:pointer-events-none after:absolute after:inset-0 after:rounded-7 after:border after:border-outline-alpha-gray-1"
+      :class="{ 'sm:grid sm:min-h-56 sm:grid-cols-[15rem_1fr]': latestRelease }"
     >
-      <div class="flex flex-col justify-between gap-7 p-5 sm:p-6" :class="{ 'sm:pe-0': latestRelease?.image }">
+      <div class="flex flex-col justify-between gap-7 p-5 sm:p-6" :class="{ 'sm:pe-0': latestRelease }">
         <div class="flex items-center gap-3.5">
           <img :src="commeraLogo" alt="" class="size-11 shrink-0" />
           <div>
@@ -59,33 +70,30 @@ const links = computed(() => [
         </div>
 
         <div class="flex flex-col items-start">
-          <template v-if="latestRelease">
-            <p class="mb-1 text-sm text-ink-gray-6">{{ __('New in {0}', [monthYear(latestRelease.date)]) }}</p>
-            <p class="mb-4 text-balance text-2xl font-semibold text-ink-gray-9"><bdi lang="en">{{ latestRelease.title }}</bdi></p>
-          </template>
+          <p class="text-sm-medium text-ink-gray-6">{{ __("What's new") }}</p>
+          <p v-if="latestRelease" class="mt-1 text-balance text-xl font-semibold text-ink-gray-9">
+            <bdi :lang="latestRelease.language">{{ latestRelease.title }}</bdi>
+          </p>
           <Button
-            class="touch-manipulation max-sm:h-11 max-sm:w-full"
+            class="mt-3 touch-manipulation max-sm:h-11 max-sm:w-full"
             variant="solid"
             size="md"
-            :label="__('What\'s new')"
-            icon-right="lucide-arrow-up-right"
-            href="https://commera.app/changelog/"
+            :label="latestRelease ? tourLabel : __('Full changelog')"
+            :icon-left="latestRelease ? 'lucide-circle-play' : undefined"
+            :icon-right="latestRelease ? undefined : 'lucide-arrow-up-right'"
+            :href="latestRelease ? undefined : 'https://commera.app/changelog/'"
+            @click="showTour = Boolean(latestRelease)"
           />
         </div>
       </div>
 
-      <div v-if="latestRelease?.image" class="relative max-sm:h-44" aria-hidden="true">
-        <div
-          class="absolute start-5 top-1 overflow-hidden rounded-t-5 shadow-xl sm:start-7 sm:top-8"
-          :class="latestRelease.image.isPortrait ? 'w-56' : 'w-[27rem] sm:w-[35rem]'"
-        >
-          <img
-            :src="latestRelease.image.src"
-            alt=""
-            class="block max-w-none"
-            :class="latestRelease.image.isPortrait ? 'w-full' : '-ms-[6.4%] -mt-[6.3%] w-[112.8%]'"
-          />
-        </div>
+      <div
+        v-if="latestRelease"
+        class="relative mx-4 max-sm:mb-5"
+        :class="latestRelease.demo === 'gift' ? 'max-sm:h-[clamp(10rem,50vw,12.5rem)]' : 'max-sm:h-52'"
+        aria-hidden="true"
+      >
+        <ReleasePreview :release="latestRelease" :progress="0" :still="latestRelease.demo !== 'gift'" />
       </div>
     </section>
 

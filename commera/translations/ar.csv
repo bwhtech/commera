@@ -4989,7 +4989,6 @@ Documentation,التوثيق
 Report an issue,الإبلاغ عن مشكلة
 Installed apps,التطبيقات المثبّتة
 Installed apps could not be loaded,تعذّر تحميل التطبيقات المثبّتة
-New in {0},جديد في {0}
 Copy {0} version,نسخ إصدار {0}
 Could not copy the version,تعذّر نسخ الإصدار
 "{0} must be a hex color, such as #b91c1c.",يجب أن يكون {0} رمزًا سداسيًا للون، مثل #b91c1c.
@@ -7235,3 +7234,20 @@ Select the URL and copy it manually.,حدّد الرابط وانسخه يدوي
 Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
+Dismiss this update,تجاهل هذا التحديث
+Replay updates,إعادة تشغيل التحديثات
+Play updates,تشغيل التحديثات
+Pause updates,إيقاف التحديثات مؤقتًا
+Full changelog,سجل التغييرات الكامل
+Sell gift cards,بيع بطاقات الهدايا
+Shoppers can send a gift card by email today or schedule it for a birthday. Track balances in Gift cards.,يمكن للمتسوقين إرسال بطاقة هدية بالبريد الإلكتروني اليوم أو جدولة إرسالها في عيد ميلاد. تابع الأرصدة في بطاقات الهدايا.
+Set low-stock levels by variant,تحديد حد المخزون المنخفض لكل متغير
+Set a higher limit for popular sizes. Check Low stock to see what needs restocking.,حدّد حدًا أعلى للمقاسات الرائجة. راجع المخزون المنخفض لمعرفة ما يحتاج إلى إعادة التخزين.
+See where shoppers drop off,تعرّف على مواضع مغادرة المتسوقين
+"With Frappe Insights installed, open Storefront analytics to see how many visits turn into purchases.",إذا كان Frappe Insights مثبتًا فافتح تحليلات واجهة المتجر لمعرفة عدد الزيارات التي تتحول إلى عمليات شراء.
+Low at,حد النقص
+Pause,إيقاف مؤقت
+Play,تشغيل
+View all {0} updates,عرض جميع التحديثات ({0})
+View update,عرض التحديث
+Replay,إعادة التشغيل,Update tour

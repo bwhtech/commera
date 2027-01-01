@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Icon, SidebarHeader } from 'frappe-ui'
 import logoUrl from '../assets/commera.svg'
+import ReleaseNotice from '../components/whatsNew/ReleaseNotice.vue'
 import TrialCard from '../components/TrialCard.vue'
 import { useAccountMenu } from '../data/account'
 import { storeName } from '../data/boot'
@@ -31,6 +32,7 @@ const menuSections = computed(() => [
       </template>
     </SidebarHeader>
     <TrialCard />
+    <ReleaseNotice />
 
     <section v-for="section in menuSections" :key="section.id">
       <h2 v-if="section.label" class="flex h-6 items-center px-3 text-sm text-ink-gray-5">{{ section.label }}</h2>
