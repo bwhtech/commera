@@ -8,6 +8,7 @@ from frappe.query_builder import DocType
 from frappe.utils import add_days, cstr, flt, now_datetime
 from pypika.terms import ExistsCriterion
 
+from commera.events.channels import CANCELLATION_REFUND_KEY, MANUAL_REFUND_EMAIL_FLAG
 from commera.events.outbox import fire_event, get_event_handlers
 from commera.sdk import STORE_ORDER_TYPE
 
@@ -68,7 +69,10 @@ def on_payment_entry_submit(doc, method=None):
 
 def on_refund_update(order, method, refund):
 	"""A pending gateway refund can finish long after the Payment Entry was submitted."""
-	if refund.status != "Processed" or not refund.payment_entry:
+	if refund.status != "Processed":
+		return
+	if not refund.payment_entry:
+		close_refunded_orders([order])
 		return
 	name = refund.payment_entry
 	while name and frappe.db.get_value("Payment Entry", name, "docstatus") == 2:
@@ -106,16 +110,32 @@ def fire_order_refunded(payment_entry, orders: list):
 	if gateway_refund_status(payment_entry.name) in ("Pending", "Failed"):
 		return
 	for order in orders:
-		fire_event(
-			"order_refunded",
-			"Sales Order",
-			order.name,
-			data={
-				"payment_entry": payment_entry.name,
-				"amount": get_amount_in_order_currency(payment_entry, order),
-			},
-			key=payment_entry.name,
-		)
+		data = {
+			"payment_entry": payment_entry.name,
+			"amount": get_amount_in_order_currency(payment_entry, order),
+		}
+		if should_email_manual_refund(payment_entry, order.name):
+			data[MANUAL_REFUND_EMAIL_FLAG] = True
+		fire_event("order_refunded", "Sales Order", order.name, data=data, key=payment_entry.name)
+	close_refunded_orders(orders)
+
+
+def close_refunded_orders(orders: list):
+	from commera.orders.refunds import close_refunded_order
+
+	for order in orders:
+		close_refunded_order(order.name)
+
+
+def should_email_manual_refund(payment_entry, order_name) -> bool:
+	from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
+
+	return (
+		payment_entry.mode_of_payment != GIFT_CARD_PAYMENT_MODE
+		and not payment_entry.amended_from
+		and cstr(payment_entry.flags.get("order_to_email", order_name)) == cstr(order_name)
+		and gateway_refund_status(payment_entry.name) is None
+	)
 
 
 def get_amount_in_order_currency(payment_entry, order) -> float:
@@ -228,7 +248,9 @@ def sweep_missed_cod_payments():
 
 def on_sales_order_cancel(doc, method=None):
 	if doc.get("order_type") == STORE_ORDER_TYPE:
-		fire_event("order_cancelled", "Sales Order", doc.name)
+		refund = doc.flags.cancellation_refund
+		data = None if refund is None else {CANCELLATION_REFUND_KEY: refund}
+		fire_event("order_cancelled", "Sales Order", doc.name, data=data)
 
 
 def on_sales_order_update_after_submit(doc, method=None):

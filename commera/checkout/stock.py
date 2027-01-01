@@ -2,10 +2,11 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr, flt
 
-from commera.catalog.stock import get_available_stocks
+from commera.catalog.stock import get_available_stocks, lock_order_shortfalls
 from commera.catalog.variants import get_listed_items
 from commera.checkout.prices import describe_items
 from commera.localization.market_prices import MarketPrices
+from commera.sdk.lines import LineProducts
 
 MAX_CART_LINES = 50
 
@@ -60,11 +61,9 @@ def get_stock_shortfalls(items, *, from_quotation=False) -> list[str]:
 
 	shortfalls = []
 	quantities = {}
-	names = {}
 	for entry in items:
 		code = cstr(entry.get("variant", {}).get("item_code"))
 		quantities[code] = quantities.get(code, 0) + flt(entry.get("qty", 1))
-		names[code] = entry.get("item", {}).get("display_name") or code
 	for item_code, requested_qty in quantities.items():
 		stock_detail = stock_by_item_code.get(item_code, {})
 		if not item_code or stock_detail.get("unlimited"):
@@ -72,24 +71,38 @@ def get_stock_shortfalls(items, *, from_quotation=False) -> list[str]:
 
 		available_qty = flt(stock_detail.get("stock_qty", 0))
 		if requested_qty > available_qty:
-			item_name = names[item_code]
 			shortfalls.append(
-				_("{0} - Requested: {1}, In Stock: {2}").format(
-					item_name, f"{requested_qty:g}", f"{available_qty:g}"
-				)
+				{"item_code": item_code, "needed": requested_qty, "available": max(available_qty, 0)}
 			)
 
-	return shortfalls
+	return describe_shortfalls(shortfalls)
+
+
+def describe_shortfalls(shortfalls: list[dict]) -> list[str]:
+	products = LineProducts([row["item_code"] for row in shortfalls])
+	return [
+		_("{0} - Requested: {1}, In Stock: {2}").format(
+			products.get_label(row["item_code"]), f"{row['needed']:g}", f"{row['available']:g}"
+		)
+		for row in shortfalls
+	]
 
 
 def validate_stock_available(items, *, from_quotation=False):
 	"""Refuse a cart the warehouse cannot fulfil.
 	The cart page's check lives in the browser - a tampered client otherwise posts any quantity it likes."""
-	shortfalls = get_stock_shortfalls(items, from_quotation=from_quotation)
+	refuse_shortfalls(get_stock_shortfalls(items, from_quotation=from_quotation))
+
+
+def hold_order_stock(sales_order):
+	refuse_shortfalls(describe_shortfalls(lock_order_shortfalls(sales_order)))
+
+
+def refuse_shortfalls(shortfalls: list[str]):
 	if not shortfalls:
 		return
 
 	frappe.throw(
-		_("Some items are out of stock:") + "<br>" + "<br>".join(shortfalls),
+		_("Some items are out of stock:") + "<br> " + "<br> ".join(shortfalls),
 		title=_("Out Of Stock"),
 	)

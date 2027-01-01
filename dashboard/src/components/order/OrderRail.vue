@@ -95,7 +95,7 @@ function copyFullAddress() {
       <dl v-if="showBreakdown" class="mt-3 space-y-1.5 rounded-4 bg-surface-gray-1 px-3 py-2.5 text-sm">
         <div class="flex justify-between gap-2">
           <dt class="text-ink-gray-6">{{ __('Items') }}</dt>
-          <dd class="tabular-nums text-ink-gray-8">{{ money(order.total) }}</dd>
+          <dd class="tabular-nums text-ink-gray-8">{{ money(order.items_total) }}</dd>
         </div>
         <div
           v-for="(discount, index) in order.order_discounts"
@@ -107,8 +107,8 @@ function copyFullAddress() {
           </dt>
           <dd class="shrink-0 tabular-nums text-ink-gray-8">{{ discountMoney(discount.amount, money) }}</dd>
         </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-ink-gray-6">{{ __('Shipping') }}</dt>
+        <div v-if="order.needs_shipping" class="flex justify-between gap-2">
+          <dt class="text-ink-gray-6">{{ order.is_store_pickup ? __('Store pickup') : __('Shipping') }}</dt>
           <dd class="tabular-nums text-ink-gray-8">
             {{ shippingBeforeDiscount ? money(shippingBeforeDiscount) : __('Free') }}
           </dd>
@@ -238,7 +238,7 @@ function copyFullAddress() {
         </div>
 
         <p v-if="order.is_cod && due > 0 && !isCancelled" class="mt-1 text-sm text-ink-gray-5">
-          {{ __("Cash on delivery. Collected when it's delivered.") }}
+          {{ order.is_store_pickup ? __('Collected at pickup.') : __("Cash on delivery. Collected when it's delivered.") }}
         </p>
 
         <Button
@@ -326,7 +326,16 @@ function copyFullAddress() {
         </div>
       </section>
 
-      <section class="min-w-0 px-4 py-4" :aria-label="__('Ship to')">
+      <section v-if="order.is_store_pickup" class="min-w-0 px-4 py-4" :aria-label="__('Pick up from')">
+        <p class="text-sm text-ink-gray-6">{{ __('Pick up from') }}</p>
+        <p v-if="order.pickup_store" class="mt-2 break-words text-p-sm text-ink-gray-8">
+          <span class="block font-medium text-ink-gray-9">{{ order.pickup_store.title }}</span>
+          <span v-for="(line, index) in order.pickup_store.lines" :key="index" class="block">{{ line }}</span>
+        </p>
+        <p v-else class="mt-2 text-p-sm text-ink-gray-6">{{ __('No pickup location on file.') }}</p>
+      </section>
+
+      <section v-else-if="order.needs_shipping" class="min-w-0 px-4 py-4" :aria-label="__('Ship to')">
         <p class="text-sm text-ink-gray-6">{{ __('Ship to') }}</p>
         <div v-if="addressLines.length" class="mt-2 flex items-start gap-2">
           <p class="min-w-0 flex-1 break-words pt-1 text-p-sm text-ink-gray-8">

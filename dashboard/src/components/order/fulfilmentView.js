@@ -1,5 +1,5 @@
 import { language } from '../../data/boot.js'
-import { count, formatDate } from '../../data/format.js'
+import { count, formatDate, statusTheme } from '../../data/format.js'
 import { __ } from '../../data/translation.js'
 
 export const PACKAGE_STATUS = {
@@ -7,6 +7,12 @@ export const PACKAGE_STATUS = {
   on_hold: { label: () => __('On hold'), theme: 'red', icon: 'lucide-circle-pause' },
   fulfilled: { label: () => __('Shipped'), theme: 'gray', icon: 'lucide-truck' },
   delivered: { label: () => __('Delivered'), theme: 'green', icon: 'lucide-circle-check' },
+}
+
+const PICKUP_PACKAGE_STATUS = {
+  ...PACKAGE_STATUS,
+  fulfilled: { label: () => __('Ready for pickup'), theme: 'blue', icon: 'lucide-package-check' },
+  delivered: { label: () => __('Picked up'), theme: 'green', icon: 'lucide-circle-check' },
 }
 
 export const ORDER_STATUS_META = {
@@ -17,9 +23,20 @@ export const ORDER_STATUS_META = {
   fulfilled: { label: () => __('Shipped'), theme: 'gray' },
   delivered: { label: () => __('Delivered'), theme: 'green' },
   cancelled: { label: () => __('Cancelled'), theme: 'red' },
+  closed: { label: () => __('Closed'), theme: 'gray' },
   partially_returned: { label: () => __('Partially returned'), theme: 'gray' },
   returned: { label: () => __('Returned'), theme: 'gray' },
 }
+
+const PICKUP_ORDER_STATUS_META = {
+  ...ORDER_STATUS_META,
+  unfulfilled: { label: () => __('To prepare'), theme: 'amber' },
+  partially_fulfilled: { label: () => __('Partly ready'), theme: 'amber' },
+  fulfilled: { label: () => __('Ready for pickup'), theme: 'blue' },
+  delivered: { label: () => __('Picked up'), theme: 'green' },
+}
+
+const DELIVERY_HOLD_REASONS = ['Address needs checking', 'Courier pickup delayed']
 
 export const HOLD_REASONS = [
   'Waiting for stock',
@@ -39,7 +56,13 @@ export const COURIERS = [
   { label: 'Other courier', value: 'Other', link: '' },
 ]
 
+export const holdReasonsFor = (order) =>
+  order?.is_store_pickup ? HOLD_REASONS.filter((reason) => !DELIVERY_HOLD_REASONS.includes(reason)) : HOLD_REASONS
+
 export const PAYMENT_METHODS = ['Cash', 'UPI', 'Bank transfer', 'Courier remittance']
+
+export const paymentMethodsFor = (order) =>
+  order?.is_store_pickup ? PAYMENT_METHODS.filter((method) => method !== 'Courier remittance') : PAYMENT_METHODS
 
 const dayAndMonth = new Intl.DateTimeFormat([language, 'en'], {
   day: 'numeric',
@@ -103,6 +126,11 @@ export function packageStatusOf(pkg) {
   return pkg?.held ? 'on_hold' : pkg?.status || 'in_progress'
 }
 
+export function packageStatusMeta(pkg, isStorePickup = false) {
+  const statuses = isStorePickup ? PICKUP_PACKAGE_STATUS : PACKAGE_STATUS
+  return statuses[packageStatusOf(pkg)] ?? statuses.in_progress
+}
+
 /** "#00012" on phones for "SAL-ORD-2026-00012", otherwise the full name. */
 export function shortOrderName(name) {
   const match = String(name ?? '').match(/-(\d+)$/)
@@ -142,28 +170,32 @@ export function orderDueAmount(order) {
 /** Derive the Order Detail header status badge from real packages and order state. */
 export function deriveOrderFulfilmentStatus(order) {
   const stateKey = order?.state?.key
-  if (stateKey === 'cancelled') return ORDER_STATUS_META.cancelled
-  if (stateKey === 'partially_returned') return ORDER_STATUS_META.partially_returned
-  if (stateKey === 'returned') return ORDER_STATUS_META.returned
-  if (stateKey === 'confirmation_pending') return ORDER_STATUS_META.confirmation_pending
+  const statusMeta = order?.is_store_pickup ? PICKUP_ORDER_STATUS_META : ORDER_STATUS_META
+  if (stateKey === 'cancelled') return statusMeta.cancelled
+  if (stateKey === 'partially_returned') return statusMeta.partially_returned
+  if (stateKey === 'returned') return statusMeta.returned
+  if (stateKey === 'Closed') return statusMeta.closed
+  if (stateKey === 'confirmation_pending') return statusMeta.confirmation_pending
+
+  if (order?.needs_shipping === false) return { label: () => order.state.label, theme: statusTheme(stateKey) }
 
   const packages = order?.packages ?? []
   const poolUnits = sumLinesUnits(order?.unfulfilled_lines)
 
   if (!packages.length) {
-    if (stateKey === 'delivered') return ORDER_STATUS_META.delivered
-    if (stateKey === 'fulfilled' || stateKey === 'shipped') return ORDER_STATUS_META.fulfilled
-    return ORDER_STATUS_META.unfulfilled
+    if (stateKey === 'delivered') return statusMeta.delivered
+    if (stateKey === 'fulfilled' || stateKey === 'shipped') return statusMeta.fulfilled
+    return statusMeta.unfulfilled
   }
 
   const statuses = [...packages.map((pkg) => pkg.status), ...(poolUnits > 0 ? ['unfulfilled'] : [])]
-  if (statuses.every((status) => status === 'delivered')) return ORDER_STATUS_META.delivered
-  if (statuses.every((status) => status === 'fulfilled' || status === 'delivered')) return ORDER_STATUS_META.fulfilled
+  if (statuses.every((status) => status === 'delivered')) return statusMeta.delivered
+  if (statuses.every((status) => status === 'fulfilled' || status === 'delivered')) return statusMeta.fulfilled
   if (statuses.some((status) => status === 'fulfilled' || status === 'delivered')) {
-    return ORDER_STATUS_META.partially_fulfilled
+    return statusMeta.partially_fulfilled
   }
-  if (statuses.includes('in_progress')) return ORDER_STATUS_META.in_progress
-  return ORDER_STATUS_META.unfulfilled
+  if (statuses.includes('in_progress')) return statusMeta.in_progress
+  return statusMeta.unfulfilled
 }
 
 /** Derive the Order Detail header payment badge; null for cancelled uncharged orders. */
@@ -177,7 +209,9 @@ export function deriveOrderPaymentBadge(order) {
     return { label: __('Paid'), theme: 'green' }
   }
   if (key === 'partially_paid') return { label: __('Partly paid'), theme: 'amber' }
-  if (order?.is_cod || key === 'cod') return { label: __('Cash on delivery'), theme: 'amber' }
+  if (order?.is_cod || key === 'cod') {
+    return { label: order?.is_store_pickup ? __('Pay at pickup') : __('Cash on delivery'), theme: 'amber' }
+  }
   return { label: __('Payment pending'), theme: 'amber' }
 }
 

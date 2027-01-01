@@ -137,6 +137,7 @@
 											<img src="/assets/commera/icons/add.svg" alt="">
 										</button>
 									</div>
+									<p x-cloak x-show="cart_item.available !== false && cart_item.stock_qty != null && cart_item.qty > Math.floor(cart_item.stock_qty)" aria-live="polite" data-template="{{ _('Only {0} left') }}" data-sold-out="{{ _('Out of stock') }}" x-text="cart_item.stock_qty < 1 ? $el.dataset.soldOut : $el.dataset.template.replace('{0}', Math.floor(cart_item.stock_qty))" class="text-accent text-xs font-medium mt-2"></p>
 								</div>
 							</div>
 							<div class="mt-6 hidden md:flex items-start " 

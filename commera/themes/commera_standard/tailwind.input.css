@@ -39,6 +39,8 @@
 	--color-brand: var(--theme-brand-color, var(--surface-gray-10));
 	--color-brand-hover: var(--theme-brand-color, var(--surface-gray-9));
 	--color-on-brand: var(--theme-brand-text-color, var(--ink-base));
+	--color-gift-card: var(--theme-gift-card-color, var(--color-brand));
+	--color-on-gift-card: var(--theme-gift-card-text-color, var(--gift-card-ink, var(--color-on-brand)));
 	--color-surface-base: var(--surface-base);
 	--color-surface-gray-1: var(--surface-gray-1);
 	--color-surface-gray-2: var(--surface-gray-2);
@@ -323,8 +325,10 @@
 	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 	--ease-in: cubic-bezier(0.4, 0, 1, 1);
 	--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-	--animate-pop: pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+	--animate-pop: pop 300ms var(--ease-spring);
 	--animate-rise: rise 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	--animate-slide-out: slide-out 500ms cubic-bezier(0.22, 1, 0.36, 1) 350ms both;
 	--animate-progress: progress var(--slide-duration, 6000ms) linear both;
 
 	@keyframes pop {
@@ -336,6 +340,12 @@
 		from {
 			opacity: 0;
 			transform: translateY(12px);
+		}
+	}
+	@keyframes slide-out {
+		from {
+			opacity: 0;
+			transform: translateY(-60%);
 		}
 	}
 	@keyframes progress {
@@ -708,4 +718,8 @@
 	textarea {
 		font-size: max(16px, 1em) !important;
 	}
+}
+
+.gift-card-auto-ink {
+	--gift-card-ink: oklch(from var(--theme-gift-card-color) clamp(0, (0.68 - l) * 1000, 1) 0 0);
 }

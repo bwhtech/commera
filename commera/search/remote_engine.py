@@ -9,7 +9,7 @@ from abc import abstractmethod
 import frappe
 from frappe.utils import create_batch, flt
 
-from commera.catalog.product_page import size_sort_key
+from commera.catalog.option_rules import sort_by_size_order
 from commera.localization.content import SHOP_WIDE
 from commera.search.engine import CARD_COLUMNS, SearchEngineBase, empty_facets, empty_typeahead
 from commera.search.http_client import SearchServerError
@@ -169,7 +169,7 @@ class RemoteSearchEngine(SearchEngineBase):
 			term, [(field, filter_clauses(filters, drop_key)) for field, drop_key in FACETS.values()]
 		)
 		facets = dict(zip(FACETS, counts, strict=True))
-		facets["size"] = dict(sorted(facets["size"].items(), key=lambda item: size_sort_key(item[0])))
+		facets["size"] = {size: facets["size"][size] for size in sort_by_size_order(facets["size"])}
 		return facets
 
 	def search_products(self, filters, page=1, page_length=30, sort_by="default"):

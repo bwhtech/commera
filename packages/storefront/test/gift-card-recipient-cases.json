@@ -21,7 +21,7 @@
 			},
 			"ok": false,
 			"field": "recipient_email",
-			"message": "Enter a recipient email address to send this gift card as a gift."
+			"message": "Enter an email address."
 		},
 		{
 			"name": "rejects malformed email",
@@ -96,7 +96,7 @@
 				"recipient_email": "aanya@example.com",
 				"send_on": "2026-12-30"
 			},
-			"expected": "Recipient: Aanya Patel (aanya@example.com) · Sends on Dec 30, 2026"
+			"expected": "For Aanya Patel (aanya@example.com) · Sends on Dec 30, 2026"
 		},
 		{
 			"name": "email only without send date",
@@ -104,7 +104,7 @@
 				"send_to_recipient": true,
 				"recipient_email": "aanya@example.com"
 			},
-			"expected": "Recipient: aanya@example.com"
+			"expected": "For aanya@example.com"
 		}
 	]
 }
