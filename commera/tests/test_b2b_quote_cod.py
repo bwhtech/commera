@@ -210,8 +210,7 @@ class TestB2BQuoteCOD(IntegrationTestCase):
 		self.assertEqual((fees["buyer"], fees["owner"], fees["email"]), (fee, fee, fee))
 		self.assertEqual(fees["totals"], {self.total})
 		self.assertIn(
-			f"a fee of {email_money(49.5, self.currency)} is added and you pay "
-			f"{email_money(fee['total'], self.currency)}",
+			f"For cash on delivery, an additional {email_money(49.5, self.currency)} will be included.",
 			unescape(fees["html"]),
 		)
 

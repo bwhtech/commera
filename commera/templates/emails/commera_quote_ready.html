@@ -6,7 +6,7 @@
 {{ email.intro(_("Review your custom pricing and place your order by {0}.").format(quote.valid_till) if quote.valid_till else _("Review your custom pricing and complete checkout when you're ready.")) }}
 {{ email.amount_panel(_("Quote total"), email_money(quote.total, quote.currency), _("Quote {0}"), quote.display_id) }}
 {%- if quote.cod_fee %}
-{{ email.paragraph(_("If you choose cash on delivery, a fee of {0} is added and you pay {1}.").format(email_money(quote.cod_fee.amount, quote.currency), email_money(quote.cod_fee.total, quote.currency))) }}
+{{ email.paragraph(_("For cash on delivery, an additional {0} will be included.").format(email_money(quote.cod_fee.amount, quote.currency))) }}
 {%- endif %}
 {{ email.button(quote_url, _("Review quote")) }}
 {%- endcall %}

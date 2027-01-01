@@ -4398,8 +4398,7 @@ Buyer note,ملاحظة المشتري
 Buyers can't request quotes.,لا يمكن للمشترين طلب عروض أسعار.
 Buyers must add a PO at checkout.,يجب على المشترين إضافة رقم أمر شراء عند إتمام الطلب.
 Choose a payment method to confirm this quote.,اختر طريقة دفع لتأكيد عرض السعر هذا.
-"If you choose cash on delivery, a fee of {0} is added and you pay {1}.",إذا اخترت الدفع عند الاستلام، تُضاف رسوم قدرها {0} وتدفع {1}.
-"If the buyer chooses cash on delivery, a fee of {0} is added and they pay {1}.",إذا اختار المشتري الدفع عند الاستلام، تُضاف رسوم قدرها {0} ويدفع {1}.
+"For cash on delivery, an additional {0} will be included.",عند الدفع عند الاستلام، سيُضاف مبلغ إضافي قدره {0}.
 The order includes a cash on delivery fee of {0}. Order total: {1}.,يشمل الطلب رسوم الدفع عند الاستلام وقدرها {0}. إجمالي الطلب: {1}.
 Closing this request tells the buyer you will not send a quote.,إغلاق هذا الطلب يُعلم المشتري بأنك لن ترسل عرض سعر.
 Confirm decline,تأكيد الرفض

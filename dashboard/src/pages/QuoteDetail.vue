@@ -121,7 +121,7 @@ const codFeeNote = computed(() => {
   const amounts = [moneyIn(codFee.amount, quote.value.currency), moneyIn(codFee.total, quote.value.currency)]
   return quote.value.sales_order
     ? __('The order includes a cash on delivery fee of {0}. Order total: {1}.', amounts)
-    : __('If the buyer chooses cash on delivery, a fee of {0} is added and they pay {1}.', amounts)
+    : __('For cash on delivery, an additional {0} will be included.', amounts)
 })
 
 const breadcrumbs = computed(() =>
