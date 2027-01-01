@@ -1,0 +1,32 @@
+name: Queue PR
+
+on:
+  pull_request_target:
+    types: [labeled, unlabeled, synchronize, edited, reopened, ready_for_review, converted_to_draft]
+
+concurrency:
+  group: queue-pr-${{ github.event.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  queue:
+    name: Queue
+    if: >-
+      github.repository == 'bwhtech/commera' && github.event.pull_request.state == 'open' &&
+      (contains(github.event.pull_request.labels.*.name, 'queue') || github.event.label.name == 'queue')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          persist-credentials: false
+
+      - name: Add the pull request to the merge queue
+        env:
+          GH_TOKEN: ${{ secrets.COMMERA_RELEASE_TOKEN }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: .github/scripts/queue-pr.sh
