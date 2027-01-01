@@ -871,6 +871,9 @@ extend_doctype_class = {
 	"Mode of Payment": ["commera.gift_cards.mode_of_payment.GiftCardModeOfPayment"],
 	"Payment Entry": ["commera.commera_payment_gateways.payment_entry.OrderPaymentEntry"],
 	"Shipping Rule": ["commera.shipping.shipping_rule.StoreShippingRule"],
+	"OAuth Client": [
+		"commera.commera.doctype.commera_settings.headless_storefront.HeadlessOAuthClient",
+	],
 	"User Invitation": ["commera.emails.user_invitation.StoreUserInvitation"],
 }
 
