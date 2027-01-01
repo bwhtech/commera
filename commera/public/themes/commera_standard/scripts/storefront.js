@@ -2471,6 +2471,15 @@ document.addEventListener('alpine:init', () => {
 				.reduce((sum, line) => sum + line.qty, 0);
 		},
 
+		is_over_stock(line) {
+			const available = line.quantity_available;
+			return (
+				line.available !== false &&
+				available != null &&
+				this.quantity_of(line.item_code) > Math.floor(available)
+			);
+		},
+
 		async add_one(line) {
 			const available = line.quantity_available;
 			if (

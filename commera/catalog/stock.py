@@ -225,6 +225,7 @@ def lock_order_shortfalls(sales_order) -> list[dict]:
 		available = free[key] if factor == 1 else floor(flt(free[key] / factor, 6))
 		shortfalls.append(
 			{
+				"item_code": key[1],
 				"item_name": first_lines[key].item_name or key[1],
 				"needed": flt(needed_qty / factor, 6),
 				"available": max(available, 0),
