@@ -8,6 +8,7 @@ from frappe.query_builder import DocType
 from frappe.utils import add_days, cstr, flt, now_datetime
 from pypika.terms import ExistsCriterion
 
+from commera.events.channels import MANUAL_REFUND_EMAIL_FLAG
 from commera.events.outbox import fire_event, get_event_handlers
 from commera.sdk import STORE_ORDER_TYPE
 
@@ -111,7 +112,7 @@ def fire_order_refunded(payment_entry, orders: list):
 			"amount": get_amount_in_order_currency(payment_entry, order),
 		}
 		if should_email_manual_refund(payment_entry, order.name):
-			data["email_manual_refund"] = True
+			data[MANUAL_REFUND_EMAIL_FLAG] = True
 		fire_event("order_refunded", "Sales Order", order.name, data=data, key=payment_entry.name)
 
 

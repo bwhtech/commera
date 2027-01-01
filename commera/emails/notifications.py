@@ -14,6 +14,7 @@ from commera.checkout.charges import get_charge_amount
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.customers.party import get_user_email
 from commera.discounts.allocations import get_price_discount_rows
+from commera.events.channels import MANUAL_REFUND_EMAIL_FLAG
 from commera.gift_cards.accounting import is_tax_exempt_placeholder
 from commera.localization import Language, StorefrontLanguages
 from commera.localization.formatter import Formatter
@@ -266,7 +267,7 @@ def send(event):
 		)
 		if (
 			not is_gift_card_refund
-			and not event.data.get("email_manual_refund")
+			and not event.data.get(MANUAL_REFUND_EMAIL_FLAG)
 			and gateway_refund_status(payment_entry_name) != "Processed"
 		):
 			return
@@ -380,7 +381,7 @@ def add_refunded_context(context: dict, sales_order, event_data: dict):
 
 	details = get_refund_payment_method_details(event_data.get("payment_entry"))
 	posting_date = details.get("posting_date")
-	is_manual = bool(event_data.get("email_manual_refund"))
+	is_manual = bool(event_data.get(MANUAL_REFUND_EMAIL_FLAG))
 	if is_manual:
 		context["subject"] = _("Your refund for order {0}").format(sales_order.name)
 	context["refund"] = {

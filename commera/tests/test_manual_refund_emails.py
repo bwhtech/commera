@@ -9,10 +9,12 @@ from frappe.utils.data import flt
 from commera.api.admin.fulfilment import record_payment
 from commera.api.admin.refunds import create_order_refund, get_sales_order_refund_status
 from commera.emails.notifications import seed_customer_emails
-from commera.events.channels import EMAILS
+from commera.events.channels import EMAILS, MANUAL_REFUND_EMAIL_FLAG
 from commera.events.delivery import run_app_deliveries
+from commera.events.webhooks import get_payload
 from commera.localization.formatter import email_money
 from commera.orders.refunds import cancel_shopper_order
+from commera.sdk.events import CommeraEvent
 from commera.tests import test_customer_emails
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_cod_invoicing import deliver, make_cod_order
@@ -69,6 +71,27 @@ class TestManualRefundEmails(GiftCardCheckoutBase):
 		[email] = self.refund_emails(order)
 		self.assert_manual_email(email, order, total, "Cash on delivery")
 		self.assertIn("Original payment", email["html"])
+
+	def test_the_webhook_does_not_carry_the_email_flag(self):
+		order = self.make_bank_order()
+		create_order_refund(order.name, 30)
+		event = frappe.get_doc("Commera Event", {"reference_name": order.name, "event": "order_refunded"})
+		data = frappe.parse_json(event.data)
+		self.assertTrue(data[MANUAL_REFUND_EMAIL_FLAG])
+
+		payload = get_payload(
+			CommeraEvent(
+				id=event.name,
+				name=event.event,
+				reference_doctype=event.reference_doctype,
+				reference_name=event.reference_name,
+				data=data,
+				created_at=event.creation,
+			)
+		)
+
+		self.assertEqual(payload["data"]["amount"], 30)
+		self.assertNotIn(MANUAL_REFUND_EMAIL_FLAG, payload["data"])
 
 	def test_two_partial_bank_refunds_send_one_email_each_with_their_own_amount(self):
 		order = self.make_bank_order()
@@ -136,7 +159,7 @@ class TestManualRefundEmails(GiftCardCheckoutBase):
 			refund = create_order_refund(order.name, 50)["payment_entry"]
 		event = frappe.get_doc("Commera Event", {"reference_name": order.name, "event": "order_refunded"})
 		data = frappe.parse_json(event.data)
-		del data["email_manual_refund"]
+		del data[MANUAL_REFUND_EMAIL_FLAG]
 		event.db_set("data", frappe.as_json(data))
 
 		run_app_deliveries(EMAILS.handler, "Sales Order", order.name, "order_refunded")
