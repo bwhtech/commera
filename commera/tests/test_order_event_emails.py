@@ -44,7 +44,7 @@ def run_enqueued_jobs_now(test_case):
 	enqueue = frappe.enqueue
 
 	def enqueue_now(method, *args, **kwargs):
-		kwargs.update(now=True, enqueue_after_commit=False)
+		kwargs.update(now=True, enqueue_after_commit=False, deduplicate=False)
 		return enqueue(method, *args, **kwargs)
 
 	for enqueue_patch in (
