@@ -9,6 +9,7 @@ from frappe.translate import print_language
 from frappe.utils import (
 	add_to_date,
 	cint,
+	cstr,
 	flt,
 	formatdate,
 	get_url,
@@ -23,13 +24,18 @@ from commera.checkout.charges import get_charge_amount
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.customers.party import get_user_email
 from commera.discounts.allocations import get_price_discount_rows
+from commera.events.channels import MANUAL_REFUND_EMAIL_FLAG
 from commera.gift_cards.accounting import is_tax_exempt_placeholder
 from commera.localization import Language, StorefrontLanguages
 from commera.localization.formatter import Formatter
 from commera.localization.market_prices import MarketPrices
 from commera.orders.access import get_order_email_origin, get_order_link, set_order_access_key
 from commera.orders.digital import needs_shipping
-from commera.orders.payments import describe_payment_method
+from commera.orders.payments import (
+	REFUND_ORDER_REMARK_PREFIX,
+	describe_payment_method,
+	extract_payment_method,
+)
 from commera.storefront.access import get_store_name
 from commera.storefront.branding import get_configured_brand_assets
 
@@ -244,7 +250,7 @@ def get_email_content(email: str, setting, args: dict) -> dict:
 				message=type(error).__name__ if email == "sign_in_code" else None,
 			)
 	return {
-		"subject": str(EMAIL_SUBJECTS[email]).format(**args),
+		"subject": args.get("subject") or str(EMAIL_SUBJECTS[email]).format(**args),
 		"template": get_template_name(email),
 		"args": args,
 	}
@@ -274,7 +280,11 @@ def send(event):
 			and frappe.db.get_value("Payment Entry", payment_entry_name, "mode_of_payment")
 			== GIFT_CARD_PAYMENT_MODE
 		)
-		if not is_gift_card_refund and gateway_refund_status(payment_entry_name) != "Processed":
+		if (
+			not is_gift_card_refund
+			and not event.data.get(MANUAL_REFUND_EMAIL_FLAG)
+			and gateway_refund_status(payment_entry_name) != "Processed"
+		):
 			return
 	recipient = get_order_recipient(sales_order)
 	if recipient:
@@ -386,13 +396,44 @@ def add_refunded_context(context: dict, sales_order, event_data: dict):
 
 	details = get_refund_payment_method_details(event_data.get("payment_entry"))
 	posting_date = details.get("posting_date")
+	is_manual = bool(event_data.get(MANUAL_REFUND_EMAIL_FLAG))
+	if is_manual:
+		context["subject"] = _("Your refund for order {0}").format(sales_order.name)
 	context["refund"] = {
 		"amount": flt(event_data.get("amount")),
 		"refunded_on": formatdate(posting_date) if posting_date else None,
 		"method": details["method"],
+		"is_manual": is_manual,
+		**(get_manual_refund_methods(event_data["payment_entry"]) if is_manual else {}),
 		"is_gift_card": details["is_gift_card"],
 		"masked_code": details["masked_code"],
 	}
+
+
+def get_manual_refund_methods(payment_entry_name: str) -> dict:
+	refund = frappe.db.get_value(
+		"Payment Entry",
+		payment_entry_name,
+		["mode_of_payment", "remarks", "reference_no", "party_type", "party", "company"],
+		as_dict=True,
+	)
+	if not cstr(refund.remarks).startswith(REFUND_ORDER_REMARK_PREFIX):
+		return {"method": describe_payment_method(refund.mode_of_payment), "original_method": None}
+	receipts = frappe.get_all(
+		"Payment Entry",
+		filters={
+			"payment_type": "Receive",
+			"docstatus": 1,
+			"reference_no": refund.reference_no,
+			"party_type": refund.party_type,
+			"party": refund.party,
+			"company": refund.company,
+		},
+		fields=["mode_of_payment", "remarks"],
+		order_by="creation asc",
+	)
+	methods = dict.fromkeys(_(extract_payment_method(receipt)) for receipt in receipts)
+	return {"method": None, "original_method": ", ".join(methods)}
 
 
 def add_returned_context(context: dict, sales_order, event_data: dict):
