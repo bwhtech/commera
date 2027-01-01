@@ -7120,7 +7120,7 @@ Billing & contact,الفوترة والتواصل
 Sent by email,أُرسلت عبر البريد الإلكتروني
 To send,بانتظار الإرسال
 "Not enough stock to confirm this order. {0}. Add stock, then confirm it again.",المخزون لا يكفي لتأكيد هذا الطلب. {0}. أضف مخزونًا، ثم أكّد الطلب مرة أخرى.
-"Not enough stock for these items. {0}. Add stock, then try again.",المخزون لا يكفي لهذه المنتجات. {0}. أضف مخزونًا، ثم حاول مرة أخرى.
+"Not enough stock for these items. {0}. Add stock, or split the order and ship what you have.",المخزون لا يكفي لهذه المنتجات. {0}. أضف مخزونًا، أو قسّم الطلب واشحن المتوفر لديك.
 "{0}: {1} needed, {2} available","{0}: المطلوب {1}، والمتاح {2}"
 This order link no longer works,لم يعد رابط الطلب هذا يعمل
 "A newer link may have replaced it. Enter your order number and email, and we will email you a new link.","ربما حلّ محله رابط أحدث. أدخل رقم طلبك وبريدك الإلكتروني، وسنرسل إليك رابطًا جديدًا عبر البريد الإلكتروني."

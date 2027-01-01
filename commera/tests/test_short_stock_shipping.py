@@ -84,7 +84,7 @@ class TestShortStockShipping(IntegrationTestCase):
 		frappe.db.rollback(save_point="request")
 		self.assertEqual(
 			str(refusal.exception),
-			f"Not enough stock for these items. {shortfalls}. Add stock, then try again.",
+			f"Not enough stock for these items. {shortfalls}. Add stock, or split the order and ship what you have.",
 		)
 		self.assertEqual(self.get_state(order), before)
 

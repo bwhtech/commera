@@ -151,9 +151,9 @@ def format_shortfalls(shortfalls: list[dict]) -> str:
 def validate_delivery_stock(delivery_note):
 	if shortfalls := lock_delivery_shortfalls(delivery_note):
 		frappe.throw(
-			_("Not enough stock for these items. {0}. Add stock, then try again.").format(
-				format_shortfalls(shortfalls)
-			)
+			_(
+				"Not enough stock for these items. {0}. Add stock, or split the order and ship what you have."
+			).format(format_shortfalls(shortfalls))
 		)
 
 
