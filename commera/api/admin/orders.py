@@ -65,7 +65,7 @@ from commera.orders.refunds import cancel_order as cancel_order_and_refund
 from commera.orders.status import get_lines_the_store_ships
 from commera.platform import telemetry
 from commera.platform.compat import make_delivery_note
-from commera.platform.db import latest_committed_reads, retry_on_deadlock
+from commera.platform.db import latest_committed_reads, retry_on_deadlock, retry_until_commit
 from commera.platform.list_query import get_list_order_by, parse_list_conditions
 from commera.platform.store_config import get_store_currency
 from commera.sdk import STORE_ORDER_TYPE
@@ -639,6 +639,7 @@ def confirm_order(sales_order: str):
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_until_commit
 def cancel_order(sales_order: str, expected_version: str | None = None):
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)
 	cancel_order_and_refund(sales_order, by_staff=True, expected_version=expected_version)

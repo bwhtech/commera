@@ -1,9 +1,10 @@
 import random
 import time
 from contextlib import contextmanager
-from functools import wraps
+from functools import partial, wraps
 
 import frappe
+from frappe import _
 from frappe.utils import create_batch
 
 from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
@@ -55,6 +56,25 @@ def retry_on_deadlock(function):
 				if attempt == DEADLOCK_ATTEMPTS:
 					raise
 				frappe.db.rollback()
+				time.sleep(random.uniform(0.05, 0.2) * attempt)
+
+	return wrapper
+
+
+def retry_until_commit(function):
+	@wraps(function)
+	def wrapper(*args, **kwargs):
+		for attempt in range(1, DEADLOCK_ATTEMPTS + 1):
+			commits = []
+			frappe.db.after_commit.add(partial(commits.append, True))
+			try:
+				return function(*args, **kwargs)
+			except (frappe.QueryDeadlockError, frappe.QueryTimeoutError) as error:
+				if commits:
+					raise
+				frappe.db.rollback()
+				if attempt == DEADLOCK_ATTEMPTS or isinstance(error, frappe.QueryTimeoutError):
+					frappe.throw(_("Another change is still being saved. Wait a moment, then try again."))
 				time.sleep(random.uniform(0.05, 0.2) * attempt)
 
 	return wrapper

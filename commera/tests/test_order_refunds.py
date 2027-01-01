@@ -13,7 +13,13 @@ from frappe.utils.data import flt
 
 from commera.api.admin.analytics import get_revenue_report
 from commera.api.admin.customers import get_customers
-from commera.api.admin.orders import get_customer_summary, get_order, get_orders, read_paid_orders
+from commera.api.admin.orders import (
+	cancel_order,
+	get_customer_summary,
+	get_order,
+	get_orders,
+	read_paid_orders,
+)
 from commera.api.admin.refunds import create_order_refund, get_sales_order_refund_status
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	GatewayPaymentRequest,
@@ -724,6 +730,37 @@ class TestOrderRefunds(IntegrationTestCase):
 		payment_lock = next(i for i, query in enumerate(locks) if 'from "tabpayment entry"' in query)
 		self.assertLess(gateway_lock, order_lock)
 		self.assertLess(order_lock, payment_lock)
+
+	def test_staff_refunds_and_cancels_run_again_only_while_nothing_is_committed(self):
+		def commit_then_fail(*args, **kwargs):
+			frappe.db.after_commit.run()
+			raise frappe.QueryDeadlockError
+
+		deadlock, timeout = frappe.QueryDeadlockError, frappe.QueryTimeoutError
+		for path, action in (
+			("commera.api.admin.refunds.refund_order", create_order_refund),
+			("commera.api.admin.orders.cancel_order_and_refund", cancel_order),
+		):
+			order = self.make_paid_order()
+			for side_effect, error, calls in (
+				([deadlock, {}], None, 2),
+				([deadlock] * 3, "still being saved", 3),
+				([timeout], "still being saved", 1),
+				(commit_then_fail, deadlock, 1),
+			):
+				with (
+					self.subTest(action=action.__name__, error=error, calls=calls),
+					patch(path, side_effect=side_effect) as run,
+					patch("commera.platform.db.time.sleep"),
+					patch.object(frappe.db, "rollback", side_effect=frappe.db.after_commit.reset),
+				):
+					if error is None:
+						action(order.name)
+					elif isinstance(error, str):
+						self.assertRaisesRegex(frappe.ValidationError, error, action, order.name)
+					else:
+						self.assertRaises(error, action, order.name)
+					self.assertEqual(run.call_count, calls)
 
 	def make_paid_order_with_charges(self):
 		return self.make_paid_order(make_order(shipping_and_cod=True, tax=True, discount=20))

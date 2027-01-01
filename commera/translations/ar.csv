@@ -7208,3 +7208,4 @@ This cannot be undone.,لا يمكن التراجع عن هذا الإجراء.
 Return {0} to the customer yourself first. Cancelling only records that refund and does not send the money.,أعد {0} إلى العميل بنفسك أولًا. يسجّل الإلغاء هذا الاسترداد فقط ولا يرسل المبلغ.
 {0} will go back to the gift card balance.,سيُعاد {0} إلى رصيد بطاقة الهدية.
 Refund the payment recorded on this order before you cancel it.,استرد الدفعة المسجلة على هذا الطلب قبل إلغائه.
+"Another change is still being saved. Wait a moment, then try again.",لا يزال تغيير آخر قيد الحفظ. انتظر لحظة، ثم حاول مرة أخرى.
