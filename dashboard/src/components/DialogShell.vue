@@ -1,11 +1,6 @@
 <script setup>
-/**
- * The frame every dialog in the product flows shares: a centred frappe-ui Dialog from `sm`, a
- * frappe-ui BottomSheet below it. Both keep the title and the header slot above the body and the
- * footer slot in view, so a long form never hides its buttons. The shell owns no close policy: it
- * only asks to close through `update:open`, and the caller decides (FormDialog asks before it
- * drops typed work, ImportDialog says a run keeps going).
- */
+// Dialog on desktop, BottomSheet on phones. The caller owns the close policy through
+// update:open or onClose, including confirmation before dropping unsaved work.
 import { computed, defineComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { BottomSheet, Button, Dialog } from 'frappe-ui'
 import { DialogTitle, injectDialogRootContext } from 'reka-ui'
@@ -21,9 +16,8 @@ const props = defineProps({
   position: { type: String, default: 'center' },
   // Escape and a click outside (and, on a phone, a swipe down) ask to close.
   dismissible: { type: Boolean, default: true },
-  // `desktop`: the × shows next to the title from `sm` only, because a sheet's footer always has
-  // Cancel. `always`: a phone gets one too, on the sheet's title row, for a flow whose footer has
-  // no way out. `none`: the buttons are the only way out.
+  // Use 'always' for a sheet with no Cancel action, 'desktop' when the sheet has Cancel,
+  // and 'none' when only the flow's own buttons can close it.
   closeButton: { type: String, default: 'desktop' },
   closeDisabled: { type: Boolean, default: false },
   // A confirm reads as one block; a form's footer is set off from the fields above it.
@@ -31,11 +25,8 @@ const props = defineProps({
   // Marks the body for frappe-ui Dialog's open focus: its first control takes focus instead of
   // the ×. Desktop only: a sheet focuses itself, so a phone's keyboard stays down until a tap.
   focusBody: { type: Boolean, default: false },
-  // Where focus goes once the dialog has closed, when the control that opened it is gone. reka
-  // returns focus to the element focused before the open; a "New collection" opened from the
-  // Collection select's list footer was opened by a button that left with the list, so reka's
-  // return lands on <body> and the form under it loses the merchant's place. A function that moves
-  // focus to the control to go back to.
+  // If opening the dialog removed its trigger, reka returns focus to the body.
+  // The caller can supply a replacement target, such as the originating Collection select.
   returnFocus: { type: Function, default: null },
   onClose: { type: Function, default: null },
 })
@@ -44,11 +35,8 @@ const open = defineModel('open', { type: Boolean, required: true })
 
 const isMobile = useIsMobile()
 
-// Mounted from the moment it opens until its close animation ends, not for the app's lifetime.
-// frappe-ui's Dialog keeps its scroll container in <body> even while closed, so a dialog mounted
-// early (a confirm, a "New collection" over Add product) is already in <body> when the one under
-// it opens, and that one's aria-hidden sweep hides it: the dialog on top would show but be gone
-// from the accessibility tree. Created at open, it is never swept.
+// Mount on open and keep the shell through after-leave. A pre-mounted dialog's body container
+// can be hidden from assistive technology by the aria-hidden sweep of a later dialog.
 const rendered = ref(open.value)
 watch(open, (value) => {
   if (value) rendered.value = true
@@ -60,9 +48,7 @@ function onAfterLeave() {
   restoreFocus()
 }
 
-// After the leave animation reka has already made its own return, so this only steps in when that
-// return found nothing to land on: a focus the merchant moved elsewhere is left alone. A frame later,
-// because the content element (and the focus it held) is removed on the render after after-leave.
+// Give reka a frame to restore focus after unmount. Never steal it from another control.
 function restoreFocus() {
   if (!props.returnFocus) return
   requestAnimationFrame(() => {
@@ -72,10 +58,8 @@ function restoreFocus() {
   })
 }
 
-// Dialog's own frame takes this much of the window (its py-4 + my-8 centred, or the 2rem top
-// padding + py-4 + my-8 pinned to the top); the panel fits in the rest, so the footer stays on
-// screen and only the body scrolls. dvh, not vh: on a phone vh is the height with the address
-// bar hidden, which would push the footer off.
+// Reserve the Dialog's vertical padding and margins, plus 2rem for the pinned position.
+// dvh keeps the footer visible when browser chrome reduces the available height.
 const PANEL_HEIGHTS = {
   center: 'max-h-[calc(100dvh-6rem)]',
   top: 'max-h-[calc(100dvh-8rem)]',
@@ -93,9 +77,7 @@ function requestClose() {
 const desktopBody = ref(null)
 const sheetBody = ref(null)
 
-// A caller whose body changes in place, such as a step flow, scrolls back to the top through
-// this. From `sm` the body is its own scroll box; on a phone the scroller is the sheet's region,
-// the parent this shell's markup is slotted into.
+// Reset on step changes. The sheet scrolls the body’s parent, the desktop dialog its body.
 function scrollToTop() {
   const scroller = isMobile.value ? sheetBody.value?.parentElement : desktopBody.value
   scroller?.scrollTo({ top: 0 })
@@ -106,9 +88,7 @@ defineExpose({ scrollToTop })
 // A dialog opened over this one (a "Discard changes?", a "New collection") covers it.
 const isCovered = useDialogLayer(open)
 
-// Made inert while it still holds focus, the covered dialog would drop focus to <body> before the
-// one on top takes it, and that one would then hand focus back to <body> when it closes. So the
-// covered dialog waits for focus to leave it first.
+// Applying inert to a focused subtree drops focus on the body. Wait for focus to move first.
 function whenFocusLeaves(element, callback) {
   if (!element.contains(document.activeElement)) {
     callback()
@@ -124,23 +104,8 @@ function whenFocusLeaves(element, callback) {
   return stop
 }
 
-/*
- * Corrects the dialog's content element where neither frappe-ui's Dialog nor its BottomSheet lets a
- * caller set an attribute. It renders inside them, because reka's dialog context (which knows the
- * content element and the description id) can only be read below DialogRoot, and this shell sits
- * above it. Recheck each rule when frappe-ui changes these components.
- * - aria-describedby: BottomSheet hard-codes it to undefined (its way of telling reka a sheet has no
- *   description), which also drops the one every shell here draws, so a sheet lost "Color of Cotton
- *   tee" or "What you entered here is not saved." Linked only when the description is in the DOM.
- * - aria-modal: reka does not set it, so the tree reported the dialog as non-modal.
- * - aria-label: BottomSheet labels a sheet without its `title` prop "Bottom sheet". This shell draws
- *   its own DialogTitle, which names the sheet through aria-labelledby, so the stale label goes.
- * - inert while covered: reka hides everything outside the top dialog, except that aria-hidden keeps
- *   every aria-live region and its ancestors exposed, and FormDialog's footer reason line is one. So
- *   the form under a confirm stayed in the accessibility tree. Inert takes it out until the top one
- *   closes; it is removed as soon as the top one starts closing, so its focus return lands.
- * - a sheet's leftover mouse gesture: ended before a hover can drag it (utils/sheetGesture.js).
- */
+// Recheck on reka and frappe-ui upgrades. The sheet overrides accessible labels and descriptions,
+// and reka exempts live-region ancestors from aria-hidden, so covered dialogs need inert.
 const ContentAttributes = defineComponent({
   props: {
     covered: { type: Boolean, default: false },
@@ -190,9 +155,7 @@ const ContentAttributes = defineComponent({
 </script>
 
 <template>
-  <!-- No `title` prop: the sheet draws its own, in the sticky header below, so the × can sit on
-       the title's row and the description can sit close under it. BottomSheet's title lives in
-       its grab-handle block, out of reach of both. -->
+  <!-- The built-in sheet title sits in the grab handle, separate from the close button and description. -->
   <BottomSheet
     v-if="rendered && isMobile"
     v-model:open="open"
@@ -200,16 +163,10 @@ const ContentAttributes = defineComponent({
     @after-leave="onAfterLeave"
   >
     <ContentAttributes :covered="isCovered" sheet />
-    <!-- The sheet's own scroll region holds all of this, so the header and the footer are pinned
-         with sticky rather than taken out of the flow: a short sheet still hugs its content.
-         z-20 keeps them over body content that is itself positioned, such as OptionSizeGrid's
-         z-10 sticky column. The header's description (mt-1 in the slot) sits 4px under the title
-         and 16px (pb-4) above the body, so it reads as the title's, not the body's. -->
+    <!-- The sheet scrolls its contents together. Keep both edges above positioned content
+         such as the sticky column in OptionSizeGrid. -->
     <div class="sticky top-0 z-20 bg-surface-base px-4 pb-4 text-center">
-      <!-- pt-2 and the type are BottomSheet's own title, so a sheet reads the same with or
-           without the ×. The × is in the row, top-aligned with the first line of the title
-           (28px beside a 27px line), and 16px in from the edge, clear of the 36px corner. A
-           same-size spacer on the start side keeps the title centred on the sheet. -->
+      <!-- Match the sheet title and balance the close button with a spacer to centre the text. -->
       <div class="flex items-start gap-2 pt-2">
         <span v-if="showSheetClose" class="size-7 shrink-0" aria-hidden="true" />
         <slot name="title">
@@ -217,7 +174,7 @@ const ContentAttributes = defineComponent({
         </slot>
         <Button
           v-if="showSheetClose"
-          class="shrink-0"
+          class="touch-target shrink-0"
           variant="ghost"
           icon="lucide-x"
           :aria-label="__('Close')"

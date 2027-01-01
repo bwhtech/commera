@@ -7,16 +7,44 @@ const RESOLVED = `\0${MODULE}`
 const WEBSITE = fileURLToPath(new URL('../website', import.meta.url))
 const MAX_IMAGE_WIDTH = 1200
 
+// A recording and its poster share an immutable key. Bump the suffix to replace either.
+const RECORDINGS = {
+  'v16.0.0-rc.6': 'gift-cards-v1',
+  'v16.0.0-rc.5': 'low-stock-v1',
+  'v16.0.0-rc.4': 'storefront-analytics-v1',
+}
+
+export function tourMedia(version, origin) {
+  const key = Object.hasOwn(RECORDINGS, version) && RECORDINGS[version]
+  if (!origin || !key) return null
+  const url = new URL(origin)
+  if (url.protocol !== 'https:' || url.origin !== origin.replace(/\/$/, '')) {
+    throw new Error('COMMERA_MEDIA_ORIGIN must be a public HTTPS origin without a path')
+  }
+  const base = `${url.origin}/commera/whatsnew/${key}`
+  return { video: `${base}.mp4`, poster: `${base}.webp` }
+}
+
 function readField(source, name) {
   const value = source.match(new RegExp(`^\\s*${name}:[ \\t]*(.+)$`, 'm'))?.[1].trim() ?? ''
   if (value.startsWith('"')) return JSON.parse(value)
   return value.startsWith("'") ? value.slice(1, -1).replaceAll("''", "'") : value
 }
 
-function readImage(frontmatter) {
+function readMedia(frontmatter) {
   const media = frontmatter.split(/^[ \t]*- (?=type:)/m).slice(1)
   const image = media.find((item) => readField(item, 'type') === 'image')
-  if (!image) return null
+  const video = media.find((item) => readField(item, 'type') === 'video' && readField(item, 'src').startsWith('https://'))
+  const poster = video && readField(video, 'poster')
+  // Only hosted clips are eligible. A local video must never enter the dashboard build.
+  return {
+    video: video ? readField(video, 'src') : null,
+    poster: poster?.startsWith('https://') ? poster : null,
+    image: image ? readImage(image) : null,
+  }
+}
+
+function readImage(image) {
   const candidates = readField(image, 'srcset')
     .split(',')
     .map((candidate) => candidate.trim().split(/\s+/))
@@ -35,29 +63,34 @@ export function parseRelease(markdown) {
     version: readField(frontmatter, 'version'),
     date: readField(frontmatter, 'date'),
     title: readField(frontmatter, 'title'),
-    image: readImage(frontmatter),
+    summary: readField(frontmatter, 'summary'),
+    ...readMedia(frontmatter),
   }
 }
 
-export function pickLatestRelease(releases) {
-  return (
-    [...releases].sort(
-      (a, b) => b.date.localeCompare(a.date) || b.version.localeCompare(a.version, 'en', { numeric: true }),
-    )[0] ?? null
-  )
+export function recentReleases(releases) {
+  return [...releases]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.version.localeCompare(a.version, 'en', { numeric: true }))
+    .slice(0, 3)
 }
 
-export function latestReleaseCode(website = WEBSITE) {
+export function latestReleaseCode(website = WEBSITE, mediaOrigin = process.env.COMMERA_MEDIA_ORIGIN) {
   const folder = join(website, 'src/content/releases')
   const files = existsSync(folder) ? readdirSync(folder).filter((file) => file.endsWith('.md')) : []
-  const release = pickLatestRelease(files.map((file) => parseRelease(readFileSync(join(folder, file), 'utf8'))))
-  if (!release) return 'export default null'
-  const { date, title, image } = release
-  const imagePath = image && join(website, 'public', image.src)
-  if (!imagePath || !existsSync(imagePath)) return `export default ${JSON.stringify({ date, title, image: null })}`
+  const recent = recentReleases(files.map((file) => parseRelease(readFileSync(join(folder, file), 'utf8'))))
+  const imports = []
+  const entries = recent.map(({ image, ...release }, index) => {
+    const recording = tourMedia(release.version, mediaOrigin)
+    if (recording) return JSON.stringify({ ...release, ...recording, image: null })
+    const path = image && join(website, 'public', image.src)
+    if (!path || !existsSync(path)) return JSON.stringify({ ...release, image: null })
+    imports.push(`import src${index} from ${JSON.stringify(path)}`)
+    return `{ ...${JSON.stringify(release)}, image: { src: src${index}, isPortrait: ${image.isPortrait} } }`
+  })
   return [
-    `import src from ${JSON.stringify(imagePath)}`,
-    `export default { ...${JSON.stringify({ date, title })}, image: { src, isPortrait: ${image.isPortrait} } }`,
+    ...imports,
+    `export const releases = [${entries.join(', ')}]`,
+    'export default releases[0] ?? null',
   ].join('\n')
 }
 

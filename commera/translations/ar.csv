@@ -4989,7 +4989,6 @@ Documentation,التوثيق
 Report an issue,الإبلاغ عن مشكلة
 Installed apps,التطبيقات المثبّتة
 Installed apps could not be loaded,تعذّر تحميل التطبيقات المثبّتة
-New in {0},جديد في {0}
 Copy {0} version,نسخ إصدار {0}
 Could not copy the version,تعذّر نسخ الإصدار
 "{0} must be a hex color, such as #b91c1c.",يجب أن يكون {0} رمزًا سداسيًا للون، مثل #b91c1c.
@@ -7235,3 +7234,21 @@ Select the URL and copy it manually.,حدّد الرابط وانسخه يدوي
 Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
+Dismiss this update,تجاهل هذا التحديث
+Back to About,العودة إلى حول
+Replay updates,إعادة تشغيل التحديثات
+Play updates,تشغيل التحديثات
+Pause updates,إيقاف التحديثات مؤقتًا
+Full changelog,سجل التغييرات الكامل
+Sell gift cards,بيع بطاقات الهدايا
+Shoppers can email a gift card now or schedule it for later. Track balances in Gift cards.,يمكن للمتسوقين إرسال بطاقة هدية بالبريد الإلكتروني الآن أو جدولة إرسالها لاحقًا. تابع الأرصدة في بطاقات الهدايا.
+Set low-stock levels by variant,تحديد حد المخزون المنخفض لكل متغير
+Raise the limit for popular sizes. Open Stock → Low stock to see what to reorder.,ارفع الحدّ للمقاسات الرائجة. افتح المخزون ← مخزون منخفض لمعرفة ما تحتاج إلى طلبه مجددًا.
+See where shoppers drop off,تعرّف على مواضع مغادرة المتسوقين
+Open Analytics → Storefront to see how many shoppers go from viewing a product to buying it.,افتح التحليلات ← واجهة المتجر لمعرفة عدد المتسوقين الذين ينتقلون من مشاهدة المنتج إلى شرائه.
+Low at,حد النقص
+Pause,إيقاف مؤقت
+Play,تشغيل
+View all {0} updates,عرض جميع التحديثات ({0})
+View update,عرض التحديث
+Replay,إعادة التشغيل,Update tour

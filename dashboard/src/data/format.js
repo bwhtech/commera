@@ -51,16 +51,6 @@ export function monthName(month) {
   }).format(new Date(Date.UTC(2000, month - 1, 1)))
 }
 
-const monthAndYear = new Intl.DateTimeFormat([language, 'en'], {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-  calendar: 'gregory',
-  numberingSystem: 'latn',
-})
-
-export const monthYear = (iso) => monthAndYear.format(new Date(`${iso}T00:00:00Z`))
-
 export const discountMoney = (n, format = money) => `−${format(n)}`
 
 // Dates name their month in the shop's language, omitting the year when it matches this year.
