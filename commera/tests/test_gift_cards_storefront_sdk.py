@@ -256,6 +256,34 @@ class TestStorefrontCartGiftCardApi(GiftCardStorefrontSdkBase):
 		self.assertNotIn(card_code, frappe.as_json(state))
 		self.assertEqual(checkout_api.get()["gift_card_total"], 40.0)
 
+	def test_checkout_state_says_why_cash_on_delivery_is_refused(self):
+		gc_item = self.make_gift_card_variant()
+		_card_name, card_code = self.issue_card(40.0)
+		self.set_cod_enabled(1)
+		frappe.set_user(self.shopper)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		self.assertIsNone(checkout_sdk.set_addresses(BILLING_ADDRESS)["cod_refusal_reason"])
+
+		cart = cart_sdk.apply_code(card_code, kind="gift_card")
+		self.assertEqual(
+			checkout_sdk.set_addresses(BILLING_ADDRESS)["cod_refusal_reason"],
+			"Cash on delivery is not available when paying with a gift card.",
+		)
+		self.set_cod_enabled(0)
+		self.assertIsNone(checkout_sdk.get()["cod_refusal_reason"])
+
+		self.set_cod_enabled(1)
+		cart = cart_sdk.remove_gift_card(cart["applied_gift_cards"][0]["gift_card"])
+		cart_sdk.set_lines([{"item_code": gc_item, "qty": 1}], cart["revision"])
+		self.assertEqual(
+			checkout_sdk.set_addresses(BILLING_ADDRESS)["cod_refusal_reason"],
+			"Cash on delivery is not available for orders containing gift cards.",
+		)
+
+	def set_cod_enabled(self, enabled: int):
+		frappe.db.set_single_value("Commera Settings", "cod_enabled", enabled)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+
 	def test_cart_gift_card_endpoints_enforce_rate_limits(self):
 		token = frappe.generate_hash(length=32)
 		self.use_http_request(user="Guest", token=token, ip="127.0.0.2")

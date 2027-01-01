@@ -73,7 +73,7 @@ def get_owned_order_summary(order_id):
 			}
 			for item in raw["items"]
 		],
-		"total": raw["total"],
+		"total": raw["total"] + sum(item.get("discount") or 0 for item in raw["items"]),
 		"discounts": raw["discounts"],
 		"shipping": raw["shipping"],
 		"is_digital_only": is_digital_only,

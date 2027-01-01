@@ -509,6 +509,7 @@ async function saveNote() {
                   theme="gray"
                   size="sm"
                   :label="__('Save date')"
+                  :disabled="!expiryDraft"
                   :loading="updateAction.loading"
                   @click="saveExpiry()"
                 />
