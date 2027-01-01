@@ -580,7 +580,6 @@ class OriginalPaymentEntry(Term):
 			.on(chain.name == payment.name)
 			.where(NullIf(payment.amended_from, "").isnull())
 		)
-		# Frappe 16's query builder has no recursive=True.
 		query = root.get_sql().replace("WITH ", "WITH RECURSIVE ", 1)
 		if frappe.db.db_type == "mariadb":
 			# Visit parents by primary key, starting from the small set produced by each iteration.
