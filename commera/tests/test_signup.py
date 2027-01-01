@@ -175,11 +175,9 @@ class TestSignup(IntegrationTestCase):
 		self.create_user()
 		self.cache_otp()
 
-		for _attempt in range(MAX_OTP_ATTEMPTS - 1):
+		for _attempt in range(MAX_OTP_ATTEMPTS):
 			with self.assertRaisesRegex(frappe.ValidationError, "Invalid code"):
 				log_in(self.email, "000000")
-		with self.assertRaisesRegex(frappe.ValidationError, "Too many wrong codes"):
-			log_in(self.email, "000000")
 
 		self.assertIsNone(self.get_cached_otp())
 

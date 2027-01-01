@@ -19,6 +19,7 @@ from commera.api.storefront.cart import (
 	set_lines,
 	update_lines,
 )
+from commera.api.storefront.checkout import set_addresses
 from commera.checkout.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE
 from commera.commera.doctype.commera_cart.commera_cart import clear_ordered_cart, get_session_cart
 from commera.sdk import cart as cart_sdk
@@ -28,6 +29,7 @@ from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_product_details import ProductDetailPriceTestCase
+from commera.tests.test_sdk_checkout import BILLING_ADDRESS
 
 
 class TestStorefrontCart(ProductDetailPriceTestCase):
@@ -99,6 +101,74 @@ class TestStorefrontCart(ProductDetailPriceTestCase):
 			add_lines([{"item_code": self.item_code, "qty": 1}])
 
 		self.assertEqual([line["qty"] for line in get_cart()["lines"]], [2])
+
+	def set_on_hand(self, quantity: float):
+		frappe.db.set_value(
+			"Bin", {"item_code": self.item_code, "warehouse": self.warehouse}, "actual_qty", quantity
+		)
+
+	def start_checkout(self):
+		frappe.db.set_single_value("Commera Settings", "allow_guest_checkout", 1)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+		return set_addresses(BILLING_ADDRESS, email="zz-guest@example.com")
+
+	def get_checkout_refusal(self) -> str:
+		with self.assertRaises(frappe.ValidationError) as refusal:
+			self.start_checkout()
+		message = str(refusal.exception)
+		self.assertNotIn(self.item_code, message)
+		return message
+
+	def test_checkout_names_the_product_when_stock_fell_under_the_cart(self):
+		title = f"Display {self.route} - M"
+		frappe.set_user("Administrator")
+		shopper = make_website_user()
+		for user in ("Guest", shopper):
+			self.set_on_hand(10)
+			self.send_token(self.token, user)
+			add_lines([{"item_code": self.item_code, "qty": 5}])
+			for on_hand, left in ((1, 1), (0, 0), (-2, 0)):
+				with self.subTest(user=user, on_hand=on_hand):
+					self.set_on_hand(on_hand)
+					line = get_cart()["lines"][0]
+					self.assertEqual((line["qty"], line["quantity_available"]), (5, on_hand))
+					self.assertIn(f"{title} - Requested: 5, In Stock: {left}", self.get_checkout_refusal())
+
+	def test_checkout_names_the_product_in_the_shopper_language(self):
+		add_lines([{"item_code": self.item_code, "qty": 2}])
+		self.set_on_hand(1)
+		frappe.get_doc(
+			{
+				"doctype": "Translation",
+				"language": "ar",
+				"source_text": f"Display {self.route}",
+				"translated_text": "قميص قطني",
+			}
+		).insert(ignore_permissions=True)
+
+		self.addCleanup(setattr, frappe.local, "lang", frappe.local.lang)
+		frappe.local.lang = "ar"
+		use_storefront_language(self, "ar")
+
+		self.assertIn("قميص قطني - M - المطلوب: 2، المتوفر: 1", self.get_checkout_refusal())
+
+	def test_two_lines_of_one_item_are_named_once_with_their_total(self):
+		for engraving in ("A", "B"):
+			add_lines([{"item_code": self.item_code, "qty": 2, "attributes": {"engraving": engraving}}])
+		self.set_on_hand(3)
+
+		lines = get_cart()["lines"]
+
+		self.assertEqual([(line["qty"], line["quantity_available"]) for line in lines], [(2, 3), (2, 3)])
+		self.assertEqual(self.get_checkout_refusal().count("Requested: 4, In Stock: 3"), 1)
+
+	def test_an_item_without_stock_keeping_checks_out_above_its_stock(self):
+		add_lines([{"item_code": self.item_code, "qty": 5}])
+		self.set_on_hand(0)
+		frappe.db.set_value("Item", self.item_code, "is_stock_item", 0)
+
+		self.assertIsNone(get_cart()["lines"][0]["quantity_available"])
+		self.assertEqual(self.start_checkout()["summary"]["total"], 150)
 
 	def test_an_item_no_product_sells_is_refused(self):
 		frappe.set_user("Administrator")

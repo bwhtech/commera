@@ -2,12 +2,12 @@ from urllib.parse import urlencode
 
 import frappe
 from frappe import _
-from frappe.utils.data import cint
 
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.discovery import seo
-from commera.gift_cards.checkout import is_digital_only_doc
 from commera.localization.resolver import get_request_path
 from commera.orders import access as order_access
+from commera.orders.digital import needs_shipping
 from commera.orders.payments import describe_payment_method
 from commera.sdk import account
 from commera.sdk.format import url
@@ -51,8 +51,7 @@ def get_owned_order_summary(order_id):
 		if frappe.db.exists("Sales Order", raw["name"])
 		else None
 	)
-	is_digital_only = is_digital_only_doc(so) if so else bool(raw.get("is_digital_only"))
-	is_store_pickup = bool(cint(so.get("custom_is_store_pickup"))) if so else bool(raw.get("is_store_pickup"))
+	is_digital_only = not needs_shipping(so) if so else bool(raw.get("is_digital_only"))
 	order = {
 		"name": raw["name"],
 		"link": f"{url('/account/orders/detail')}?{urlencode({'order_id': raw['name']})}",
@@ -67,21 +66,25 @@ def get_owned_order_summary(order_id):
 				"title": item["title"],
 				"size": item["size"],
 				"qty": item["qty"],
+				"is_gift_card": bool(item.get("is_gift_card")),
 				"amount": item["amount"],
 				"attributes": item.get("attributes") or {},
 			}
 			for item in raw["items"]
 		],
-		"total": raw["total"],
+		"total": raw["total"] + sum(item.get("discount") or 0 for item in raw["items"]),
 		"discounts": raw["discounts"],
 		"shipping": raw["shipping"],
 		"is_digital_only": is_digital_only,
-		"is_store_pickup": is_store_pickup,
+		"is_store_pickup": bool(raw.get("is_store_pickup")),
+		"pickup_store": raw.get("pickup_store"),
 		"plugin_fees": raw["plugin_fees"],
 		"taxes": raw["taxes"],
 		"cod_charge": raw["cod_charge"],
 		"rounding_adjustment": raw["rounding_adjustment"],
-		"payment_mode": describe_payment_method(raw["payment_mode"]),
+		"payment_mode": _("Pay at pickup")
+		if raw.get("is_store_pickup") and raw["payment_mode"] == COD_PAYMENT_MODE
+		else describe_payment_method(raw["payment_mode"]),
 		"payment_state": raw.get("payment_state"),
 		"payment_receipt": raw.get("payment_receipt"),
 		"payment_receipt_label": raw.get("payment_receipt_label"),

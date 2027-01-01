@@ -1,0 +1,29 @@
+---
+import { is_not_found } from "@commera/sdk";
+import Layout from "../../layouts/Layout.astro";
+import { get_shopper_context, load_catalog_data } from "../../lib/commera.js";
+
+const handle = Astro.params.handle ?? "";
+const ctx = await get_shopper_context(Astro.cookies, Astro.request, {
+	client_address: Astro.clientAddress,
+});
+
+let page;
+try {
+	page = await load_catalog_data(ctx, Astro.cookies, `page:${handle}`, ["pages", `page:${handle}`], (c) =>
+		c.shop.get_page(handle),
+	);
+} catch (error) {
+	if (is_not_found(error)) {
+		return new Response("Page not found", { status: 404 });
+	}
+	throw error;
+}
+---
+
+<Layout title={page.seo.title || page.title} description={page.seo.description ?? undefined}>
+	<article style="max-width: 72ch;">
+		<h1 style="margin: 0 0 1rem; font-size: 2rem;">{page.title}</h1>
+		<div set:html={page.body_html} />
+	</article>
+</Layout>

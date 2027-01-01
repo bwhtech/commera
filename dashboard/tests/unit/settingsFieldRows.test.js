@@ -30,6 +30,20 @@ test('a link field without a description shows no made-up hint', async () => {
   assert.doesNotMatch(html, /Links to/)
 })
 
+test('a service that is off shows its fields, since it needs an id before it is turned on', async () => {
+  const { default: SettingsFieldRows } = await import(moduleUrl(code))
+  const groups = [
+    {
+      label: 'Meta',
+      toggle: { fieldname: 'enable_facebook', label: 'Send events to Meta', fieldtype: 'Check' },
+      fields: [{ fieldname: 'fb_pixel_id', label: 'Pixel ID', fieldtype: 'Data' }],
+    },
+  ]
+  const html = await renderToString(createSSRApp(SettingsFieldRows, { groups, values: { enable_facebook: 0 } }))
+
+  assert.match(html, /Pixel ID/)
+})
+
 test('a secret shows a hint only once it is saved', async () => {
   const { default: SettingsFieldRows } = await import(moduleUrl(code))
   const secret = { fieldname: 'key_secret', label: 'Key Secret', fieldtype: 'Password', is_secret: true }

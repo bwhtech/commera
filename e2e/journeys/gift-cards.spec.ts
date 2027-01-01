@@ -202,7 +202,7 @@ test.describe('gift cards lifecycle', () => {
 
 		await recipientPage.goto(cardPath);
 		await expect(
-			recipientPage.getByText('Gift card balance', { exact: true }),
+			recipientPage.getByRole('heading', { name: 'Digital gift card' }),
 		).toBeVisible();
 		await expect(recipientPage.locator('article')).toContainText(
 			String(DENOMINATION),
@@ -414,7 +414,7 @@ async function addGiftCardToCart(
 	await page.goto(`${SHOP}/products/${productHandle}`);
 	const main = page.getByRole('main');
 	await expect(
-		main.getByText('Digital delivery by email. No shipping required.'),
+		main.getByText('Delivered by email', { exact: true }),
 	).toBeVisible();
 
 	const denomButton = main.getByRole('button', {
@@ -423,9 +423,7 @@ async function addGiftCardToCart(
 	await denomButton.click();
 	await expect(denomButton).toHaveAttribute('aria-pressed', 'true');
 
-	await main
-		.getByRole('checkbox', { name: 'Send this gift card to someone else' })
-		.check();
+	await main.getByText('Someone else', { exact: true }).click();
 	await main.locator('input[name="recipient_email"]').fill(recipient.email);
 	await main.locator('input[name="recipient_name"]').fill(recipient.name);
 	await main

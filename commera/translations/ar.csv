@@ -3682,6 +3682,7 @@ Hide page URL editor,إخفاء محرر رابط الصفحة
 Another page already uses the route {0}.,تستخدم صفحة أخرى المسار {0} بالفعل.
 Another info page already uses this URL.,تستخدم صفحة معلومات أخرى هذا الرابط بالفعل.
 Another info page already uses this title.,تستخدم صفحة معلومات أخرى هذا العنوان بالفعل.
+"""{0}"" already exists as an unpublished info page. Open it from Info pages to edit and publish it.",توجد «{0}» بالفعل كصفحة معلومات غير منشورة. افتحها من صفحات المعلومات لتعديلها ونشرها.
 Uses the page title and store name when blank.,يُستخدم عنوان الصفحة واسم المتجر عند تركه فارغاً.
 Uses the store description when blank.,يُستخدم وصف المتجر عند تركه فارغاً.
 Live — save or discard to change.,منشورة — احفظ التعديلات أو تجاهلها للتغيير.
@@ -4175,6 +4176,15 @@ Applies to orders in your main market.,ينطبق على الطلبات في س�
 Tax Rules or market tax templates decide the tax unless a store rate is selected.,تحدد قواعد الضريبة أو قوالب ضريبة الأسواق الضريبة ما لم يتم اختيار نسبة للمتجر.
 Choose a default tax template for orders in your main market.,اختر قالب ضريبة افتراضيًا للطلبات في سوقك الرئيسي.
 Add tax rate,إضافة معدل ضريبة
+Tax rate added,تمت إضافة معدل الضريبة
+"GST rates come from India Compliance, which splits GST by delivery state.",تأتي معدلات GST من India Compliance الذي يقسّم GST حسب ولاية التوصيل.
+GST rates come from India Compliance.,معدلات GST تأتي من India Compliance.
+Open India Compliance,فتح India Compliance
+Get India Compliance,الحصول على India Compliance
+Enter a name for the tax rate.,أدخل اسمًا لمعدل الضريبة.
+Enter a tax rate from 0 to 100.,أدخل معدل ضريبة من 0 إلى 100.
+A tax rate named {0} already exists. Use another name.,يوجد معدل ضريبة باسم {0} بالفعل. استخدم اسمًا آخر.
+Tax rates use the account {0}. It must be an active Tax account that no shipping rule uses.,تستخدم معدلات الضريبة الحساب {0}. يجب أن يكون حساب ضريبة نشطًا لا تستخدمه أي قاعدة شحن.
 Enable taxes,تفعيل الضرائب
 Charge tax on store orders and set a default tax for new products.,تحصيل الضريبة على طلبات المتجر وتعيين ضريبة افتراضية للمنتجات الجديدة.
 No tax rates yet. Use Add tax rate above to create one.,لا توجد معدلات ضريبة بعد. استخدم «إضافة معدل ضريبة» أعلاه لإنشاء واحد.
@@ -4397,6 +4407,8 @@ Buyer note,ملاحظة المشتري
 Buyers can't request quotes.,لا يمكن للمشترين طلب عروض أسعار.
 Buyers must add a PO at checkout.,يجب على المشترين إضافة رقم أمر شراء عند إتمام الطلب.
 Choose a payment method to confirm this quote.,اختر طريقة دفع لتأكيد عرض السعر هذا.
+"For cash on delivery, an additional {0} will be included.",عند الدفع عند الاستلام، سيُضاف مبلغ إضافي قدره {0}.
+The order includes a cash on delivery fee of {0}. Order total: {1}.,يشمل الطلب رسوم الدفع عند الاستلام وقدرها {0}. إجمالي الطلب: {1}.
 Closing this request tells the buyer you will not send a quote.,إغلاق هذا الطلب يُعلم المشتري بأنك لن ترسل عرض سعر.
 Confirm decline,تأكيد الرفض
 Confirm withdrawal,تأكيد السحب
@@ -5047,6 +5059,13 @@ Didn't ask for this link? You can ignore this email.,لم تطلب هذا الر
 {0} refunded for order {1}.,تم استرداد {0} للطلب {1}.
 "{0}, your refund is on its way.",{0}، المبلغ المسترد في طريقه إليك.
 Your refund is on its way.,المبلغ المسترد في طريقه إليك.
+Your refund for order {0},المبلغ المسترد للطلب {0}
+"{0}, your refund has been processed.",{0}، تمت معالجة استرداد المبلغ.
+Your refund has been processed.,تمت معالجة استرداد المبلغ.
+We recorded this refund on your order.,سجّلنا هذا الاسترداد في طلبك.
+Paid back by {0}.,طريقة إعادة المبلغ: {0}.
+Original payment: {0}.,الدفعة الأصلية: {0}.
+Bank transfer,تحويل بنكي
 We sent the money back. Banks can take a few days to show it.,أعدنا إليك المبلغ. قد تستغرق البنوك بضعة أيام لإظهاره.
 Refunded on {0},تم الاسترداد في {0}
 Back to {0}. Allow a few days for it to show.,يُعاد إلى {0}. قد يستغرق ظهوره بضعة أيام.
@@ -5367,7 +5386,7 @@ Compare-at sale pricing is not allowed on gift card products.,لا يُسمح ب
 Timezone offset must be a whole number of minutes.,يجب أن يكون فرق المنطقة الزمنية عددًا صحيحًا من الدقائق.
 Timezone offset must be between {0} and {1} minutes.,يجب أن يتراوح فرق المنطقة الزمنية بين {0} و{1} دقيقة.
 Line attributes must be a JSON object.,يجب أن تكون سمات البند كائن JSON.
-Enter a recipient email address to send this gift card as a gift.,أدخل عنوان البريد الإلكتروني للمستلم لإرسال بطاقة الهدايا كهدية.
+Enter an email address.,أدخل عنوان البريد الإلكتروني للمستلم.
 Recipient name cannot exceed {0} characters.,لا يمكن أن يتجاوز اسم المستلم {0} حرفًا.
 Personal message cannot exceed {0} characters.,لا يمكن أن تتجاوز الرسالة الشخصية {0} حرفًا.
 Enter a valid send date in YYYY-MM-DD format.,أدخل تاريخ إرسال صالحًا بصيغة YYYY-MM-DD.
@@ -5515,6 +5534,8 @@ Issue {0} gift card,إصدار بطاقة هدية بقيمة {0}
 Refund as new gift card,استرداد كبطاقة هدية جديدة
 Issue a new active gift card to the customer instead of returning funds to the original payment method.,إصدار بطاقة هدية نشطة جديدة للعميل بدلًا من إعادة المبلغ إلى وسيلة الدفع الأصلية.
 Gift card refund amount,مبلغ الاسترداد كبطاقة هدية
+Refund amount,مبلغ الاسترداد
+{0} of returned items is not refunded yet.,لم يُسترد بعد مبلغ {0} من قيمة المنتجات المرتجعة.
 Up to {0} refundable on this order.,حتى {0} قابل للاسترداد على هذا الطلب.
 Refund allocation by tender,توزيع الاسترداد حسب وسيلة الدفع
 Fill max,تعبئة الحد الأقصى
@@ -5761,12 +5782,10 @@ Recent activity,النشاط الأخير
 Balance: {0},الرصيد: {0}
 Gift cards you purchase for yourself or receive will appear here with their live balance and activity.,ستظهر بطاقات الهدايا التي تشتريها لنفسك أو تستلمها هنا مع رصيدها المباشر ونشاطها.
 Check a gift card balance,تحقق من رصيد بطاقة هدية
-Delivered by email · {0},التسليم عبر البريد الإلكتروني · {0}
+By email · {0},عبر البريد الإلكتروني · {0}
 Digital gift cards are delivered by email. No shipping address is needed.,يتم تسليم بطاقات الهدايا الرقمية عبر البريد الإلكتروني. لا حاجة لعنوان شحن.
 Covered by gift card.,مغطى ببطاقة الهدية.
-Digital delivery by email. No shipping required.,التسليم رقميًا عبر البريد الإلكتروني. لا حاجة للشحن.
 Send as a gift,إرسال كهدية
-Send this gift card to someone else,أرسل بطاقة الهدية هذه إلى شخص آخر
 Send on,إرسال في
 This gift card has been fully used.,تم استخدام بطاقة الهدية هذه بالكامل.
 This gift card has expired and can no longer be redeemed.,انتهت صلاحية بطاقة الهدية هذه ولم يعد بالإمكان استبدالها.
@@ -5776,7 +5795,6 @@ This gift card is scheduled for delivery and will activate when sent.,بطاقة
 Unknown,غير معروف
 Credited,تم الإيداع
 Debited,تم الخصم
-Recipient: {0},المستلم: {0}
 Sends on {0},تُرسل في {0}
 Apply discount or gift card,تطبيق خصم أو بطاقة هدية
 Please enter a discount code or gift card code,يرجى إدخال رمز خصم أو رمز بطاقة هدية
@@ -6048,6 +6066,13 @@ Back to themes,العودة إلى السمات
 Colour scheme,نظام الألوان
 Brand colour,لون العلامة التجارية
 Text on brand colour,لون النص فوق لون العلامة التجارية
+Card colour,لون البطاقة
+Previous month,الشهر السابق
+Next month,الشهر التالي
+Text on card,لون النص على البطاقة
+Background image,صورة الخلفية
+Card logo,شعار البطاقة
+Empty uses the brand colour.,اتركه فارغًا لاستخدام لون العلامة التجارية.
 Heading font,خط العناوين
 "Without a logo, the header shows your store name.",بدون شعار، يعرض رأس الصفحة اسم متجرك.
 Each top-level entry is a footer column.,كل عنصر في المستوى الأعلى هو عمود في التذييل.
@@ -6434,6 +6459,84 @@ Questions about this cancellation? Reply to this email and we'll help.,لديك 
 We've received your order. Your digital gift card details are delivered by email.,استلمنا طلبك. تُرسل تفاصيل بطاقة الهدية الرقمية عبر البريد الإلكتروني.
 We've received your order and our team is getting it ready for pickup.,استلمنا طلبك ويعمل فريقنا على تجهيزه للاستلام.
 Your order was picked up.,تم استلام طلبك.
+Your order {order_number} was picked up,تم استلام طلبك {order_number}
+Pay at pickup,الدفع عند الاستلام من المتجر
+Package {0} unpacked · items back in To prepare,تم فك تعبئة الطرد {0} · عادت العناصر إلى بانتظار التجهيز
+Removed {0} from Package {1} · back in To prepare,تمت إزالة {0} من الطرد {1} · عادت إلى بانتظار التجهيز
+Package {0} is ready for pickup · {1},الطرد {0} جاهز للاستلام · {1}
+Package {0} is no longer ready · items back in To prepare,لم يعد الطرد {0} جاهزًا · عادت العناصر إلى بانتظار التجهيز
+Package {0} picked up,تم استلام الطرد {0}
+Package {0} marked as not picked up,تم تعليم الطرد {0} كغير مُستلَم
+This order was cancelled before pickup,أُلغي هذا الطلب قبل الاستلام
+Preparing for pickup,قيد التجهيز للاستلام
+Picked up {0},تم الاستلام {0}
+Ready for pickup,جاهز للاستلام
+Picked up,تم الاستلام
+Partly ready,جاهز جزئيًا
+Partly picked up,تم الاستلام جزئيًا
+"There is nothing to pick up, and you don't need to do anything.",لا يوجد ما تستلمه، ولا يلزمك فعل أي شيء.
+Order {0} was picked up.,تم استلام الطلب {0}.
+"Picked up. Enjoy it, {0}.",تم الاستلام. استمتع به يا {0}.
+Picked up. Enjoy it.,تم الاستلام. استمتع به.
+What you picked up,ما استلمته
+Pick up by,المستلِم
+Your order page shows when it is ready to collect.,تعرض صفحة طلبك متى يصبح جاهزًا للاستلام.
+"This order link is older, so the pickup address and payment details are hidden.",رابط الطلب هذا قديم، لذا أُخفي عنوان الاستلام وتفاصيل الدفع.
+Contact support with your order number so we can resolve this hold.,تواصل مع الدعم واذكر رقم طلبك حتى نتمكن من حل سبب التعليق.
+Picked up items only,المنتجات المُستلَمة فقط
+picked up,تم استلامها
+Still being prepared,لا يزال قيد التجهيز
+Not ready for pickup yet · {0},غير جاهز للاستلام بعد · {0}
+"Questions about pickup, returns, or billing for this order?",هل لديك أسئلة حول الاستلام أو الإرجاع أو الفوترة لهذا الطلب؟
+Mark as picked up,ضع علامة كمُستلَم
+Did {0} pay {1} at pickup?,هل دفع {0} مبلغ {1} عند الاستلام من المتجر؟
+Suggested amount for this package,المبلغ المقترح لهذا الطرد
+{0} is still due. Someone with payment access can record it after pickup.,لا يزال {0} مستحقًا. يمكن لمن لديه صلاحية المدفوعات تسجيله بعد الاستلام.
+Collected at pickup.,يُحصَّل عند الاستلام من المتجر.
+No pickup location on file.,لا يوجد موقع استلام مسجّل.
+Move them to a new package or return them to To prepare.,انقلها إلى طرد جديد أو أعدها إلى بانتظار التجهيز.
+"Leave at least 1 unit to split, or unpack all back to To prepare.",اترك وحدة واحدة على الأقل للتقسيم، أو فك تعبئة الكل وأعده إلى بانتظار التجهيز.
+Move to a new package or return to To prepare.,انقل إلى طرد جديد أو أعد إلى بانتظار التجهيز.
+Mark as not ready,ضع علامة كغير جاهز
+Mark as not picked up,ضع علامة كغير مُستلَم
+Mark as ready for pickup,ضع علامة كجاهز للاستلام
+Mark the rest as ready,ضع علامة على الباقي كجاهز
+Packs into a new package. 1 unit stays in To prepare.,يُعبَّأ في طرد جديد. تبقى وحدة واحدة في بانتظار التجهيز.
+Packs into a new package. {0} units stay in To prepare.,يُعبَّأ في طرد جديد. تبقى {0} وحدات في بانتظار التجهيز.
+To prepare,بانتظار التجهيز
+Items to prepare actions,إجراءات العناصر بانتظار التجهيز
+Confirm this order before packing items.,أكّد هذا الطلب قبل تعبئة العناصر.
+Mark selected as ready,ضع علامة على المحدد كجاهز
+Mark Package {0} as not ready?,هل تريد تعليم الطرد {0} كغير جاهز؟
+"Returns these items to To prepare, restores their stock in ERPNext, and cancels this Delivery Note.",يعيد هذه العناصر إلى بانتظار التجهيز، ويستعيد مخزونها في ERPNext، ويلغي إشعار التسليم هذا.
+Keep ready,الإبقاء كجاهز
+Mark Package {0} as not picked up?,هل تريد تعليم الطرد {0} كغير مُستلَم؟
+"Moves Package {0} back to Ready for pickup. Any payment or invoice already recorded stays in place, and the customer is not emailed.",يعيد الطرد {0} إلى جاهز للاستلام. تبقى أي دفعة أو فاتورة مسجّلة كما هي، ولا يُرسل بريد إلى العميل.
+Keep picked up,الإبقاء كمُستلَم
+of {0} ready or picked up,من {0} جاهزة أو تم استلامها
+Mark as shipped or ready,ضع علامة كمشحون أو جاهز
+1 order updated,تم تحديث طلب واحد
+{0} orders updated,تم تحديث {0} من الطلبات
+{0} of {1} orders updated. {2} failed,تم تحديث {0} من {1} من الطلبات. فشل {2}
+All items in this order have been picked up,تم استلام جميع منتجات هذا الطلب
+Part of your order is ready for pickup,جزء من طلبك جاهز للاستلام
+Part of your order was picked up,تم استلام جزء من طلبك
+The rest of your order is ready for pickup,باقي طلبك جاهز للاستلام
+Your order is ready for pickup,طلبك جاهز للاستلام
+We are packing your items. They are not ready to collect yet.,نقوم بتعبئة منتجاتك. ليست جاهزة للاستلام بعد.
+Being packed for pickup,قيد التعبئة للاستلام
+Collect it from {0},استلمه من {0}
+1 package picked up,تم استلام طرد واحد
+{0} packages picked up,تم استلام {0} من الطرود
+1 package ready,طرد واحد جاهز
+{0} packages ready,{0} من الطرود جاهزة
+1 unit not ready yet,وحدة واحدة غير جاهزة بعد
+{0} units not ready yet,{0} وحدات غير جاهزة بعد
+All items picked up,تم استلام جميع المنتجات
+Pay {0} at pickup,ادفع {0} عند الاستلام من المتجر
+Packing your items for pickup,نقوم بتعبئة منتجاتك للاستلام
+Confirmed · Not ready to collect yet,تم التأكيد · غير جاهز للاستلام بعد
+Awaiting store confirmation · Pay at pickup,بانتظار تأكيد المتجر · الدفع عند الاستلام من المتجر
 Your order has been delivered.,تم تسليم طلبك.
 "If something isn't right with your order, you can return eligible items until {0}.",إذا كان هناك خطب ما في طلبك، يمكنك إرجاع المنتجات المؤهلة حتى {0}.
 "If something isn't right with your order, you can still return eligible items. Each package has its own return date.",إذا كان هناك خطب ما في طلبك، فلا يزال بإمكانك إرجاع المنتجات المؤهلة. لكل طرد موعد إرجاع خاص به.
@@ -6552,7 +6655,17 @@ Changes 1 variant in {0}. Saves right away.,يغيّر متغيّرًا واحد
 Changes {0} variants across {1}. Saves right away.,يغيّر {0} متغيّرات عبر {1}. يُحفظ فورًا.
 Leave Price blank to keep each variant's current regular price.,اترك حقل «السعر» فارغًا للاحتفاظ بالسعر الأصلي الحالي لكل متغيّر.
 Price updated for {0} of {1} selected. {2} failed,تم تحديث السعر لـ {0} من {1} محددة. فشل {2}
-Wholesale access given. Email the customer to let them know — no automatic email is sent.,تم منح صلاحية الشراء بالجملة. راسل العميل بالبريد الإلكتروني لإبلاغه — لا تُرسل رسالة تلقائية.
+Wholesale access given and emailed to {0},تم منح صلاحية الشراء بالجملة وإرسال رسالة إلى {0}
+Wholesale access given. No email was sent.,تم منح صلاحية الشراء بالجملة. لم تُرسل رسالة بريد إلكتروني.
+Your {store_name} wholesale account is approved,تمت الموافقة على حساب الجملة الخاص بك في {store_name}
+Wholesale approved,الموافقة على حساب الجملة
+Sent when you give a customer wholesale access.,تُرسل عندما تمنح العميل صلاحية الشراء بالجملة.
+Sign in to see wholesale prices at {0}.,سجّل الدخول لرؤية أسعار الجملة في {0}.
+"{0}, your wholesale account is approved.",{0}، تمت الموافقة على حساب الجملة الخاص بك.
+Your wholesale account is approved.,تمت الموافقة على حساب الجملة الخاص بك.
+Sign in at {0} with {1} to see wholesale prices.,سجّل الدخول إلى {0} باستخدام {1} لرؤية أسعار الجملة.
+See wholesale prices,عرض أسعار الجملة
+You're receiving this because {0} gave your account wholesale access.,تصلك هذه الرسالة لأن {0} منح حسابك صلاحية الشراء بالجملة.
 "They return to retail prices and can no longer open or pay existing wholesale quotes. Past orders stay the same, and they are not emailed.",سيعود إلى أسعار التجزئة ولن يتمكن بعد الآن من فتح عروض أسعار الجملة الحالية أو دفعها. تبقى الطلبات السابقة كما هي، ولا تُرسل إليه رسالة بريد إلكتروني.
 They stay on retail prices and can apply again. They are not emailed automatically.,يبقى على أسعار التجزئة ويمكنه التقديم مرة أخرى. لا تُرسل إليه رسالة بريد إلكتروني تلقائيًا.
 Keep pending,الإبقاء قيد المراجعة
@@ -7066,3 +7179,32 @@ We review each new business before push notifications start.,نراجع كل ن�
 Loading Commera Cloud…,جارٍ تحميل Commera Cloud…
 Store connected. Push notifications start once we approve it.,تم ربط المتجر. تبدأ الإشعارات الفورية بعد موافقتنا عليه.
 This can take a few seconds.,قد يستغرق هذا بضع ثوانٍ.
+Delivered by email,تصل عبر البريد الإلكتروني
+Who is it for?,لمن هذه البطاقة؟
+Me,لي
+Someone else,لشخص آخر
+Message,الرسالة
+Send,الإرسال
+Now,الآن
+Your message,رسالتك
+For someone special,لشخص مميز
+Choose a send date.,اختر تاريخ الإرسال.
+Order successful,تم الطلب بنجاح
+We could not send your gift card,تعذّر إرسال بطاقة الهدية
+Contact the store to get it sent again.,تواصل مع المتجر لإعادة إرسالها.
+We will email it once your payment is confirmed,سنرسلها عبر البريد الإلكتروني بمجرد تأكيد الدفع
+This gift card is no longer active,لم تعد بطاقة الهدية هذه نشطة
+Billing & contact,الفوترة والتواصل
+Sent by email,أُرسلت عبر البريد الإلكتروني
+To send,بانتظار الإرسال
+"Not enough stock to confirm this order. {0}. Add stock, then confirm it again.",المخزون لا يكفي لتأكيد هذا الطلب. {0}. أضف مخزونًا، ثم أكّد الطلب مرة أخرى.
+"Not enough stock for these items. {0}. Add stock, or split the order and ship what you have.",المخزون لا يكفي لهذه المنتجات. {0}. أضف مخزونًا، أو قسّم الطلب واشحن المتوفر لديك.
+"{0}: {1} needed, {2} available","{0}: المطلوب {1}، والمتاح {2}"
+This order link no longer works,لم يعد رابط الطلب هذا يعمل
+"A newer link may have replaced it. Enter your order number and email, and we will email you a new link.","ربما حلّ محله رابط أحدث. أدخل رقم طلبك وبريدك الإلكتروني، وسنرسل إليك رابطًا جديدًا عبر البريد الإلكتروني."
+This cannot be undone.,لا يمكن التراجع عن هذا الإجراء.
+"This cannot be undone. This order is already refunded in full, so no more money goes back.",لا يمكن التراجع عن هذا الإجراء. تم استرداد مبلغ هذا الطلب بالكامل، لذلك لن يُعاد أي مبلغ آخر.
+{0} will be refunded to the original payment method.,سيتم استرداد {0} إلى وسيلة الدفع الأصلية.
+Return {0} to the customer yourself first. Cancelling only records that refund and does not send the money.,أعد {0} إلى العميل بنفسك أولًا. يسجّل الإلغاء هذا الاسترداد فقط ولا يرسل المبلغ.
+{0} will go back to the gift card balance.,سيُعاد {0} إلى رصيد بطاقة الهدية.
+Refund the payment recorded on this order before you cancel it.,استرد الدفعة المسجلة على هذا الطلب قبل إلغائه.

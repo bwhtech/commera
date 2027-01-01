@@ -44,6 +44,7 @@ Only `hooks.py` and `commands.py` sit at the root. Put every other module in the
 - **Currency-sign font (`commera/public/fonts/currency-signs/`)**: `commera/public/fonts/currency-signs/README.md` (U+20C1/U+20C3 only; never reuse U+FDFC).
 - **Marketing website (`website/`, commera.app)**: Astro site that Netlify deploys from `develop`. Read `website/README.md` (changelog entries) and `website/DESIGN.md`; agents use `website/.agents/skills/commera-design/SKILL.md`.
 - **In-app merchant AI skills (Frappe Flow runtime assets)**: `skills/commera/SKILL.md` for the data model and which skill does which job, one skill per merchant job beside it, `skills/commera-themes/SKILL.md` for themes kept in Desk, and `skills/custom-plugins/SKILL.md` for building custom plugins (tested by `commera/tests/test_flow_skill.py`).
+- **Developer AI skills (`developer-skills/`)**: for people who build apps on Commera with a coding agent, starting with `developer-skills/commera-plugin-dev/SKILL.md`. Never put one in `skills/`: Flow loads every folder there into the merchant's assistant. Update them when a hook, event, SDK call, or `@commera/admin` export changes (tested by `commera/tests/test_developer_skills.py`).
 
 ## Writing style
 

@@ -2,8 +2,8 @@ import { Formatter, format_number } from './formatter.js';
 
 export { Formatter };
 
-export function money(amount, currency) {
-	return get_formatter().money(amount, currency);
+export function money(amount, currency, precision) {
+	return get_formatter().money(amount, currency, precision);
 }
 
 // Plain Unicode text for APIs, agent replies and dialogs.

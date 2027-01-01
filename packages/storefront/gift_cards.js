@@ -53,9 +53,7 @@ export function validate_recipient_draft(
 		return {
 			ok: false,
 			field: 'recipient_email',
-			message: translate(
-				'Enter a recipient email address to send this gift card as a gift.',
-			),
+			message: translate('Enter an email address.'),
 		};
 	}
 	if (!EMAIL_PATTERN.test(email)) {
@@ -132,7 +130,7 @@ export function format_recipient_summary(
 	const send_on = String(attributes.send_on ?? '').trim();
 	if (!name && !email) return '';
 	const who = name && email ? `${name} (${email})` : name || email;
-	const parts = [translate('Recipient: {0}', who)];
+	const parts = [translate('For {0}', who)];
 	if (send_on) {
 		parts.push(translate('Sends on {0}', format_date(send_on) || send_on));
 	}

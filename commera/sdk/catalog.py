@@ -26,7 +26,7 @@ from commera.catalog.option_rules import (
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	SIZE_ATTRIBUTE,
-	size_sort_key,
+	sort_by_size_order,
 )
 from commera.catalog.product_page import get_product_detail
 from commera.catalog.recommendations import get_recommended_products
@@ -667,7 +667,7 @@ def get_variant_option_values(product_variant, sizes: list[dict]) -> dict[str, l
 			values_by_name.setdefault(option["name"], {}).setdefault(option["value"])
 	values_by_name = {name: list(values) for name, values in values_by_name.items()}
 	if SIZE_ATTRIBUTE in values_by_name:
-		values_by_name[SIZE_ATTRIBUTE].sort(key=size_sort_key)
+		values_by_name[SIZE_ATTRIBUTE] = sort_by_size_order(values_by_name[SIZE_ATTRIBUTE])
 	return values_by_name
 
 

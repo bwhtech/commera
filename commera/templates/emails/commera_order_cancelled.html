@@ -3,7 +3,7 @@
 {{ email.header(brand, _("Order {0}").format(order.name)) }}
 {%- call email.card(first=True) %}
 {{ email.heading(_("Your order {0} is cancelled.").format(order.name)) }}
-{{ email.intro(_("Nothing will be shipped, and you don't need to do anything.")) }}
+{{ email.intro(_("There is nothing to pick up, and you don't need to do anything.") if order.is_store_pickup else _("Nothing will be shipped, and you don't need to do anything.")) }}
 {%- if order.paid_amount %}
 {%- if order.payment_mode %}
 {{ email.amount_panel(_("Your refund"), email_money(order.paid_amount, order.currency), _("Back to {0}."), order.payment_mode) }}
@@ -19,6 +19,5 @@
 {{ email.item_list(_("Cancelled items"), order.line_items, order.currency) }}
 {{ email.totals(order.totals, order.currency) }}
 {%- endcall %}
-{%- set has_refund = order.paid_amount or (order.totals and order.totals.payment_breakdown and order.totals.payment_breakdown.gift_card_total) -%}
-{{ email.footer(brand, _("You're receiving this because you placed an order at {0}.").format(brand.name), _("Questions about your refund? Reply to this email and we'll help.") if has_refund else _("Questions about this cancellation? Reply to this email and we'll help."), order.links) }}
+{{ email.footer(brand, _("You're receiving this because you placed an order at {0}.").format(brand.name), _("Questions about your refund? Reply to this email and we'll help.") if order.paid_amount else _("Questions about this cancellation? Reply to this email and we'll help."), order.links) }}
 {%- endcall -%}

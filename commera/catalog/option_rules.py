@@ -63,6 +63,25 @@ def size_sort_key(size):
 		return (1, rank, size_label)
 
 
+def sort_by_size_order(rows, get_size=cstr) -> list:
+	attribute_values = frappe.get_all(
+		"Item Attribute Value",
+		filters={"parent": SIZE_ATTRIBUTE, "parenttype": "Item Attribute"},
+		order_by="idx asc",
+		pluck="attribute_value",
+	)
+	attribute_ranks = {cstr(value).casefold(): rank for rank, value in enumerate(attribute_values)}
+
+	def get_sort_key(row):
+		size = cstr(get_size(row))
+		group, fallback_rank, label = size_sort_key(size)
+		is_number = group == 0
+		attribute_rank = 0 if is_number else attribute_ranks.get(size.casefold(), len(attribute_ranks))
+		return (group, attribute_rank, fallback_rank, label)
+
+	return sorted(rows, key=get_sort_key)
+
+
 def get_new_product_title_limit(option_attribute: str, options: list) -> int:
 	"""A new product also names "<title> <option>" and "<title> - <value>", which must fit in 140 chars."""
 	suffixes = [f" {option_attribute}", *(f" - {option}" for option in options)]

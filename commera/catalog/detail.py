@@ -13,8 +13,10 @@ from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	MAX_PRODUCT_OPTIONS,
+	SIZE_ATTRIBUTE,
+	sort_by_size_order,
 )
-from commera.catalog.options import get_current_options, get_variant_values, sort_by_size_order
+from commera.catalog.options import get_current_options, get_variant_values
 from commera.catalog.pricing import get_size_prices
 from commera.catalog.publish import get_publish_blockers
 from commera.catalog.stock import get_low_stock_levels, get_shared_level
@@ -76,7 +78,15 @@ def build_product_detail(item_template: str) -> dict:
 			order_by="idx asc",
 		)
 	]
-	sizes = sort_by_size_order(size_rows, lambda row: row.size) if size_rows else []
+	values_by_item = get_variant_values([row.item_code for row in size_rows if row.item_code])
+	sizes = (
+		sort_by_size_order(
+			size_rows,
+			lambda row: values_by_item.get(row.item_code, {SIZE_ATTRIBUTE: row.size}).get(SIZE_ATTRIBUTE),
+		)
+		if size_rows
+		else []
+	)
 	images = [
 		row
 		for chunk in create_batch(variant_names, IN_CLAUSE_CHUNK_SIZE)
@@ -90,7 +100,6 @@ def build_product_detail(item_template: str) -> dict:
 
 	item_codes = [row.item_code for row in sizes if row.item_code]
 	option_attribute = configurators[0].item_attribute if configurators else None
-	values_by_item = get_variant_values(item_codes)
 	page_rank = {name: rank for rank, name in enumerate(variant_names)}
 	options = get_current_options(
 		option_attribute,

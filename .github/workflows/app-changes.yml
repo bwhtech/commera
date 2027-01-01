@@ -6,7 +6,7 @@ on:
   workflow_call:
     outputs:
       app:
-        description: "'false' when a pull request changes only website/ and root docs, else 'true'"
+        description: "'false' when a pull request changes only website/, headless/, and root docs, else 'true'"
         value: ${{ jobs.decide.outputs.app }}
       server:
         description: "'false' when no changed file can affect the server tests, else 'true'"
@@ -44,13 +44,14 @@ jobs:
             const isInside = (file, matches) => matches(file.filename) &&
               (!file.previous_filename || matches(file.previous_filename));
             const isWebsite = (file) => isInside(file, (path) => path.startsWith('website/'));
+            const isHeadless = (file) => isInside(file, (path) => path.startsWith('headless/'));
             const isDocEdit = (file) => file.status === 'modified' && rootDocs.includes(file.filename);
             // Python reads packages/ and dashboard/package.json, so those still need the server tests.
             const isBrowserOnly = (file) => isInside(file, (path) => path.startsWith('e2e/') ||
               (path.startsWith('dashboard/') && path !== 'dashboard/package.json'));
-            const skipApp = complete && files.every((file) => isWebsite(file) || isDocEdit(file));
+            const skipApp = complete && files.every((file) => isWebsite(file) || isHeadless(file) || isDocEdit(file));
             const skipServer = complete && files.every((file) =>
-              isWebsite(file) || isDocEdit(file) || isBrowserOnly(file));
+              isWebsite(file) || isHeadless(file) || isDocEdit(file) || isBrowserOnly(file));
             core.info(`${files.length} changed file(s), app jobs skipped: ${skipApp}, server tests skipped: ${skipServer}`);
             core.setOutput('app', String(!skipApp));
             core.setOutput('server', String(!skipServer));

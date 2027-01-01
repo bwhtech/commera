@@ -1,0 +1,115 @@
+---
+import Layout from "../layouts/Layout.astro";
+import {
+	format_money,
+	get_shopper_context,
+	load_shop_info,
+	safe_get_cart,
+} from "../lib/commera.js";
+
+const shop = await load_shop_info();
+const ctx = await get_shopper_context(Astro.cookies, Astro.request, {
+	client_address: Astro.clientAddress,
+});
+if (ctx.session_refresh_failed) {
+	Astro.response.status = 503;
+	Astro.response.headers.set("Retry-After", "5");
+}
+const cart = await safe_get_cart(ctx, Astro.cookies);
+const error_message = Astro.url.searchParams.get("error");
+---
+
+<Layout title="Cart" cart_count={cart?.total_quantity ?? 0} shop={shop}>
+	<h1 style="margin: 0 0 1.25rem; font-size: 2rem;">Your cart</h1>
+
+	{ctx.session_refresh_failed ? (
+		<p style="padding: 0.85rem 1rem; border-radius: 8px; background: #fff1f2; color: #9f1239; border: 1px solid #fecdd3; margin-bottom: 1.25rem;">
+			Your session could not be refreshed right now. Refresh the page to try again.
+		</p>
+	) : (
+		<>
+	{error_message && (
+		<p style="padding: 0.85rem 1rem; border-radius: 8px; background: #fff1f2; color: #9f1239; border: 1px solid #fecdd3; margin-bottom: 1.25rem;">
+			{error_message}
+		</p>
+	)}
+
+	{!cart || cart.lines.length === 0 ? (
+		<div>
+			<p class="muted">Your cart is empty.</p>
+			<a class="btn btn-primary" href="/">Continue shopping</a>
+		</div>
+	) : (
+		<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; align-items: start;">
+			<div style="display: grid; gap: 1rem;">
+				{cart.lines.map((line) => (
+					<div class="card" style="padding: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+						<div>
+							<div style="font-weight: 600;">{line.product?.title ?? line.title}</div>
+							{line.product?.variant_title && (
+								<div class="muted" style="font-size: 0.85rem;">{line.product.variant_title}</div>
+							)}
+							<div class="muted" style="font-size: 0.85rem;">
+								{format_money(line.rate, cart.currency)} &times; {line.qty}
+							</div>
+						</div>
+						<div style="display: flex; align-items: center; gap: 0.5rem;">
+							<form method="POST" action="/api/cart" style="display: flex; gap: 0.35rem;">
+								<input type="hidden" name="action" value="update" />
+								<input type="hidden" name="line_id" value={line.line_id} />
+								<input type="number" name="qty" value={line.qty} min="0" max="50" class="btn" style="width: 72px; border-radius: 8px;" />
+								<button type="submit" class="btn">Update</button>
+							</form>
+							<form method="POST" action="/api/cart">
+								<input type="hidden" name="action" value="remove" />
+								<input type="hidden" name="line_id" value={line.line_id} />
+								<button type="submit" class="btn">Remove</button>
+							</form>
+						</div>
+					</div>
+				))}
+			</div>
+
+			<aside class="card" style="padding: 1.25rem; display: grid; gap: 1rem;">
+				<h2 style="margin: 0; font-size: 1.15rem;">Order summary</h2>
+				<div style="display: flex; justify-content: space-between;">
+					<span class="muted">Subtotal</span>
+					<span>{format_money(cart.subtotal, cart.currency)}</span>
+				</div>
+				<div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 1.05rem;">
+					<span>Total</span>
+					<span>{format_money(cart.total, cart.currency)}</span>
+				</div>
+
+				{cart.applied_gift_cards.length > 0 && (
+					<div style="display: grid; gap: 0.35rem; font-size: 0.9rem; border-top: 1px solid var(--border); padding-top: 0.75rem;">
+						{cart.applied_gift_cards.map((card) => (
+							<div style="display: flex; justify-content: space-between;">
+								<span class="muted">Gift card ({card.masked_code})</span>
+								<span>-{format_money(card.amount, card.currency)}</span>
+							</div>
+						))}
+						<div style="display: flex; justify-content: space-between; font-weight: 600;">
+							<span>Amount due</span>
+							<span>{format_money(cart.amount_due, cart.currency)}</span>
+						</div>
+					</div>
+				)}
+
+				<form method="POST" action="/api/cart" style="display: flex; gap: 0.5rem;">
+					<input type="hidden" name="action" value="apply_code" />
+					<input type="text" name="code" placeholder="Discount or gift card" class="btn" style="flex: 1; border-radius: 8px; text-align: left;" />
+					<button type="submit" class="btn">Apply</button>
+				</form>
+
+				<form method="POST" action="/api/checkout">
+					<button type="submit" class="btn btn-primary" style="width: 100%;">
+						Proceed to checkout
+					</button>
+				</form>
+			</aside>
+		</div>
+	)}
+		</>
+	)}
+</Layout>

@@ -39,6 +39,7 @@ from commera.checkout.review import (
 	validate_cart,
 )
 from commera.checkout.session import recheck_cart_checkout
+from commera.checkout.stock import hold_order_stock
 from commera.checkout.totals import reprice_shipping_discount
 from commera.commera.doctype.commera_cart.commera_cart import clear_ordered_cart
 from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE
@@ -262,6 +263,7 @@ def place_cod_order(quotation_name: str):
 		fill_order(sales_order, quotation, COD_PAYMENT_MODE)
 		sales_order.flags.ignore_permissions = True
 		sales_order.insert()
+		hold_order_stock(sales_order)
 		set_order_access_key(sales_order)
 
 	# COD orders count as purchases even while the Sales Order stays draft.
