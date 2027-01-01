@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Alert, Button, Dialog, toast, useColorScheme } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -10,7 +10,7 @@ import TaskHeading from '../components/home/TaskHeading.vue'
 import TaskList from '../components/home/TaskList.vue'
 import TaskListSkeleton from '../components/home/TaskListSkeleton.vue'
 import SkeletonText from '../components/SkeletonText.vue'
-import { canPublish } from '../data/boot'
+import { canPublish, isMcpSettingsAvailable } from '../data/boot'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { areDomainsKnown, customDomain, loadDomains } from '../data/cloudDomains'
 import { onSettingsClose } from '../ia/settings'
@@ -41,8 +41,9 @@ const previewImage = computed(() =>
 
 onMounted(loadDomains)
 
-const arrival = homeArrival.entrance
-homeArrival.entrance = null
+const ConnectAgentDialog = defineAsyncComponent(() => import('../components/onboarding/ConnectAgentDialog.vue'))
+const arrival = homeArrival.value
+homeArrival.value = null
 // Each beat starts closer to the last and travels less, so the three land as one wave.
 const ENTRANCES = {
   load: { duration: 'duration-300', delays: ['delay-0', 'delay-[40ms]', 'delay-[70ms]'] },
@@ -275,6 +276,8 @@ async function copyLink() {
       </div>
     </Transition>
   </PageBody>
+
+  <ConnectAgentDialog v-if="arrival === 'onboarding' && isMcpSettingsAvailable" />
 
   <Dialog
     v-model:open="publishOpen"

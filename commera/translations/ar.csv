@@ -7209,3 +7209,29 @@ Return {0} to the customer yourself first. Cancelling only records that refund a
 {0} will go back to the gift card balance.,سيُعاد {0} إلى رصيد بطاقة الهدية.
 Refund the payment recorded on this order before you cancel it.,استرد الدفعة المسجلة على هذا الطلب قبل إلغائه.
 "Another change is still being saved. Wait a moment, then try again.",لا يزال تغيير آخر قيد الحفظ. انتظر لحظة، ثم حاول مرة أخرى.
+Let your agent do the work,دع وكيلك يتولى العمل
+Follow these steps in your agent.,اتبع هذه الخطوات في وكيلك.
+"On the web, open **Plugins**, click the plus button and choose **Add custom MCP server**.",على الويب، افتح **الإضافات** واضغط على زر الجمع ثم اختر **إضافة خادم MCP مخصص**.
+"Name it Commera, paste the URL under **Connection** and choose **OAuth**.",سمِّه Commera، وألصق الرابط ضمن **الاتصال** ثم اختر **OAuth**.
+"If you accept the warning, tick the box and select **Create as a plugin**. Review the tools, then install.",إذا وافقت على التحذير، فحدّد المربع واختر **إنشاء كإضافة**. راجع الأدوات ثم ثبّت الإضافة.
+"In Claude, open **Connectors** and select **Add**. Choose **Custom**, then **Web**.",في Claude، افتح **الموصلات** واختر **إضافة** ثم **مخصص** ثم **الويب**.
+"Name it Commera, paste the URL and select **Continue**. Check sign-in settings.",سمِّه Commera، وألصق الرابط واختر **متابعة**. راجع إعدادات تسجيل الدخول.
+"Select **Continue**, then **Sign in now**. Choose **Add** and sign in to Commera.",اختر **متابعة** ثم **تسجيل الدخول الآن**. اختر **إضافة** وسجّل الدخول إلى Commera.
+"In **Plugins**, open **Installed**. Select **Add MCP Server**, then **+ Custom**.",ضمن **الإضافات**، افتح **المثبّتة**. اختر **إضافة خادم MCP** ثم **+ مخصص**.
+"Paste the URL into **Server URL**, select **Continue** and confirm the name.",ألصق الرابط في **رابط الخادم**، واختر **متابعة** ثم أكّد الاسم.
+"Keep OAuth on **Automatic**. Select **Add**, then **Authenticate** and sign in to Commera.",اترك OAuth على **تلقائي**. اختر **إضافة** ثم **مصادقة** وسجّل الدخول إلى Commera.
+{0} setup guide,دليل إعداد {0}
+Connect my Commera store to ChatGPT by adding this MCP server as a plugin.,اربط متجري على Commera بـ ChatGPT عبر إضافة خادم MCP هذا كإضافة.
+Add my Commera store to Claude as a web connector using this MCP server.,أضف متجري على Commera إلى Claude كموصل ويب باستخدام خادم MCP هذا.
+Connect my Commera store to Antigravity by adding this remote MCP server.,اربط متجري على Commera بـ Antigravity عبر إضافة خادم MCP البعيد هذا.
+Commera docs,وثائق Commera
+"Use OAuth and let me approve access. If you can’t connect directly, walk me through setup.",استخدم OAuth ودعني أوافق على الوصول. إذا تعذّر الاتصال مباشرةً، فأرشدني خلال الإعداد.
+Paste the prompt into a new chat.,ألصق الطلب في محادثة جديدة.
+Copy prompt,نسخ الطلب
+Prompt copied,تم نسخ الطلب
+Copy URL,نسخ الرابط
+URL copied,تم نسخ الرابط
+Select the URL and copy it manually.,حدّد الرابط وانسخه يدويًا.
+Use a setup prompt,استخدام طلب الإعداد
+Set up manually,الإعداد يدويًا
+Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
