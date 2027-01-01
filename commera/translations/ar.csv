@@ -5049,8 +5049,8 @@ Didn't ask for this link? You can ignore this email.,لم تطلب هذا الر
 "{0}, your refund is on its way.",{0}، المبلغ المسترد في طريقه إليك.
 Your refund is on its way.,المبلغ المسترد في طريقه إليك.
 Your refund for order {0},المبلغ المسترد للطلب {0}
-"{0}, we paid you back.",{0}، لقد أعدنا إليك المبلغ.
-We paid you back.,لقد أعدنا إليك المبلغ.
+"{0}, your refund has been processed.",{0}، تمت معالجة استرداد المبلغ.
+Your refund has been processed.,تمت معالجة استرداد المبلغ.
 We recorded this refund on your order.,سجّلنا هذا الاسترداد في طلبك.
 Paid back by {0}.,طريقة إعادة المبلغ: {0}.
 Original payment: {0}.,الدفعة الأصلية: {0}.

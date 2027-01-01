@@ -5,7 +5,7 @@
 {%- if refund.is_gift_card %}
 {{ email.heading(_("{0}, your gift card has been credited.").format(first_name) if first_name else _("Your gift card has been credited.")) }}
 {%- elif refund.is_manual %}
-{{ email.heading(_("{0}, we paid you back.").format(first_name) if first_name else _("We paid you back.")) }}
+{{ email.heading(_("{0}, your refund has been processed.").format(first_name) if first_name else _("Your refund has been processed.")) }}
 {%- else %}
 {{ email.heading(_("{0}, your refund is on its way.").format(first_name) if first_name else _("Your refund is on its way.")) }}
 {%- endif %}

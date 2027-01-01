@@ -57,7 +57,7 @@ class TestManualRefundEmails(GiftCardCheckoutBase):
 		self.assertEqual(email["recipients"], [order.contact_email])
 		self.assertEqual(email["subject"], f"Your refund for order {order.name}")
 		self.assertIn(email_money(amount, order.currency), email["html"])
-		self.assertIn("we paid you back", email["html"].lower())
+		self.assertIn("your refund has been processed", email["html"].lower())
 		self.assertIn(method, email["html"])
 		for promise in ("on its way", "Banks can take", "Allow a few days", "after a few days"):
 			self.assertNotIn(promise, email["html"])
@@ -239,7 +239,9 @@ class TestManualRefundEmails(GiftCardCheckoutBase):
 
 		emails = self.refund_emails(order)
 		self.assertEqual(len(emails), 2)
-		[cash_email] = [email for email in emails if "we paid you back" in email["html"].lower()]
+		[cash_email] = [
+			email for email in emails if "your refund has been processed" in email["html"].lower()
+		]
 		[card_email] = [email for email in emails if "gift card has been credited" in email["html"]]
 		self.assert_manual_email(cash_email, order, 25, "Cash")
 		self.assertIn(email_money(15, order.currency), card_email["html"])
