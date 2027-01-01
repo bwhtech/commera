@@ -5516,6 +5516,8 @@ Issue {0} gift card,إصدار بطاقة هدية بقيمة {0}
 Refund as new gift card,استرداد كبطاقة هدية جديدة
 Issue a new active gift card to the customer instead of returning funds to the original payment method.,إصدار بطاقة هدية نشطة جديدة للعميل بدلًا من إعادة المبلغ إلى وسيلة الدفع الأصلية.
 Gift card refund amount,مبلغ الاسترداد كبطاقة هدية
+Refund amount,مبلغ الاسترداد
+{0} of returned items is not refunded yet.,لم يُسترد بعد مبلغ {0} من قيمة المنتجات المرتجعة.
 Up to {0} refundable on this order.,حتى {0} قابل للاسترداد على هذا الطلب.
 Refund allocation by tender,توزيع الاسترداد حسب وسيلة الدفع
 Fill max,تعبئة الحد الأقصى
