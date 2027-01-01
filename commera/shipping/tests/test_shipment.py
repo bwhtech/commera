@@ -1,3 +1,6 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from unittest.mock import patch
 
 import frappe
@@ -29,7 +32,14 @@ class TestCarrierCallMethods(UnitTestCase):
 	def test_a_cross_site_get_cannot_call_the_carrier(self):
 		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
 		frappe.local.request = Request(EnvironBuilder(method="GET").get_environ())
-		for method in (book, cancel_booking, sync_status, schedule_pickup, generate_manifest):
+		for method in (
+			create_shipment,
+			book,
+			cancel_booking,
+			sync_status,
+			schedule_pickup,
+			generate_manifest,
+		):
 			with self.subTest(method.__name__), self.assertRaises(frappe.PermissionError):
 				is_valid_http_method(method)
 
@@ -110,6 +120,60 @@ class TestShipmentBooking(IntegrationTestCase):
 		create_shipment(self.delivery_note)
 
 		self.assertRaises(frappe.ValidationError, create_shipment, self.delivery_note)
+
+	def test_two_requests_at_once_draft_one_shipment(self):
+		self.addCleanup(self.remove_committed_order, self.sales_order, self.delivery_note)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		site, sites_path = frappe.local.site, frappe.local.sites_path
+		snapshot_open = Event()
+
+		def create_on_second_connection():
+			frappe.init(site, sites_path=sites_path)
+			try:
+				frappe.connect()
+				with use_providers({self.profile: self.carrier}):
+					self.assertEqual(frappe.db.count("Shipment", {"custom_sales_order": self.sales_order}), 0)
+					snapshot_open.set()
+					shipment = create_shipment(self.delivery_note)
+				frappe.db.commit()  # nosemgrep: frappe-manual-commit
+				return shipment
+			finally:
+				frappe.destroy()
+
+		first = create_shipment(self.delivery_note)
+		with ThreadPoolExecutor(max_workers=1) as executor:
+			second = executor.submit(create_on_second_connection)
+			try:
+				self.assertTrue(snapshot_open.wait(timeout=10))
+				with self.assertRaises(TimeoutError):
+					second.result(timeout=0.5)
+			finally:
+				frappe.db.commit()  # nosemgrep: frappe-manual-commit
+			with self.assertRaisesRegex(frappe.ValidationError, first):
+				second.result(timeout=10)
+
+		self.assertEqual(
+			frappe.get_all("Shipment", {"custom_sales_order": self.sales_order}, pluck="name"), [first]
+		)
+
+	def remove_committed_order(self, sales_order: str, delivery_note: str):
+		frappe.db.rollback()
+		for shipment in frappe.get_all("Shipment", {"custom_sales_order": sales_order}, pluck="name"):
+			frappe.db.delete("Commera Booking Request", {"result": json.dumps(shipment)})
+			frappe.delete_doc("Shipment", shipment, force=True)
+		frappe.get_doc("Delivery Note", delivery_note).cancel()
+		frappe.get_doc("Sales Order", sales_order).cancel()
+		frappe.delete_doc("Shipping Provider Profile", self.profile, force=True)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+	def test_a_delivery_note_is_free_again_once_its_draft_is_deleted_or_moved_to_another_note(self):
+		frappe.delete_doc("Shipment", create_shipment(self.delivery_note))
+
+		shipment = frappe.get_doc("Shipment", create_shipment(self.delivery_note))
+		shipment.shipment_delivery_note[0].delivery_note = deliver(self.make_store_order()).name
+		shipment.save()
+
+		self.assertTrue(create_shipment(self.delivery_note))
 
 	def test_cancelling_the_booking_cancels_the_shipment_and_frees_the_delivery_note(self):
 		shipment = self.book()
