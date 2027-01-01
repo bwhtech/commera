@@ -658,12 +658,14 @@ def get_order_totals(sales_order, items: list[dict], total: float) -> dict:
 
 	charges = [tax for tax in sales_order.taxes if not tax.included_in_print_rate]
 	included = [tax for tax in sales_order.taxes if tax.included_in_print_rate]
+	rounding = 0 if sales_order.is_rounded_total_disabled() else flt(sales_order.rounding_adjustment)
 	return {
 		"subtotal": sum(item["amount"] for item in items),
 		"discounts": get_price_discount_rows(sales_order),
 		"charges": [
 			{"label": tax.description or tax.account_head, "amount": flt(tax.tax_amount)} for tax in charges
-		],
+		]
+		+ ([{"label": _("Rounding"), "amount": rounding}] if rounding else []),
 		"included_taxes": [
 			{"label": tax.description or tax.account_head, "amount": flt(tax.tax_amount)} for tax in included
 		],

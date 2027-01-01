@@ -3682,6 +3682,7 @@ Hide page URL editor,إخفاء محرر رابط الصفحة
 Another page already uses the route {0}.,تستخدم صفحة أخرى المسار {0} بالفعل.
 Another info page already uses this URL.,تستخدم صفحة معلومات أخرى هذا الرابط بالفعل.
 Another info page already uses this title.,تستخدم صفحة معلومات أخرى هذا العنوان بالفعل.
+"""{0}"" already exists as an unpublished info page. Open it from Info pages to edit and publish it.",توجد «{0}» بالفعل كصفحة معلومات غير منشورة. افتحها من صفحات المعلومات لتعديلها ونشرها.
 Uses the page title and store name when blank.,يُستخدم عنوان الصفحة واسم المتجر عند تركه فارغاً.
 Uses the store description when blank.,يُستخدم وصف المتجر عند تركه فارغاً.
 Live — save or discard to change.,منشورة — احفظ التعديلات أو تجاهلها للتغيير.
@@ -7088,3 +7089,5 @@ Contact the store to get it sent again.,تواصل مع المتجر لإعاد�
 We will email it once your payment is confirmed,سنرسلها عبر البريد الإلكتروني بمجرد تأكيد الدفع
 This gift card is no longer active,لم تعد بطاقة الهدية هذه نشطة
 Billing & contact,الفوترة والتواصل
+This order link no longer works,لم يعد رابط الطلب هذا يعمل
+"A newer link may have replaced it. Enter your order number and email, and we will email you a new link.","ربما حلّ محله رابط أحدث. أدخل رقم طلبك وبريدك الإلكتروني، وسنرسل إليك رابطًا جديدًا عبر البريد الإلكتروني."
