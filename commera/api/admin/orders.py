@@ -57,6 +57,7 @@ from commera.orders.payments import (
 	zero_due_orders_query,
 )
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
+from commera.orders.refunds import cancel_order as cancel_order_and_refund
 from commera.orders.status import get_lines_the_store_ships
 from commera.platform import telemetry
 from commera.platform.compat import make_delivery_note
@@ -614,6 +615,13 @@ def confirm_order(sales_order: str):
 	)
 
 	return {"sales_order": order.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def cancel_order(sales_order: str, expected_version: str | None = None):
+	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)
+	cancel_order_and_refund(sales_order, by_staff=True, expected_version=expected_version)
+	return {"sales_order": sales_order}
 
 
 def validate_order_stock(order):

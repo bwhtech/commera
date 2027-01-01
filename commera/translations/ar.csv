@@ -7093,3 +7093,9 @@ Billing & contact,الفوترة والتواصل
 "{0}: {1} needed, {2} available","{0}: المطلوب {1}، والمتاح {2}"
 This order link no longer works,لم يعد رابط الطلب هذا يعمل
 "A newer link may have replaced it. Enter your order number and email, and we will email you a new link.","ربما حلّ محله رابط أحدث. أدخل رقم طلبك وبريدك الإلكتروني، وسنرسل إليك رابطًا جديدًا عبر البريد الإلكتروني."
+This cannot be undone.,لا يمكن التراجع عن هذا الإجراء.
+"This cannot be undone. This order is already refunded in full, so no more money goes back.",لا يمكن التراجع عن هذا الإجراء. تم استرداد مبلغ هذا الطلب بالكامل، لذلك لن يُعاد أي مبلغ آخر.
+{0} will be refunded to the original payment method.,سيتم استرداد {0} إلى وسيلة الدفع الأصلية.
+Return {0} to the customer yourself first. Cancelling only records that refund and does not send the money.,أعد {0} إلى العميل بنفسك أولًا. يسجّل الإلغاء هذا الاسترداد فقط ولا يرسل المبلغ.
+{0} will go back to the gift card balance.,سيُعاد {0} إلى رصيد بطاقة الهدية.
+Refund the payment recorded on this order before you cancel it.,استرد الدفعة المسجلة على هذا الطلب قبل إلغائه.
