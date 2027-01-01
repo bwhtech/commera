@@ -460,7 +460,8 @@ class TestRegistrationPermission(GstTestCase):
 		settings = taxes_api.get_tax_settings()
 		self.assertEqual(settings["status"], "regional")
 		self.assertTrue(settings["gst_templates"])
-		self.assertEqual(settings["erp_links"]["add_tax_rate"], "/app/item-tax-template/new")
+		self.assertTrue(settings["needs_india_compliance"])
+		self.assertEqual(settings["erp_links"]["india_compliance"], "/app/gst-india")
 		self.assertEqual(settings["erp_links"]["manage_taxes"], "/app/gst-india")
 		with self.assertRaises(frappe.ValidationError):
 			taxes_api.save_tax_settings(default_tax_template=settings["gst_templates"][0])

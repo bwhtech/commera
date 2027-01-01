@@ -4176,6 +4176,15 @@ Applies to orders in your main market.,ينطبق على الطلبات في س�
 Tax Rules or market tax templates decide the tax unless a store rate is selected.,تحدد قواعد الضريبة أو قوالب ضريبة الأسواق الضريبة ما لم يتم اختيار نسبة للمتجر.
 Choose a default tax template for orders in your main market.,اختر قالب ضريبة افتراضيًا للطلبات في سوقك الرئيسي.
 Add tax rate,إضافة معدل ضريبة
+Tax rate added,تمت إضافة معدل الضريبة
+"GST rates come from India Compliance, which splits GST by delivery state.",تأتي معدلات GST من India Compliance الذي يقسّم GST حسب ولاية التوصيل.
+GST rates come from India Compliance.,معدلات GST تأتي من India Compliance.
+Open India Compliance,فتح India Compliance
+Get India Compliance,الحصول على India Compliance
+Enter a name for the tax rate.,أدخل اسمًا لمعدل الضريبة.
+Enter a tax rate from 0 to 100.,أدخل معدل ضريبة من 0 إلى 100.
+A tax rate named {0} already exists. Use another name.,يوجد معدل ضريبة باسم {0} بالفعل. استخدم اسمًا آخر.
+Tax rates use the account {0}. It must be an active Tax account that no shipping rule uses.,تستخدم معدلات الضريبة الحساب {0}. يجب أن يكون حساب ضريبة نشطًا لا تستخدمه أي قاعدة شحن.
 Enable taxes,تفعيل الضرائب
 Charge tax on store orders and set a default tax for new products.,تحصيل الضريبة على طلبات المتجر وتعيين ضريبة افتراضية للمنتجات الجديدة.
 No tax rates yet. Use Add tax rate above to create one.,لا توجد معدلات ضريبة بعد. استخدم «إضافة معدل ضريبة» أعلاه لإنشاء واحد.
