@@ -147,7 +147,6 @@ export function deriveOrderFulfilmentStatus(order) {
   if (stateKey === 'returned') return ORDER_STATUS_META.returned
   if (stateKey === 'confirmation_pending') return ORDER_STATUS_META.confirmation_pending
 
-  // The server words an order with nothing to ship, so this badge and the Orders list agree.
   if (order?.needs_shipping === false) return { label: () => order.state.label, theme: statusTheme(stateKey) }
 
   const packages = order?.packages ?? []

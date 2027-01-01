@@ -237,7 +237,6 @@ def ensure_tax_exempt_item_template(company: str) -> str:
 
 
 def is_tax_exempt_placeholder(tax) -> bool:
-	"""The 0 row ERPNext adds for the account that only makes gift cards tax-free. No buyer should read it."""
 	return cstr(tax.account_head).startswith(f"{TAX_EXEMPT_ACCOUNT_NAME} - ") and not flt(tax.tax_amount)
 
 

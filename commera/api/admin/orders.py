@@ -214,7 +214,6 @@ def build_order_tab():
 		.when(~part_shipped & carrier_says("delivered"), "closed")
 		.when(~part_shipped & carrier_says("shipped"), "shipped")
 		.when((sales_order.status == "Completed") | (sales_order.per_delivered >= 100), "shipped")
-		# The gift card line is never delivered, so per_delivered stays short after the rest has gone out.
 		.when(is_mixed & (sales_order.custom_ecommerce_status == "Delivered"), "closed")
 		.when(is_mixed & (sales_order.custom_ecommerce_status == "Shipped"), "shipped")
 		.when(sales_order.status == "Closed", "closed")

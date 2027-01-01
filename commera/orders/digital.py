@@ -5,7 +5,6 @@ from commera.gift_cards.checkout import is_digital_only_doc
 
 
 def needs_shipping(order) -> bool:
-	"""False when nothing on the order leaves the store. `order` is a document, or a row with `commera_digital_only`."""
 	return not is_digital_only_doc(order)
 
 
@@ -14,13 +13,11 @@ def pick_digital_names(orders) -> list[str]:
 
 
 def read_gift_card_states(order_names: list[str]) -> dict[str, dict]:
-	"""How far the gift cards bought on each order have got. An order with none issued is left out."""
 	if not order_names:
 		return {}
 	cards_by_order: dict[str, list] = {}
 	for card in frappe.get_all(
 		"Commera Gift Card",
-		# A refund paid out as a new card also carries the order, but no order line.
 		filters={"sales_order": ["in", order_names], "sales_order_item": ["is", "set"]},
 		fields=["sales_order", "status", "send_on", "notification_sent_at", "notification_delivery_state"],
 	):

@@ -56,7 +56,6 @@ class TestGiftCardOrderStatus(checkout_tests.GiftCardCheckoutBase):
 		frappe.db.set_value("Commera Gift Card", {"sales_order": order.name}, values)
 
 	def assert_owner_sees(self, order, tab: str, label: str):
-		"""The list, its tabs, the order page, and the customer page must all say the same."""
 		found = {}
 		for name in ORDER_TABS:
 			page = get_orders(status=name, search=order.name, page_length=MAX_PAGE_LENGTH)

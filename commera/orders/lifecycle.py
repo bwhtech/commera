@@ -78,7 +78,6 @@ STAGE_LABELS = {
 	"packed": N_("Packed"),
 	"delivery_note_drafted": N_("Packing"),
 	"to_fulfil": N_("To ship"),
-	# An order of only gift cards never ships: it ends when the cards are issued.
 	"gift_card_unissued": N_("To send"),
 	"gift_card_scheduled": N_("Scheduled"),
 	"gift_card_sending": N_("Issued"),
