@@ -40,3 +40,9 @@ def add_plugin_user(setup_args=None):
 		# Setup and migrate hooks can run under the store owner without full User write rights.
 		user.flags.ignore_permissions = True
 		user.add_roles(*missing_roles)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	if (user or frappe.session.user) == "Administrator":
+		return ""
+	return f"`tabUser`.name != {frappe.db.escape(PLUGINS_USER)}"

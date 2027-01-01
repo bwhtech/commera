@@ -840,6 +840,7 @@ app_include_icons = ["/assets/commera/icons/module-icons.svg"]
 
 permission_query_conditions = {
 	"Commera Custom Plugin": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.get_permission_query_conditions",
+	"User": "commera.plugins.user.get_permission_query_conditions",
 }
 
 has_permission = {
