@@ -21,6 +21,7 @@ jobs:
       pull-requests: read
     outputs:
       branch: ${{ steps.pr.outputs.branch }}
+      has_devbox: ${{ steps.devbox.outputs.configured }}
     steps:
       - name: Check the person and the pull request
         id: pr
@@ -34,7 +35,14 @@ jobs:
           read -r head_repo branch < <(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" \
             --json headRepository,headRepositoryOwner,headRefName --jq '"\(.headRepositoryOwner.login)/\(.headRepository.name) \(.headRefName)"')
           [ "$head_repo" = "${{ github.repository }}" ] || { echo "the branch is on a fork; push fixes there by hand" >&2; exit 1; }
+          [[ "$branch" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || { echo "the branch name has characters a fix cannot use; rename it" >&2; exit 1; }
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether a devbox host is set up
+        id: devbox
+        env:
+          CONFIGURED: ${{ secrets.DEVBOX_SSH_KEY != '' }}
+        run: echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
 
   fix:
     needs: gate
@@ -97,7 +105,8 @@ jobs:
         with:
           ref: ${{ needs.gate.outputs.branch }}
           fetch-depth: 0
-          token: ${{ steps.app-token.outputs.token || github.token }}
+          # The bench setup below runs the branch's code. The Claude action sets its own push access later.
+          persist-credentials: false
 
       - uses: bwhtech/commera/.github/actions/setup-bench@develop
 
@@ -145,7 +154,7 @@ jobs:
             secrets, workflows or anything outside these findings.
           claude_args: |
             --max-turns 150
-            --allowedTools "Read,Edit,MultiEdit,Write,Grep,Glob,Bash(bench:*),Bash(cd:*),Bash(python3:*),Bash(git diff:*),Bash(git status:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git log:*),Bash(pre-commit run:*),Bash(gh pr view:*),Bash(gh pr diff:*)"
+            --allowedTools "Read,Edit,MultiEdit,Write,Grep,Glob,Bash(bench:*),Bash(cd:*),Bash(python3 scripts/check_repo_rules.py:*),Bash(python3 scripts/check_comment_length.py:*),Bash(git diff:*),Bash(git status:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git log:*),Bash(pre-commit run:*),Bash(gh pr view:*),Bash(gh pr diff:*)"
 
       - name: Keep the session log
         if: always() && steps.claude.outputs.execution_file != ''
@@ -185,8 +194,45 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh api -X POST "repos/${{ github.repository }}/issues/$PR_NUMBER/labels" -f "labels[]=claude-review" --silent
 
-  devbox:
+  # Runs the branch's build code, so this job gets no secrets. The devbox job takes only its archive.
+  dashboard:
     needs: [gate, fix]
+    if: needs.gate.outputs.has_devbox == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.fix.outputs.head }}
+          path: pr
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Check out frappe/ui beside the dashboard
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse --branch version-16 https://github.com/frappe/frappe frappe
+          git -C frappe sparse-checkout set ui
+
+      - name: Build the dashboard
+        working-directory: pr/dashboard
+        run: |
+          yarn install --frozen-lockfile
+          yarn build
+          cd .. && tar -czf "$RUNNER_TEMP/dashboard.tgz" commera/public/commera commera/www/commera.html
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: claude-fix-dashboard
+          path: ${{ runner.temp }}/dashboard.tgz
+          retention-days: 1
+
+  devbox:
+    needs: [gate, fix, dashboard]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -194,54 +240,31 @@ jobs:
       issues: write
     env:
       PR_NUMBER: ${{ github.event.issue.number }}
-      DEVBOX_SSH_KEY: ${{ secrets.DEVBOX_SSH_KEY }}
-      BENCHSPACE_API_KEY: ${{ secrets.BENCHSPACE_API_KEY }}
-      BENCHSPACE_API_SECRET: ${{ secrets.BENCHSPACE_API_SECRET }}
     steps:
       - uses: actions/checkout@v7
-        if: env.DEVBOX_SSH_KEY != ''
         with:
-          path: trusted
           persist-credentials: false
 
-      - uses: actions/checkout@v7
-        if: env.DEVBOX_SSH_KEY != ''
+      - uses: actions/download-artifact@v8
         with:
-          ref: ${{ needs.fix.outputs.head }}
-          path: pr
-          persist-credentials: false
-
-      - uses: actions/setup-node@v7
-        if: env.DEVBOX_SSH_KEY != ''
-        with:
-          node-version: 24
-
-      - name: Check out frappe/ui beside the dashboard
-        if: env.DEVBOX_SSH_KEY != ''
-        run: |
-          git clone --depth 1 --filter=blob:none --sparse --branch version-16 https://github.com/frappe/frappe frappe
-          git -C frappe sparse-checkout set ui
-
-      - name: Build the dashboard
-        if: env.DEVBOX_SSH_KEY != ''
-        working-directory: pr/dashboard
-        run: |
-          yarn install --frozen-lockfile
-          yarn build
-          cd .. && tar -czf "$RUNNER_TEMP/dashboard.tgz" commera/public/commera commera/www/commera.html
+          name: claude-fix-dashboard
+          path: ${{ runner.temp }}
 
       - name: Put the branch on a devbox
         id: box
-        if: env.DEVBOX_SSH_KEY != ''
+        env:
+          BRANCH: ${{ needs.gate.outputs.branch }}
+          DEVBOX_SSH_KEY: ${{ secrets.DEVBOX_SSH_KEY }}
+          BENCHSPACE_API_KEY: ${{ secrets.BENCHSPACE_API_KEY }}
+          BENCHSPACE_API_SECRET: ${{ secrets.BENCHSPACE_API_SECRET }}
         run: |
           eval "$(ssh-agent -s)"
           ssh-add - <<< "$DEVBOX_SSH_KEY"
-          trusted/.github/scripts/pr-devbox.sh up "$PR_NUMBER" "${{ needs.gate.outputs.branch }}" "$RUNNER_TEMP/dashboard.tgz" > "$RUNNER_TEMP/box.json"
+          .github/scripts/pr-devbox.sh up "$PR_NUMBER" "$BRANCH" "$RUNNER_TEMP/dashboard.tgz" > "$RUNNER_TEMP/box.json"
           echo "site=$(jq -r .site_url "$RUNNER_TEMP/box.json")" >> "$GITHUB_OUTPUT"
           echo "code=$(jq -r .code_url "$RUNNER_TEMP/box.json")" >> "$GITHUB_OUTPUT"
 
       - name: Share the devbox
-        if: steps.box.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           SITE_URL: ${{ steps.box.outputs.site }}
@@ -253,7 +276,7 @@ jobs:
           This branch at $HEAD is on a devbox, seeded with the demo store in INR.
 
           - Store: $SITE_URL/en
-          - Dashboard: $SITE_URL/commera (Administrator / admin)
+          - Dashboard: $SITE_URL/commera (log in as Administrator; the password is in ~/.pr_password on the box)
           - Code: $CODE_URL
 
           The box is deleted when this pull request is closed."

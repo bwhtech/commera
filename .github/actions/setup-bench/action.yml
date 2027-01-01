@@ -15,27 +15,7 @@ runs:
         node-version: 24
         check-latest: true
 
-    - name: Cache pip
-      uses: actions/cache@v6
-      with:
-        path: ~/.cache/pip
-        key: ${{ runner.os }}-pip-${{ hashFiles('**/*requirements.txt', '**/pyproject.toml', '**/setup.py', '**/setup.cfg') }}
-        restore-keys: |
-          ${{ runner.os }}-pip-
-          ${{ runner.os }}-
-
-    - name: Get yarn cache directory path
-      id: yarn-cache-dir-path
-      shell: bash
-      run: 'echo "dir=$(yarn cache dir)" >> $GITHUB_OUTPUT'
-
-    - uses: actions/cache@v6
-      with:
-        path: ${{ steps.yarn-cache-dir-path.outputs.dir }}
-        key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
-        restore-keys: |
-          ${{ runner.os }}-yarn-
-
+    # No dependency caches: comment and issue runs would save them for develop after running branch code.
     # No apt: the runner's Ubuntu mirrors can stall or stop resolving. Run the client that ships in the
     # MariaDB service container instead; only stdin and stdout reach it, which is all bench needs.
     - name: Use the MariaDB service's client

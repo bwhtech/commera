@@ -15,6 +15,9 @@ concurrency:
   group: develop-commera-${{ github.event.number || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   changes:
     uses: ./.github/workflows/app-changes.yml
