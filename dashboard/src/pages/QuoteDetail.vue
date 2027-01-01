@@ -115,6 +115,15 @@ const draftSavings = computed(() =>
 
 const taxLines = computed(() => activeSummary.value?.taxes ?? [])
 
+const codFeeNote = computed(() => {
+  const codFee = activeSummary.value.cod_fee
+  if (!codFee) return ''
+  const amounts = [moneyIn(codFee.amount, quote.value.currency), moneyIn(codFee.total, quote.value.currency)]
+  return quote.value.sales_order
+    ? __('The order includes a cash on delivery fee of {0}. Order total: {1}.', amounts)
+    : __('If the buyer chooses cash on delivery, a fee of {0} is added and they pay {1}.', amounts)
+})
+
 const breadcrumbs = computed(() =>
   isMobile.value
     ? [{ label: displayId.value }]
@@ -545,6 +554,9 @@ useUnsavedGuard({
                   <dd class="tabular-nums">{{ moneyIn(activeSummary.total ?? quote.grand_total, quote.currency) }}</dd>
                 </div>
               </dl>
+              <p v-if="codFeeNote" class="ms-auto mt-1.5 max-w-xs text-end text-sm text-ink-gray-6 tabular-nums">
+                {{ codFeeNote }}
+              </p>
               <p v-if="draftSavings > 0" class="ms-auto mt-1.5 max-w-xs text-end text-xs font-medium text-ink-green-7 tabular-nums">
                 {{ __('{0} off regular price', [moneyIn(draftSavings, quote.currency)]) }}
               </p>

@@ -494,7 +494,7 @@ def send_quote_ready_email(quotation):
 	recipient = quotation.contact_email
 	if not recipient or not is_customer_email_enabled("quote_ready"):
 		return
-	from commera.b2b.quotes import quote_display_id
+	from commera.b2b.quotes import get_quote_cod_fee, quote_display_id
 
 	items = get_order_items(quotation)
 	total = get_charge_amount(quotation)
@@ -511,6 +511,7 @@ def send_quote_ready_email(quotation):
 			"total": total,
 			"currency": quotation.currency,
 			"valid_till": formatdate(quotation.valid_till) if quotation.valid_till else "",
+			"cod_fee": get_quote_cod_fee(quotation),
 		},
 		"order": {
 			"name": quotation.name,

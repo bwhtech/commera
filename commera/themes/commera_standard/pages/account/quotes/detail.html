@@ -252,6 +252,11 @@
 							<dd class="tabular" x-html="money(payable_total)">{{ commera.format.money_html(quote.grand_total, quote.currency) }}</dd>
 						</div>
 					</dl>
+					{% if summary.cod_fee and quote.sales_order %}
+					<p class="ms-auto mt-1.5 max-w-sm text-end text-sm text-ink-gray-6">{{ _("The order includes a cash on delivery fee of {0}. Order total: {1}.").format(commera.format.money(summary.cod_fee.amount, quote.currency), commera.format.money(summary.cod_fee.total, quote.currency)) }}</p>
+					{% elif summary.cod_fee and payment_methods %}
+					<p x-cloak x-show="!is_cod" class="ms-auto mt-1.5 max-w-sm text-end text-sm text-ink-gray-6">{{ _("If you choose cash on delivery, a fee of {0} is added and you pay {1}.").format(commera.format.money(summary.cod_fee.amount, quote.currency), commera.format.money(summary.cod_fee.total, quote.currency)) }}</p>
+					{% endif %}
 					{% if quote.savings > 0 %}
 					<p class="ms-auto mt-1.5 max-w-sm text-end text-xs font-medium {{ 'text-ink-gray-6' if quote.status == 'Superseded' else 'text-ink-green-7' }}">
 						{% if quote.status == "Superseded" %}
