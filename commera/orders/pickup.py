@@ -50,7 +50,8 @@ def get_pickup_stores(warehouses: list[str]) -> dict[str, dict]:
 def describe_pickup_store(title: str, address: dict, hours: str) -> dict:
 	street = [address.get("address_line1"), address.get("address_line2")]
 	city = [address.get("city"), address.get("state"), address.get("pincode")]
-	lines = (", ".join(filter(None, street)), ", ".join(filter(None, city)), address.get("country"))
+	lines = [", ".join([part for part in parts if part]) for parts in (street, city)]
+	lines.append(address.get("country"))
 	return {
 		"title": address.get("address_title") or title,
 		**{fieldname: address.get(fieldname) or "" for fieldname in PICKUP_STORE_FIELDS},

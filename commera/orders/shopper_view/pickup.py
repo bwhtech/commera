@@ -87,7 +87,7 @@ def describe_pickup_next_step(key: str, sig: dict, unfulfilled_qty: int, amount_
 		return summarise_pickup(sig, unfulfilled_qty)
 	if key == "shipped":
 		pay_line = _("Pay {0} at pickup").format(amount_to_pay) if amount_to_pay else ""
-		return " · ".join(filter(None, (get_collect_line(sig.get("pickup_store")), pay_line)))
+		return " · ".join([part for part in (get_collect_line(sig.get("pickup_store")), pay_line) if part])
 	if key in ("packed", "delivery_note_drafted"):
 		return _("Packing your items for pickup")
 	if key == "to_fulfil":
