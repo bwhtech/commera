@@ -148,4 +148,4 @@ Commera is developed and maintained by BWH Tech, a tech company based in Jagdalp
 
 #### License
 
-[AGPL-3.0](license.txt). Provider names and logos belong to their respective owners.
+[AGPL-3.0](license.txt) for the Commera app; the headless SDK and storefront starters under [`headless/`](headless/LICENSE) are licensed under [MIT](headless/LICENSE). Provider names and logos belong to their respective owners.
