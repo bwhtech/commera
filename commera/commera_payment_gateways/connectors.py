@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import frappe
 from bwh_payments_core.contract import PaymentGatewayBase
 from frappe import _
-from frappe.utils.caching import site_cache
+from frappe.utils.caching import redis_cache
 
 from commera.plugins import providers as registry
 
@@ -49,7 +49,7 @@ def get_available_payment_modes() -> list[str]:
 	return _get_enabled_payment_modes()
 
 
-@site_cache(ttl=60 * 60)
+@redis_cache(ttl=60 * 60)
 def _get_enabled_payment_modes() -> list[str]:
 	return frappe.get_all(PROFILE_DOCTYPE, filters={"enabled": 1}, pluck="name")
 
