@@ -5,10 +5,11 @@
 import frappe
 from frappe import _
 from frappe.query_builder import DocType
-from frappe.query_builder.functions import Count
+from frappe.query_builder.functions import Coalesce, Count
 from pypika.functions import Sum
 from pypika.terms import Case
 
+from commera.catalog.stock import get_held_qty_query
 from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import (
 	set_variants_published,
 )
@@ -90,7 +91,8 @@ def get_data(filters=None):
 	color_size_item = DocType("Color Size Item")
 	bin = DocType("Bin")
 	website_slideshow_item = DocType("Website Slideshow Item")
-	available_qty_expr = Sum(bin.actual_qty - bin.reserved_qty)
+	held = get_held_qty_query(ecommerce_warehouse).as_("held")
+	available_qty_expr = Sum(bin.actual_qty - bin.reserved_qty - Coalesce(held.stock_qty, 0))
 
 	published_no_stock = (
 		Case()
@@ -118,6 +120,8 @@ def get_data(filters=None):
 		.on(website_slideshow_item.parent == style_attribute_variant.name)
 		.left_join(bin)
 		.on((color_size_item.item_code == bin.item_code) & (bin.warehouse == ecommerce_warehouse))
+		.left_join(held)
+		.on(held.item_code == color_size_item.item_code)
 		.select(
 			style_attribute_variant.name,
 			style_attribute_variant.display_name,

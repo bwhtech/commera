@@ -3,11 +3,13 @@
 from math import floor
 
 import frappe
-from frappe.query_builder.functions import Sum
+from frappe.query_builder.functions import Coalesce, Sum
 from frappe.utils import cint, create_batch, cstr, flt
 
 from commera.catalog.base_prices import get_sales_units
+from commera.platform.db import latest_committed_reads
 from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
+from commera.sdk import STORE_ORDER_TYPE
 from commera.storefront.cache import bump_stock
 
 LOW_STOCK_THRESHOLD = 5
@@ -18,7 +20,7 @@ def get_available_stock(item_code, warehouse):
 
 
 def get_available_stocks(item_codes, warehouse):
-	"""Sellable qty per item code — one joined Item+Bin query (plus POS check only when open POS invoices exist)."""
+	"""Sellable qty per item code — one joined Item+Bin query (plus POS and unconfirmed order checks only when any exist)."""
 	if not warehouse:
 		warehouse = "website_warehouse"
 	if not item_codes:
@@ -46,6 +48,7 @@ def get_available_stocks(item_codes, warehouse):
 		row_by_item_code.update({cstr(row.item_code): row for row in rows})
 
 	pos_reserved_by_item_code = get_pos_reserved_qtys(item_codes, warehouse)
+	held_by_item_code = get_held_qtys(item_codes, warehouse)
 	sales_unit_factors = get_sales_unit_factors(item_codes)
 
 	stock_by_item_code = {}
@@ -55,24 +58,24 @@ def get_available_stocks(item_codes, warehouse):
 			flt(row.actual_qty if row else 0)
 			- flt(row.reserved_qty if row else 0)
 			- flt(pos_reserved_by_item_code.get(item_code))
+			- flt(held_by_item_code.get(item_code))
 		)
 		if factor := sales_unit_factors.get(item_code):
 			# The cart counts sales units, so only whole ones in stock can be sold: 5 Nos make no Box of 12.
 			actual_qty = floor(flt(actual_qty / factor, 6))
-		unlimited = bool(
-			row
-			and (
-				cint(row.delivered_by_supplier)
-				or not cint(row.is_stock_item)
-				or cint(row.commera_is_gift_card)
-			)
-		)
+		unlimited = bool(row and is_sold_without_stock(row))
 		stock_by_item_code[item_code] = {
 			"stock_qty": actual_qty,
 			"in_stock": int(unlimited or actual_qty > 0),
 			"unlimited": int(unlimited),
 		}
 	return stock_by_item_code
+
+
+def is_sold_without_stock(item) -> bool:
+	return bool(
+		cint(item.delivered_by_supplier) or not cint(item.is_stock_item) or cint(item.commera_is_gift_card)
+	)
 
 
 def get_sales_unit_factors(item_codes: list[str]) -> dict[str, float]:
@@ -136,6 +139,158 @@ def get_pos_reserved_qtys(item_codes, warehouse):
 		reserved_by_item_code.update({cstr(row.item_code): flt(row.stock_qty) for row in rows})
 
 	return reserved_by_item_code
+
+
+def is_unconfirmed_order(sales_order):
+	return (
+		(sales_order.status == "Draft")
+		& (sales_order.docstatus == 0)
+		& (sales_order.order_type == STORE_ORDER_TYPE)
+		& (Coalesce(sales_order.custom_order_access_key, "") != "")
+	)
+
+
+def has_unconfirmed_orders() -> bool:
+	from commera.storefront.cache import get_epoch_cached
+
+	sales_order = frappe.qb.DocType("Sales Order")
+	return bool(
+		get_epoch_cached(
+			"unconfirmed_orders",
+			(),
+			("stock",),
+			lambda: len(
+				frappe.qb.from_(sales_order)
+				.select(sales_order.name)
+				.where(is_unconfirmed_order(sales_order))
+				.limit(1)
+				.run()
+			),
+			ttl=300,
+		)
+	)
+
+
+def get_held_lines_query():
+	sales_order = frappe.qb.DocType("Sales Order")
+	line = frappe.qb.DocType("Sales Order Item")
+	return (
+		frappe.qb.from_(line)
+		.join(sales_order)
+		.on(sales_order.name == line.parent)
+		.where(is_unconfirmed_order(sales_order) & (Coalesce(line.delivered_by_supplier, 0) == 0))
+	)
+
+
+def get_held_qty_query(warehouse: str):
+	line = frappe.qb.DocType("Sales Order Item")
+	return (
+		get_held_lines_query()
+		.select(line.item_code, Sum(line.stock_qty).as_("stock_qty"))
+		.where(line.warehouse == warehouse)
+		.groupby(line.item_code)
+	)
+
+
+def get_held_qtys(item_codes, warehouse) -> dict[str, float]:
+	if not item_codes or not has_unconfirmed_orders():
+		return {}
+
+	line = frappe.qb.DocType("Sales Order Item")
+	held_by_item_code = {}
+	for item_code_chunk in create_batch(list(item_codes), IN_CLAUSE_CHUNK_SIZE):
+		rows = get_held_qty_query(warehouse).where(line.item_code.isin(item_code_chunk)).run(as_dict=True)
+		held_by_item_code.update({cstr(row.item_code): flt(row.stock_qty) for row in rows})
+	return held_by_item_code
+
+
+def lock_order_shortfalls(sales_order) -> list[dict]:
+	lines = get_stock_lines(sales_order)
+	if not lines:
+		return []
+
+	needed = {}
+	first_lines = {}
+	for line in lines:
+		key = (line.warehouse, cstr(line.item_code))
+		needed[key] = needed.get(key, 0) + flt(line.stock_qty)
+		first_lines.setdefault(key, line)
+
+	free = lock_free_qtys(sales_order.name, needed)
+	shortfalls = []
+	for key, needed_qty in needed.items():
+		if flt(needed_qty - free[key], 6) <= 0:
+			continue
+		factor = flt(first_lines[key].conversion_factor) or 1
+		available = free[key] if factor == 1 else floor(flt(free[key] / factor, 6))
+		shortfalls.append(
+			{
+				"item_name": first_lines[key].item_name or key[1],
+				"needed": flt(needed_qty / factor, 6),
+				"available": max(available, 0),
+			}
+		)
+	return shortfalls
+
+
+def get_stock_lines(sales_order) -> list:
+	items = {
+		cstr(item.name): item
+		for item in frappe.get_all(
+			"Item",
+			filters={"name": ["in", list({line.item_code for line in sales_order.items})]},
+			fields=["name", "is_stock_item", "delivered_by_supplier", "commera_is_gift_card"],
+		)
+	}
+	return [
+		line
+		for line in sales_order.items
+		if line.warehouse
+		and not cint(line.delivered_by_supplier)
+		and not is_sold_without_stock(items[cstr(line.item_code)])
+	]
+
+
+def lock_free_qtys(sales_order: str, keys) -> dict[tuple[str, str], float]:
+	bin_doctype = frappe.qb.DocType("Bin")
+	line = frappe.qb.DocType("Sales Order Item")
+	warehouses = list({warehouse for warehouse, _item_code in keys})
+	item_codes = list({item_code for _warehouse, item_code in keys})
+	free = dict.fromkeys(keys, 0.0)
+
+	with latest_committed_reads():
+		bins = (
+			frappe.qb.from_(bin_doctype)
+			.select(
+				bin_doctype.warehouse, bin_doctype.item_code, bin_doctype.actual_qty, bin_doctype.reserved_qty
+			)
+			.where(bin_doctype.item_code.isin(item_codes) & bin_doctype.warehouse.isin(warehouses))
+			.orderby(bin_doctype.item_code)
+			.orderby(bin_doctype.warehouse)
+			.for_update()
+		).run(as_dict=True)
+		held = (
+			get_held_lines_query()
+			.select(line.warehouse, line.item_code, line.stock_qty)
+			.where(
+				line.item_code.isin(item_codes)
+				& line.warehouse.isin(warehouses)
+				& (line.parent != sales_order)
+			)
+			.for_update()
+		).run(as_dict=True)
+
+	for row in bins:
+		if (key := (row.warehouse, cstr(row.item_code))) in free:
+			free[key] += flt(row.actual_qty) - flt(row.reserved_qty)
+	for row in held:
+		if (key := (row.warehouse, cstr(row.item_code))) in free:
+			free[key] -= flt(row.stock_qty)
+	for warehouse in warehouses:
+		for item_code, quantity in get_pos_reserved_qtys(item_codes, warehouse).items():
+			if (warehouse, item_code) in free:
+				free[(warehouse, item_code)] -= quantity
+	return free
 
 
 def stock_receipt_payload(received_quantities, valuation_rates):

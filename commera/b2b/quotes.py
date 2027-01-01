@@ -32,7 +32,7 @@ from commera.checkout.charges import (
 	get_cod_charge,
 	keep_shipping_rule_last,
 )
-from commera.checkout.cod import COD_PAYMENT_MODE, get_charge_account_head, is_cod
+from commera.checkout.cod import COD_CHARGE_ACCOUNT, COD_PAYMENT_MODE, get_charge_account_head, is_cod
 from commera.checkout.gateways import (
 	choose_gateway,
 	create_payment_request,
@@ -71,7 +71,12 @@ from commera.checkout.session import (
 	release_cart_payment_requests,
 	validate_store_gst_address,
 )
-from commera.checkout.stock import MAX_CART_LINES, validate_items_listed, validate_stock_available
+from commera.checkout.stock import (
+	MAX_CART_LINES,
+	hold_order_stock,
+	validate_items_listed,
+	validate_stock_available,
+)
 from commera.checkout.taxes import apply_market_taxes
 from commera.checkout.totals import get_checkout_summary, get_payable_total
 from commera.commera.doctype.commera_cart.commera_cart import (
@@ -247,7 +252,7 @@ def read_quote_lines(lines: list[dict] | None, cart) -> list[dict]:
 
 def get_quote_shipping_account(company: str) -> str:
 	account = frappe.get_cached_value("Commera Settings", "Commera Settings", "charge_account_head")
-	if account:
+	if account and not account.startswith(COD_CHARGE_ACCOUNT):
 		return account
 	account = frappe.db.get_value(
 		"Account",
@@ -1360,6 +1365,7 @@ def place_quote_cod_order(quotation_name: str):
 		sales_order.insert()
 		# Saving recalculates and runs hooks, so the stored total is checked too; a refusal rolls it back.
 		validate_quote_cod_order_total(quotation, sales_order)
+		hold_order_stock(sales_order)
 		set_order_access_key(sales_order)
 		quotation.db_set(
 			{"commera_b2b_quote_status": "Accepted", "commera_b2b_sales_order": sales_order.name},

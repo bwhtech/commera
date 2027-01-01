@@ -14,7 +14,9 @@ from commera.emails.notifications import (
 	get_order_items,
 	get_order_totals,
 )
+from commera.gift_cards.accounting import is_tax_exempt_placeholder
 from commera.localization.formatter import email_money
+from commera.orders.digital import needs_shipping
 from commera.taxes.billing import get_billing_identity
 from commera.taxes.regional import india
 from commera.taxes.summary import get_tax_label
@@ -126,6 +128,7 @@ def get_invoice_document(invoice) -> dict:
 		"posting_date": formatdate(invoice.posting_date),
 		"billing": addresses["billing"] or addresses["shipping"],
 		"shipping": addresses["shipping"] if addresses["billing"] else None,
+		"needs_shipping": needs_shipping(invoice),
 		"customer_tax_id": get_billing_identity(invoice)["tax_id"],
 		"hsn_breakup": gst["hsn_breakup"],
 		"has_igst": gst["has_igst"],
@@ -191,6 +194,8 @@ def get_invoice_taxes(invoice) -> tuple[list[dict], list[dict]]:
 	rate_buckets = get_rate_buckets(invoice)
 	taxes, charges = [], []
 	for row in invoice.taxes:
+		if is_tax_exempt_placeholder(row):
+			continue
 		label = get_tax_label(row.description, row.account_head, abbr)
 		amount = abs(flt(row.tax_amount_after_discount_amount))
 		if get_charge_line_kind(row, rule) != "tax":
@@ -276,7 +281,9 @@ def get_order_confirmation_view(sales_order) -> dict:
 			"heading": _("Thanks, {0}. Your order is in.").format(
 				(sales_order.customer_name or "").split(" ")[0]
 			),
-			"intro": _("We've received your order and our team is getting it ready."),
+			"intro": _("We've received your order and our team is getting it ready.")
+			if needs_shipping(sales_order)
+			else _("We've received your order. Your digital gift card details are delivered by email."),
 			"closing": _("Need to change something? Write to us and quote the order number."),
 		},
 	}

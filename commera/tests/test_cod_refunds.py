@@ -7,8 +7,9 @@ from frappe.utils.data import flt
 from commera.api.admin.refunds import create_order_refund, get_sales_order_refund_status
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.orders.payments import describe_payment
-from commera.tests.test_admin_orders import make_test_sales_order
+from commera.tests.test_admin_orders import ITEM_RATE, make_test_sales_order
 from commera.tests.test_cod_invoicing import deliver, make_cod_order
+from commera.tests.test_return_credit_notes import return_items
 
 
 def make_cod_order_with_fee(cod_charge=25.0):
@@ -62,3 +63,18 @@ class TestCodRefunds(IntegrationTestCase):
 		self.assertEqual(describe_payment(sales_order)["key"], "partially_refunded")
 		with self.assertRaises(frappe.ValidationError):
 			create_order_refund(sales_order.name, order_total)
+
+	def test_a_returned_cod_item_suggests_its_value_without_the_cod_fee(self):
+		sales_order = deliver(make_cod_order_with_fee())
+		delivery_note = frappe.get_doc(
+			"Delivery Note",
+			frappe.db.get_value(
+				"Delivery Note Item", {"against_sales_order": sales_order.name, "docstatus": 1}, "parent"
+			),
+		)
+		return_items(delivery_note, 1)
+
+		status = get_sales_order_refund_status(sales_order.name)
+		self.assertTrue(status["manual"])
+		self.assertEqual(status["returned_refundable"], ITEM_RATE)
+		self.assertEqual(status["refundable_amount"], 2 * ITEM_RATE + 25)
