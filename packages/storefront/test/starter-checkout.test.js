@@ -261,6 +261,7 @@ for (const field of ['billing_same', 'delivery_method']) {
 		form.$watch = (name, callback) => {
 			watchers[name] = callback;
 		};
+		form.$store = { cart: { status: 'loading' } };
 		await form.init();
 		form.choices.shipping = 'new';
 		form.choices.billing = 'new';
@@ -434,6 +435,7 @@ test('URL prefill fills empty guest email and shipping fields without clobbering
 		},
 	});
 	guest_form.$watch = () => {};
+	guest_form.$store = { cart: { status: 'loading' } };
 	await guest_form.init();
 
 	assert.equal(guest_form.email, 'shopper@example.com');
@@ -463,6 +465,7 @@ test('URL prefill fills empty guest email and shipping fields without clobbering
 		},
 	});
 	saved_form.$watch = () => {};
+	saved_form.$store = { cart: { status: 'loading' } };
 	await saved_form.init();
 	assert.equal(saved_form.choices.shipping, 'ADDR-1');
 	assert.equal(saved_form.forms.shipping.address_line1, '');
@@ -504,6 +507,7 @@ test('URL prefill does not clobber a market-switch draft', async () => {
 		},
 	});
 	next.$watch = () => {};
+	next.$store = { cart: { status: 'loading' } };
 	await next.init();
 
 	assert.equal(next.forms.shipping.address_line1, '1 Marina Walk');
@@ -777,4 +781,145 @@ test('a free wholesale quote still needs its required PO and submits without pay
 	assert.equal(started[0].payment_mode, '');
 	assert.equal(started[0].expected_total, 0);
 	assert.equal(page.window.location.href, '/confirmation');
+});
+
+const started_cart = {
+	currency: 'INR',
+	total: 250,
+	lines: [
+		{ item_code: 'SKU-1', qty: 2, rate: 100, selected: true, available: true },
+		{ item_code: 'SKU-2', qty: 1, rate: 50, selected: true, available: true },
+		{ item_code: 'SKU-3', qty: 1, rate: 70, selected: false, available: true },
+		{ item_code: 'SKU-4', qty: 1, rate: 0, selected: true, available: false },
+	],
+};
+
+async function start_checkout({
+	page = make_page(),
+	cart = { cart: started_cart, status: 'ready' },
+	refresh = async () => null,
+} = {}) {
+	const calls = { fbq: [], gtag: [], capture: [] };
+	page.fbq = (...args) => calls.fbq.push(args);
+	page.gtag = (...args) => calls.gtag.push(args);
+	page.lsAnalytics = { track: (...args) => calls.capture.push(args) };
+	page.commera = {
+		checkout: {
+			refresh,
+			list_shipping_options: async () => ({ options: [], reason: null }),
+			list_payment_methods: async () => [],
+		},
+		shop: { get_address_format: async () => ({ states: [] }) },
+	};
+	const form = make_checkout_form(page);
+	form.config.is_guest = true;
+	const watchers = {};
+	form.$watch = (name, callback) => {
+		watchers[name] = callback;
+	};
+	form.$store = { cart };
+	await form.init();
+	return { form, watchers, calls };
+}
+
+test('opening the Starter checkout reports its start with the classic fields', async () => {
+	const { calls } = await start_checkout();
+
+	assert.deepEqual(structuredClone(calls), {
+		fbq: [
+			[
+				'track',
+				'InitiateCheckout',
+				{
+					content_ids: ['SKU-1', 'SKU-2'],
+					content_type: 'product',
+					num_items: 2,
+					value: 250,
+					currency: 'INR',
+				},
+			],
+		],
+		gtag: [
+			[
+				'event',
+				'begin_checkout',
+				{
+					currency: 'INR',
+					value: 250,
+					items: [{ item_id: 'SKU-1' }, { item_id: 'SKU-2' }],
+				},
+			],
+		],
+		capture: [
+			[
+				'begin_checkout',
+				{
+					value: 250,
+					currency: 'INR',
+					qty: 2,
+					items: [
+						{ item_code: 'SKU-1', qty: 2, price: 100 },
+						{ item_code: 'SKU-2', qty: 1, price: 50 },
+					],
+				},
+			],
+		],
+	});
+});
+
+test('a checkout start waits for the cart and counts once per visit', async () => {
+	const cart = { cart: null, status: 'loading' };
+	const page = make_page();
+	const { form, watchers, calls } = await start_checkout({
+		page,
+		cart,
+		refresh: async () => ({
+			currency: 'INR',
+			summary: { total: 300 },
+			billing_address: address,
+			shipping_address: address,
+		}),
+	});
+	assert.equal(calls.capture.length, 0);
+
+	Object.assign(cart, { cart: started_cart, status: 'ready' });
+	watchers['$store.cart.status']();
+	assert.equal(calls.capture.length, 1);
+	assert.equal(calls.capture[0][1].value, 300, 'the charged total is sent');
+
+	watchers['$store.cart.status']();
+	await form.refresh();
+	await form.show_state(form.state);
+	assert.equal(calls.capture.length, 1);
+	assert.equal(calls.gtag.length, 1);
+	assert.equal(calls.fbq.length, 1);
+
+	form.choices.shipping = 'new';
+	pick_country(form, 'shipping', 'United Arab Emirates');
+	form.accept_market_switch();
+	page.location.pathname = page.opened;
+	const switched = await start_checkout({ page });
+	assert.equal(switched.calls.capture.length, 0, 'a market switch is no visit');
+});
+
+test('an empty cart or a refused guest starts no checkout', async () => {
+	const empty = await start_checkout({ cart: { cart: null, status: 'ready' } });
+	assert.equal(empty.calls.capture.length, 0);
+
+	const refused = await start_checkout({
+		refresh: async () => {
+			throw Object.assign(new Error('Sign in'), { status: 403 });
+		},
+	});
+	assert.equal(refused.calls.capture.length, 0);
+});
+
+test('a store with tracking off can still open the Starter checkout', async () => {
+	const form = make_checkout_form(
+		make_page(undefined, { checkout: { refresh: async () => null } }),
+	);
+	form.$watch = () => {};
+	form.$store = { cart: { cart: started_cart, status: 'ready' } };
+	await form.init();
+	assert.equal(form.ready, true);
 });

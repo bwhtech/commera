@@ -236,7 +236,7 @@ class ThemePageRenderer:
 			context.get("template_suffix") or (context.get("gift_card") or {}).get("template_suffix"),
 		)
 		html = self.render_with_theme_loader(context, template_path=template_path)
-		status = self.http_status_code or 200
+		status = self.http_status_code or context.get("http_status_code") or 200
 		headers = dict(context.get("response_headers") or {}) or None
 		if (
 			status == 200

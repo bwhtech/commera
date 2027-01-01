@@ -237,6 +237,27 @@ test('direct order_id landing starts paid without polling checkout.complete', as
 	assert.equal(confirmation.shipping_amount, 15);
 });
 
+test('a product discount is listed once per code on the thank-you page', () => {
+	const { confirmation } = make_confirmation_env('', async () => ({}), {
+		details: {
+			discounts: [
+				{ discount_class: 'Product', code: 'BUY2GET1', amount: 999 },
+				{ discount_class: 'Product', code: 'BUY2GET1', amount: 1 },
+				{ discount_class: 'Order', code: 'SAVE10', amount: 10 },
+				{ discount_class: 'Shipping', code: 'FREESHIP', amount: 15 },
+			],
+		},
+	});
+
+	assert.deepEqual(
+		[...confirmation.order_discounts].map(({ code, amount }) => [code, amount]),
+		[
+			['BUY2GET1', 1000],
+			['SAVE10', 10],
+		],
+	);
+});
+
 test('missing reference_id and 403/404 refusals show unconfirmed state', async () => {
 	const missing = make_confirmation_env('', async () => ({}), {});
 	await missing.confirmation.init();
