@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr
 
-from commera.customers.one_time_codes import send_otp
+from commera.customers.one_time_codes import limit_codes_per_email, send_otp
 from commera.customers.sign_in import (
 	CHECKOUT,
 	LOGIN,
@@ -32,6 +32,7 @@ __all__ = [
 
 def send_login_code(email: str) -> None:
 	email = get_clean_email(email)
+	limit_codes_per_email(email)
 	enqueue_shopper_otp(email, signup=False, purpose=LOGIN)
 
 
@@ -42,6 +43,7 @@ def log_in(email: str, code: str) -> CustomerProfile:
 def send_signup_code(email: str, first_name: str, last_name: str | None = None) -> None:
 	email = get_clean_email(email)
 	validate_user_names(first_name, last_name)
+	limit_codes_per_email(email)
 	enqueue_shopper_otp(email, signup=True, purpose=SIGNUP)
 
 
@@ -66,6 +68,7 @@ def sign_up(email: str, first_name: str, code: str, last_name: str | None = None
 
 def send_checkout_code(email: str) -> None:
 	email = get_clean_email(email)
+	limit_codes_per_email(email)
 	if can_receive_otp(email):
 		send_otp(email, CHECKOUT)
 
