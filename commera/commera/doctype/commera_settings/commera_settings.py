@@ -145,6 +145,7 @@ class CommeraSettings(Document):
 		primary_color: DF.Color | None
 		primary_hover_color: DF.Color | None
 		prices_include_tax: DF.Literal["", "Yes", "No"]
+		tax_account: DF.Link | None
 		taxes_enabled: DF.Check
 		print_format: DF.Link | None
 		product_list_meta_description: DF.SmallText | None

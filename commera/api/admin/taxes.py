@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 
 from commera.platform.store_config import get_store_company
-from commera.taxes import service
+from commera.taxes import rates, service
 from commera.taxes.regional import india
 
 SETTINGS_DOCTYPE = "Commera Settings"
@@ -51,6 +51,17 @@ def save_tax_settings(
 		if value is not None
 	}
 	return service.save_tax_settings(values)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_tax_rate(title: str, rate: float | str) -> dict:
+	frappe.has_permission(SETTINGS_DOCTYPE, ptype="write", throw=True)
+	company = get_store_company()
+	if not company:
+		frappe.throw(_("Set a business in General settings first."))
+	rates.add_tax_rate(company, title, rate)
+	service.bump_tax_caches()
+	return service.get_tax_settings()
 
 
 @frappe.whitelist(methods=["POST"])
