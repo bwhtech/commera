@@ -250,6 +250,7 @@ def get_shortfalls(lines: list, lock_available_qtys) -> list[dict]:
 		available = available_qtys[key] if factor == 1 else floor(flt(available_qtys[key] / factor, 6))
 		shortfalls.append(
 			{
+				"item_code": key[1],
 				"item_name": first_lines[key].item_name or key[1],
 				"needed": flt(needed_qty / factor, 6),
 				"available": max(available, 0),

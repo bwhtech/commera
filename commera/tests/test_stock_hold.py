@@ -15,6 +15,7 @@ from commera.catalog.listing import get_size_stock
 from commera.catalog.stock import get_available_stock, get_available_stocks, get_held_qtys
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.quotation import get_cart_quotation
+from commera.checkout.stock import hold_order_stock
 from commera.commera.report.items_without_stock.items_without_stock import get_data
 from commera.tests import test_cart_checkout
 from commera.tests.test_admin_orders import ensure_fiscal_year
@@ -87,6 +88,24 @@ class TestStockHold(IntegrationTestCase):
 
 		with self.assertRaisesRegex(frappe.ValidationError, "out of stock"):
 			self.pay_cash_on_delivery(*late_shopper)
+
+	def test_a_late_shopper_reads_the_product_and_nothing_about_the_order_holding_it(self):
+		frappe.db.set_value("Item", self.item, "item_name", self.item)
+		list_item(self.item)
+		late_shopper = self.reach_payment((self.item, 1))
+		order = frappe.get_doc("Sales Order", self.place((self.item, 1)))
+
+		for refused_action in (
+			lambda: self.pay_cash_on_delivery(*late_shopper),
+			lambda: hold_order_stock(order),
+		):
+			self.set_on_hand(self.item, 0)
+			with self.assertRaises(frappe.ValidationError) as refusal:
+				refused_action()
+			message = str(refusal.exception)
+			self.assertIn("ZZ Cart Variant - S - Requested: 1, In Stock: 0", message)
+			for private in (self.item, self.shopper, order.name, order.customer):
+				self.assertNotIn(private, message)
 
 	def test_confirming_hands_the_hold_to_the_erpnext_reservation(self):
 		self.set_on_hand(self.item, 3)
