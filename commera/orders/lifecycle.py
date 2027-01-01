@@ -10,6 +10,7 @@ from frappe.utils.data import cint, cstr, flt, get_datetime, getdate
 from commera.catalog.images import get_item_images
 from commera.catalog.option_rules import DEFAULT_OPTION_VALUE
 from commera.orders.digital import needs_shipping, pick_digital_names, read_gift_card_states
+from commera.orders.pickup import is_store_pickup
 
 PAGE_LENGTH = 20
 
@@ -48,6 +49,8 @@ ORDER_FIELDS = (
 	"custom_ecommerce_payment_mode",
 	"custom_ecommerce_status",
 	"custom_delivery_option",
+	"custom_is_store_pickup",
+	"custom_store",
 	"custom_discount_allocations",
 	"custom_cart_attributes",
 	"shipping_address",
@@ -87,6 +90,14 @@ STAGE_LABELS = {
 	# An unsubmitted order is waiting on the owner, which is what "Draft" failed to tell them.
 	"confirmation_pending": N_("Confirmation pending"),
 }
+PICKUP_STAGE_LABELS = {
+	**STAGE_LABELS,
+	"delivered": N_("Picked up"),
+	"shipped": N_("Ready for pickup"),
+	"fulfilled": N_("Ready for pickup"),
+	"partly_fulfilled": N_("Partly ready"),
+	"to_fulfil": N_("To prepare"),
+}
 
 # Sequential timeline, unlike STAGE_LABELS above, which is a priority ordering.
 STEP_SEQUENCE = (
@@ -110,6 +121,11 @@ STEP_LABELS = {
 	"delivered": N_("Delivered"),
 	"cancelled": N_("Cancelled"),
 	"returned": N_("Returned"),
+}
+PICKUP_STEP_LABELS = {
+	**STEP_LABELS,
+	"shipped": N_("Ready for pickup"),
+	"delivered": N_("Picked up"),
 }
 
 # A passed node names what happened, not what the order was waiting for.
@@ -241,8 +257,12 @@ def describe_state(order, lifecycle=None, payment_state: dict | None = None):
 	# A confirmed order still waiting for its money sits in the Unpaid tab, so it is not "To ship".
 	if key in ("to_fulfil", "gift_card_unissued") and (payment_state or {}).get("key") == "pending":
 		return {"key": "awaiting_payment", "label": _("Awaiting payment")}
-	label = STAGE_LABELS.get(key)
+	label = get_stage_labels(order).get(key)
 	return {"key": key, "label": _(label) if label else cstr(order.status)}
+
+
+def get_stage_labels(order) -> dict:
+	return PICKUP_STAGE_LABELS if is_store_pickup(order) else STAGE_LABELS
 
 
 def pick_stage(order, lifecycle) -> str:
@@ -309,22 +329,28 @@ def describe_progress(order, lifecycle=None) -> list:
 	reached = furthest_step_reached(order, lifecycle)
 
 	sequence = get_step_sequence(lifecycle)
+	step_labels = PICKUP_STEP_LABELS if is_store_pickup(order) else STEP_LABELS
 
 	if stage in TERMINAL_STAGES:
-		steps = [build_step(key, "done", timestamps) for key in sequence if STEP_POSITIONS[key] <= reached]
-		steps.append(build_step(stage, "current", timestamps))
+		steps = [
+			build_step(key, "done", timestamps, step_labels)
+			for key in sequence
+			if STEP_POSITIONS[key] <= reached
+		]
+		steps.append(build_step(stage, "current", timestamps, step_labels))
 		return steps
 
 	# A stage with no node of its own borrows the dispatch node, or falls back to the paperwork.
 	current = STEP_POSITIONS.get(QUANTITY_STAGES.get(stage, stage), reached)
 	has_own_words = stage not in STEP_POSITIONS and stage != "fulfilled"
-	note = (STAGE_LABELS.get(stage) or cstr(order.status)) if has_own_words else None
+	note = (get_stage_labels(order).get(stage) or cstr(order.status)) if has_own_words else None
 
 	return [
 		build_step(
 			key,
 			get_step_state(STEP_POSITIONS[key], current),
 			timestamps,
+			step_labels,
 			note=note if STEP_POSITIONS[key] == current else None,
 		)
 		for key in sequence
@@ -345,9 +371,9 @@ def get_step_state(position: int, current: int) -> str:
 	return "current" if position == current else "upcoming"
 
 
-def build_step(key: str, state: str, timestamps: dict, note: str | None = None) -> dict:
+def build_step(key: str, state: str, timestamps: dict, step_labels: dict, note: str | None = None) -> dict:
 	"""One node. `at` is only ever a date a document actually carries, never an inferred one."""
-	label = DONE_STEP_LABELS.get(key, STEP_LABELS[key]) if state == "done" else STEP_LABELS[key]
+	label = DONE_STEP_LABELS.get(key, step_labels[key]) if state == "done" else step_labels[key]
 	return {
 		"key": key,
 		"label": _(label),

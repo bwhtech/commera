@@ -27,10 +27,10 @@ from commera.orders.shopper_view.labels import (
 	normalize_carrier_status,
 	short_order_id,
 )
+from commera.orders.shopper_view.pickup import describe_package_pickup, describe_pickup_stage
 from commera.orders.shopper_view.stages import resolve_customer_stage
 from commera.orders.shopper_view.stepper import build_stepper
 from commera.sdk import account as shopper_account
-from commera.shipping.pickup import get_directions_url, get_pickup_addresses
 
 RETURN_HEADLINES = {
 	"all": _lt("Eligible for return until {0}"),
@@ -135,6 +135,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		]
 	)
 
+	is_store_pickup = order["is_store_pickup"]
 	packages = []
 	held_packages = []
 	total_packages = len(packages_raw)
@@ -155,9 +156,11 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 			pkg_badge = {"key": "returned", "label": _("Returned")}
 			delivered_date = format_short_date(pkg.get("delivered_at"))
 			pkg_subtitle = (
-				_("Originally delivered {0}").format(delivered_date)
-				if delivered_date
-				else _("Items returned")
+				_("Items returned")
+				if not delivered_date
+				else _("Picked up {0}").format(delivered_date)
+				if is_store_pickup
+				else _("Originally delivered {0}").format(delivered_date)
 			)
 		elif pkg.get("held"):
 			pkg_badge = {"key": "on_hold", "label": _("On hold")}
@@ -183,6 +186,12 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		else:
 			pkg_badge = {"key": "delivery_note_drafted", "label": _("Preparing")}
 			pkg_subtitle = _("Being packed for dispatch")
+
+		if is_store_pickup and not all_returned and not pkg.get("held"):
+			pkg_badge = describe_pickup_stage(pkg_badge)
+			pkg_subtitle = describe_package_pickup(
+				pkg["status"], pkg.get("delivered_at"), order["pickup_store"]
+			)
 
 		# Consistent package naming: never promise "of 2" when unfulfilled items are still unallocated!
 		if is_unshipped_hold and total_packages == 1:
@@ -240,6 +249,8 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 	}
 	is_digital_only = not needs_shipping(so_doc)
 	sig["digital"] = read_digital_orders([order_name]).get(order_name) if is_digital_only else None
+	sig["is_store_pickup"] = is_store_pickup
+	sig["pickup_store"] = order["pickup_store"]
 	badge = resolve_customer_stage(order, sig)
 
 	paid_orders = read_paid_orders([order_name], orders={order_name: so_doc})
@@ -344,6 +355,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		unfulfilled_items,
 		payment_summary=payment_summary,
 		returned_on=returned_on,
+		is_store_pickup=is_store_pickup,
 	)
 
 	unfulfilled_qty_total = int(sum(flt(i["qty"]) for i in unfulfilled_items))
@@ -365,14 +377,12 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 	)
 	cancelled_qty_total = int(sum(flt(i["qty"]) for i in cancelled_items))
 
-	hold_is_address = bool(held_packages and "address" in cstr(held_packages[0].get("reason", "")).lower())
-
-	is_store_pickup = bool(cint(so_doc.get("custom_is_store_pickup")))
-	pickup_store = (
-		None
-		if (is_limited or not is_store_pickup)
-		else get_pickup_store(cstr(so_doc.get("custom_store") or ""))
+	hold_is_address = bool(
+		not is_store_pickup
+		and held_packages
+		and "address" in cstr(held_packages[0].get("reason", "")).lower()
 	)
+
 	delivery_option = (
 		None if (is_limited or order["is_cancelled"]) else cstr(so_doc.get("custom_delivery_option") or "")
 	)
@@ -435,7 +445,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		"is_limited": is_limited,
 		"is_digital_only": is_digital_only,
 		"is_store_pickup": is_store_pickup,
-		"pickup_store": pickup_store,
+		"pickup_store": order["pickup_store"],
 		"is_terminal": badge["key"] in ("cancelled", "returned"),
 		"badge": badge,
 		"hero_headline": hero_headline,
@@ -524,32 +534,3 @@ def get_support_contact(order_name: str = "") -> dict:
 		)
 	href = localized_url(f"/{contact_route.lstrip('/')}") if contact_route else localized_url("/contact")
 	return {"email": None, "href": href, "is_email": False}
-
-
-def get_pickup_store(store: str) -> dict | None:
-	if not store:
-		return None
-	address = get_pickup_addresses([store]).get(store)
-	if not address:
-		return {
-			"title": store,
-			"address_line1": "",
-			"address_line2": "",
-			"city": "",
-			"state": "",
-			"pincode": "",
-			"country": "",
-			"phone": "",
-			"directions_url": None,
-		}
-	return {
-		"title": cstr(address.get("address_title") or store),
-		"address_line1": cstr(address.get("address_line1") or ""),
-		"address_line2": cstr(address.get("address_line2") or ""),
-		"city": cstr(address.get("city") or ""),
-		"state": cstr(address.get("state") or ""),
-		"pincode": cstr(address.get("pincode") or ""),
-		"country": cstr(address.get("country") or ""),
-		"phone": cstr(address.get("phone") or ""),
-		"directions_url": get_directions_url(address.get("custom_store_location")) or None,
-	}

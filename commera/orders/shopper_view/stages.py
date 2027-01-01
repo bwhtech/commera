@@ -2,9 +2,15 @@ from frappe import _
 from frappe.utils.data import cstr
 
 from commera.orders.shopper_view.digital import DIGITAL_LABELS
+from commera.orders.shopper_view.pickup import describe_pickup_stage
 
 
 def resolve_customer_stage(order: dict, sig: dict) -> dict:
+	stage = resolve_stage(order, sig)
+	return describe_pickup_stage(stage) if sig.get("is_store_pickup") else stage
+
+
+def resolve_stage(order: dict, sig: dict) -> dict:
 	stage_key = order["stage"]["key"]
 	if stage_key == "cancelled":
 		return {"key": "cancelled", "label": _("Cancelled")}

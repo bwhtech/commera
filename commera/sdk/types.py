@@ -162,6 +162,7 @@ class ShopperOrder(TypedDict):
 	payment_receipt_label: str | None
 	is_paid: bool
 	is_cancelled: bool
+	is_store_pickup: bool
 	# The stored ladder value that order events fire on, e.g. "Shipped".
 	status: str | None
 	# The dashboard's badge for the order, so a card matches the order screen.
@@ -179,8 +180,23 @@ class ShopperOrder(TypedDict):
 	attributes: dict[str, str]
 
 
+class PickupStore(TypedDict):
+	title: str
+	address_line1: str
+	address_line2: str
+	city: str
+	state: str
+	pincode: str
+	country: str
+	phone: str
+	lines: list[str]
+	hours: str
+	directions_url: str | None
+
+
 class ShopperOrderDetail(ShopperOrder):
 	access: str
+	pickup_store: PickupStore | None
 
 
 class Order(ShopperOrder):

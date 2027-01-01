@@ -4,7 +4,7 @@ import { Button, Dialog, Select, TextInput } from 'frappe-ui'
 import { moneyIn, symbolFor } from '../../data/format'
 import { newRequestKey } from '../../data/api'
 import { __ } from '../../data/translation'
-import { collectionError, PAYMENT_METHODS, orderDueAmount } from './fulfilmentView'
+import { collectionError, orderDueAmount, paymentMethodsFor } from './fulfilmentView'
 
 /** Record money received outside checkout (COD, UPI, bank transfer, courier remittance). */
 const open = defineModel('open', { type: Boolean, default: false })
@@ -15,7 +15,7 @@ const props = defineProps({
 const money = (amount) => moneyIn(amount, props.order.currency)
 const emit = defineEmits(['save'])
 
-const methods = PAYMENT_METHODS.map((method) => ({ label: __(method), value: method }))
+const methods = computed(() => paymentMethodsFor(props.order).map((method) => ({ label: __(method), value: method })))
 const due = computed(() => orderDueAmount(props.order))
 const currencySymbol = computed(() => symbolFor(props.order.currency))
 const form = reactive({ amount: '', method: 'Cash' })

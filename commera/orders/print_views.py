@@ -17,6 +17,7 @@ from commera.emails.notifications import (
 from commera.gift_cards.accounting import is_tax_exempt_placeholder
 from commera.localization.formatter import email_money
 from commera.orders.digital import needs_shipping
+from commera.orders.pickup import get_pickup_store, is_store_pickup
 from commera.taxes.billing import get_billing_identity
 from commera.taxes.regional import india
 from commera.taxes.summary import get_tax_label
@@ -236,6 +237,7 @@ def get_rate_buckets(invoice) -> dict[str, dict[float, dict]]:
 def get_packing_slip_view(delivery_note) -> dict:
 	sales_order = get_source_order(delivery_note, "against_sales_order")
 	addresses = get_order_addresses(delivery_note)
+	is_pickup = bool(sales_order) and is_store_pickup(sales_order)
 	shipping = (
 		addresses["shipping"] or addresses["billing"] or {"name": delivery_note.customer_name, "lines": []}
 	)
@@ -245,7 +247,8 @@ def get_packing_slip_view(delivery_note) -> dict:
 			"name": delivery_note.name,
 			"packed_on": formatdate(delivery_note.posting_date),
 			"order_name": sales_order.name if sales_order else delivery_note.name,
-			"shipping": shipping,
+			"shipping": {**shipping, "lines": []} if is_pickup else shipping,
+			"is_store_pickup": is_pickup,
 			"contact_mobile": delivery_note.contact_mobile,
 			"delivery_method": get_delivery_method(sales_order),
 			"lines": [
@@ -271,6 +274,7 @@ def get_order_confirmation_view(sales_order) -> dict:
 			"contact_mobile": sales_order.contact_mobile,
 			"customer_tax_id": get_billing_identity(sales_order)["tax_id"],
 			**get_billed_addresses(sales_order),
+			"pickup_store": get_pickup_store(sales_order),
 			"facts": get_order_facts(sales_order, total),
 			"lines": [
 				{**item, **get_unit_prices(row)} for item, row in zip(items, sales_order.items, strict=True)

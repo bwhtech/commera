@@ -529,6 +529,7 @@ def read_customer_webshop_orders(customer: str) -> list:
 				"custom_ecommerce_status",
 				"commera_contains_gift_card",
 				"commera_digital_only",
+				"custom_is_store_pickup",
 			]
 		)
 		.where(sales_order.order_type == "Shopping Cart")

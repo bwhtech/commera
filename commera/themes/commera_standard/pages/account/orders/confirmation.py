@@ -2,8 +2,8 @@ from urllib.parse import urlencode
 
 import frappe
 from frappe import _
-from frappe.utils.data import cint
 
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.discovery import seo
 from commera.localization.resolver import get_request_path
 from commera.orders import access as order_access
@@ -52,7 +52,6 @@ def get_owned_order_summary(order_id):
 		else None
 	)
 	is_digital_only = not needs_shipping(so) if so else bool(raw.get("is_digital_only"))
-	is_store_pickup = bool(cint(so.get("custom_is_store_pickup"))) if so else bool(raw.get("is_store_pickup"))
 	order = {
 		"name": raw["name"],
 		"link": f"{url('/account/orders/detail')}?{urlencode({'order_id': raw['name']})}",
@@ -77,12 +76,15 @@ def get_owned_order_summary(order_id):
 		"discounts": raw["discounts"],
 		"shipping": raw["shipping"],
 		"is_digital_only": is_digital_only,
-		"is_store_pickup": is_store_pickup,
+		"is_store_pickup": raw["is_store_pickup"],
+		"pickup_store": raw["pickup_store"],
 		"plugin_fees": raw["plugin_fees"],
 		"taxes": raw["taxes"],
 		"cod_charge": raw["cod_charge"],
 		"rounding_adjustment": raw["rounding_adjustment"],
-		"payment_mode": describe_payment_method(raw["payment_mode"]),
+		"payment_mode": _("Pay at pickup")
+		if raw["is_store_pickup"] and raw["payment_mode"] == COD_PAYMENT_MODE
+		else describe_payment_method(raw["payment_mode"]),
 		"payment_state": raw.get("payment_state"),
 		"payment_receipt": raw.get("payment_receipt"),
 		"payment_receipt_label": raw.get("payment_receipt_label"),

@@ -6,7 +6,9 @@ import {
   deriveOrderFulfilmentStatus,
   deriveOrderPaymentBadge,
   emailBreakParts,
+  holdReasonsFor,
   orderDueAmount,
+  paymentMethodsFor,
   sentenceCase,
   shortOrderName,
 } from '../../src/components/order/fulfilmentView.js'
@@ -155,4 +157,21 @@ test('deriveOrderFulfilmentStatus uses the server wording for an order with noth
   const status = deriveOrderFulfilmentStatus(order)
   assert.deepEqual([status.label(), status.theme], ['Scheduled', 'blue'])
   assert.equal(deriveOrderFulfilmentStatus({ ...order, state: { key: 'cancelled' } }).label(), 'Cancelled')
+})
+
+test('pickup orders read as prepare, ready, and picked up, and drop courier choices', () => {
+  const pickup = { is_store_pickup: true, state: { key: 'to_fulfil' }, packages: [], unfulfilled_lines: [{ qty: 2 }] }
+  const label = (order) => deriveOrderFulfilmentStatus({ ...pickup, ...order }).label()
+  assert.equal(label({}), 'To prepare')
+  assert.equal(label({ packages: [{ status: 'fulfilled' }] }), 'Partly ready')
+  assert.equal(label({ packages: [{ status: 'fulfilled' }], unfulfilled_lines: [] }), 'Ready for pickup')
+  assert.equal(label({ packages: [{ status: 'delivered' }], unfulfilled_lines: [] }), 'Picked up')
+  assert.equal(label({ state: { key: 'cancelled' } }), 'Cancelled')
+  const unpaid = { is_cod: true, payment_state: { key: 'cod' } }
+  assert.equal(deriveOrderPaymentBadge({ ...pickup, ...unpaid }).label, 'Pay at pickup')
+  assert.equal(deriveOrderPaymentBadge(unpaid).label, 'Cash on delivery')
+  assert.ok(!holdReasonsFor(pickup).some((reason) => /address|courier/i.test(reason)))
+  assert.ok(holdReasonsFor({}).includes('Address needs checking'))
+  assert.ok(!paymentMethodsFor(pickup).includes('Courier remittance'))
+  assert.ok(paymentMethodsFor({}).includes('Courier remittance'))
 })

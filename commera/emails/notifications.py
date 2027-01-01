@@ -21,6 +21,7 @@ from commera.localization.market_prices import MarketPrices
 from commera.orders.access import get_order_email_origin, get_order_link, set_order_access_key
 from commera.orders.digital import needs_shipping
 from commera.orders.payments import describe_payment_method
+from commera.orders.pickup import get_pickup_store, is_store_pickup
 from commera.storefront.access import get_store_name
 from commera.storefront.branding import get_configured_brand_assets
 
@@ -41,6 +42,7 @@ EMAIL_SUBJECTS = {
 	"gift_card_received": _lt("You received a {store_name} gift card"),
 	"gift_card_buyer_receipt": _lt("Your {store_name} gift card receipt"),
 }
+PICKUP_EMAIL_SUBJECTS = {"order_delivered": _lt("Your order {order_number} was picked up")}
 EMAIL_LABELS = {
 	"order_confirmation": {
 		"label": _lt("Order confirmation"),
@@ -229,8 +231,11 @@ def get_email_content(email: str, setting, args: dict) -> dict:
 				title=_("Custom {0} email failed, sent the built-in one").format(email),
 				message=type(error).__name__ if email == "sign_in_code" else None,
 			)
+	subjects = EMAIL_SUBJECTS
+	if (args.get("order") or {}).get("is_store_pickup"):
+		subjects = EMAIL_SUBJECTS | PICKUP_EMAIL_SUBJECTS
 	return {
-		"subject": str(EMAIL_SUBJECTS[email]).format(**args),
+		"subject": str(subjects[email]).format(**args),
 		"template": get_template_name(email),
 		"args": args,
 	}
@@ -599,7 +604,8 @@ def get_order_context(sales_order) -> dict:
 			"paid_amount": flt(sales_order.advance_paid),
 			"payment_mode": describe_payment_method(sales_order.custom_ecommerce_payment_mode),
 			"is_digital_only": not needs_shipping(sales_order),
-			"is_store_pickup": bool(cint(sales_order.get("custom_is_store_pickup"))),
+			"is_store_pickup": is_store_pickup(sales_order),
+			"pickup_store": get_pickup_store(sales_order),
 			"contact_mobile": sales_order.contact_mobile,
 			"tax_id": sales_order.tax_id,
 			**get_order_addresses(sales_order),
@@ -703,7 +709,7 @@ def get_order_addresses(sales_order) -> dict:
 			"name": titles.get(sales_order.customer_address) or sales_order.customer_name,
 			"lines": get_address_lines(sales_order.address_display),
 		}
-	if not needs_shipping(sales_order):
+	if not needs_shipping(sales_order) or is_store_pickup(sales_order):
 		return {"shipping": None, "billing": billing or shipping}
 	return {"shipping": shipping, "billing": billing}
 
@@ -728,7 +734,7 @@ def get_order_facts(sales_order, total: float) -> list[dict]:
 			payment_title = _("{0} + Gift Card").format(describe_payment_method(payment_mode))
 		payment_detail = _("Paid") if breakdown["remaining_due"] <= 0 else None
 	elif payment_mode == COD_PAYMENT_MODE:
-		payment_detail = _("Pay on delivery")
+		payment_detail = _("Pay at pickup") if is_store_pickup(sales_order) else _("Pay on delivery")
 	elif flt(sales_order.advance_paid) and flt(sales_order.advance_paid) >= flt(total):
 		payment_detail = _("Paid")
 	else:

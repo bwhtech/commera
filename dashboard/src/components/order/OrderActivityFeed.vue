@@ -49,6 +49,7 @@ const EVENT_ICONS = {
   'lucide-circle-play': 'lucide-circle-play',
   'lucide-mail': 'lucide-mail',
   'lucide-map-pin': 'lucide-map-pin',
+  'lucide-package-check': 'lucide-package-check',
   'lucide-package-minus': 'lucide-package-minus',
   'lucide-package-open': 'lucide-package-open',
   'lucide-package-plus': 'lucide-package-plus',
