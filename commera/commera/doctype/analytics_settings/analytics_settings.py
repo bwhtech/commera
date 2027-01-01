@@ -43,7 +43,6 @@ class AnalyticsSettings(Document):
 		for enabled_field, id_field, id_label, provider in providers:
 			if not is_missing_id(self, enabled_field, id_field):
 				continue
-			# A store already on without its ID must still be able to save its other settings.
 			if stored and is_missing_id(stored, enabled_field, id_field):
 				continue
 			frappe.throw(_("Fill in {0} before enabling {1}").format(id_label, provider))
