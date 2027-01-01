@@ -573,14 +573,14 @@ class OriginalPaymentEntry(Term):
 			.where(payment.amended_from > "")
 		)
 		root = (
-			frappe.qb.with_(seed.union_all(parents), chain.get_table_name(), recursive=True)
+			frappe.qb.with_(seed.union_all(parents), chain.get_table_name())
 			.from_(chain)
 			.select(chain.name)
 			.join(payment)
 			.on(chain.name == payment.name)
 			.where(NullIf(payment.amended_from, "").isnull())
 		)
-		query = root.get_sql()
+		query = root.get_sql().replace("WITH ", "WITH RECURSIVE ", 1)
 		if frappe.db.db_type == "mariadb":
 			# Visit parents by primary key, starting from the small set produced by each iteration.
 			query = query.replace("FROM `refund_amendments` JOIN ", "FROM `refund_amendments` STRAIGHT_JOIN ")

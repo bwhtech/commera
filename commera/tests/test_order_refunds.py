@@ -11,6 +11,8 @@ from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
+from commera.api.admin.analytics import get_revenue_report
+from commera.api.admin.customers import get_customers
 from commera.api.admin.orders import get_customer_summary, get_order, get_orders, read_paid_orders
 from commera.api.admin.refunds import create_order_refund, get_sales_order_refund_status
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
@@ -18,6 +20,7 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_pa
 )
 from commera.orders.invoicing import create_payment_entry, create_sales_invoice, read_order_invoices
 from commera.orders.packages import log_fulfilment_event
+from commera.orders.payments import OriginalPaymentEntry
 from commera.orders.refunds import cancel_failed_refund_entries, cancel_shopper_order, get_order_payments
 from commera.orders.totals import get_rounded_or_grand_total
 from commera.platform.roles import COMMERA_ADMIN
@@ -336,6 +339,35 @@ class TestOrderRefunds(IntegrationTestCase):
 		amended.insert(ignore_permissions=True)
 		amended.submit()
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
+
+	def test_a_twice_amended_refund_resolves_to_its_original_and_the_lists_load(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		self.make_refund_request(order, refunded=0)
+		original = create_refund_payment_entry(order.name, 60)
+		payout = frappe.get_doc("Payment Entry", original)
+		for _attempt in range(2):
+			payout.cancel()
+			amendment = frappe.copy_doc(payout)
+			amendment.update({"amended_from": payout.name, "docstatus": 0})
+			amendment.insert(ignore_permissions=True)
+			amendment.submit()
+			payout = amendment
+
+		payment = frappe.qb.DocType("Payment Entry")
+		resolved = (
+			frappe.qb.from_(payment)
+			.select(OriginalPaymentEntry(payment))
+			.where(payment.name == payout.name)
+			.run(pluck=True)
+		)
+		self.assertEqual(resolved, [original])
+
+		orders = {row["name"]: row for row in get_orders(search=order.name)["orders"]}
+		self.assertIn(order.name, orders)
+		customers = {row["id"]: row for row in get_customers(search=order.customer)["customers"]}
+		self.assertIn(order.customer, customers)
+		self.assertTrue(get_revenue_report(days=7))
+		self.assertEqual(read_paid_orders([order.name])[order.name].refunded, 60)
 
 	def test_the_order_list_leaves_out_a_gateway_refund_the_user_cannot_read(self):
 		order = self.make_paid_order(make_order_totalling(100))
