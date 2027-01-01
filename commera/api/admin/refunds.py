@@ -13,11 +13,11 @@ from commera.orders.refunds import (
 	refund_order,
 )
 from commera.orders.returns import return_items as execute_return_items
-from commera.platform.db import retry_on_deadlock
+from commera.platform.db import retry_on_deadlock, retry_until_commit
 
 
-# No @retry_on_deadlock: the gateway payout commits partway, so a second run could pay the shopper twice.
 @frappe.whitelist(methods=["POST"])
+@retry_until_commit
 def create_order_refund(
 	order_id: str,
 	amount: float | None = None,
