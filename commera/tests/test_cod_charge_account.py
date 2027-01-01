@@ -24,7 +24,6 @@ class CodChargeAccountTestCase(IntegrationTestCase):
 		self.addCleanup(frappe.clear_document_cache, SETTINGS, SETTINGS)
 		self.company = frappe.db.get_single_value(SETTINGS, "company")
 		self.set_settings(charge_account_head="", cod_charge=0, shipping_rule="")
-		# The test site's own setup makes the account, as a new store's does.
 		frappe.db.delete("Account", {"name": ["in", self.get_cod_accounts(self.company)]})
 
 	def set_settings(self, **values):
@@ -82,7 +81,6 @@ class TestGuestCodOrder(CodChargeAccountTestCase):
 			}
 		).insert(ignore_permissions=True)
 
-		# This role saves the settings but cannot create an account. The dashboard saves one field at a time.
 		frappe.set_user(owner.name)
 		save_tab_settings("payments", cod_enabled=1)
 		save_tab_settings("payments", cod_charge=COD_CHARGE)

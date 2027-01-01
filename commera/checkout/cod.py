@@ -28,7 +28,6 @@ def get_charge_account_head() -> str:
 
 
 def ensure_cod_charge_account(company: str) -> str | None:
-	"""The company's own account for the COD charge, or None when its chart has no expense group."""
 	account_name, suffix = COD_CHARGE_ACCOUNT, 1
 	while account := frappe.db.get_value(
 		"Account",
@@ -59,9 +58,7 @@ def ensure_cod_charge_account(company: str) -> str | None:
 			"is_group": 0,
 		}
 	)
-	# ERPNext otherwise refuses an account that a group's parent company does not have.
 	account.flags.ignore_root_company_validation = True
-	# A store owner saves settings without rights to create accounts.
 	return account.insert(ignore_permissions=True).name
 
 

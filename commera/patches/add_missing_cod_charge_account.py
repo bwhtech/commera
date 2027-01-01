@@ -8,7 +8,6 @@ SETTINGS_DOCTYPE = "Commera Settings"
 
 
 def execute():
-	"""A store with a COD charge and no charge account refused every order that got the charge."""
 	company = get_store_company()
 	if (
 		not company

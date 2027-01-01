@@ -230,7 +230,6 @@ class CommeraSettings(Document):
 			account = frappe.db.get_value(
 				"Account", self.charge_account_head, ["company", "account_name"], as_dict=True
 			)
-			# The account made for the store's previous company cannot take the new company's orders.
 			if (
 				not account
 				or account.company == self.company
