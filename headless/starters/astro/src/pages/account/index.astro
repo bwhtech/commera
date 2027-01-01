@@ -1,0 +1,81 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import {
+	format_money,
+	get_shopper_context,
+	load_shop_info,
+	safe_get_cart,
+} from "../../lib/commera.js";
+import { is_oauth_configured, read_session } from "../../lib/session.js";
+
+const shop = await load_shop_info();
+const ctx = await get_shopper_context(Astro.cookies, Astro.request, {
+	client_address: Astro.clientAddress,
+});
+if (ctx.session_refresh_failed) {
+	Astro.response.status = 503;
+	Astro.response.headers.set("Retry-After", "5");
+}
+const session = ctx.session_refresh_failed ? null : await read_session(Astro.cookies);
+const oauth_ready = is_oauth_configured();
+
+const [profile, orders_page, cart] = await Promise.all([
+	session ? ctx.client.account.get_profile().catch(() => null) : Promise.resolve(null),
+	session ? ctx.client.account.list_orders({ page: 1, page_size: 10 }).catch(() => null) : Promise.resolve(null),
+	safe_get_cart(ctx, Astro.cookies),
+]);
+---
+
+<Layout title="Account" cart_count={cart?.total_quantity ?? 0} shop={shop}>
+	<h1 style="margin: 0 0 1.25rem; font-size: 2rem;">Account</h1>
+
+	{ctx.session_refresh_failed ? (
+		<div class="card" style="padding: 1.5rem; max-width: 480px;">
+			<p style="margin: 0;">Your session could not be refreshed right now. Refresh the page to try again.</p>
+		</div>
+	) : !profile ? (
+		<div class="card" style="padding: 1.5rem; max-width: 480px;">
+			<p style="margin: 0 0 1rem;">Sign in with your Commera account to view saved addresses and order history.</p>
+			{oauth_ready ? (
+				<a class="btn btn-primary" href="/account/login">Sign in with Commera</a>
+			) : (
+				<p class="muted" style="margin: 0;">
+					Configure <code>COMMERA_OAUTH_CLIENT_ID</code>, <code>COMMERA_OAUTH_CLIENT_SECRET</code>, and <code>COMMERA_SESSION_SECRET</code> to enable customer accounts.
+				</p>
+			)}
+		</div>
+	) : (
+		<div style="display: grid; gap: 2rem;">
+			<div class="card" style="padding: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+				<div>
+					<div style="font-weight: 600; font-size: 1.1rem;">{profile.full_name}</div>
+					<div class="muted">{profile.email}</div>
+				</div>
+				<form method="POST" action="/account/logout">
+					<button type="submit" class="btn">Sign out</button>
+				</form>
+			</div>
+
+			{orders_page && (
+				<section>
+					<h2 style="margin: 0 0 1rem; font-size: 1.2rem;">Orders ({orders_page.total})</h2>
+					{orders_page.orders.length === 0 ? (
+						<p class="muted">You have not placed any orders yet.</p>
+					) : (
+						<div style="display: grid; gap: 0.75rem;">
+							{orders_page.orders.map((order) => (
+								<div class="card" style="padding: 1rem; display: flex; justify-content: space-between;">
+									<div>
+										<strong>{order.name}</strong>
+										<span class="muted" style="margin-left: 0.75rem;">{order.stage.label}</span>
+									</div>
+									<div>{format_money(order.grand_total, order.currency)}</div>
+								</div>
+							))}
+						</div>
+					)}
+				</section>
+			)}
+		</div>
+	)}
+</Layout>

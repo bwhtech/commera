@@ -1,0 +1,20 @@
+{% from "components/macros/icons.html" import icon %}
+{% macro calendar() %}
+<div class="mt-2 rounded-lg border border-outline-gray-2 p-3">
+	<div class="flex items-center justify-between">
+		<p x-text="month_label" aria-live="polite" class="ps-2 text-md font-medium text-ink-gray-9"></p>
+		<div class="flex">
+			<button type="button" @click="show_month(-1)" :disabled="!has_previous_month" aria-label="{{ _('Previous month') }}" class="grid size-11 place-items-center rounded-lg text-ink-gray-8 transition-colors hover:bg-surface-gray-2 disabled:pointer-events-none disabled:text-ink-gray-4 sm:size-10">{{ icon("left", "size-4.5 rtl:rotate-180") }}</button>
+			<button type="button" @click="show_month(1)" :disabled="!has_next_month" aria-label="{{ _('Next month') }}" class="grid size-11 place-items-center rounded-lg text-ink-gray-8 transition-colors hover:bg-surface-gray-2 disabled:pointer-events-none disabled:text-ink-gray-4 sm:size-10">{{ icon("right", "size-4.5 rtl:rotate-180") }}</button>
+		</div>
+	</div>
+	<div class="mt-2 grid grid-cols-7 text-center" aria-hidden="true">
+		<template x-for="(weekday, index) in weekdays" :key="index"><span x-text="weekday" class="py-1.5 text-sm text-ink-gray-6"></span></template>
+	</div>
+	<div x-ref="days" @keydown="move_day($event)" class="grid grid-cols-7 gap-y-1">
+		<template x-for="day in days" :key="day.date">
+			<button type="button" @click="pick_day(day.date)" :data-day="day.date" :style="day.column && { gridColumnStart: day.column }" :disabled="day.disabled" :tabindex="day.date === focus_date ? 0 : -1" :aria-label="day.label" :aria-pressed="day.date === picked_date" :aria-current="day.is_today ? 'date' : null" x-text="day.number" class="tabular mx-auto grid h-11 w-full max-w-11 place-items-center rounded-lg text-md text-ink-gray-9 transition-colors hover:bg-surface-gray-2 disabled:pointer-events-none disabled:text-ink-gray-4 aria-pressed:bg-brand aria-pressed:font-medium aria-pressed:text-on-brand aria-[current=date]:not-aria-pressed:ring-1 aria-[current=date]:not-aria-pressed:ring-inset aria-[current=date]:not-aria-pressed:ring-outline-gray-4 sm:h-10 sm:max-w-10"></button>
+		</template>
+	</div>
+</div>
+{%- endmacro %}

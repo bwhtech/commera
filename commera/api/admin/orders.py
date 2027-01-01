@@ -13,11 +13,13 @@ from frappe.utils.data import add_days, cint, cstr, flt, formatdate, getdate, st
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
 from commera.catalog.publish import get_unpublishable_options
+from commera.catalog.stock import lock_order_shortfalls
 from commera.checkout.charges import get_order_charge_lines
-from commera.discounts.allocations import get_allocations, get_discount_rows, get_order_discount_rows
+from commera.discounts.allocations import get_allocations, get_discount_rows, get_price_discount_rows
 from commera.emails.notifications import get_invoice_print_format
 from commera.gift_cards.codes import mask_gift_card_code
 from commera.gift_cards.refunds import read_gift_card_receipt_map
+from commera.orders.digital import needs_shipping, pick_digital_names
 from commera.orders.invoicing import build_order_invoices_query
 from commera.orders.lifecycle import (
 	MAX_PAGE_LENGTH,
@@ -37,6 +39,7 @@ from commera.orders.packages import (
 	FULFILMENT_LOG_SUBJECT,
 	attach_package_label_revisions,
 	build_label_order_context,
+	format_shortfalls,
 	get_company_ship_from_address,
 	get_order_phone,
 	get_shipping_address,
@@ -44,6 +47,7 @@ from commera.orders.packages import (
 	payable_total,
 	read_fulfilment_events,
 	read_order_packages,
+	validate_delivery_stock,
 )
 from commera.orders.payments import (
 	can_record_payment,
@@ -55,13 +59,16 @@ from commera.orders.payments import (
 	read_paid_orders,
 	zero_due_orders_query,
 )
+from commera.orders.pickup import get_pickup_store, is_store_pickup
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
+from commera.orders.refunds import cancel_order as cancel_order_and_refund
 from commera.orders.status import get_lines_the_store_ships
 from commera.platform import telemetry
 from commera.platform.compat import make_delivery_note
-from commera.platform.db import latest_committed_reads, retry_on_deadlock
+from commera.platform.db import latest_committed_reads, retry_on_deadlock, retry_until_commit
 from commera.platform.list_query import get_list_order_by, parse_list_conditions
 from commera.platform.store_config import get_store_currency
+from commera.sdk import STORE_ORDER_TYPE
 
 # How many rows each Home panel shows before it sends the owner to the full screen.
 OVERVIEW_PANEL_LENGTH = 5
@@ -130,6 +137,10 @@ def get_orders(
 			"per_delivered",
 			"docstatus",
 			"custom_ecommerce_payment_mode",
+			"custom_ecommerce_status",
+			"commera_contains_gift_card",
+			"commera_digital_only",
+			"custom_is_store_pickup",
 		],
 		order_by=order_by,
 		start=cint(start),
@@ -151,7 +162,7 @@ def get_orders(
 		)
 	}
 
-	lifecycles = read_order_lifecycles(order_names)
+	lifecycles = read_order_lifecycles(order_names, pick_digital_names(orders))
 	paid_orders = read_paid_orders(order_names, orders=orders, permitted_payments=payment_read_scope())
 
 	return {
@@ -187,12 +198,18 @@ def build_order_tab():
 		(sales_order.per_delivered > 0) & (sales_order.per_delivered < 100) & (sales_order.status != "Closed")
 	)
 
+	is_mixed = (sales_order.commera_contains_gift_card == 1) & (sales_order.commera_digital_only == 0)
+
 	def carrier_says(stage):
 		return sales_order.name.isin(get_orders_by_latest_shipment(stage))
 
 	return (
 		Case()
 		.when(sales_order.docstatus == 2, "closed")
+		.when(
+			(sales_order.commera_digital_only == 1) & (sales_order.custom_ecommerce_status == "Fulfilled"),
+			"closed",
+		)
 		.when((sales_order.status != "Closed") & sales_order.name.isin(get_unshipped_orders()), "to_ship")
 		.when(sales_order.name.isin(get_in_transit_orders()), "shipped")
 		.when(sales_order.name.isin(get_returned_orders()), "closed")
@@ -204,6 +221,8 @@ def build_order_tab():
 		.when(~part_shipped & carrier_says("delivered"), "closed")
 		.when(~part_shipped & carrier_says("shipped"), "shipped")
 		.when((sales_order.status == "Completed") | (sales_order.per_delivered >= 100), "shipped")
+		.when(is_mixed & (sales_order.custom_ecommerce_status == "Delivered"), "closed")
+		.when(is_mixed & (sales_order.custom_ecommerce_status == "Shipped"), "shipped")
 		.when(sales_order.status == "Closed", "closed")
 		.when(is_awaiting_payment(sales_order), "unpaid")
 		.else_("to_ship")
@@ -236,6 +255,7 @@ def get_order_row(order, lifecycle, paid_orders: dict, item_count: float) -> dic
 		"payment_mode": order.custom_ecommerce_payment_mode,
 		"payment_method": describe_payment_method(order.custom_ecommerce_payment_mode),
 		"deliveries": lifecycle.get("printable_delivery_notes") or [],
+		"is_store_pickup": is_store_pickup(order),
 	}
 
 
@@ -399,7 +419,9 @@ def get_order(sales_order: str):
 		"total": flt(order.total),
 		"net_total": flt(order.net_total),
 		"shipping": charges["shipping"],
-		"order_discounts": get_order_discount_rows(order),
+		"items_total": flt(order.total)
+		+ sum(flt(row.custom_code_discount) * flt(row.qty) for row in order.lines),
+		"order_discounts": get_price_discount_rows(order),
 		"shipping_discounts": get_discount_rows(allocations, ("Shipping",)),
 		# The delivery option the shopper actually chose and paid for. Empty on an order placed
 		# before the shipping connector was installed, or one that took the flat Shipping Rule.
@@ -430,6 +452,9 @@ def get_order(sales_order: str):
 		"b2b_quote": order.get("commera_b2b_quote") or None,
 		"customer_summary": get_customer_summary(order.customer),
 		"tags": order.tags,
+		"needs_shipping": needs_shipping(order),
+		"is_store_pickup": is_store_pickup(order),
+		"pickup_store": get_pickup_store(order),
 		"can_fulfil": can_fulfil_order(order, state),
 		"items": [
 			{
@@ -586,6 +611,7 @@ def can_fulfil_order(order, state) -> bool:
 	return resets it, so a returned order used to offer a live "Fulfil order" button."""
 	return (
 		cint(order.docstatus) == 1
+		and order.status != "Closed"
 		and flt(order.per_delivered) < 100
 		and state["key"] not in SETTLED_STAGES
 		and bool(get_lines_the_store_ships(order.lines))
@@ -593,12 +619,14 @@ def can_fulfil_order(order, state) -> bool:
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def confirm_order(sales_order: str):
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)
 
 	order = frappe.get_doc("Sales Order", sales_order)
 	if order.docstatus != 0:
 		frappe.throw(_("Only an order waiting for confirmation can be confirmed."))
+	validate_order_stock(order)
 	order.submit()
 	first_name = (order.customer_name or order.customer or "").split(" ")[0]
 	log_fulfilment_event(
@@ -608,6 +636,25 @@ def confirm_order(sales_order: str):
 	)
 
 	return {"sales_order": order.name}
+
+
+@frappe.whitelist(methods=["POST"])
+@retry_until_commit
+def cancel_order(sales_order: str, expected_version: str | None = None):
+	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)
+	cancel_order_and_refund(sales_order, by_staff=True, expected_version=expected_version)
+	return {"sales_order": sales_order}
+
+
+def validate_order_stock(order):
+	if order.order_type != STORE_ORDER_TYPE or not order.custom_order_access_key:
+		return
+	if shortfalls := lock_order_shortfalls(order):
+		frappe.throw(
+			_("Not enough stock to confirm this order. {0}. Add stock, then confirm it again.").format(
+				format_shortfalls(shortfalls)
+			)
+		)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -647,6 +694,7 @@ def fulfil_order(sales_order: str):
 			row.idx = index
 		delivery_note.calculate_taxes_and_totals()
 	delivery_note.insert()
+	validate_delivery_stock(delivery_note)
 	delivery_note.submit()
 	telemetry.capture("order_fulfilled")
 

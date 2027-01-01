@@ -1,0 +1,19 @@
+{
+	"name": "@commera/headless",
+	"private": true,
+	"license": "MIT",
+	"packageManager": "pnpm@12.31.0",
+	"engines": {
+		"node": ">=20"
+	},
+	"scripts": {
+		"build": "turbo run build",
+		"typecheck": "turbo run typecheck",
+		"test": "turbo run test",
+		"dev": "turbo run dev"
+	},
+	"devDependencies": {
+		"turbo": "^2.9.6",
+		"typescript": "^5.9.3"
+	}
+}

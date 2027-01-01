@@ -49,6 +49,13 @@ Fields in other tabs are not variables; read them in templates as `theme.<field>
 }
 ```
 
+### Gift card
+
+The gift card follows the brand colour, fonts, and corners. Four fields change only the card: `gift_card_color`,
+`gift_card_text_color`, `gift_card_image`, and `gift_card_logo`. A theme with its own Settings doctype gets them by adding
+fields with the same names, the two colours in the **Style** tab.
+In CSS, use `bg-gift-card` and `text-on-gift-card`.
+
 ## Languages
 
 Write interface text in `_()` and links with `url()`.

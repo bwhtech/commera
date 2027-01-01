@@ -1,0 +1,33 @@
+{
+	"$schema": "https://turborepo.dev/schema.json",
+	"globalPassThroughEnv": ["COMMERA_*"],
+	"tasks": {
+		"build": {
+			"dependsOn": ["^build"],
+			"env": ["COMMERA_SITE_URL"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"tsconfig.json",
+				"package.json",
+				".env",
+				".env.local",
+				".env.production",
+				".env.production.local"
+			],
+			"outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+		},
+		"typecheck": {
+			"dependsOn": ["^build"],
+			"outputs": []
+		},
+		"test": {
+			"dependsOn": ["^build"],
+			"outputs": []
+		},
+		"dev": {
+			"dependsOn": ["^build"],
+			"cache": false,
+			"persistent": true
+		}
+	}
+}

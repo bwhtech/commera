@@ -1,0 +1,179 @@
+---
+import { get_variant_options, is_not_found, select_variant } from "@commera/sdk";
+import Layout from "../../layouts/Layout.astro";
+import {
+	format_money,
+	get_shopper_context,
+	load_catalog_data,
+	safe_get_cart,
+} from "../../lib/commera.js";
+
+const handle = Astro.params.handle ?? "";
+const ctx = await get_shopper_context(Astro.cookies, Astro.request, {
+	client_address: Astro.clientAddress,
+});
+
+let product;
+try {
+	product = await load_catalog_data(
+		ctx,
+		Astro.cookies,
+		`product:${handle}`,
+		["products", `product:${handle}`],
+		(c) => c.products.get(handle),
+	);
+} catch (error) {
+	if (is_not_found(error)) {
+		return new Response("Product not found", { status: 404 });
+	}
+	throw error;
+}
+
+const variant_options = get_variant_options(product);
+const requested_options: Record<string, string | undefined> = {};
+for (const option of variant_options) {
+	requested_options[option.name] = Astro.url.searchParams.get(option.name) ?? undefined;
+}
+const matched_variant =
+	select_variant(product, requested_options) ??
+	product.variants.find((v) => v.id === product.selected_variant_id) ??
+	product.variants[0] ??
+	null;
+
+const [recommendations, reviews_page, cart] = await Promise.all([
+	ctx.client.search.get_recommendations(handle, 4).catch(() => []),
+	ctx.client.reviews.get_list(product.id, { page_length: 5 }).catch(() => null),
+	safe_get_cart(ctx, Astro.cookies),
+]);
+
+const color_option = product.options.find((opt) => opt.values.some((v) => Boolean(v.handle)));
+---
+
+<Layout title={product.title} cart_count={cart?.total_quantity ?? 0}>
+	<div style="margin-bottom: 1.25rem;">
+		<a class="muted" href="/" style="font-size: 0.875rem;">&larr; Back to catalog</a>
+	</div>
+
+	<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2.5rem; align-items: start;">
+		<div class="card">
+			<div class="card-media">
+				{product.images[0] && (
+					<img src={ctx.client.asset_url(product.images[0])} alt={product.title} />
+				)}
+			</div>
+		</div>
+
+		<div>
+			{product.vendor && <div class="muted" style="font-size: 0.875rem;">{product.vendor}</div>}
+			<h1 style="margin: 0.25rem 0 0.75rem; font-size: 2rem; letter-spacing: -0.02em;">
+				{product.title}
+			</h1>
+			<div style="font-size: 1.35rem; font-weight: 600; margin-bottom: 1.25rem;">
+				{format_money(matched_variant?.price ?? product.price, product.currency)}
+				{matched_variant?.compare_at_price && (
+					<s class="muted" style="font-size: 1rem; margin-left: 0.5rem;">
+						{format_money(matched_variant.compare_at_price, product.currency)}
+					</s>
+				)}
+			</div>
+
+			{color_option && (
+				<div style="margin-bottom: 1.25rem;">
+					<div class="muted" style="font-size: 0.85rem; margin-bottom: 0.5rem;">
+						{color_option.name}
+					</div>
+					<div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+						{color_option.values.map((val) => (
+							<a
+								class:list={["btn", { "btn-primary": val.selected }]}
+								href={val.handle ? `/products/${val.handle}` : "#"}
+							>
+								{val.name ?? val.value}
+							</a>
+						))}
+					</div>
+				</div>
+			)}
+
+			{product.variants.length > 0 && (
+				<form method="POST" action="/api/cart" style="display: grid; gap: 1rem; margin-bottom: 1.5rem;">
+					<input type="hidden" name="action" value="add" />
+					{product.variants.length > 1 ? (
+						<label style="display: grid; gap: 0.4rem;">
+							<span class="muted" style="font-size: 0.85rem;">Variant</span>
+							<select name="item_code" class="btn" style="border-radius: 8px; justify-content: flex-start;">
+								{product.variants.map((variant) => (
+									<option
+										value={variant.id}
+										selected={variant.id === matched_variant?.id}
+										disabled={!variant.available}
+									>
+										{variant.title} — {format_money(variant.price, product.currency)}
+										{!variant.available ? " (Out of stock)" : ""}
+									</option>
+								))}
+							</select>
+						</label>
+					) : (
+						<input type="hidden" name="item_code" value={matched_variant?.id ?? ""} />
+					)}
+
+					<div style="display: flex; gap: 0.75rem; align-items: center;">
+						<input
+							type="number"
+							name="qty"
+							value="1"
+							min="1"
+							max="20"
+							class="btn"
+							style="width: 84px; border-radius: 8px;"
+						/>
+						<button type="submit" class="btn btn-primary" disabled={!product.available}>
+							{product.available ? "Add to cart" : "Sold out"}
+						</button>
+					</div>
+				</form>
+			)}
+
+			{product.description_html && (
+				<div style="border-top: 1px solid var(--border); padding-top: 1.25rem;" set:html={product.description_html} />
+			)}
+		</div>
+	</div>
+
+	{reviews_page && reviews_page.review_count > 0 && (
+		<section style="margin-top: 3rem; border-top: 1px solid var(--border); padding-top: 2rem;">
+			<h2 style="margin: 0 0 1rem; font-size: 1.2rem;">
+				Reviews ({reviews_page.review_count} · {reviews_page.average_rating.toFixed(1)}/5)
+			</h2>
+			<div style="display: grid; gap: 1rem;">
+				{reviews_page.reviews.map((review) => (
+					<div class="card" style="padding: 1rem;">
+						<div style="font-weight: 600;">{review.review_title || `${review.rating}/5`}</div>
+						<div class="muted" style="font-size: 0.82rem;">{review.reviewer}</div>
+						{review.comment && <p style="margin: 0.5rem 0 0;">{review.comment}</p>}
+					</div>
+				))}
+			</div>
+		</section>
+	)}
+
+	{recommendations.length > 0 && (
+		<section style="margin-top: 3rem; border-top: 1px solid var(--border); padding-top: 2rem;">
+			<h2 style="margin: 0 0 1.25rem; font-size: 1.2rem;">You may also like</h2>
+			<div class="grid">
+				{recommendations.map((rec) => (
+					<a class="card" href={`/products/${rec.handle}`}>
+						<div class="card-media">
+							{rec.image && <img src={ctx.client.asset_url(rec.image)} alt={rec.title} loading="lazy" />}
+						</div>
+						<div class="card-body">
+							<div style="font-weight: 600;">{rec.title}</div>
+							<div class="muted">{format_money(rec.price, rec.currency)}</div>
+						</div>
+					</a>
+				))}
+			</div>
+		</section>
+	)}
+</Layout>

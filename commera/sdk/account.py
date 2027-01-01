@@ -22,6 +22,7 @@ from commera.orders.access import (
 	validate_document_access,
 )
 from commera.orders.invoicing import read_order_invoices
+from commera.orders.pickup import get_pickup_store
 from commera.orders.refunds import cancel_shopper_order
 from commera.orders.return_window import get_next_return_by
 from commera.orders.returns import get_returned_items_map, read_return_windows, return_items
@@ -183,6 +184,9 @@ def get_order(name: str, key: str | None = None) -> ShopperOrderDetail:
 	validate_document_access("Sales Order", name, key)
 	access = get_order_access(name, key) or FULL_ACCESS
 	order = without_staff_fields(read_order_results([name], (), include_tags=False)[cstr(name)])
+	order["pickup_store"] = None
+	if order["is_store_pickup"] and access != LIMITED_ACCESS:
+		order["pickup_store"] = get_pickup_store(frappe.get_cached_doc("Sales Order", name))
 	if access == LIMITED_ACCESS:
 		order.update(dict.fromkeys(LIMITED_LINK_HIDDEN_FIELDS))
 		order["items"] = [without_gift_recipient(item) for item in order["items"]]

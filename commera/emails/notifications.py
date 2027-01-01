@@ -6,7 +6,17 @@ from frappe import _, _lt
 from frappe.contacts.doctype.address.address import get_company_address
 from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.translate import print_language
-from frappe.utils import add_to_date, cint, flt, formatdate, get_url, now_datetime, strip_html
+from frappe.utils import (
+	add_to_date,
+	cint,
+	cstr,
+	flt,
+	formatdate,
+	get_url,
+	now_datetime,
+	strip_html,
+	validate_email_address,
+)
 from frappe.utils.jinja import get_email_from_template
 
 from commera.catalog.images import get_item_images
@@ -14,12 +24,20 @@ from commera.checkout.charges import get_charge_amount
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.customers.party import get_user_email
 from commera.discounts.allocations import get_price_discount_rows
-from commera.gift_cards.checkout import is_digital_only_doc
+from commera.events.channels import CANCELLATION_REFUND_KEY, MANUAL_REFUND_EMAIL_FLAG
+from commera.gift_cards.accounting import is_tax_exempt_placeholder
 from commera.localization import Language, StorefrontLanguages
 from commera.localization.formatter import Formatter
 from commera.localization.market_prices import MarketPrices
 from commera.orders.access import get_order_email_origin, get_order_link, set_order_access_key
-from commera.orders.payments import describe_payment_method
+from commera.orders.digital import needs_shipping
+from commera.orders.payments import (
+	REFUND_ORDER_REMARK_PREFIX,
+	describe_payment_method,
+	extract_payment_method,
+	read_paid_orders,
+)
+from commera.orders.pickup import get_pickup_store, is_store_pickup
 from commera.storefront.access import get_store_name
 from commera.storefront.branding import get_configured_brand_assets
 
@@ -35,11 +53,13 @@ EMAIL_SUBJECTS = {
 	"order_returned": _lt("We received your return for order {order_number}"),
 	"payment_failed": _lt("Your payment to {store_name} didn't go through"),
 	"quote_ready": _lt("Your quote {quote_id} is ready"),
+	"wholesale_approved": _lt("Your {store_name} wholesale account is approved"),
 	"abandoned_checkout": _lt("You left items in your cart at {store_name}"),
 	"gift_card_issued": _lt("Your {store_name} gift card is ready"),
 	"gift_card_received": _lt("You received a {store_name} gift card"),
 	"gift_card_buyer_receipt": _lt("Your {store_name} gift card receipt"),
 }
+PICKUP_EMAIL_SUBJECTS = {"order_delivered": _lt("Your order {order_number} was picked up")}
 EMAIL_LABELS = {
 	"order_confirmation": {
 		"label": _lt("Order confirmation"),
@@ -84,6 +104,10 @@ EMAIL_LABELS = {
 	"quote_ready": {
 		"label": _lt("Quote ready"),
 		"description": _lt("Sent when a wholesale quote is ready for the buyer to review and pay."),
+	},
+	"wholesale_approved": {
+		"label": _lt("Wholesale approved"),
+		"description": _lt("Sent when you give a customer wholesale access."),
 	},
 	"abandoned_checkout": {
 		"label": _lt("Abandoned checkout"),
@@ -228,8 +252,11 @@ def get_email_content(email: str, setting, args: dict) -> dict:
 				title=_("Custom {0} email failed, sent the built-in one").format(email),
 				message=type(error).__name__ if email == "sign_in_code" else None,
 			)
+	subjects = EMAIL_SUBJECTS
+	if (args.get("order") or {}).get("is_store_pickup"):
+		subjects = EMAIL_SUBJECTS | PICKUP_EMAIL_SUBJECTS
 	return {
-		"subject": str(EMAIL_SUBJECTS[email]).format(**args),
+		"subject": args.get("subject") or str(subjects[email]).format(**args),
 		"template": get_template_name(email),
 		"args": args,
 	}
@@ -259,7 +286,11 @@ def send(event):
 			and frappe.db.get_value("Payment Entry", payment_entry_name, "mode_of_payment")
 			== GIFT_CARD_PAYMENT_MODE
 		)
-		if not is_gift_card_refund and gateway_refund_status(payment_entry_name) != "Processed":
+		if (
+			not is_gift_card_refund
+			and not event.data.get(MANUAL_REFUND_EMAIL_FLAG)
+			and gateway_refund_status(payment_entry_name) != "Processed"
+		):
 			return
 	recipient = get_order_recipient(sales_order)
 	if recipient:
@@ -366,18 +397,57 @@ def add_delivered_context(context: dict, sales_order, event_data: dict):
 	]
 
 
+def add_cancelled_context(context: dict, sales_order, event_data: dict):
+	refund = event_data.get(CANCELLATION_REFUND_KEY)
+	if refund is None:
+		payment = read_paid_orders([sales_order.name]).get(sales_order.name) or {}
+		refund = max(flt(sales_order.advance_paid) - flt(payment.get("refunded")), 0.0)
+	context["order"]["paid_amount"] = refund
+
+
 def add_refunded_context(context: dict, sales_order, event_data: dict):
 	from commera.gift_cards.presentation import get_refund_payment_method_details
 
 	details = get_refund_payment_method_details(event_data.get("payment_entry"))
 	posting_date = details.get("posting_date")
+	is_manual = bool(event_data.get(MANUAL_REFUND_EMAIL_FLAG))
+	if is_manual:
+		context["subject"] = _("Your refund for order {0}").format(sales_order.name)
 	context["refund"] = {
 		"amount": flt(event_data.get("amount")),
 		"refunded_on": formatdate(posting_date) if posting_date else None,
 		"method": details["method"],
+		"is_manual": is_manual,
+		**(get_manual_refund_methods(event_data["payment_entry"]) if is_manual else {}),
 		"is_gift_card": details["is_gift_card"],
 		"masked_code": details["masked_code"],
 	}
+
+
+def get_manual_refund_methods(payment_entry_name: str) -> dict:
+	refund = frappe.db.get_value(
+		"Payment Entry",
+		payment_entry_name,
+		["mode_of_payment", "remarks", "reference_no", "party_type", "party", "company"],
+		as_dict=True,
+	)
+	if not cstr(refund.remarks).startswith(REFUND_ORDER_REMARK_PREFIX):
+		return {"method": describe_payment_method(refund.mode_of_payment), "original_method": None}
+	receipts = frappe.get_all(
+		"Payment Entry",
+		filters={
+			"payment_type": "Receive",
+			"docstatus": 1,
+			"reference_no": refund.reference_no,
+			"party_type": refund.party_type,
+			"party": refund.party,
+			"company": refund.company,
+		},
+		fields=["mode_of_payment", "remarks"],
+		order_by="creation asc",
+	)
+	methods = dict.fromkeys(_(extract_payment_method(receipt)) for receipt in receipts)
+	return {"method": None, "original_method": ", ".join(methods)}
 
 
 def add_returned_context(context: dict, sales_order, event_data: dict):
@@ -414,6 +484,7 @@ def add_returned_context(context: dict, sales_order, event_data: dict):
 EMAIL_CONTEXT = {
 	"order_shipped": add_shipped_context,
 	"order_delivered": add_delivered_context,
+	"order_cancelled": add_cancelled_context,
 	"order_refunded": add_refunded_context,
 	"order_returned": add_returned_context,
 }
@@ -493,7 +564,7 @@ def send_quote_ready_email(quotation):
 	recipient = quotation.contact_email
 	if not recipient or not is_customer_email_enabled("quote_ready"):
 		return
-	from commera.b2b.quotes import quote_display_id
+	from commera.b2b.quotes import get_quote_cod_fee, quote_display_id
 
 	items = get_order_items(quotation)
 	total = get_charge_amount(quotation)
@@ -510,6 +581,7 @@ def send_quote_ready_email(quotation):
 			"total": total,
 			"currency": quotation.currency,
 			"valid_till": formatdate(quotation.valid_till) if quotation.valid_till else "",
+			"cod_fee": get_quote_cod_fee(quotation),
 		},
 		"order": {
 			"name": quotation.name,
@@ -526,6 +598,36 @@ def send_quote_ready_email(quotation):
 			reference=quotation,
 			language=quotation.language,
 		)
+
+
+def get_wholesale_approved_context(customer_name: str | None, account_email: str, language: Language) -> dict:
+	origin = get_order_email_origin()
+	return {
+		"brand": get_brand_context(origin=origin),
+		"store_name": get_store_name(),
+		"first_name": (customer_name or "").split(" ")[0],
+		"account_email": account_email,
+		"wholesale_url": urljoin(origin, f"/{language.code.lower()}/b2b/apply"),
+	}
+
+
+def send_wholesale_approved_email(customer) -> str | None:
+	recipient = validate_email_address(get_portal_user_email(customer.name) or customer.email_id or "")
+	if not recipient or not is_customer_email_enabled("wholesale_approved"):
+		return None
+	if not frappe.flags.mute_emails and not EmailAccount.find_outgoing():
+		return None
+	languages = StorefrontLanguages.load()
+	language = languages.find(customer.language) or languages.default
+	with print_language(language.code):
+		send_customer_email(
+			"wholesale_approved",
+			[recipient],
+			get_wholesale_approved_context(customer.customer_name, recipient, language),
+			reference=customer,
+			language=language.code,
+		)
+	return recipient
 
 
 def get_invoice_print_format() -> str:
@@ -597,8 +699,9 @@ def get_order_context(sales_order) -> dict:
 			"totals": get_order_totals(sales_order, items, total),
 			"paid_amount": flt(sales_order.advance_paid),
 			"payment_mode": describe_payment_method(sales_order.custom_ecommerce_payment_mode),
-			"is_digital_only": is_digital_only_doc(sales_order),
-			"is_store_pickup": bool(cint(sales_order.get("custom_is_store_pickup"))),
+			"is_digital_only": not needs_shipping(sales_order),
+			"is_store_pickup": is_store_pickup(sales_order),
+			"pickup_store": get_pickup_store(sales_order),
 			"contact_mobile": sales_order.contact_mobile,
 			"tax_id": sales_order.tax_id,
 			**get_order_addresses(sales_order),
@@ -656,14 +759,17 @@ def get_variant_labels(item_codes: list[str]) -> dict:
 def get_order_totals(sales_order, items: list[dict], total: float) -> dict:
 	from commera.gift_cards.presentation import get_order_payment_breakdown
 
-	charges = [tax for tax in sales_order.taxes if not tax.included_in_print_rate]
-	included = [tax for tax in sales_order.taxes if tax.included_in_print_rate]
+	taxes = [tax for tax in sales_order.taxes if not is_tax_exempt_placeholder(tax)]
+	charges = [tax for tax in taxes if not tax.included_in_print_rate]
+	included = [tax for tax in taxes if tax.included_in_print_rate]
+	rounding = 0 if sales_order.is_rounded_total_disabled() else flt(sales_order.rounding_adjustment)
 	return {
 		"subtotal": sum(item["amount"] for item in items),
 		"discounts": get_price_discount_rows(sales_order),
 		"charges": [
 			{"label": tax.description or tax.account_head, "amount": flt(tax.tax_amount)} for tax in charges
-		],
+		]
+		+ ([{"label": _("Rounding"), "amount": rounding}] if rounding else []),
 		"included_taxes": [
 			{"label": tax.description or tax.account_head, "amount": flt(tax.tax_amount)} for tax in included
 		],
@@ -699,6 +805,8 @@ def get_order_addresses(sales_order) -> dict:
 			"name": titles.get(sales_order.customer_address) or sales_order.customer_name,
 			"lines": get_address_lines(sales_order.address_display),
 		}
+	if not needs_shipping(sales_order) or is_store_pickup(sales_order):
+		return {"shipping": None, "billing": billing or shipping}
 	return {"shipping": shipping, "billing": billing}
 
 
@@ -722,7 +830,7 @@ def get_order_facts(sales_order, total: float) -> list[dict]:
 			payment_title = _("{0} + Gift Card").format(describe_payment_method(payment_mode))
 		payment_detail = _("Paid") if breakdown["remaining_due"] <= 0 else None
 	elif payment_mode == COD_PAYMENT_MODE:
-		payment_detail = _("Pay on delivery")
+		payment_detail = _("Pay at pickup") if is_store_pickup(sales_order) else _("Pay on delivery")
 	elif flt(sales_order.advance_paid) and flt(sales_order.advance_paid) >= flt(total):
 		payment_detail = _("Paid")
 	else:

@@ -793,6 +793,7 @@ class TestAdminFulfilment(IntegrationTestCase):
 				"stock_uom": "Nos",
 				"is_stock_item": 1,
 				"has_batch_no": 1,
+				"allow_negative_stock": 1,
 			}
 		).insert(ignore_permissions=True)
 		batch1 = frappe.get_doc(

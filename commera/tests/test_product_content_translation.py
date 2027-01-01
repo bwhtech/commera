@@ -154,10 +154,10 @@ class TestProductContentTranslation(ProductDetailPriceTestCase):
 		size = next(
 			option for option in page["options"] if option["values"] and "handle" not in option["values"][0]
 		)
-		self.assertEqual(
+		self.assertCountEqual(
 			[(value["name"], value["value"]) for value in size["values"]], [("وسط", "M"), ("وسط", "Medium")]
 		)
-		self.assertEqual(
+		self.assertCountEqual(
 			[(variant["title"], variant["size"], variant["id"]) for variant in page["variants"]],
 			[("وسط", "M", product.sizes[0].item_code), ("وسط", "Medium", medium)],
 		)

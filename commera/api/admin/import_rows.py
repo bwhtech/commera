@@ -277,6 +277,10 @@ class RowChecker:
 		for index, header in enumerate(headers):
 			if mapping.get(header):
 				self.column_index_by_field.setdefault(mapping[header], index)
+		self.has_discount_column = any(
+			mapping.get(header) == "sale_price" and normalize_header(header) in DISCOUNT_HEADERS
+			for header in headers
+		)
 		self.seen_variants = {}
 		self.product_first_row = {}
 		self.color_first_row = {}
@@ -300,6 +304,8 @@ class RowChecker:
 			"size": self.text(row, "size"),
 		}
 		issue = self.read_amounts(row, parsed)
+		if self.has_discount_column and not self.text(row, "sale_price"):
+			parsed["sale_price"], parsed["compare_at_price"] = parsed["compare_at_price"], 0
 		issue = (
 			issue or self.check_required(row, parsed) or self.check_title(parsed) or self.check_stock(parsed)
 		)
@@ -334,7 +340,7 @@ class RowChecker:
 			return error(_("Category is missing."))
 		if not self.has_collection(parsed["collection"]):
 			return error(_('Category "{0}" does not exist.').format(parsed["collection"]))
-		if not self.text(row, "sale_price"):
+		if not parsed["sale_price"] and not self.text(row, "sale_price"):
 			return error(_("Price is missing."))
 		# The same rule, in the same words, as the Add product dialog.
 		if parsed["sale_price"] <= 0:

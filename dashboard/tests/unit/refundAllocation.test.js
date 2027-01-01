@@ -37,6 +37,55 @@ test('single gateway order initializes to full gateway refund and submits simple
   })
 })
 
+test('a single payment order opens at the returned value and accepts any amount up to what is left', () => {
+  const status = {
+    version: 'v1',
+    currency: 'INR',
+    precision: 2,
+    total_refundable: 1749,
+    gateway_refundable: 1749,
+    returned_refundable: 450,
+    gift_cards: [],
+    manual: true,
+  }
+  const state = createRefundAllocation(status)
+  assert.equal(state.gatewayAmount, '450')
+  assert.equal(computeRefundSummary(state, status).manualRefundAmount, 450)
+  assert.equal(buildRefundPayload('ORD-0001', state, status).amount, 450)
+
+  state.gatewayAmount = '1749'
+  assert.equal(computeRefundSummary(state, status).valid, true)
+  for (const [amount, field] of [['1749.01', 'gateway'], ['-1', 'gateway'], ['0', 'total'], ['', 'total']]) {
+    state.gatewayAmount = amount
+    const summary = computeRefundSummary(state, status)
+    assert.equal(summary.valid, false, amount)
+    assert.ok(summary.errors[field], amount)
+  }
+})
+
+test('the returned value goes to the gateway first, then the gift cards, and grows with a selected gift card', () => {
+  const status = {
+    version: 'v1',
+    currency: 'USD',
+    precision: 2,
+    total_refundable: 300,
+    gateway_refundable: 60,
+    returned_refundable: 100,
+    non_gift_card_refundable: 200,
+    gift_cards: [{ gift_card: 'GC-001', refundable: 240 }],
+    purchased_gift_cards: [{ sales_order_item: 'line-1', amount: 100, cards: [] }],
+  }
+  const state = createRefundAllocation(status)
+  assert.equal(state.gatewayAmount, '60')
+  assert.equal(state.giftCardAmounts['GC-001'], '40')
+  assert.equal(state.giftCardRefundAmount, '100')
+
+  setPurchasedGiftCardItemIncluded(state, status, 'line-1', true)
+  assert.equal(computeRefundSummary(state, status).plannedTotal, 200)
+  applyFullRefund(state, status)
+  assert.equal(computeRefundSummary(state, status).plannedTotal, 300)
+})
+
 test('split-tender order allocates gateway first then gift cards up to total_refundable cap', () => {
   const status = {
     version: 'v2',

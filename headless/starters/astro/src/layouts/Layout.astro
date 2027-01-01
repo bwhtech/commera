@@ -1,0 +1,199 @@
+---
+import type { ShopDetails } from "@commera/sdk";
+import { load_shop_info } from "../lib/commera.js";
+
+export interface Props {
+	title: string;
+	description?: string;
+	cart_count?: number;
+	shop?: ShopDetails;
+}
+
+const { title, description, cart_count = 0, shop: provided_shop } = Astro.props;
+const shop = provided_shop ?? (await load_shop_info());
+const page_title = title ? `${title} · ${shop.name}` : shop.name;
+---
+
+<!doctype html>
+<html lang={shop.localization.language.code} dir={shop.localization.language.direction}>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{page_title}</title>
+		{description && <meta name="description" content={description} />}
+		<style is:global>
+			:root {
+				--bg: #faf9f6;
+				--surface: #ffffff;
+				--ink: #171614;
+				--muted: #646058;
+				--border: #e5e0d8;
+				--accent: #171614;
+				--accent-fg: #faf9f6;
+				--radius: 10px;
+				--max-w: 1200px;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+				line-height: 1.5;
+				-webkit-font-smoothing: antialiased;
+			}
+			a {
+				color: inherit;
+				text-decoration: none;
+			}
+			img {
+				display: block;
+				max-width: 100%;
+			}
+			.container {
+				max-width: var(--max-w);
+				margin: 0 auto;
+				padding: 0 1.25rem;
+			}
+			header.site-header {
+				position: sticky;
+				top: 0;
+				z-index: 20;
+				background: rgba(250, 249, 246, 0.9);
+				backdrop-filter: blur(12px);
+				border-bottom: 1px solid var(--border);
+			}
+			.header-inner {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1.5rem;
+				height: 68px;
+			}
+			.brand {
+				font-weight: 700;
+				letter-spacing: -0.02em;
+				font-size: 1.125rem;
+			}
+			nav.nav {
+				display: flex;
+				align-items: center;
+				gap: 1.25rem;
+				font-size: 0.925rem;
+				color: var(--muted);
+			}
+			nav.nav a:hover {
+				color: var(--ink);
+			}
+			.actions {
+				display: flex;
+				align-items: center;
+				gap: 0.75rem;
+			}
+			.btn {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				gap: 0.45rem;
+				padding: 0.6rem 1.05rem;
+				border-radius: 999px;
+				border: 1px solid var(--border);
+				background: var(--surface);
+				color: var(--ink);
+				font: inherit;
+				font-size: 0.9rem;
+				font-weight: 500;
+				cursor: pointer;
+				transition: transform 0.12s ease, background 0.15s ease;
+			}
+			.btn:hover {
+				background: #f2efe9;
+			}
+			.btn-primary {
+				background: var(--accent);
+				color: var(--accent-fg);
+				border-color: var(--accent);
+			}
+			.btn-primary:hover {
+				background: #2f2c27;
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+				gap: 1.5rem;
+			}
+			.card {
+				background: var(--surface);
+				border: 1px solid var(--border);
+				border-radius: var(--radius);
+				overflow: hidden;
+				transition: border-color 0.15s ease, transform 0.15s ease;
+			}
+			.card:hover {
+				border-color: #c8c1b4;
+				transform: translateY(-2px);
+			}
+			.card-media {
+				aspect-ratio: 4 / 5;
+				background: #f1ede6;
+				overflow: hidden;
+			}
+			.card-media img {
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+			}
+			.card-body {
+				padding: 0.9rem 1rem 1rem;
+			}
+			.muted {
+				color: var(--muted);
+			}
+			main {
+				padding: 2.5rem 0 4rem;
+				min-height: calc(100vh - 200px);
+			}
+			footer.site-footer {
+				border-top: 1px solid var(--border);
+				padding: 2.5rem 0;
+				font-size: 0.875rem;
+				color: var(--muted);
+			}
+			.footer-grid {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: space-between;
+				gap: 2rem;
+			}
+		</style>
+	</head>
+	<body>
+		<header class="site-header">
+			<div class="container header-inner">
+				<a class="brand" href="/">{shop.name}</a>
+				<nav class="nav" aria-label="Primary">
+					<a href="/">Catalog</a>
+					<a href="/search">Search</a>
+					<a href="/account">Account</a>
+				</nav>
+				<div class="actions">
+					<a class="btn" href="/cart">Cart ({cart_count})</a>
+				</div>
+			</div>
+		</header>
+		<main class="container">
+			<slot />
+		</main>
+		<footer class="site-footer">
+			<div class="container footer-grid">
+				<div>
+					<strong>{shop.name}</strong>
+					{shop.description && <p>{shop.description}</p>}
+				</div>
+				<div>Powered by Commera &amp; <code>@commera/sdk</code></div>
+			</div>
+		</footer>
+	</body>
+</html>

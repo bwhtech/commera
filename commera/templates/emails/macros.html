@@ -170,11 +170,24 @@ td[align="right"], p[style*="text-align:right"] { text-align: left !important; }
 </table>
 {%- endmacro %}
 
-{% macro gift_card_hero(amount_value, expiry_text=None) -%}
-<table {{ table }} style="margin-top:24px"><tr><td style="text-align:center;padding:8px 0 4px">
-<p style="margin:0;font-family:{{ font }};{{ num }};font-size:32px;line-height:1.15;font-weight:600;letter-spacing:-0.02em;color:#0f0f0f"><span dir="ltr" style="unicode-bidi:isolate">{{ amount_value | e }}</span></p>
+{% macro gift_card_hero(brand, amount_value, expiry_text=None, rtl=None) -%}
+{%- set rtl_dir = rtl if rtl is not none else ((language.split("-")[0].lower() in rtl_languages) if (language is defined and language) else is_rtl()) -%}
+{%- set text_start = "text-align:right" if rtl_dir else "text-align:left" -%}
+{%- set card_text = brand.gift_card_text_color or "#ffffff" -%}
+<table {{ table }} style="margin-top:24px"><tr><td style="text-align:center">
+<table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation" style="max-width:360px;margin:0 auto;background-color:{{ brand.gift_card_color or "#171717" }};border-radius:16px;padding:22px 24px">
+<tr><td colspan="2" height="96" style="{{ text_start }};height:96px;vertical-align:top">
+{%- if brand.gift_card_logo %}
+<img src="{{ brand.gift_card_logo | e }}" height="28" alt="{{ brand.name | e }}" style="display:block;border:none">
+{%- else %}
+<p style="{{ text }};font-size:20px;line-height:1.25;font-weight:600;letter-spacing:-0.01em;color:{{ card_text }}">{{ brand.name | e }}</p>
+{%- endif %}
+</td></tr>
+<tr><td style="{{ text_start }};vertical-align:bottom"><p style="{{ text }};font-size:13px;line-height:1.4;font-weight:500;color:{{ card_text }}">{{ _("Gift card") }}</p></td>
+<td style="text-align:{{ "left" if rtl_dir else "right" }};vertical-align:bottom"><p style="margin:0;font-family:{{ font }};{{ num }};font-size:32px;line-height:1.05;font-weight:600;letter-spacing:-0.02em;color:{{ card_text }}"><span dir="ltr" style="unicode-bidi:isolate">{{ amount_value | e }}</span></p></td></tr>
+</table>
 {%- if expiry_text %}
-<p style="{{ text }};font-size:13px;line-height:1.45;color:#595959;margin-top:6px">{{ expiry_text | e }}</p>
+<p style="{{ text }};font-size:13px;line-height:1.45;color:#595959;margin-top:12px">{{ expiry_text | e }}</p>
 {%- endif %}
 </td></tr></table>
 {%- endmacro %}

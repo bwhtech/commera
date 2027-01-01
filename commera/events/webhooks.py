@@ -14,7 +14,7 @@ from frappe.utils.data import cstr, get_datetime
 from frappe.website.utils import cleanup_page_name
 from requests.adapters import HTTPAdapter
 
-from commera.events.channels import WEBHOOKS
+from commera.events.channels import EMAIL_ONLY_KEYS, WEBHOOKS
 from commera.events.delivery import get_next_retry_at, queue_delivery_now
 from commera.sdk.events import WEBHOOK_EVENTS, CommeraEvent
 
@@ -474,7 +474,10 @@ def get_payload(event: CommeraEvent) -> dict:
 		"reference_doctype": event.reference_doctype,
 		"reference_name": event.reference_name,
 		"created_at": str(event.created_at),
-		"data": {**event.data, **get_storefront_data(event)},
+		"data": {
+			**{key: value for key, value in event.data.items() if key not in EMAIL_ONLY_KEYS},
+			**get_storefront_data(event),
+		},
 	}
 
 

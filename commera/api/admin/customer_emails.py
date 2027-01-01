@@ -22,6 +22,7 @@ from commera.emails.notifications import (
 	get_brand_context,
 	get_customer_email_setting,
 	get_order_context,
+	get_wholesale_approved_context,
 	render_customer_email,
 )
 from commera.localization import StorefrontLanguages
@@ -214,6 +215,11 @@ def get_quote_ready_args() -> dict:
 	}
 
 
+def get_wholesale_approved_args() -> dict:
+	user = frappe.db.get_value("User", frappe.session.user, ["first_name", "email"], as_dict=True)
+	return get_wholesale_approved_context(user.first_name, user.email, StorefrontLanguages.load().default)
+
+
 def get_abandoned_checkout_args() -> dict:
 	existing = frappe.get_list(
 		"Commera Abandoned Checkout",
@@ -306,6 +312,7 @@ SAMPLE_EMAIL_ARGS = {
 	"sign_in_code": get_sign_in_code_args,
 	"back_in_stock": get_back_in_stock_args,
 	"quote_ready": get_quote_ready_args,
+	"wholesale_approved": get_wholesale_approved_args,
 	"abandoned_checkout": get_abandoned_checkout_args,
 	"gift_card_issued": get_gift_card_issued_args,
 	"gift_card_received": get_gift_card_received_args,

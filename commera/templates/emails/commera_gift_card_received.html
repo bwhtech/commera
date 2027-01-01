@@ -6,7 +6,7 @@
 {%- call email.card(first=True) %}
 {{ email.heading(_("{0}, you received a gift card").format(recipient_name) if recipient_name else _("You received a gift card"), fit_mobile=True) }}
 {{ email.intro(_("{0} sent you a gift card to spend at {1}.").format(sender_name, brand.name)) }}
-{{ email.gift_card_hero(value_text, expiry_text) }}
+{{ email.gift_card_hero(brand, value_text, expiry_text) }}
 {%- if gift_card.recipient_message %}
 {{ email.message_box(_("Personal message"), gift_card.recipient_message, sender_name=sender_name) }}
 {%- endif %}
