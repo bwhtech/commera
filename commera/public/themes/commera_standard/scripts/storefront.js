@@ -1219,7 +1219,6 @@ function checkout(config, wholesale = {}) {
 			if (this.state) {
 				this.restore_state();
 			}
-			// A market switch reloads the page; it is still the same checkout visit.
 			if (!this.restore_market_draft()) {
 				this.apply_prefill();
 				this.$watch('$store.cart.status', () => this.track_start());
