@@ -11,6 +11,9 @@ concurrency:
   group: e2e-commera-${{ github.event.number || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   gate:
     runs-on: ubuntu-24.04-arm
