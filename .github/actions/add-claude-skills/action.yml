@@ -7,7 +7,8 @@ runs:
     - uses: actions/checkout@v7
       with:
         repository: bwhtech/skills
-        ref: main
+        # These files steer agents that can push, so move this commit in a reviewed pull request.
+        ref: 17083243c09c49c672603ed7c27487fa3878a258
         path: .bwhtech-skills
         persist-credentials: false
 
