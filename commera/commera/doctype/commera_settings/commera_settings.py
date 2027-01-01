@@ -8,6 +8,7 @@ from frappe.model.document import Document
 from frappe.utils import get_url_to_form
 from frappe.website.utils import clear_cache as clear_website_cache
 
+from commera.checkout.cod import COD_CHARGE_ACCOUNT, ensure_cod_charge_account
 from commera.commera.doctype.commera_settings.headless_storefront import sync_headless_oauth_client
 from commera.commera_payment_gateways.connectors import get_available_payment_modes
 from commera.discovery.robots import is_robots_txt_managed, setup_robots_txt
@@ -189,6 +190,7 @@ class CommeraSettings(Document):
 		if self.has_value_changed("b2b_default_price_list"):
 			validate_wholesale_list(self.get("b2b_default_price_list"))
 		self.validate_a_payment_method_is_available()
+		self.set_charge_account()
 		self.validate_search_content_fields()
 		self.validate_search_result_fields()
 		self.validate_search_engine()
@@ -222,6 +224,21 @@ class CommeraSettings(Document):
 		frappe.throw(
 			frappe._("Enable cash on delivery or at least one Payment Gateway Profile before saving.")
 		)
+
+	def set_charge_account(self):
+		if self.charge_account_head:
+			account = frappe.db.get_value(
+				"Account", self.charge_account_head, ["company", "account_name"], as_dict=True
+			)
+			if (
+				not account
+				or account.company == self.company
+				or not account.account_name.startswith(COD_CHARGE_ACCOUNT)
+			):
+				return
+		elif not self.cod_charge:
+			return
+		self.charge_account_head = ensure_cod_charge_account(self.company)
 
 	def validate_search_content_fields(self):
 		rows = self.search_content_fields or []
