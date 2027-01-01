@@ -6,7 +6,12 @@ from frappe.rate_limiter import rate_limit
 
 from commera.orders.access import validate_document_access
 from commera.orders.payments import can_record_payment, payment_read_scope, require_payment_permission
-from commera.orders.refunds import get_refund_precision, get_refund_status, refund_order
+from commera.orders.refunds import (
+	get_refund_precision,
+	get_refund_status,
+	get_staff_cancellation,
+	refund_order,
+)
 from commera.orders.returns import return_items as execute_return_items
 from commera.platform.db import retry_on_deadlock
 
@@ -41,6 +46,7 @@ def get_sales_order_refund_status(order_id: str):
 	validate_document_access("Sales Order", order_id)
 	status = get_refund_status(order_id, permitted_payments=payment_read_scope())
 	status["precision"] = get_refund_precision(status["currency"])
+	status["cancellation"] = get_staff_cancellation(order_id, status)
 	for key in (
 		"fully_refunded",
 		"remaining_captured",
