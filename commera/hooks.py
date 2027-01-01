@@ -851,6 +851,8 @@ permission_query_conditions = {
 }
 
 has_permission = {
+	"Gateway Payment Request": "commera.commera_payment_gateways.permissions.has_permission",
+	"Gateway Refund": "commera.commera_payment_gateways.permissions.has_permission",
 	"Commera Custom Plugin": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.has_permission",
 	"Studio App": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",
 	"Studio App File": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.has_studio_permission",

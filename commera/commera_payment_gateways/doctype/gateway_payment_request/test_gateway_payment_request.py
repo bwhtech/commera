@@ -12,6 +12,8 @@ from bwh_payments_core.connectors.mpesa.stub import StubMpesaClient, build_stk_c
 from bwh_payments_core.connectors.razorpay.stub import StubRazorpayClient
 from bwh_payments_core.connectors.stripe.stub import StubStripeClient
 from bwh_payments_core.engine.payment_request import refund_on_payment_entry
+from frappe.handler import run_doc_method
+from frappe.permissions import setup_custom_perms
 from frappe.tests import IntegrationTestCase
 from frappe.utils import set_request
 from frappe.utils.data import add_to_date, flt, now_datetime
@@ -23,6 +25,7 @@ from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_pa
 )
 from commera.platform.roles import COMMERA_ADMIN
 from commera.tests.test_admin_orders import make_test_sales_order
+from commera.tests.test_order_access import make_staff_user
 
 GATEWAY = "Stripe Test Gateway"
 WEBHOOK_SECRET = "whsec_test_secret"
@@ -249,6 +252,105 @@ class TestGatewayPaymentRequest(IntegrationTestCase):
 		self.assertEqual(frappe.local.response.location, "/orders/1")
 		self.assertEqual(
 			frappe.db.get_value("Gateway Payment Request", payment_request.name, "status"), "Paid"
+		)
+
+
+class TestGatewayRecordAccess(IntegrationTestCase):
+	"""The gateway owns these records. Accounting staff read them, and refund with a Payment Entry."""
+
+	make_request = TestGatewayPaymentRequest.make_request
+	make_paid_request = TestGatewayPaymentRequest.make_paid_request
+
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, "Administrator")
+		testing.reset()
+		self.gateway = testing.configure_test_gateway()
+		self.reference = frappe.get_doc({"doctype": "ToDo", "description": "payment access test"}).insert()
+		self.accountant = make_staff_user("Accounts User")
+
+	def make_pending_refund(self, payment_request) -> str:
+		testing.set_next_refund_status("Pending")
+		with testing.without_commits():
+			payment_request.refund(250)
+		return frappe.db.get_value("Gateway Refund", {"payment_request": payment_request.name})
+
+	def give_accountants_every_right(self):
+		"""A site that customised these rights keeps its own rows, which the doctype JSON no longer changes."""
+		rights = dict.fromkeys(("read", "write", "create", "delete", "share"), 1)
+		for doctype in ("Gateway Payment Request", "Gateway Refund"):
+			setup_custom_perms(doctype)
+			rule = {"parent": doctype, "role": "Accounts User", "permlevel": 0}
+			frappe.db.set_value("Custom DocPerm", rule, rights)
+			frappe.clear_cache(doctype=doctype)
+			self.addCleanup(frappe.clear_cache, doctype=doctype)
+
+	def check_accountant_cannot_change_gateway_records(self):
+		payment_request = self.make_paid_request(1000)
+		refund = self.make_pending_refund(payment_request)
+		other_document = frappe.get_doc({"doctype": "ToDo", "description": "another order"}).insert().name
+		frappe.set_user(self.accountant)
+
+		for doctype, name, values in (
+			("Gateway Payment Request", payment_request.name, {"status": "Refunded"}),
+			("Gateway Payment Request", payment_request.name, {"ref_docname": other_document}),
+			("Gateway Refund", refund, {"status": "Failed"}),
+		):
+			with self.subTest(doctype=doctype, values=values):
+				doc = frappe.get_doc(doctype, name)
+				doc.update(values)
+				self.assertRaises(frappe.PermissionError, doc.save)
+		with self.subTest("create"), self.assertRaises(frappe.PermissionError):
+			frappe.get_doc(
+				{"doctype": "Gateway Refund", "payment_request": payment_request.name, "amount": 10}
+			).insert()
+		with self.subTest("delete"), self.assertRaises(frappe.PermissionError):
+			frappe.delete_doc("Gateway Refund", refund)
+
+	def test_accounting_staff_cannot_change_a_payment_request_or_a_refund(self):
+		self.check_accountant_cannot_change_gateway_records()
+
+	def test_rights_a_site_customised_earlier_do_not_open_gateway_records(self):
+		self.give_accountants_every_right()
+
+		self.check_accountant_cannot_change_gateway_records()
+
+	def test_accounting_staff_still_read_sync_and_refund(self):
+		payment_request = self.make_paid_request(1000)
+		refund = self.make_pending_refund(payment_request)
+		testing.set_refund_status(refund, "Processed")
+		frappe.set_user(self.accountant)
+
+		self.assertTrue(frappe.get_list("Gateway Refund", {"payment_request": payment_request.name}))
+		run_doc_method("sync_status", dt="Gateway Payment Request", dn=payment_request.name)
+		run_doc_method("sync_refunds", dt="Gateway Payment Request", dn=payment_request.name)
+		self.assertEqual(frappe.db.get_value("Gateway Refund", refund, "status"), "Processed")
+
+		testing.set_next_refund_status("Processed")
+		with testing.without_commits():
+			refund_on_payment_entry(
+				frappe._dict(
+					name="ACC-PAY-TEST-0003",
+					payment_type="Pay",
+					reference_no=payment_request.order_ref,
+					mode_of_payment=self.gateway,
+					paid_amount=200,
+				)
+			)
+		payment_request.reload()
+		self.assertEqual(flt(payment_request.refund_amount), 450)
+
+	def test_a_sync_asks_about_the_saved_payment_not_the_values_sent_with_it(self):
+		paid_request = self.make_paid_request(1000)
+		unpaid_request = self.make_request(1000)
+		frappe.set_user(self.accountant)
+		sent = frappe.get_doc("Gateway Payment Request", unpaid_request.name).as_dict()
+		sent.order_ref = paid_request.order_ref
+
+		run_doc_method("sync_status", docs=frappe.as_json(sent))
+
+		self.assertEqual(
+			frappe.db.get_value("Gateway Payment Request", unpaid_request.name, "status"), "Pending"
 		)
 
 
