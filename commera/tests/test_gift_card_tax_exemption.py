@@ -130,7 +130,6 @@ class TestGiftCardTaxExemption(StoreRateTestCase):
 
 		self.assertEqual(self.get_rates(own), rates)
 		self.assertIn(account, self.get_rates(commera_template))
-		# A product sharing that template still pays the new tax.
 		self.charge_store_rate(account)
 		self.assertEqual(self.quote_in_primary_market().total_taxes_and_charges, 14.4)
 

@@ -257,7 +257,6 @@ def cover_new_tax_accounts(template_name: str, company: str) -> None:
 	for account in missing:
 		template.append("taxes", {"tax_type": account, "tax_rate": 0})
 	set_zero_rate_treatment(template)
-	# Two covered accounts merged into one leave a duplicate row, which would refuse every new tax account.
 	template.flags.ignore_validate = True
 	template.save(ignore_permissions=True)
 
