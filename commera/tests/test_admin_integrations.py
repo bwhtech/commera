@@ -7,7 +7,7 @@ from bwh_payments_core.contract import PaymentGatewayBase
 from frappe.model.base_document import get_controller
 from frappe.tests import IntegrationTestCase
 from frappe.utils import get_url
-from frappe.utils.password import get_decrypted_password
+from frappe.utils.password import get_decrypted_password, remove_encrypted_password
 
 from commera.api.admin.integrations import (
 	describe_integration,
@@ -31,10 +31,10 @@ FULL_CREDENTIALS = {
 }
 
 GATEWAY_KEYS = {
-	"razorpay": ({"key_id": "rzp_test_zz"}, "key_secret"),
-	"stripe": ({"public_key": "pk_test_zz"}, "private_key"),
+	"razorpay": ({"key_id": "rzp_test_zz", "webhook_secret": WEBHOOK_SECRET}, "key_secret"),
+	"stripe": ({"public_key": "pk_test_zz", "webhook_secret": WEBHOOK_SECRET}, "private_key"),
 	"telr": ({"store_id": "12345"}, "auth_key"),
-	"tabby": ({"merchant_code": "ZZ_TEST"}, "key_secret"),
+	"tabby": ({"merchant_code": "ZZ_TEST", "webhook_secret": WEBHOOK_SECRET}, "key_secret"),
 	"m_pesa": (
 		{
 			"consumer_key": "zz_mpesa_key",
@@ -45,6 +45,7 @@ GATEWAY_KEYS = {
 	),
 }
 
+WEBHOOK_SECRET_GATEWAYS = ("razorpay", "stripe", "tabby")
 
 BUILT_IN_CARDS = [
 	(
@@ -143,12 +144,6 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 		self.assertIn("Key ID", str(raised.exception))
 		self.assertFalse(frappe.db.get_value("Payment Gateway Profile", GATEWAY, "enabled"))
 
-	def test_enabling_without_a_webhook_secret_is_allowed(self):
-		card = save_payment_integration(SLUG, 1, {"key_id": "rzp_test_zz", "key_secret": KEY_SECRET})
-
-		self.assertTrue(card["enabled"])
-		self.assertEqual(card["missing"], [])
-
 	def test_reconfiguring_saved_keys_keeps_working(self):
 		for slug, (identifier, secret_fieldname) in GATEWAY_KEYS.items():
 			with self.subTest(slug):
@@ -169,18 +164,108 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 				self.assertEqual(stored, "second")
 				self.assertNotIn("second", frappe.as_json(self.get_card(slug)))
 
-	def test_stripe_and_tabby_turn_on_without_a_webhook_secret(self):
-		for slug in ("stripe", "tabby"):
+	def test_a_gateway_that_checks_webhooks_turns_on_only_with_a_webhook_secret(self):
+		for slug in WEBHOOK_SECRET_GATEWAYS:
 			with self.subTest(slug):
 				identifier, secret_fieldname = GATEWAY_KEYS[slug]
 				settings_doctype = self.get_card(slug)["settings_doctype"]
 				self.addCleanup(frappe.clear_document_cache, settings_doctype, settings_doctype)
-
 				values = identifier | {secret_fieldname: "zz-secret", "webhook_secret": None}
-				card = save_payment_integration(slug, 1, values)
 
+				with self.assertRaisesRegex(frappe.ValidationError, "Webhook Secret"):
+					save_payment_integration(slug, 1, values)
+
+				card = save_payment_integration(slug, 0, values)
+				self.assertEqual(card["missing"], ["webhook_secret"])
+				self.assertTrue(self.get_field(card, "webhook_secret")["required"])
+
+				card = save_payment_integration(slug, 1, {"webhook_secret": WEBHOOK_SECRET})
 				self.assertTrue(card["enabled"])
-				self.assertNotIn("webhook_secret", card["missing"])
+				self.assertEqual(card["missing"], [])
+
+	def test_a_desk_save_cannot_turn_a_gateway_on_without_a_webhook_secret(self):
+		for slug in WEBHOOK_SECRET_GATEWAYS:
+			with self.subTest(slug):
+				settings = self.get_settings_without_webhook_secret(slug)
+				settings.save()
+
+				settings.enabled = 1
+				with self.assertRaisesRegex(frappe.ValidationError, "Webhook Secret"):
+					settings.save()
+
+				settings.reload()
+				settings.update({"webhook_secret": WEBHOOK_SECRET, "enabled": 1})
+				settings.save()
+
+	def test_every_gateway_refuses_a_webhook_while_its_secret_is_blank(self):
+		for slug in WEBHOOK_SECRET_GATEWAYS:
+			with self.subTest(slug):
+				settings = self.get_settings_without_webhook_secret(slug)
+				settings.webhook_ips = ""
+
+				with self.assertRaises((frappe.ValidationError, frappe.AuthenticationError)):
+					settings.handle_webhook(b"{}", {})
+
+	def test_a_live_gateway_without_a_webhook_secret_keeps_selling_and_can_be_turned_off(self):
+		save_payment_integration(SLUG, 1, FULL_CREDENTIALS)
+		remove_encrypted_password(SETTINGS_DOCTYPE, SETTINGS_DOCTYPE, "webhook_secret")
+		frappe.db.set_single_value(SETTINGS_DOCTYPE, "webhook_secret", "")
+		frappe.clear_document_cache(SETTINGS_DOCTYPE, SETTINGS_DOCTYPE)
+
+		self.assertIn(GATEWAY, get_available_payment_modes())
+		payment_request = frappe.get_doc(
+			{
+				"doctype": "Gateway Payment Request",
+				"gateway": GATEWAY,
+				"amount": 100,
+				"currency_code": "INR",
+				"ref_doctype": "User",
+				"ref_docname": "Administrator",
+			}
+		).insert(ignore_permissions=True)
+		self.assertTrue(payment_request.order_url)
+		self.assertEqual(self.get_card()["missing"], ["webhook_secret"])
+
+		settings = frappe.get_single(SETTINGS_DOCTYPE)
+		settings.enabled = 0
+		settings.save()
+
+		self.assertFalse(frappe.db.get_value("Payment Gateway Profile", GATEWAY, "enabled"))
+		self.assertNotIn(GATEWAY, get_available_payment_modes())
+
+	def test_a_profile_turns_on_only_after_its_gateway_settings(self):
+		save_payment_integration(SLUG, 1, FULL_CREDENTIALS)
+		save_payment_integration(SLUG, 0, {})
+
+		profile = frappe.get_doc("Payment Gateway Profile", GATEWAY)
+		profile.enabled = 1
+		with self.assertRaisesRegex(frappe.ValidationError, SETTINGS_DOCTYPE):
+			profile.save()
+
+		settings = frappe.get_single(SETTINGS_DOCTYPE)
+		settings.enabled = 1
+		settings.save()
+		profile.reload()
+		profile.enabled = 1
+		profile.save()
+		self.assertIn(GATEWAY, get_available_payment_modes())
+
+	def test_an_enabled_profile_whose_settings_are_off_still_saves(self):
+		save_payment_integration(SLUG, 1, FULL_CREDENTIALS)
+		frappe.db.set_single_value(SETTINGS_DOCTYPE, "enabled", 0)
+
+		frappe.get_doc("Payment Gateway Profile", GATEWAY).save()
+
+		self.assertIn(GATEWAY, get_available_payment_modes())
+
+	def get_settings_without_webhook_secret(self, slug):
+		settings_doctype = self.get_card(slug)["settings_doctype"]
+		self.addCleanup(frappe.clear_document_cache, settings_doctype, settings_doctype)
+		remove_encrypted_password(settings_doctype, settings_doctype, "webhook_secret")
+		identifier, secret_fieldname = GATEWAY_KEYS[slug]
+		settings = frappe.get_single(settings_doctype)
+		settings.update(identifier | {secret_fieldname: "zz-secret", "webhook_secret": "", "enabled": 0})
+		return settings
 
 	def test_keys_typed_so_far_are_kept_while_the_gateway_is_off(self):
 		frappe.db.set_single_value(SETTINGS_DOCTYPE, {"key_id": "", "key_secret": ""})
@@ -189,7 +274,7 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 		card = save_payment_integration(SLUG, 0, {"key_id": "rzp_test_partial"})
 
 		self.assertFalse(card["enabled"])
-		self.assertEqual(card["missing"], ["key_secret"])
+		self.assertEqual(card["missing"], ["key_secret", "webhook_secret"])
 		self.assertEqual(self.get_field(card, "key_id")["value"], "rzp_test_partial")
 
 	def test_the_editor_offers_the_shop_pages_for_blank_return_urls(self):

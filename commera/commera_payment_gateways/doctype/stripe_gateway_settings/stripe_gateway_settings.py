@@ -2,10 +2,11 @@
 # For license information, please see license.txt
 
 from bwh_payments_core.connectors.stripe.gateway import StripeGateway
-from frappe.model.document import Document
+
+from commera.commera_payment_gateways.gateway_settings import GatewaySettings
 
 
-class StripeGatewaySettings(Document, StripeGateway):
+class StripeGatewaySettings(GatewaySettings, StripeGateway):
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 

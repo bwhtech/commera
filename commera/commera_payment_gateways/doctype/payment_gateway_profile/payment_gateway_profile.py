@@ -24,6 +24,7 @@ class PaymentGatewayProfile(Document):
 
 	def validate(self):
 		self.validate_gateway_settings_implement_contract()
+		self.validate_gateway_settings_are_enabled()
 
 	def validate_gateway_settings_implement_contract(self):
 		if not self.gateway_settings:
@@ -33,6 +34,18 @@ class PaymentGatewayProfile(Document):
 				_("{0} does not implement the payment gateway contract").format(
 					frappe.bold(self.gateway_settings)
 				)
+			)
+
+	def validate_gateway_settings_are_enabled(self):
+		"""Checked only when a person turns the profile on, so a store that already sells keeps selling."""
+		if self.flags.ignore_permissions or not self.enabled or not self.gateway_settings:
+			return
+		if not (self.has_value_changed("enabled") or self.has_value_changed("gateway_settings")):
+			return
+		settings = frappe.get_single(self.gateway_settings)
+		if settings.meta.has_field("enabled") and not settings.enabled:
+			frappe.throw(
+				_("Turn on {0} before you enable this profile.").format(frappe.bold(self.gateway_settings))
 			)
 
 	def on_update(self):

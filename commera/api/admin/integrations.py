@@ -21,6 +21,9 @@ SKIPPED_FIELDTYPES = frozenset({"Section Break", "Column Break", "Tab Break", "H
 # The card's own toggle owns this field; offering it in a group would render two fighting controls.
 ENABLED_FIELDNAME = "enabled"
 
+# A provider can be saved without this field while it is off, but not turned on.
+REQUIRED_WHEN_ENABLED = "eval:doc.enabled"
+
 # Neutral on purpose: "Credentials" put Razorpay's Test Mode switch under a heading promising API keys.
 DEFAULT_GROUP_LABEL = "General"
 
@@ -84,11 +87,15 @@ def build_field(docfield, settings, default=None):
 		"fieldtype": docfield.fieldtype,
 		"options": docfield.options,
 		"description": docfield.description,
-		"required": bool(docfield.reqd),
+		"required": is_required(docfield),
 		"value": shown_value,
 		"is_secret": is_secret,
 		"is_set": stored_value not in (None, ""),
 	}
+
+
+def is_required(docfield) -> bool:
+	return bool(docfield.reqd) or docfield.mandatory_depends_on == REQUIRED_WHEN_ENABLED
 
 
 def get_missing_fields(settings_doctype, settings):
@@ -96,7 +103,7 @@ def get_missing_fields(settings_doctype, settings):
 	return [
 		docfield.fieldname
 		for _group_label, docfield in get_editable_docfields(settings_doctype)
-		if docfield.reqd and settings.get(docfield.fieldname) in (None, "")
+		if is_required(docfield) and settings.get(docfield.fieldname) in (None, "")
 	]
 
 

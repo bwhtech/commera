@@ -3,10 +3,11 @@
 
 import frappe
 from bwh_payments_core.connectors.telr.gateway import TelrGateway
-from frappe.model.document import Document
+
+from commera.commera_payment_gateways.gateway_settings import GatewaySettings
 
 
-class TelrGatewaySettings(Document, TelrGateway):
+class TelrGatewaySettings(GatewaySettings, TelrGateway):
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
