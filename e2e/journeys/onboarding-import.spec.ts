@@ -152,9 +152,79 @@ async function finishOnboarding(page: Page, api: Api) {
 		throw new Error(`the store setup job failed: ${error}`);
 	}
 	await expect(page.locator('body')).toContainText('Orders');
+	const guide = page.getByRole('dialog', {
+		name: 'Let your agent do the work',
+	});
+	await checkAgentGuide(page, api, guide);
 	await page.reload();
 	await expect(page.locator('body')).toContainText('Orders');
 	await expect(page.locator('[data-onboarding]')).toHaveCount(0);
+	await expect(guide).toHaveCount(0);
+}
+
+async function checkAgentGuide(page: Page, api: Api, guide: Locator) {
+	if (
+		!(await page.evaluate(() => Reflect.get(window, 'mcp_settings_available')))
+	)
+		return;
+	const settings = await admin(api, 'ai_agents.get_ai_agent_settings');
+	if (!settings.enable_mcp || !settings.mcp_url) return;
+
+	await expect(guide.locator('code')).toHaveText(String(settings.mcp_url));
+	const layout = () =>
+		guide.evaluate((dialog) => [
+			dialog.clientHeight,
+			...Array.from(dialog.querySelectorAll('li'), (step) => step.offsetTop),
+		]);
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+	});
+	const providers = [
+		['ChatGPT', 'help.openai.com'],
+		['Claude', 'support.claude.com'],
+		['Antigravity', 'antigravity.google'],
+	];
+	const canCopy = await page.evaluate(() => window.isSecureContext);
+	if (canCopy) {
+		await page
+			.context()
+			.grantPermissions(['clipboard-write', 'clipboard-read']);
+	}
+	const promptLayout = await layout();
+	await expect(guide.getByRole('link')).toHaveAttribute(
+		'href',
+		'https://docs.bwh.tech/commera',
+	);
+	for (const [name] of providers) {
+		await guide.getByRole('button', { name, exact: true }).click();
+		await expect(guide.getByText(new RegExp(`store to ${name}`))).toBeVisible();
+		if (canCopy) {
+			await guide.getByRole('button', { name: 'Copy prompt' }).click();
+			await expect(guide.getByText('Prompt copied')).toBeVisible();
+			const prompt = await page.evaluate(() => navigator.clipboard.readText());
+			expect(prompt).toContain(`store to ${name}`);
+			expect(prompt).toContain(settings.mcp_url);
+			expect(prompt).toContain('https://docs.bwh.tech/commera');
+		}
+		expect(await layout()).toEqual(promptLayout);
+	}
+	if (canCopy) {
+		await guide.getByRole('button', { name: 'Copy URL' }).click();
+		await expect(guide.getByText('URL copied')).toBeVisible();
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+			settings.mcp_url,
+		);
+	}
+	await guide.getByRole('button', { name: 'Set up manually' }).click();
+	const manualLayout = await layout();
+	for (const [name, host] of providers) {
+		await guide.getByRole('button', { name, exact: true }).click();
+		const link = guide.getByRole('link', { name: `${name} setup guide` });
+		await expect(link).toHaveAttribute('href', new RegExp(`^https://${host}/`));
+		expect(await layout()).toEqual(manualLayout);
+	}
+	await guide.getByRole('button', { name: 'Not now' }).click();
+	await expect(guide).toHaveCount(0);
 }
 
 function importDialog(page: Page) {

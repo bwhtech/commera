@@ -204,7 +204,7 @@ async function finish() {
     finishing.value = false
     return
   }
-  homeArrival.entrance = 'onboarding'
+  homeArrival.value = 'onboarding'
   // format.js reads the boot's currency once at load. Setup may have changed it, and then every
   // money figure would wear the old symbol until a reload.
   if (bootValue('currency', '') !== draft.currency) {
