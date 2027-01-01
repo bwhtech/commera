@@ -345,8 +345,9 @@ class AfterShipShippingSettings(Document, ShippingProviderBase):
 	def get_volumetric_divisor(self) -> int:
 		return cint(self.volumetric_divisor) or 5000
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def test_connection(self) -> dict:
+		self.check_permission("write")
 		accounts = self.list_shipper_accounts()
 		if not accounts:
 			frappe.throw(_("This AfterShip key has no shipper accounts, so no label can be bought."))
@@ -361,8 +362,9 @@ class AfterShipShippingSettings(Document, ShippingProviderBase):
 			]
 		}
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def get_service_choices(self) -> dict:
+		self.check_permission("write")
 		if not self.get_password("api_key", raise_exception=False):
 			frappe.throw(_("Set the AfterShip API Key before importing carrier services."))
 		if not self.pickup_address:
@@ -381,8 +383,9 @@ class AfterShipShippingSettings(Document, ShippingProviderBase):
 			"accounts": build_delivery_option_choices(accounts, self.list_couriers(), alpha_3(country)),
 		}
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def get_billable_weight(self, parcels: list) -> float:
+		self.check_permission("write")
 		return billable_weight(frappe.parse_json(parcels), self.get_volumetric_divisor())
 
 

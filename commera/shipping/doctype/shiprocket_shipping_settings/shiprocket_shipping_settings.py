@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import hmac
+from functools import partial
 
 import frappe
 from frappe import _
@@ -58,6 +59,10 @@ class ShiprocketShippingSettings(Document, ShippingProviderBase):
 	label = "Shiprocket"
 	blurb = "Courier aggregator for domestic India. Pincode-driven, COD supported."
 	docs_url = "https://apidocs.shiprocket.in/"
+
+	def on_update(self):
+		super().on_update()
+		clear_token()
 
 	def get_token(self, refresh: bool = False) -> str:
 		if not refresh:
@@ -368,8 +373,9 @@ class ShiprocketShippingSettings(Document, ShippingProviderBase):
 	def get_volumetric_divisor(self) -> int:
 		return cint(self.volumetric_divisor) or 5000
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def test_connection(self) -> dict:
+		self.check_permission("write")
 		self.login()
 		response = self.request("GET", "/settings/company/pickup") or {}
 		locations = (response.get("data") or {}).get("shipping_address") or []
@@ -381,6 +387,12 @@ class ShiprocketShippingSettings(Document, ShippingProviderBase):
 				)
 			)
 		return {"pickup_locations": nicknames}
+
+
+def clear_token():
+	frappe.cache.delete_value(TOKEN_CACHE_KEY)
+	# Until the commit, another request still logs in with the old account and saves its token.
+	frappe.db.after_commit.add(partial(frappe.cache.delete_value, TOKEN_CACHE_KEY))
 
 
 def map_status(provider_status: str | None) -> str | None:

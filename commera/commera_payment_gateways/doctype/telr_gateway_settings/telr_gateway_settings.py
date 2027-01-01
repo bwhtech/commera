@@ -27,6 +27,7 @@ class TelrGatewaySettings(Document, TelrGateway):
 		treat_authorised_as_paid: DF.Check
 	# end: auto-generated types
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def get_account_information(self):
+		self.check_permission("write")
 		return super().get_account_information()

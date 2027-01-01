@@ -1,4 +1,7 @@
+from unittest.mock import patch
+
 import frappe
+from frappe.handler import run_doc_method
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
@@ -6,6 +9,10 @@ from commera.api.admin.shipping import get_shipping_registry
 from commera.plugins.providers import ProviderNotRegisteredError
 from commera.shipping.base_class import RateItem, RateRequest, ShippingProviderBase
 from commera.shipping.cache import RATES_CACHE_PREFIX
+from commera.shipping.doctype.shiprocket_shipping_settings.shiprocket_shipping_settings import (
+	TOKEN_CACHE_KEY,
+	ShiprocketShippingSettings,
+)
 from commera.shipping.pricing import get_enabled_services, quote_services
 from commera.shipping.providers import (
 	OFFLINE_SETTINGS_DOCTYPE,
@@ -26,6 +33,7 @@ from commera.shipping.rates import (
 from commera.shipping.testing import InMemoryShippingProvider
 from commera.shipping.tests.test_carrier_import import create_test_provider_profile
 from commera.shipping.tests.test_pricing import make_service
+from commera.tests.test_order_access import make_staff_user
 from commera.tests.test_payment_hooks import patch_app_hooks
 
 BUILT_IN_CARRIERS = ["Shiprocket Shipping Settings", "AfterShip Shipping Settings"]
@@ -235,3 +243,65 @@ class TestCarrierRates(IntegrationTestCase):
 			rows = quote_services(ORIGIN, DESTINATION, PARCELS, {"base_net_total": 100})
 
 		self.assertNotIn(self.profile, [row["provider"] for row in rows])
+
+
+class TestCarrierSettingsAccess(IntegrationTestCase):
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_a_user_who_can_only_read_the_settings_cannot_call_the_carrier(self):
+		user = make_staff_user("Stock User")
+		for doctype in BUILT_IN_CARRIERS:
+			frappe.share.add(doctype, doctype, user, read=1)
+		frappe.set_user(user)
+
+		for doctype, method, arguments in (
+			("Shiprocket Shipping Settings", "test_connection", None),
+			("AfterShip Shipping Settings", "test_connection", None),
+			("AfterShip Shipping Settings", "get_service_choices", None),
+			("AfterShip Shipping Settings", "get_billable_weight", {"parcels": []}),
+		):
+			with self.subTest(doctype=doctype, method=method), self.assertRaises(frappe.PermissionError):
+				run_doc_method(method, dt=doctype, args=arguments)
+
+
+class TestShiprocketToken(IntegrationTestCase):
+	settings_doctype = "Shiprocket Shipping Settings"
+
+	def setUp(self):
+		self.addCleanup(frappe.cache.delete_value, TOKEN_CACHE_KEY)
+		self.addCleanup(frappe.clear_document_cache, self.settings_doctype, self.settings_doctype)
+		self.addCleanup(frappe.db.rollback)
+
+	def test_new_account_details_replace_the_saved_token(self):
+		settings = frappe.get_single(self.settings_doctype)
+		settings.flags.ignore_mandatory = True
+		settings.update({"email": "old@shop.test", "password": "old-password"})
+		settings.save()
+		logins = []
+
+		def send(settings, method, endpoint, headers, json=None, **kwargs):
+			logins.append((json["email"], json["password"]))
+			return {"token": f"token-{len(logins)}"}
+
+		with patch.object(ShiprocketShippingSettings, "send", send):
+			self.assertEqual(settings.get_token(), "token-1")
+			self.assertEqual(settings.get_token(), "token-1")
+
+			settings.password = "new-password"
+			settings.save()
+			self.assertEqual(settings.get_token(), "token-2")
+
+			settings.email = "new@shop.test"
+			settings.save()
+			self.assertEqual(settings.get_token(), "token-3")
+
+		self.assertEqual(
+			logins,
+			[
+				("old@shop.test", "old-password"),
+				("old@shop.test", "new-password"),
+				("new@shop.test", "new-password"),
+			],
+		)
