@@ -170,10 +170,13 @@ async function checkAgentGuide(page: Page, api: Api, guide: Locator) {
 	const settings = await admin(api, 'ai_agents.get_ai_agent_settings');
 	if (!settings.enable_mcp || !settings.mcp_url) return;
 
-	await expect(guide.locator('code')).toHaveText(String(settings.mcp_url));
+	await expect(guide.locator('code:visible')).toHaveText(
+		String(settings.mcp_url),
+	);
 	const layout = () =>
 		guide.evaluate((dialog) => [
 			dialog.clientHeight,
+			dialog.querySelector<HTMLElement>('[aria-pressed]')?.offsetTop,
 			...Array.from(dialog.querySelectorAll('li'), (step) => step.offsetTop),
 		]);
 	await page.evaluate(async () => {
@@ -196,7 +199,9 @@ async function checkAgentGuide(page: Page, api: Api, guide: Locator) {
 		'https://docs.bwh.tech/commera',
 	);
 	for (const [name] of providers) {
-		await guide.getByRole('button', { name, exact: true }).click();
+		const option = guide.getByRole('button', { name, exact: true });
+		await option.click();
+		await expect(option).toHaveAttribute('aria-pressed', 'true');
 		await expect(guide.getByText(new RegExp(`store to ${name}`))).toBeVisible();
 		if (canCopy) {
 			await guide.getByRole('button', { name: 'Copy prompt' }).click();
@@ -210,15 +215,20 @@ async function checkAgentGuide(page: Page, api: Api, guide: Locator) {
 	}
 	if (canCopy) {
 		await guide.getByRole('button', { name: 'Copy URL' }).click();
-		await expect(guide.getByText('URL copied')).toBeVisible();
+		await expect(
+			guide.getByRole('button', { name: 'URL copied' }),
+		).toBeVisible();
 		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
 			settings.mcp_url,
 		);
 	}
 	await guide.getByRole('button', { name: 'Set up manually' }).click();
 	const manualLayout = await layout();
+	expect(manualLayout.slice(0, 2)).toEqual(promptLayout.slice(0, 2));
 	for (const [name, host] of providers) {
-		await guide.getByRole('button', { name, exact: true }).click();
+		const option = guide.getByRole('button', { name, exact: true });
+		await option.click();
+		await expect(option).toHaveAttribute('aria-pressed', 'true');
 		const link = guide.getByRole('link', { name: `${name} setup guide` });
 		await expect(link).toHaveAttribute('href', new RegExp(`^https://${host}/`));
 		expect(await layout()).toEqual(manualLayout);
