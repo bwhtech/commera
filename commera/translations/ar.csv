@@ -7235,16 +7235,17 @@ Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
 Dismiss this update,تجاهل هذا التحديث
+Back to About,العودة إلى حول
 Replay updates,إعادة تشغيل التحديثات
 Play updates,تشغيل التحديثات
 Pause updates,إيقاف التحديثات مؤقتًا
 Full changelog,سجل التغييرات الكامل
 Sell gift cards,بيع بطاقات الهدايا
-Shoppers can send a gift card by email today or schedule it for a birthday. Track balances in Gift cards.,يمكن للمتسوقين إرسال بطاقة هدية بالبريد الإلكتروني اليوم أو جدولة إرسالها في عيد ميلاد. تابع الأرصدة في بطاقات الهدايا.
+Shoppers can email a gift card now or schedule it for later. Track balances in Gift cards.,يمكن للمتسوقين إرسال بطاقة هدية بالبريد الإلكتروني الآن أو جدولة إرسالها لاحقًا. تابع الأرصدة في بطاقات الهدايا.
 Set low-stock levels by variant,تحديد حد المخزون المنخفض لكل متغير
-Set a higher limit for popular sizes. Check Low stock to see what needs restocking.,حدّد حدًا أعلى للمقاسات الرائجة. راجع المخزون المنخفض لمعرفة ما يحتاج إلى إعادة التخزين.
+Raise the limit for popular sizes. Open Stock → Low stock to see what to reorder.,ارفع الحدّ للمقاسات الرائجة. افتح المخزون ← مخزون منخفض لمعرفة ما تحتاج إلى طلبه مجددًا.
 See where shoppers drop off,تعرّف على مواضع مغادرة المتسوقين
-"With Frappe Insights installed, open Storefront analytics to see how many visits turn into purchases.",إذا كان Frappe Insights مثبتًا فافتح تحليلات واجهة المتجر لمعرفة عدد الزيارات التي تتحول إلى عمليات شراء.
+Open Analytics → Storefront to see how many shoppers go from viewing a product to buying it.,افتح التحليلات ← واجهة المتجر لمعرفة عدد المتسوقين الذين ينتقلون من مشاهدة المنتج إلى شرائه.
 Low at,حد النقص
 Pause,إيقاف مؤقت
 Play,تشغيل

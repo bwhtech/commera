@@ -39,6 +39,19 @@ test('a dismissed update stays in About until a new release arrives', async ({ p
 	await expect(dismiss).toBeVisible();
 });
 
+test('the mobile tour has one back button that returns to About', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.goto('/commera/settings/about');
+	const viewUpdates = page.getByRole('button', { name: /^(View all \d+ updates|View update)$/ });
+	await viewUpdates.click();
+	await expect(page.getByRole('heading', { name: "What's new" })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Back to About' }).click();
+	await expect(viewUpdates).toBeInViewport();
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(page.getByRole('tab', { name: 'About' })).toBeVisible();
+});
+
 test('the sidebar tour can be navigated with reduced motion', async ({ page }) => {
 	await page.goto('/commera');
 	await page.locator('#commera-sidebar').getByRole('button', { name: /What's new/ }).click();

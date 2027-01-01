@@ -58,6 +58,11 @@ const tab = computed({
 const profile = useInlineRead('settings.get_profile')
 
 const isCloudOverlayOpen = ref(false)
+const showReleaseTour = ref(false)
+const aboutActive = computed(() => settings.open && settings.tab === 'about')
+watch(aboutActive, (active) => {
+  if (!active) showReleaseTour.value = false
+})
 
 // Cloud has its own layer stack; ignoring its close preserves its menu event handling.
 function setOpen(isOpen) {
@@ -66,7 +71,8 @@ function setOpen(isOpen) {
 }
 
 function goBack() {
-  if (settings.pickedTab) settings.tab = ''
+  if (showReleaseTour.value) showReleaseTour.value = false
+  else if (settings.pickedTab) settings.tab = ''
   else settings.open = false
 }
 
@@ -101,10 +107,12 @@ watch(
           size="lg"
           icon="lucide-chevron-left"
           class="rtl:-scale-x-100"
-          :aria-label="settings.pickedTab ? __('Back') : __('Close')"
+          :aria-label="showReleaseTour ? __('Back to About') : settings.pickedTab ? __('Back') : __('Close')"
           @click="goBack"
         />
-        <h2 aria-hidden="true" class="text-lg-semibold text-ink-gray-8">{{ __('Settings') }}</h2>
+        <h2 class="text-lg-semibold text-ink-gray-8" :aria-hidden="!showReleaseTour">
+          {{ showReleaseTour ? __("What's new") : __('Settings') }}
+        </h2>
       </header>
 
       <SettingsSidebar
@@ -255,7 +263,7 @@ watch(
         </SettingsPanel>
 
         <SettingsPanel value="about" class="min-w-0">
-          <AboutSettings :active="settings.open && settings.tab === 'about'" />
+          <AboutSettings v-model:show-tour="showReleaseTour" :active="aboutActive" />
         </SettingsPanel>
       </SettingsContent>
     </SettingsDialog>

@@ -159,10 +159,7 @@ function syncProgress({ target }) {
             aria-hidden="true"
             size="md"
             class="transition-transform duration-150 ease-out-strong can-hover:group-hover:scale-y-150 motion-reduce:transition-none [&_[role=progressbar]>div]:transition-none"
-            :class="[
-              i === index ? '[&_[role=progressbar]]:bg-surface-gray-5' : '[&_[role=progressbar]]:bg-surface-gray-3',
-              { 'scale-y-150 [&_[role=progressbar]]:!bg-surface-gray-7': i === index && paused && !progress },
-            ]"
+            :class="i === index ? 'scale-y-150 [&_[role=progressbar]]:bg-surface-gray-5' : '[&_[role=progressbar]]:bg-surface-gray-3'"
             :value="segmentProgress(i)"
           />
         </button>
@@ -181,7 +178,7 @@ function syncProgress({ target }) {
         :aria-hidden="index !== i"
       >
         <h3 class="text-balance text-2xl-semibold leading-snug text-ink-gray-9 sm:text-3xl-semibold">{{ item.title }}</h3>
-        <p class="mt-1.5 text-p-base text-ink-gray-7">{{ item.summary }}</p>
+        <p class="mt-1.5 text-balance text-p-base text-ink-gray-7">{{ item.summary }}</p>
       </div>
     </div>
 

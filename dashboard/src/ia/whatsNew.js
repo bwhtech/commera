@@ -9,17 +9,17 @@ const highlights = {
   'v16.0.0-rc.6': {
     demo: 'gift',
     title: __('Sell gift cards'),
-    summary: __('Shoppers can send a gift card by email today or schedule it for a birthday. Track balances in Gift cards.'),
+    summary: __('Shoppers can email a gift card now or schedule it for later. Track balances in Gift cards.'),
   },
   'v16.0.0-rc.5': {
     demo: 'stock',
     title: __('Set low-stock levels by variant'),
-    summary: __('Set a higher limit for popular sizes. Check Low stock to see what needs restocking.'),
+    summary: __('Raise the limit for popular sizes. Open Stock → Low stock to see what to reorder.'),
   },
   'v16.0.0-rc.4': {
     demo: 'funnel',
     title: __('See where shoppers drop off'),
-    summary: __('With Frappe Insights installed, open Storefront analytics to see how many visits turn into purchases.'),
+    summary: __('Open Analytics → Storefront to see how many shoppers go from viewing a product to buying it.'),
   },
 }
 

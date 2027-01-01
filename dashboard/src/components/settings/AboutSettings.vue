@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { Avatar, Button, SettingsBody, Skeleton } from 'frappe-ui'
 import { latestRelease, updates } from '../../ia/whatsNew'
 import ReleasePreview from '../whatsNew/ReleasePreview.vue'
@@ -13,12 +13,14 @@ import { useAdminRead } from '../../data/api'
 import { bootValue } from '../../data/boot'
 import { errorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
+import { useIsMobile } from '../../utils/useIsMobile'
 
 const props = defineProps({
   active: { type: Boolean, default: false },
 })
 
-const showTour = ref(false)
+const showTour = defineModel('showTour', { type: Boolean, required: true })
+const isMobile = useIsMobile()
 const tourLabel = updates.length > 1 ? __('View all {0} updates', [updates.length]) : __('View update')
 const commeraVersion = bootValue('app_version', '')
 const installedApps = useAdminRead('settings.get_installed_apps', { immediate: false, quiet: true })
@@ -26,8 +28,7 @@ const installedApps = useAdminRead('settings.get_installed_apps', { immediate: f
 watch(
   () => props.active,
   (isActive) => {
-    if (!isActive) showTour.value = false
-    else if (!installedApps.isFinished) installedApps.reload()
+    if (isActive && !installedApps.isFinished) installedApps.reload()
   },
   { immediate: true },
 )
@@ -49,18 +50,18 @@ const links = computed(() => [
 </script>
 
 <template>
-  <SettingsConfigHeader v-if="showTour" :title="__('What\'s new')" @back="showTour = false" />
-  <SettingsPanelHeader v-else :title="__('About')" />
+  <SettingsPanelHeader v-if="!showTour" :title="__('About')" />
+  <SettingsConfigHeader v-else-if="!isMobile" :title="__('What\'s new')" @back="showTour = false" />
 
   <SettingsBody v-if="showTour" v-scroll-fade>
-    <ReleaseTour @done="showTour = false" />
+    <ReleaseTour class="max-sm:pt-4" @done="showTour = false" />
   </SettingsBody>
   <SettingsBody v-else v-scroll-fade>
     <section
       class="relative overflow-hidden rounded-7 bg-surface-gray-2 after:pointer-events-none after:absolute after:inset-0 after:rounded-7 after:border after:border-outline-alpha-gray-1"
-      :class="{ 'sm:grid sm:min-h-56 sm:grid-cols-[15rem_1fr]': latestRelease }"
+      :class="{ 'grid max-sm:gap-5 max-sm:p-4 sm:min-h-56 sm:grid-cols-[15rem_1fr]': latestRelease }"
     >
-      <div class="flex flex-col justify-between gap-7 p-5 sm:p-6" :class="{ 'sm:pe-0': latestRelease }">
+      <div class="flex flex-col justify-between gap-7 p-5 sm:p-6" :class="{ 'max-sm:contents sm:pe-0': latestRelease }">
         <div class="flex items-center gap-3.5">
           <img :src="commeraLogo" alt="" class="size-11 shrink-0" />
           <div>
@@ -89,7 +90,7 @@ const links = computed(() => [
 
       <div
         v-if="latestRelease"
-        class="relative mx-4 max-sm:mb-5"
+        class="relative max-sm:row-start-2 sm:mx-4"
         :class="latestRelease.demo === 'gift' ? 'max-sm:h-[clamp(10rem,50vw,12.5rem)]' : 'max-sm:h-52'"
         aria-hidden="true"
       >

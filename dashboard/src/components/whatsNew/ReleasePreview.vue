@@ -32,7 +32,6 @@ const funnel = [
       <div class="absolute inset-0 -rotate-6 rounded-7 border border-outline-alpha-gray-1 bg-surface-base shadow-md" />
       <div
         class="relative flex aspect-[1.93] flex-col justify-between overflow-hidden rounded-7 bg-gradient-to-br from-gray-700 to-gray-950 p-4 text-white ring-1 ring-outline-alpha-gray-2 shadow-lg sm:p-5"
-        dir="ltr"
       >
         <svg viewBox="0 0 288 150" fill="none" stroke="currentColor" class="absolute inset-0 size-full opacity-20">
           <circle v-for="n in 6" :key="n" cx="265" cy="18" :r="32 + n * 16" />
@@ -40,13 +39,13 @@ const funnel = [
         <div class="relative flex items-center gap-2 text-lg-semibold">
           <span class="lucide-gift size-5" />{{ __('Gift card') }}
         </div>
-        <div class="relative flex items-end justify-between gap-2">
+        <div dir="ltr" class="relative flex items-end justify-between gap-2">
           <span class="text-[2rem] font-semibold leading-none tracking-tight">$100</span>
           <span class="text-base-medium tracking-wider">•••• X4NJ</span>
         </div>
       </div>
       <div
-        class="absolute -bottom-7 end-0 flex items-center gap-2 rounded-6 bg-surface-base px-3 py-2.5 text-base-medium text-ink-gray-9 shadow-lg ring-1 ring-outline-alpha-gray-1 transition-transform duration-200 ease-out-strong motion-reduce:transition-none sm:-end-[9%]"
+        class="absolute -bottom-7 end-0 flex w-max max-w-[110%] items-center gap-2 rounded-6 bg-surface-base px-3 py-2.5 text-base-medium text-ink-gray-9 shadow-lg ring-1 ring-outline-alpha-gray-1 transition-transform duration-200 ease-out-strong motion-reduce:transition-none sm:-end-[9%]"
         :class="changed ? 'translate-y-0' : 'translate-y-1'"
       >
         <span :class="changed ? 'lucide-circle-check' : 'lucide-clock'" class="size-4 text-ink-gray-7" />
@@ -71,12 +70,20 @@ const funnel = [
         <template v-for="(size, i) in ['S', 'M', 'L']" :key="size">
           <span class="flex items-center gap-2 text-start font-medium">
             {{ size }}
-            <Badge v-if="i === 1 && changed" :label="__('Low stock')" />
+            <Badge
+              v-if="i === 1"
+              :label="__('Low stock')"
+              class="transition-opacity duration-150 ease-out-strong motion-reduce:transition-none"
+              :class="{ 'opacity-0': !changed }"
+            />
           </span>
-          <span>{{ [18, 9, 12][i] }}</span>
+          <span :class="{ 'font-semibold text-ink-gray-9': i === 1 && changed }">{{ [18, 9, 12][i] }}</span>
           <span
             class="w-14 justify-self-end rounded-4 bg-surface-gray-2 py-1 sm:py-1.5"
-            :class="{ 'ring-2 ring-outline-gray-4': i === 1 && (!settled || still) }"
+            :class="{
+              'ring-2 ring-outline-gray-4': i === 1 && (!settled || still),
+              'font-semibold text-ink-gray-9': i === 1 && changed,
+            }"
           >
             {{ i === 1 && changed ? 10 : 3 }}
           </span>
