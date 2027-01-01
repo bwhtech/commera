@@ -205,7 +205,32 @@ def get_held_qtys(item_codes, warehouse) -> dict[str, float]:
 
 
 def lock_order_shortfalls(sales_order) -> list[dict]:
-	lines = get_stock_lines(sales_order)
+	return get_shortfalls(
+		get_stock_lines(sales_order.items), lambda keys: lock_free_qtys(sales_order.name, keys)
+	)
+
+
+def lock_delivery_shortfalls(delivery_note) -> list[dict]:
+	from erpnext.stock.stock_ledger import is_negative_stock_allowed
+
+	bundle_parts = [
+		frappe._dict(
+			item_code=part.item_code,
+			item_name=part.item_name,
+			warehouse=part.warehouse,
+			stock_qty=part.qty,
+		)
+		for part in delivery_note.get("packed_items") or []
+	]
+	lines = [
+		line
+		for line in get_stock_lines([*delivery_note.items, *bundle_parts])
+		if not is_negative_stock_allowed(item_code=line.item_code)
+	]
+	return get_shortfalls(lines, lock_on_hand_qtys)
+
+
+def get_shortfalls(lines: list, lock_available_qtys) -> list[dict]:
 	if not lines:
 		return []
 
@@ -216,13 +241,13 @@ def lock_order_shortfalls(sales_order) -> list[dict]:
 		needed[key] = needed.get(key, 0) + flt(line.stock_qty)
 		first_lines.setdefault(key, line)
 
-	free = lock_free_qtys(sales_order.name, needed)
+	available_qtys = lock_available_qtys(needed)
 	shortfalls = []
 	for key, needed_qty in needed.items():
-		if flt(needed_qty - free[key], 6) <= 0:
+		if flt(needed_qty - available_qtys[key], 6) <= 0:
 			continue
 		factor = flt(first_lines[key].conversion_factor) or 1
-		available = free[key] if factor == 1 else floor(flt(free[key] / factor, 6))
+		available = available_qtys[key] if factor == 1 else floor(flt(available_qtys[key] / factor, 6))
 		shortfalls.append(
 			{
 				"item_name": first_lines[key].item_name or key[1],
@@ -233,42 +258,55 @@ def lock_order_shortfalls(sales_order) -> list[dict]:
 	return shortfalls
 
 
-def get_stock_lines(sales_order) -> list:
+def get_stock_lines(lines: list) -> list:
 	items = {
 		cstr(item.name): item
 		for item in frappe.get_all(
 			"Item",
-			filters={"name": ["in", list({line.item_code for line in sales_order.items})]},
+			filters={"name": ["in", list({line.item_code for line in lines})]},
 			fields=["name", "is_stock_item", "delivered_by_supplier", "commera_is_gift_card"],
 		)
 	}
 	return [
 		line
-		for line in sales_order.items
+		for line in lines
 		if line.warehouse
-		and not cint(line.delivered_by_supplier)
+		and not cint(line.get("delivered_by_supplier"))
 		and not is_sold_without_stock(items[cstr(line.item_code)])
 	]
 
 
-def lock_free_qtys(sales_order: str, keys) -> dict[tuple[str, str], float]:
+def lock_bins(keys) -> list[dict]:
 	bin_doctype = frappe.qb.DocType("Bin")
+	with latest_committed_reads():
+		return (
+			frappe.qb.from_(bin_doctype)
+			.select(
+				bin_doctype.warehouse, bin_doctype.item_code, bin_doctype.actual_qty, bin_doctype.reserved_qty
+			)
+			.where(
+				bin_doctype.item_code.isin(list({item_code for _warehouse, item_code in keys}))
+				& bin_doctype.warehouse.isin(list({warehouse for warehouse, _item_code in keys}))
+			)
+			.orderby(bin_doctype.item_code)
+			.orderby(bin_doctype.warehouse)
+			.for_update()
+		).run(as_dict=True)
+
+
+def lock_on_hand_qtys(keys) -> dict[tuple[str, str], float]:
+	on_hand = {(row.warehouse, cstr(row.item_code)): flt(row.actual_qty) for row in lock_bins(keys)}
+	return {key: on_hand.get(key, 0.0) for key in keys}
+
+
+def lock_free_qtys(sales_order: str, keys) -> dict[tuple[str, str], float]:
 	line = frappe.qb.DocType("Sales Order Item")
 	warehouses = list({warehouse for warehouse, _item_code in keys})
 	item_codes = list({item_code for _warehouse, item_code in keys})
 	free = dict.fromkeys(keys, 0.0)
 
+	bins = lock_bins(keys)
 	with latest_committed_reads():
-		bins = (
-			frappe.qb.from_(bin_doctype)
-			.select(
-				bin_doctype.warehouse, bin_doctype.item_code, bin_doctype.actual_qty, bin_doctype.reserved_qty
-			)
-			.where(bin_doctype.item_code.isin(item_codes) & bin_doctype.warehouse.isin(warehouses))
-			.orderby(bin_doctype.item_code)
-			.orderby(bin_doctype.warehouse)
-			.for_update()
-		).run(as_dict=True)
 		held = (
 			get_held_lines_query()
 			.select(line.warehouse, line.item_code, line.stock_qty)
