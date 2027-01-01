@@ -709,6 +709,7 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_a_refund_reads_earlier_refunds_as_committed_under_the_order_row_lock(self):
 		"""A plain read keeps the snapshot from before the lock wait and misses a refund committed meanwhile."""
 		sales_order = self.make_paid_order()
+		self.make_refund_request(sales_order, refunded=0)
 
 		queries = record_queries(lambda: create_refund_payment_entry(sales_order.name, amount=1))
 

@@ -152,6 +152,8 @@ def close_refunded_order(order_id: str):
 	save_point = "close_refunded_order"
 	frappe.db.savepoint(save_point)
 	try:
+		if not is_open_and_unshipped(frappe.get_doc("Sales Order", order_id)):
+			return
 		with latest_committed_reads():
 			gateway_requests = lock_receipt_gateway_requests(order_id)
 			order = frappe.get_doc("Sales Order", order_id, for_update=True)
@@ -172,15 +174,19 @@ def close_refunded_order(order_id: str):
 		)
 
 
-def is_refunded_before_shipping(order, gateway_requests) -> bool:
-	if (
+def is_open_and_unshipped(order, *, for_update=False) -> bool:
+	return not (
 		order.docstatus != 1
 		or order.order_type != STORE_ORDER_TYPE
 		or order.status in ("Closed", "Completed")
 		or any(row.delivered_by_supplier and flt(row.ordered_qty) for row in order.items)
-		or is_being_prepared(order.name, for_update=True)
+		or is_being_prepared(order.name, for_update=for_update)
 		or get_fulfilment_status(order.name) != "Order Received"
-	):
+	)
+
+
+def is_refunded_before_shipping(order, gateway_requests) -> bool:
+	if not is_open_and_unshipped(order, for_update=True):
 		return False
 	refund_status = get_refund_status(order.name, for_update=True, gateway_requests=gateway_requests)
 	return bool(

@@ -14,7 +14,7 @@ from commera.events.channels import EMAIL_ONLY_KEYS
 from commera.events.webhooks import get_payload
 from commera.localization.formatter import email_money
 from commera.orders.fulfilment_actions import fulfil_order_items
-from commera.orders.refunds import cancel_shopper_order
+from commera.orders.refunds import cancel_shopper_order, close_refunded_order
 from commera.orders.shopper_view.order_detail import build_order_detail_view
 from commera.orders.shopper_view.order_list import build_order_list_view
 from commera.sdk.events import CommeraEvent
@@ -55,6 +55,28 @@ class TestCloseRefundedOrders(GiftCardCheckoutBase):
 
 	def add_stock(self, qty):
 		make_stock_entry(item_code=self.item, qty=qty, to_warehouse=self.warehouse, rate=10)
+
+	def assert_other_checkouts_can_pay(self):
+		connection = frappe.database.get_db(
+			socket=frappe.conf.db_socket,
+			host=frappe.conf.db_host,
+			port=frappe.conf.db_port,
+			user=frappe.conf.db_user or frappe.conf.db_name,
+			password=frappe.conf.db_password,
+			cur_db_name=frappe.conf.db_name,
+		)
+		connection.connect()
+		self.addCleanup(connection.close)
+		connection.sql("set session innodb_lock_wait_timeout = 1")
+		for order_ref in (None, "cs_test_", "0", "zz"):
+			for first_letter in "0hz":
+				name = first_letter + frappe.generate_hash(length=9)
+				connection.sql(
+					"""insert into `tabGateway Payment Request` (name, ref_doctype, ref_docname, status, order_ref)
+					values (%s, 'Quotation', %s, 'Pending', %s)""",
+					(name, f"ZZ-{name}", order_ref and order_ref + name),
+				)
+				connection.rollback()
 
 	def status_of(self, order) -> str:
 		return frappe.db.get_value("Sales Order", order.name, "status")
@@ -227,6 +249,9 @@ class TestCloseRefundedOrders(GiftCardCheckoutBase):
 		mark_package_fulfilled(order.name, delivery_note)
 		create_order_refund(order.name)
 		self.assert_open(order)
+		with patch("commera.orders.refunds.lock_receipt_gateway_requests") as lock_requests:
+			close_refunded_order(order.name)
+		lock_requests.assert_not_called()
 
 	def test_a_manual_refund_closes_a_fully_paid_order(self):
 		order = self.make_cash_order(60, 40)
@@ -282,6 +307,35 @@ class TestCloseRefundedOrders(GiftCardCheckoutBase):
 		self.assertFalse(
 			frappe.db.exists("Stock Reservation Entry", {"voucher_no": order.name, "docstatus": 1})
 		)
+
+	def test_an_uncommitted_gateway_refund_does_not_hold_up_another_checkout(self):
+		order, request = self.place_split_order()
+		self.assert_other_checkouts_can_pay()
+		request.record_external_refund("re_zz_first", 40).apply_gateway_status("succeeded")
+		self.assert_open(order)
+		self.assert_other_checkouts_can_pay()
+
+		request.reload()
+		request.record_external_refund("re_zz_second", 60).apply_gateway_status("succeeded")
+		self.assertEqual(self.status_of(order), "Closed")
+		self.assert_other_checkouts_can_pay()
+
+	def test_an_uncommitted_staff_refund_does_not_hold_up_another_checkout(self):
+		order, _request = self.place_split_order()
+		self.assert_staff_refunds_leave_other_checkouts_free(order)
+
+	def test_an_uncommitted_cash_refund_does_not_hold_up_another_checkout(self):
+		self.assert_staff_refunds_leave_other_checkouts_free(self.make_cash_order(100))
+
+	def assert_staff_refunds_leave_other_checkouts_free(self, order):
+		self.assert_other_checkouts_can_pay()
+		create_order_refund(order.name, amount=40)
+		self.assert_open(order)
+		self.assert_other_checkouts_can_pay()
+
+		create_order_refund(order.name)
+		self.assertEqual(self.status_of(order), "Closed")
+		self.assert_other_checkouts_can_pay()
 
 	def test_an_order_outside_the_store_is_left_alone(self):
 		order, _request = self.place_split_order()
