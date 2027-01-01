@@ -9,6 +9,7 @@ from commera.api.admin.catalog import (
 	remove_product_image,
 )
 from commera.catalog.option_rules import sort_by_size_order
+from commera.catalog.product_page import get_available_sizes
 from commera.tests.test_admin_catalog import DeleteProductTestCase
 
 
@@ -44,6 +45,40 @@ class TestVariantOrder(DeleteProductTestCase):
 		"""generate_variants makes the colour rows in no particular order; the seller typed Crimson first."""
 		options = [variant["option"] for variant in get_product(self.item_template)["variants"]]
 		self.assertEqual(options, ["Crimson", "Teal"])
+
+	def add_fabric_product(self, *extra_options):
+		fabric = self.make_named_attribute("Fabric", ["Linen", "Denim", "Cotton"])
+		name = create_product(
+			title=f"Fabric Product {frappe.generate_hash(length=6).upper()}",
+			category=self.item_group,
+			options=[
+				{"attribute": self.colour_attribute, "values": ["Crimson"]},
+				*extra_options,
+				{"attribute": fabric, "values": ["Linen", "Denim", "Cotton"]},
+			],
+			price=500,
+		)["name"]
+		return fabric, get_product(name)
+
+	def test_other_options_keep_the_order_they_were_typed_in(self):
+		fabric, product = self.add_fabric_product()
+		variant = product["variants"][0]
+		self.assertIn({"attribute": fabric, "values": ["Linen", "Denim", "Cotton"]}, product["options"])
+		self.assertEqual([row["size"] for row in variant["sizes"]], ["Linen", "Denim", "Cotton"])
+
+		page = frappe.get_doc("Style Attribute Variant", variant["name"])
+		self.assertEqual(
+			[row["size"] for row in get_available_sizes(page, None)], ["Linen", "Denim", "Cotton"]
+		)
+
+	def test_sizes_lead_and_other_options_keep_their_order_within_a_size(self):
+		_fabric, product = self.add_fabric_product({"attribute": "Size", "values": ["M", "S"]})
+		variant = product["variants"][0]
+		expected = [f"{size} / {fabric}" for size in ("S", "M") for fabric in ("Linen", "Denim", "Cotton")]
+		self.assertEqual([row["size"] for row in variant["sizes"]], expected)
+
+		page = frappe.get_doc("Style Attribute Variant", variant["name"])
+		self.assertEqual([row["size"] for row in get_available_sizes(page, None)], expected)
 
 	def test_an_unlisted_size_goes_after_the_listed_ones(self):
 		first, second = list(self.size_ranks())[:2]
