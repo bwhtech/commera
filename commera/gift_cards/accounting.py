@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.utils.data import cint
+from frappe.utils.data import cint, cstr, flt
 
 from commera.platform.session import system_user_session
 from commera.platform.store_config import get_store_company
@@ -234,6 +234,10 @@ def ensure_tax_exempt_item_template(company: str) -> str:
 	set_zero_rate_treatment(template)
 	template.insert(ignore_permissions=True)
 	return template.name
+
+
+def is_tax_exempt_placeholder(tax) -> bool:
+	return cstr(tax.account_head).startswith(f"{TAX_EXEMPT_ACCOUNT_NAME} - ") and not flt(tax.tax_amount)
 
 
 def cover_new_tax_accounts(template_name: str, company: str) -> None:

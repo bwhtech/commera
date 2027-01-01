@@ -144,3 +144,15 @@ test('delivery and subsequent payments reject invalid amounts and allow partial 
   for (const amount of ['', '0', '-1', '999', 'NaN']) assert.ok(collectionError(amount, 998, String))
   for (const amount of ['499', '998']) assert.equal(collectionError(amount, 998, String), '')
 })
+
+test('deriveOrderFulfilmentStatus uses the server wording for an order with nothing to ship', () => {
+  const order = {
+    needs_shipping: false,
+    state: { key: 'gift_card_scheduled', label: 'Scheduled' },
+    packages: [],
+    unfulfilled_lines: [],
+  }
+  const status = deriveOrderFulfilmentStatus(order)
+  assert.deepEqual([status.label(), status.theme], ['Scheduled', 'blue'])
+  assert.equal(deriveOrderFulfilmentStatus({ ...order, state: { key: 'cancelled' } }).label(), 'Cancelled')
+})

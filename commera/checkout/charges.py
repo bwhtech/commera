@@ -6,6 +6,7 @@ from frappe.utils.data import cstr, flt
 
 from commera.checkout.cod import COD_CHARGE_DESCRIPTION, get_charge_account_head, get_cod_configuration
 from commera.checkout.plugin_hooks import PLUGIN_FEE_FIELD, get_plugin_fee_rows
+from commera.gift_cards.accounting import is_tax_exempt_placeholder
 from commera.gift_cards.checkout import (
 	has_gift_card_items,
 )
@@ -35,7 +36,7 @@ def get_charge_lines(taxes, shipping_rule: str | None, quotation=None) -> dict:
 			charge_lines["cod_charge"] += amount
 		elif kind == "shipping":
 			charge_lines["shipping"] += amount
-		else:
+		elif not is_tax_exempt_placeholder(row):
 			label = get_tax_label(description, row.get("account_head"), abbr)
 			description = label
 			included = bool(row.get("included_in_print_rate"))

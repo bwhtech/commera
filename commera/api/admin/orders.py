@@ -19,6 +19,7 @@ from commera.discounts.allocations import get_allocations, get_discount_rows, ge
 from commera.emails.notifications import get_invoice_print_format
 from commera.gift_cards.codes import mask_gift_card_code
 from commera.gift_cards.refunds import read_gift_card_receipt_map
+from commera.orders.digital import needs_shipping, pick_digital_names
 from commera.orders.invoicing import build_order_invoices_query
 from commera.orders.lifecycle import (
 	MAX_PAGE_LENGTH,
@@ -132,6 +133,9 @@ def get_orders(
 			"per_delivered",
 			"docstatus",
 			"custom_ecommerce_payment_mode",
+			"custom_ecommerce_status",
+			"commera_contains_gift_card",
+			"commera_digital_only",
 		],
 		order_by=order_by,
 		start=cint(start),
@@ -153,7 +157,7 @@ def get_orders(
 		)
 	}
 
-	lifecycles = read_order_lifecycles(order_names)
+	lifecycles = read_order_lifecycles(order_names, pick_digital_names(orders))
 	paid_orders = read_paid_orders(order_names, orders=orders, permitted_payments=payment_read_scope())
 
 	return {
@@ -189,12 +193,18 @@ def build_order_tab():
 		(sales_order.per_delivered > 0) & (sales_order.per_delivered < 100) & (sales_order.status != "Closed")
 	)
 
+	is_mixed = (sales_order.commera_contains_gift_card == 1) & (sales_order.commera_digital_only == 0)
+
 	def carrier_says(stage):
 		return sales_order.name.isin(get_orders_by_latest_shipment(stage))
 
 	return (
 		Case()
 		.when(sales_order.docstatus == 2, "closed")
+		.when(
+			(sales_order.commera_digital_only == 1) & (sales_order.custom_ecommerce_status == "Fulfilled"),
+			"closed",
+		)
 		.when((sales_order.status != "Closed") & sales_order.name.isin(get_unshipped_orders()), "to_ship")
 		.when(sales_order.name.isin(get_in_transit_orders()), "shipped")
 		.when(sales_order.name.isin(get_returned_orders()), "closed")
@@ -206,6 +216,8 @@ def build_order_tab():
 		.when(~part_shipped & carrier_says("delivered"), "closed")
 		.when(~part_shipped & carrier_says("shipped"), "shipped")
 		.when((sales_order.status == "Completed") | (sales_order.per_delivered >= 100), "shipped")
+		.when(is_mixed & (sales_order.custom_ecommerce_status == "Delivered"), "closed")
+		.when(is_mixed & (sales_order.custom_ecommerce_status == "Shipped"), "shipped")
 		.when(sales_order.status == "Closed", "closed")
 		.when(is_awaiting_payment(sales_order), "unpaid")
 		.else_("to_ship")
@@ -434,6 +446,7 @@ def get_order(sales_order: str):
 		"b2b_quote": order.get("commera_b2b_quote") or None,
 		"customer_summary": get_customer_summary(order.customer),
 		"tags": order.tags,
+		"needs_shipping": needs_shipping(order),
 		"can_fulfil": can_fulfil_order(order, state),
 		"items": [
 			{

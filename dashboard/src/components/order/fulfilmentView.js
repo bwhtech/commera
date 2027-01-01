@@ -1,5 +1,5 @@
 import { language } from '../../data/boot.js'
-import { count, formatDate } from '../../data/format.js'
+import { count, formatDate, statusTheme } from '../../data/format.js'
 import { __ } from '../../data/translation.js'
 
 export const PACKAGE_STATUS = {
@@ -146,6 +146,8 @@ export function deriveOrderFulfilmentStatus(order) {
   if (stateKey === 'partially_returned') return ORDER_STATUS_META.partially_returned
   if (stateKey === 'returned') return ORDER_STATUS_META.returned
   if (stateKey === 'confirmation_pending') return ORDER_STATUS_META.confirmation_pending
+
+  if (order?.needs_shipping === false) return { label: () => order.state.label, theme: statusTheme(stateKey) }
 
   const packages = order?.packages ?? []
   const poolUnits = sumLinesUnits(order?.unfulfilled_lines)

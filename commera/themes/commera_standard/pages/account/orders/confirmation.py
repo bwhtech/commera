@@ -5,9 +5,9 @@ from frappe import _
 from frappe.utils.data import cint
 
 from commera.discovery import seo
-from commera.gift_cards.checkout import is_digital_only_doc
 from commera.localization.resolver import get_request_path
 from commera.orders import access as order_access
+from commera.orders.digital import needs_shipping
 from commera.orders.payments import describe_payment_method
 from commera.sdk import account
 from commera.sdk.format import url
@@ -51,7 +51,7 @@ def get_owned_order_summary(order_id):
 		if frappe.db.exists("Sales Order", raw["name"])
 		else None
 	)
-	is_digital_only = is_digital_only_doc(so) if so else bool(raw.get("is_digital_only"))
+	is_digital_only = not needs_shipping(so) if so else bool(raw.get("is_digital_only"))
 	is_store_pickup = bool(cint(so.get("custom_is_store_pickup"))) if so else bool(raw.get("is_store_pickup"))
 	order = {
 		"name": raw["name"],

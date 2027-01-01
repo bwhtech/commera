@@ -14,11 +14,12 @@ from commera.checkout.charges import get_charge_amount
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.customers.party import get_user_email
 from commera.discounts.allocations import get_price_discount_rows
-from commera.gift_cards.checkout import is_digital_only_doc
+from commera.gift_cards.accounting import is_tax_exempt_placeholder
 from commera.localization import Language, StorefrontLanguages
 from commera.localization.formatter import Formatter
 from commera.localization.market_prices import MarketPrices
 from commera.orders.access import get_order_email_origin, get_order_link, set_order_access_key
+from commera.orders.digital import needs_shipping
 from commera.orders.payments import describe_payment_method
 from commera.storefront.access import get_store_name
 from commera.storefront.branding import get_configured_brand_assets
@@ -597,7 +598,7 @@ def get_order_context(sales_order) -> dict:
 			"totals": get_order_totals(sales_order, items, total),
 			"paid_amount": flt(sales_order.advance_paid),
 			"payment_mode": describe_payment_method(sales_order.custom_ecommerce_payment_mode),
-			"is_digital_only": is_digital_only_doc(sales_order),
+			"is_digital_only": not needs_shipping(sales_order),
 			"is_store_pickup": bool(cint(sales_order.get("custom_is_store_pickup"))),
 			"contact_mobile": sales_order.contact_mobile,
 			"tax_id": sales_order.tax_id,
@@ -656,8 +657,9 @@ def get_variant_labels(item_codes: list[str]) -> dict:
 def get_order_totals(sales_order, items: list[dict], total: float) -> dict:
 	from commera.gift_cards.presentation import get_order_payment_breakdown
 
-	charges = [tax for tax in sales_order.taxes if not tax.included_in_print_rate]
-	included = [tax for tax in sales_order.taxes if tax.included_in_print_rate]
+	taxes = [tax for tax in sales_order.taxes if not is_tax_exempt_placeholder(tax)]
+	charges = [tax for tax in taxes if not tax.included_in_print_rate]
+	included = [tax for tax in taxes if tax.included_in_print_rate]
 	rounding = 0 if sales_order.is_rounded_total_disabled() else flt(sales_order.rounding_adjustment)
 	return {
 		"subtotal": sum(item["amount"] for item in items),
@@ -701,6 +703,8 @@ def get_order_addresses(sales_order) -> dict:
 			"name": titles.get(sales_order.customer_address) or sales_order.customer_name,
 			"lines": get_address_lines(sales_order.address_display),
 		}
+	if not needs_shipping(sales_order):
+		return {"shipping": None, "billing": billing or shipping}
 	return {"shipping": shipping, "billing": billing}
 
 
