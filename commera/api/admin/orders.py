@@ -39,6 +39,7 @@ from commera.orders.packages import (
 	FULFILMENT_LOG_SUBJECT,
 	attach_package_label_revisions,
 	build_label_order_context,
+	format_shortfalls,
 	get_company_ship_from_address,
 	get_order_phone,
 	get_shipping_address,
@@ -46,6 +47,7 @@ from commera.orders.packages import (
 	payable_total,
 	read_fulfilment_events,
 	read_order_packages,
+	validate_delivery_stock,
 )
 from commera.orders.payments import (
 	can_record_payment,
@@ -58,6 +60,7 @@ from commera.orders.payments import (
 	zero_due_orders_query,
 )
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
+from commera.orders.refunds import cancel_order as cancel_order_and_refund
 from commera.orders.status import get_lines_the_store_ships
 from commera.platform import telemetry
 from commera.platform.compat import make_delivery_note
@@ -629,19 +632,20 @@ def confirm_order(sales_order: str):
 	return {"sales_order": order.name}
 
 
+@frappe.whitelist(methods=["POST"])
+def cancel_order(sales_order: str, expected_version: str | None = None):
+	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)
+	cancel_order_and_refund(sales_order, by_staff=True, expected_version=expected_version)
+	return {"sales_order": sales_order}
+
+
 def validate_order_stock(order):
 	if order.order_type != STORE_ORDER_TYPE or not order.custom_order_access_key:
 		return
-	shortfalls = [
-		_("{0}: {1} needed, {2} available").format(
-			row["item_name"], f"{row['needed']:g}", f"{row['available']:g}"
-		)
-		for row in lock_order_shortfalls(order)
-	]
-	if shortfalls:
+	if shortfalls := lock_order_shortfalls(order):
 		frappe.throw(
 			_("Not enough stock to confirm this order. {0}. Add stock, then confirm it again.").format(
-				"; ".join(shortfalls)
+				format_shortfalls(shortfalls)
 			)
 		)
 
@@ -683,6 +687,7 @@ def fulfil_order(sales_order: str):
 			row.idx = index
 		delivery_note.calculate_taxes_and_totals()
 	delivery_note.insert()
+	validate_delivery_stock(delivery_note)
 	delivery_note.submit()
 	telemetry.capture("order_fulfilled")
 

@@ -16,6 +16,7 @@ ITEM_TEMPLATE = "Item Tax Template"
 INVOICE_FORMATS = ("Commera Invoice", "GST Tax Invoice")
 PRICE_BASIS = ("", "Yes", "No")
 SAMPLE_RATE = 18.0
+INDIA_COMPLIANCE_URL = "https://github.com/resilient-tech/india-compliance"
 
 
 # Store status
@@ -141,12 +142,10 @@ def get_store_tax_context() -> dict:
 # Settings → Taxes
 
 
-def get_erp_links(company: str | None, status: str) -> dict:
+def get_erp_links(company: str | None) -> dict:
 	is_india = bool(company and india.is_installed() and india.is_indian_company(company))
 	return {
-		"add_tax_rate": "/app/item-tax-template/new"
-		if status == "regional"
-		else "/app/sales-taxes-and-charges-template/new",
+		"india_compliance": "/app/gst-india" if is_india else INDIA_COMPLIANCE_URL,
 		"manage_taxes": "/app/gst-india" if is_india else "/app/sales-taxes-and-charges-template",
 		"tax_templates": "/app/sales-taxes-and-charges-template",
 		"item_tax_templates": "/app/item-tax-template",
@@ -180,9 +179,10 @@ def get_tax_settings() -> dict:
 		"can_set_price_basis": bool(effective)
 		and not any(row.charge_type == "Actual" for row in get_template_rows(effective)),
 		"price_basis_preview": get_price_basis_preview(sample_rate),
-		"erp_links": get_erp_links(company, status),
+		"erp_links": get_erp_links(company),
 		"invoice_format": settings.get("print_format") or "Commera Invoice",
 		"invoice_format_options": get_invoice_format_options(),
+		"needs_india_compliance": india.is_indian_company(company),
 		"india_compliance_installed": india.is_installed(),
 		"india": india.get_registration(company) if company else None,
 	}

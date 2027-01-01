@@ -11,6 +11,7 @@ from frappe import _
 from frappe.contacts.doctype.address.address import get_company_address
 from frappe.utils.data import cint, cstr, flt, get_time, getdate, now_datetime
 
+from commera.catalog.stock import lock_delivery_shortfalls
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.customers.addresses import get_address_lines
 from commera.localization.formatter import Formatter
@@ -138,12 +139,31 @@ def next_package_number(sales_order: str) -> int:
 	return len(notes) + 1
 
 
+def format_shortfalls(shortfalls: list[dict]) -> str:
+	return "; ".join(
+		_("{0}: {1} needed, {2} available").format(
+			row["item_name"], f"{row['needed']:g}", f"{row['available']:g}"
+		)
+		for row in shortfalls
+	)
+
+
+def validate_delivery_stock(delivery_note):
+	if shortfalls := lock_delivery_shortfalls(delivery_note):
+		frappe.throw(
+			_("Not enough stock for these items. {0}. Add stock, then try again.").format(
+				format_shortfalls(shortfalls)
+			)
+		)
+
+
 def submit_fulfilled_delivery_note(order, delivery_note, pkg_no: int | None = None) -> int:
 	"""Stamp fulfilment fields, insert and submit the Delivery Note, and log the shipment milestone."""
 	pkg_no = pkg_no or next_package_number(order.name)
 	delivery_note.custom_fulfilment_status = "Fulfilled"
 	delivery_note.custom_fulfilled_at = now_datetime()
 	delivery_note.insert()
+	validate_delivery_stock(delivery_note)
 	delivery_note.submit()
 	total_units = sum(flt(row.qty) for row in delivery_note.items)
 	log_fulfilment_event(

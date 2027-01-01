@@ -4176,6 +4176,15 @@ Applies to orders in your main market.,ينطبق على الطلبات في س�
 Tax Rules or market tax templates decide the tax unless a store rate is selected.,تحدد قواعد الضريبة أو قوالب ضريبة الأسواق الضريبة ما لم يتم اختيار نسبة للمتجر.
 Choose a default tax template for orders in your main market.,اختر قالب ضريبة افتراضيًا للطلبات في سوقك الرئيسي.
 Add tax rate,إضافة معدل ضريبة
+Tax rate added,تمت إضافة معدل الضريبة
+"GST rates come from India Compliance, which splits GST by delivery state.",تأتي معدلات GST من India Compliance الذي يقسّم GST حسب ولاية التوصيل.
+GST rates come from India Compliance.,معدلات GST تأتي من India Compliance.
+Open India Compliance,فتح India Compliance
+Get India Compliance,الحصول على India Compliance
+Enter a name for the tax rate.,أدخل اسمًا لمعدل الضريبة.
+Enter a tax rate from 0 to 100.,أدخل معدل ضريبة من 0 إلى 100.
+A tax rate named {0} already exists. Use another name.,يوجد معدل ضريبة باسم {0} بالفعل. استخدم اسمًا آخر.
+Tax rates use the account {0}. It must be an active Tax account that no shipping rule uses.,تستخدم معدلات الضريبة الحساب {0}. يجب أن يكون حساب ضريبة نشطًا لا تستخدمه أي قاعدة شحن.
 Enable taxes,تفعيل الضرائب
 Charge tax on store orders and set a default tax for new products.,تحصيل الضريبة على طلبات المتجر وتعيين ضريبة افتراضية للمنتجات الجديدة.
 No tax rates yet. Use Add tax rate above to create one.,لا توجد معدلات ضريبة بعد. استخدم «إضافة معدل ضريبة» أعلاه لإنشاء واحد.
@@ -6566,7 +6575,17 @@ Changes 1 variant in {0}. Saves right away.,يغيّر متغيّرًا واحد
 Changes {0} variants across {1}. Saves right away.,يغيّر {0} متغيّرات عبر {1}. يُحفظ فورًا.
 Leave Price blank to keep each variant's current regular price.,اترك حقل «السعر» فارغًا للاحتفاظ بالسعر الأصلي الحالي لكل متغيّر.
 Price updated for {0} of {1} selected. {2} failed,تم تحديث السعر لـ {0} من {1} محددة. فشل {2}
-Wholesale access given. Email the customer to let them know — no automatic email is sent.,تم منح صلاحية الشراء بالجملة. راسل العميل بالبريد الإلكتروني لإبلاغه — لا تُرسل رسالة تلقائية.
+Wholesale access given and emailed to {0},تم منح صلاحية الشراء بالجملة وإرسال رسالة إلى {0}
+Wholesale access given. No email was sent.,تم منح صلاحية الشراء بالجملة. لم تُرسل رسالة بريد إلكتروني.
+Your {store_name} wholesale account is approved,تمت الموافقة على حساب الجملة الخاص بك في {store_name}
+Wholesale approved,الموافقة على حساب الجملة
+Sent when you give a customer wholesale access.,تُرسل عندما تمنح العميل صلاحية الشراء بالجملة.
+Sign in to see wholesale prices at {0}.,سجّل الدخول لرؤية أسعار الجملة في {0}.
+"{0}, your wholesale account is approved.",{0}، تمت الموافقة على حساب الجملة الخاص بك.
+Your wholesale account is approved.,تمت الموافقة على حساب الجملة الخاص بك.
+Sign in at {0} with {1} to see wholesale prices.,سجّل الدخول إلى {0} باستخدام {1} لرؤية أسعار الجملة.
+See wholesale prices,عرض أسعار الجملة
+You're receiving this because {0} gave your account wholesale access.,تصلك هذه الرسالة لأن {0} منح حسابك صلاحية الشراء بالجملة.
 "They return to retail prices and can no longer open or pay existing wholesale quotes. Past orders stay the same, and they are not emailed.",سيعود إلى أسعار التجزئة ولن يتمكن بعد الآن من فتح عروض أسعار الجملة الحالية أو دفعها. تبقى الطلبات السابقة كما هي، ولا تُرسل إليه رسالة بريد إلكتروني.
 They stay on retail prices and can apply again. They are not emailed automatically.,يبقى على أسعار التجزئة ويمكنه التقديم مرة أخرى. لا تُرسل إليه رسالة بريد إلكتروني تلقائيًا.
 Keep pending,الإبقاء قيد المراجعة
@@ -7099,6 +7118,13 @@ Billing & contact,الفوترة والتواصل
 Sent by email,أُرسلت عبر البريد الإلكتروني
 To send,بانتظار الإرسال
 "Not enough stock to confirm this order. {0}. Add stock, then confirm it again.",المخزون لا يكفي لتأكيد هذا الطلب. {0}. أضف مخزونًا، ثم أكّد الطلب مرة أخرى.
+"Not enough stock for these items. {0}. Add stock, then try again.",المخزون لا يكفي لهذه المنتجات. {0}. أضف مخزونًا، ثم حاول مرة أخرى.
 "{0}: {1} needed, {2} available","{0}: المطلوب {1}، والمتاح {2}"
 This order link no longer works,لم يعد رابط الطلب هذا يعمل
 "A newer link may have replaced it. Enter your order number and email, and we will email you a new link.","ربما حلّ محله رابط أحدث. أدخل رقم طلبك وبريدك الإلكتروني، وسنرسل إليك رابطًا جديدًا عبر البريد الإلكتروني."
+This cannot be undone.,لا يمكن التراجع عن هذا الإجراء.
+"This cannot be undone. This order is already refunded in full, so no more money goes back.",لا يمكن التراجع عن هذا الإجراء. تم استرداد مبلغ هذا الطلب بالكامل، لذلك لن يُعاد أي مبلغ آخر.
+{0} will be refunded to the original payment method.,سيتم استرداد {0} إلى وسيلة الدفع الأصلية.
+Return {0} to the customer yourself first. Cancelling only records that refund and does not send the money.,أعد {0} إلى العميل بنفسك أولًا. يسجّل الإلغاء هذا الاسترداد فقط ولا يرسل المبلغ.
+{0} will go back to the gift card balance.,سيُعاد {0} إلى رصيد بطاقة الهدية.
+Refund the payment recorded on this order before you cancel it.,استرد الدفعة المسجلة على هذا الطلب قبل إلغائه.

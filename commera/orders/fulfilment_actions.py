@@ -33,6 +33,7 @@ from commera.orders.packages import (
 	read_order_packages,
 	submit_fulfilled_delivery_note,
 	units_text,
+	validate_delivery_stock,
 )
 from commera.orders.payments import (
 	read_order_payments_detail,
@@ -83,6 +84,7 @@ def start_packing_package(sales_order: str, items: str | list | None = None) -> 
 	dn = build_delivery_note_for_picks(order, selected, ratio)
 	dn.custom_fulfilment_status = "Processing"
 	dn.insert()
+	validate_delivery_stock(dn)
 
 	total_units = sum(selected.values())
 	log_fulfilment_event(
@@ -157,6 +159,7 @@ def add_items_to_package(sales_order: str, delivery_note: str, items: str | list
 
 	dn.calculate_taxes_and_totals()
 	dn.save()
+	validate_delivery_stock(dn)
 
 	pkg_no = get_package_number(order.name, dn.name)
 	total_units = sum(selected.values())
@@ -273,6 +276,7 @@ def fulfil_draft_package(sales_order: str, delivery_note: str) -> dict:
 	dn.custom_fulfilment_status = "Fulfilled"
 	dn.custom_fulfilled_at = now_datetime()
 	dn.save()
+	validate_delivery_stock(dn)
 	dn.submit()
 
 	total_units = sum(flt(row.qty) for row in dn.items)

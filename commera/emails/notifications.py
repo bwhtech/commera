@@ -6,7 +6,17 @@ from frappe import _, _lt
 from frappe.contacts.doctype.address.address import get_company_address
 from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.translate import print_language
-from frappe.utils import add_to_date, cint, cstr, flt, formatdate, get_url, now_datetime, strip_html
+from frappe.utils import (
+	add_to_date,
+	cint,
+	cstr,
+	flt,
+	formatdate,
+	get_url,
+	now_datetime,
+	strip_html,
+	validate_email_address,
+)
 from frappe.utils.jinja import get_email_from_template
 
 from commera.catalog.images import get_item_images
@@ -41,6 +51,7 @@ EMAIL_SUBJECTS = {
 	"order_returned": _lt("We received your return for order {order_number}"),
 	"payment_failed": _lt("Your payment to {store_name} didn't go through"),
 	"quote_ready": _lt("Your quote {quote_id} is ready"),
+	"wholesale_approved": _lt("Your {store_name} wholesale account is approved"),
 	"abandoned_checkout": _lt("You left items in your cart at {store_name}"),
 	"gift_card_issued": _lt("Your {store_name} gift card is ready"),
 	"gift_card_received": _lt("You received a {store_name} gift card"),
@@ -90,6 +101,10 @@ EMAIL_LABELS = {
 	"quote_ready": {
 		"label": _lt("Quote ready"),
 		"description": _lt("Sent when a wholesale quote is ready for the buyer to review and pay."),
+	},
+	"wholesale_approved": {
+		"label": _lt("Wholesale approved"),
+		"description": _lt("Sent when you give a customer wholesale access."),
 	},
 	"abandoned_checkout": {
 		"label": _lt("Abandoned checkout"),
@@ -567,6 +582,36 @@ def send_quote_ready_email(quotation):
 			reference=quotation,
 			language=quotation.language,
 		)
+
+
+def get_wholesale_approved_context(customer_name: str | None, account_email: str, language: Language) -> dict:
+	origin = get_order_email_origin()
+	return {
+		"brand": get_brand_context(origin=origin),
+		"store_name": get_store_name(),
+		"first_name": (customer_name or "").split(" ")[0],
+		"account_email": account_email,
+		"wholesale_url": urljoin(origin, f"/{language.code.lower()}/b2b/apply"),
+	}
+
+
+def send_wholesale_approved_email(customer) -> str | None:
+	recipient = validate_email_address(get_portal_user_email(customer.name) or customer.email_id or "")
+	if not recipient or not is_customer_email_enabled("wholesale_approved"):
+		return None
+	if not frappe.flags.mute_emails and not EmailAccount.find_outgoing():
+		return None
+	languages = StorefrontLanguages.load()
+	language = languages.find(customer.language) or languages.default
+	with print_language(language.code):
+		send_customer_email(
+			"wholesale_approved",
+			[recipient],
+			get_wholesale_approved_context(customer.customer_name, recipient, language),
+			reference=customer,
+			language=language.code,
+		)
+	return recipient
 
 
 def get_invoice_print_format() -> str:

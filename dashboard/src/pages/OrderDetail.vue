@@ -36,6 +36,7 @@ import { erpnextLink, printUrl } from '../data/erpnext'
 import { errorMessage } from '../data/errors'
 import { moneyIn, shortDate } from '../data/format'
 import { compactMaskedCode, giftCardStatusKey } from '../data/giftCards'
+import { describeCancellation } from '../data/orderCancellation'
 import { emailCustomer } from '../data/recordEmail'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
@@ -199,6 +200,13 @@ const orderActions = [
     condition: () => Boolean(!refundStatusRequest.loading && !refundStatusRequest.error && refundStatus.value.can_refund && order.value?.can_record_payment),
     onClick: () => (refundOpen.value = true),
   },
+  {
+    label: __('Cancel order'),
+    icon: 'lucide-ban',
+    theme: 'red',
+    condition: () => Boolean(!refundStatusRequest.loading && !refundStatusRequest.error && refundStatus.value.cancellation),
+    onClick: handleCancelOrder,
+  },
 ]
 
 const erpActions = [
@@ -236,6 +244,7 @@ const activePackage = computed(() => packages.value.find((pkg) => pkg.id === ui.
 
 // Admin write actions.
 const confirmAction = useAdminAction('orders.confirm_order')
+const cancelOrderAction = useAdminAction('orders.cancel_order')
 const markProcessingAction = useAdminAction('fulfilment.mark_processing')
 const fulfilItemsAction = useAdminAction('fulfilment.fulfil_items')
 const addToPackageAction = useAdminAction('fulfilment.add_to_package')
@@ -252,11 +261,12 @@ const markNotDeliveredAction = useAdminAction('fulfilment.mark_package_not_deliv
 const recordPaymentAction = useAdminAction('fulfilment.record_payment')
 const recordLabelAction = useAdminAction('fulfilment.record_label_printed')
 
+const moreActionsButton = ref(null)
 const busyAction = ref(null)
 const confirming = ref(false)
 const dialogBusy = ref(false)
 
-async function runAction(key, action, params, successMessage, { reloadRefund = false } = {}) {
+async function runAction(key, action, params, successMessage) {
   if (busyAction.value) return false
   busyAction.value = key
   try {
@@ -266,7 +276,7 @@ async function runAction(key, action, params, successMessage, { reloadRefund = f
     if (typeof message === 'string' && message) toast.success(message)
     else if (message?.title) toast.success(message.title, message.options)
     await orderRequest.reload()
-    if (reloadRefund) refundStatusRequest.reload()
+    refundStatusRequest.reload()
     return true
   } finally {
     busyAction.value = null
@@ -284,6 +294,27 @@ async function confirmOrder() {
   } finally {
     confirming.value = false
   }
+}
+
+async function handleCancelOrder() {
+  if (busyAction.value) return
+  const salesOrder = order.value.name
+  const { cancellation, currency, precision } = refundStatus.value
+  const confirmed = await askConfirm({
+    title: __('Cancel this order?'),
+    message: describeCancellation(cancellation, (amount) => moneyIn(amount, currency, precision)),
+    confirmLabel: __('Cancel order'),
+    cancelLabel: __('Keep order'),
+    returnFocus: () => moreActionsButton.value?.$el?.focus({ preventScroll: true }),
+  })
+  if (!confirmed) return
+  const cancelled = await runAction(
+    'cancel_order',
+    cancelOrderAction,
+    { sales_order: salesOrder, expected_version: cancellation.version },
+    __('Order cancelled'),
+  )
+  if (!cancelled) reloadAfterRefund()
 }
 
 function handleMarkProcessing(items) {
@@ -442,7 +473,6 @@ function handleDeliverClick(deliveryNote) {
     markDeliveredAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
     __('Package {0} marked as delivered', [pkg?.no ?? '']),
-    { reloadRefund: true },
   )
 }
 
@@ -649,6 +679,7 @@ const loadFailure = computed(() =>
         />
         <Dropdown :options="moreActions" align="end">
           <Button
+            ref="moreActionsButton"
             icon="lucide-ellipsis"
             :label="__('More actions')"
             class="max-sm:relative max-sm:before:absolute max-sm:before:-inset-1"
