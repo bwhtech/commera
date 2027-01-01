@@ -1,0 +1,9 @@
+packages:
+  - "packages/*"
+  - "starters/*"
+
+linkWorkspacePackages: true
+preferWorkspacePackages: true
+allowBuilds:
+  esbuild: true
+  sharp: true

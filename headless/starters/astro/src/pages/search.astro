@@ -1,0 +1,56 @@
+---
+import Layout from "../layouts/Layout.astro";
+import {
+	format_money,
+	get_shopper_context,
+	load_shop_info,
+	safe_get_cart,
+} from "../lib/commera.js";
+
+const shop = await load_shop_info();
+const ctx = await get_shopper_context(Astro.cookies, Astro.request, {
+	client_address: Astro.clientAddress,
+});
+const query = Astro.url.searchParams.get("q")?.trim() ?? "";
+
+const [results, cart] = await Promise.all([
+	query ? ctx.client.products.get_list({ query, page_size: 24 }) : Promise.resolve(null),
+	safe_get_cart(ctx, Astro.cookies),
+]);
+---
+
+<Layout title={query ? `Search: ${query}` : "Search"} cart_count={cart?.total_quantity ?? 0} shop={shop}>
+	<h1 style="margin: 0 0 1rem; font-size: 2rem;">Search catalog</h1>
+	<form method="GET" action="/search" style="display: flex; gap: 0.75rem; margin-bottom: 2rem; max-width: 520px;">
+		<input
+			type="search"
+			name="q"
+			value={query}
+			placeholder="Search products..."
+			class="btn"
+			style="flex: 1; border-radius: 8px; text-align: left;"
+		/>
+		<button type="submit" class="btn btn-primary">Search</button>
+	</form>
+
+	{results && (
+		<>
+			<p class="muted" style="margin-bottom: 1.25rem;">
+				{results.total} result(s) for "{query}"
+			</p>
+			<div class="grid">
+				{results.products.map((product) => (
+					<a class="card" href={`/products/${product.handle}`}>
+						<div class="card-media">
+							{product.image && <img src={ctx.client.asset_url(product.image)} alt={product.title} loading="lazy" />}
+						</div>
+						<div class="card-body">
+							<div style="font-weight: 600;">{product.title}</div>
+							<div class="muted">{format_money(product.price, product.currency)}</div>
+						</div>
+					</a>
+				))}
+			</div>
+		</>
+	)}
+</Layout>

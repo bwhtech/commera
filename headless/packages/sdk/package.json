@@ -1,0 +1,66 @@
+{
+	"name": "@commera/sdk",
+	"version": "0.1.0",
+	"description": "Typed TypeScript SDK for headless Commera storefronts, OAuth, and webhooks.",
+	"license": "MIT",
+	"author": "BuildWithHussain (BWH Studios)",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/bwhtech/commera.git",
+		"directory": "headless/packages/sdk"
+	},
+	"homepage": "https://commera.app",
+	"bugs": {
+		"url": "https://github.com/bwhtech/commera/issues"
+	},
+	"keywords": [
+		"commera",
+		"ecommerce",
+		"headless",
+		"erpnext",
+		"frappe",
+		"storefront",
+		"sdk",
+		"typescript"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"publishConfig": {
+		"access": "public"
+	},
+	"engines": {
+		"node": ">=20"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./oauth": {
+			"types": "./dist/oauth/index.d.ts",
+			"default": "./dist/oauth/index.js"
+		},
+		"./webhooks": {
+			"types": "./dist/webhooks/index.d.ts",
+			"default": "./dist/webhooks/index.js"
+		}
+	},
+	"files": [
+		"dist",
+		"LICENSE",
+		"README.md"
+	],
+	"scripts": {
+		"build": "rm -rf dist && tsc -p tsconfig.build.json",
+		"prepack": "pnpm build",
+		"prepublishOnly": "pnpm build && pnpm typecheck && pnpm test",
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run",
+		"dev": "tsc -p tsconfig.build.json --watch"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.3",
+		"typescript": "^5.9.3",
+		"vitest": "^4.1.2"
+	}
+}
