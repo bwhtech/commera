@@ -7235,3 +7235,4 @@ Select the URL and copy it manually.,حدّد الرابط وانسخه يدوي
 Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
+"Plugins are paused. The user {0} is turned off, or Commera did not make it.",الإضافات متوقفة مؤقتًا. المستخدم {0} مُعطّل، أو لم ينشئه Commera.

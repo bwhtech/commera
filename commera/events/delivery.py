@@ -13,6 +13,7 @@ from rq.job import JobStatus
 
 from commera.events.channels import OWN_LANE_HANDLERS, report_given_up
 from commera.plugins.hooks import get_handler_app
+from commera.plugins.user import is_plugin_user_ready
 from commera.sdk import as_plugin_user
 from commera.sdk.events import CommeraEvent
 
@@ -61,6 +62,9 @@ def run_app_deliveries(lane: str, reference_doctype: str, reference_name: str, l
 	app = get_handler_app(lane)
 	if app not in frappe.get_installed_apps():
 		fail_uninstalled_app_deliveries(app)
+		return
+	# The deliveries stay queued and run once the plugin user is back on.
+	if not is_plugin_user_ready():
 		return
 
 	with as_plugin_user(app):
@@ -224,6 +228,8 @@ def set_delivery_state(delivery_name: str, expected_status: str | tuple, values:
 
 def run_due_deliveries():
 	release_stale_claims()
+	if not is_plugin_user_ready():
+		return
 	for lane in get_due_lanes():
 		enqueue_app_deliveries(
 			lane.lane, lane.reference_doctype, lane.reference_name, lane.lane_event or None
