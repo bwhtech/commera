@@ -91,8 +91,6 @@ def validate_stock_available(items, *, from_quotation=False):
 
 
 def hold_order_stock(sales_order):
-	"""The last check for a cash on delivery order. Run it after insert: the order number is locked by then,
-	so shoppers paying together queue here instead of deadlocking."""
 	refuse_shortfalls(
 		[
 			format_shortfall(row["item_name"], row["needed"], row["available"])

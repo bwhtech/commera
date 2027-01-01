@@ -302,7 +302,6 @@ class TestStockHold(IntegrationTestCase):
 				quotation.cancel()
 			frappe.delete_doc("Quotation", quotation_name, force=True)
 			frappe.delete_doc("Customer", customer, force=True, ignore_missing=True)
-			# Order numbers are reused after a delete, so leftovers would mix with a later test's order.
 			references = ["in", [*order_names, quotation_name]]
 			events = frappe.get_all("Commera Event", {"reference_name": references}, pluck="name")
 			frappe.db.delete("Commera Event Delivery", {"parent": ["in", events or [""]]})

@@ -617,7 +617,6 @@ def confirm_order(sales_order: str):
 
 
 def validate_order_stock(order):
-	# An order typed into ERPNext may be a backorder; only one placed in the store was promised from stock.
 	if order.order_type != STORE_ORDER_TYPE or not order.custom_order_access_key:
 		return
 	shortfalls = [

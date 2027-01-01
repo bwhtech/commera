@@ -142,8 +142,6 @@ def get_pos_reserved_qtys(item_codes, warehouse):
 
 
 def is_unconfirmed_order(sales_order):
-	"""A store order placed but not confirmed yet. Only checkout gives a draft its access key."""
-	# status is indexed and docstatus is not; a discarded draft keeps the status.
 	return (
 		(sales_order.status == "Draft")
 		& (sales_order.docstatus == 0)
@@ -174,7 +172,6 @@ def has_unconfirmed_orders() -> bool:
 
 
 def get_held_lines_query():
-	"""Lines of unconfirmed orders. ERPNext reserves stock only from the confirmation on."""
 	sales_order = frappe.qb.DocType("Sales Order")
 	line = frappe.qb.DocType("Sales Order Item")
 	return (
@@ -208,8 +205,6 @@ def get_held_qtys(item_codes, warehouse) -> dict[str, float]:
 
 
 def lock_order_shortfalls(sales_order) -> list[dict]:
-	"""Items the order's warehouses cannot cover, in the line's unit, with its own hold left out.
-	The stock stays locked until commit, so two orders cannot both take the last unit."""
 	lines = get_stock_lines(sales_order)
 	if not lines:
 		return []
@@ -257,14 +252,12 @@ def get_stock_lines(sales_order) -> list:
 
 
 def lock_free_qtys(sales_order: str, keys) -> dict[tuple[str, str], float]:
-	"""Stock no other order, invoice, or hold has taken, by (warehouse, item code)."""
 	bin_doctype = frappe.qb.DocType("Bin")
 	line = frappe.qb.DocType("Sales Order Item")
 	warehouses = list({warehouse for warehouse, _item_code in keys})
 	item_codes = list({item_code for _warehouse, item_code in keys})
 	free = dict.fromkeys(keys, 0.0)
 
-	# Locking reads: a plain one would miss an order committed while this request waited for the Bin.
 	with latest_committed_reads():
 		bins = (
 			frappe.qb.from_(bin_doctype)
