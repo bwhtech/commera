@@ -8,8 +8,22 @@ concurrency:
   group: claude-implement-${{ github.event.issue.number }}
 
 jobs:
-  implement:
+  gate:
     if: github.event.label.name == 'claude-implement'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check the person who added the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          permission=$(gh api "repos/${{ github.repository }}/collaborators/$SENDER/permission" --jq .permission)
+          case "$permission" in admin|maintain|write) ;; *) echo "$SENDER cannot start an implementation" >&2; exit 1 ;; esac
+
+  implement:
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
@@ -53,7 +67,7 @@ jobs:
         with:
           ref: develop
           fetch-depth: 0
-          token: ${{ steps.app-token.outputs.token || github.token }}
+          persist-credentials: false
 
       - name: Create branch
         run: git switch -c "claude/issue-${{ github.event.issue.number }}-${{ github.run_id }}"
@@ -101,7 +115,7 @@ jobs:
             3. If the change is visible in the UI, check it in the running site at http://localhost:8000
                (Administrator / admin) with agent-browser. Attach screenshots to the PR body only —
                never commit screenshots, living plan files, or archives to git (`scripts/check_repo_rules.py` blocks them).
-            4. Commit with a conventional one-line message, push the branch, and open a PR against develop
+            4. Commit with a conventional one-line message, push with `git push -u origin HEAD`, and open a PR against develop
                with `gh pr create` whose body starts with `Closes #${{ github.event.issue.number }}`.
             5. Comment the PR link on the issue. If you cannot finish, comment what blocked you instead.
 
@@ -109,7 +123,7 @@ jobs:
             secrets, workflows, other repositories or anything outside this change.
           claude_args: |
             --max-turns 200
-            --allowedTools "Skill,Read,Edit,MultiEdit,Write,Grep,Glob,Bash(bench:*),Bash(cd:*),Bash(agent-browser:*),Bash(python3:*),Bash(git diff:*),Bash(git status:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git log:*),Bash(git switch:*),Bash(pre-commit run:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*)"
+            --allowedTools "Skill,Read,Edit,MultiEdit,Write,Grep,Glob,Bash(bench:*),Bash(cd:*),Bash(agent-browser:*),Bash(python3 scripts/check_repo_rules.py:*),Bash(python3 scripts/check_comment_length.py:*),Bash(git diff:*),Bash(git status:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin HEAD),Bash(git log:*),Bash(pre-commit run:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*)"
 
       - name: Show bench output
         if: always()
