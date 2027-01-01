@@ -106,6 +106,15 @@ up() {
 	in_box "bench --site $site migrate" >&2
 	in_box "test -f ~/.pr_seeded || { bench --site $site execute commera.setup.testing.before_tests && bench --site $site execute commera.setup.demo.store.install_store_demo --kwargs \"{\\\"currency\\\": \\\"INR\\\"}\" && touch ~/.pr_seeded; }" >&2
 
+	# The box is public, so neither seeded account may keep the password it was created with.
+	in_box "bash -s $site" >&2 <<'BOX'
+set -euo pipefail
+test -s ~/.pr_password || (umask 077 && openssl rand -hex 16 > ~/.pr_password)
+bench --site "$1" set-admin-password "$(cat ~/.pr_password)"
+seeded_user=$(bench --site "$1" execute frappe.db.get_value --args '["User", {"email": "test@lifestyle.local"}, "name"]' | tail -1 | tr -d '"')
+[ -z "$seeded_user" ] || bench --site "$1" set-password "$seeded_user" "$(cat ~/.pr_password)"
+BOX
+
 	in_box "tar -xzf - -C apps/commera && ln -sfn ../../apps/commera/commera/public sites/assets/commera" < "$assets" >&2
 	as_root "supervisorctl restart all > /dev/null" >&2
 
