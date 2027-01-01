@@ -1,3 +1,50 @@
+## v16.0.0
+
+### What's Changed
+* feat(commera_standard): redesign gift cards from product page to order page by @Rl0007 in https://github.com/bwhtech/commera/pull/1038
+* feat(skills): add a plugin development skill for coding agents by @Rl0007 in https://github.com/bwhtech/commera/pull/1040
+* fix(storefront): follow the size attribute order by @Rl0007 in https://github.com/bwhtech/commera/pull/1030
+* feat(website): add five Commera wins to the Shopify comparison by @NagariaHussain in https://github.com/bwhtech/commera/pull/1043
+* fix(compat): make Commera install on ERPNext 16 again by @gajjug004 in https://github.com/bwhtech/commera/pull/1041
+* fix(import): sell at the plain price when the sale price is empty by @Rl0007 in https://github.com/bwhtech/commera/pull/1045
+* fix(gift-cards): need a picked date before saving the expiration date by @Rl0007 in https://github.com/bwhtech/commera/pull/1050
+* fix(emails): show the rounding line in order emails by @Rl0007 in https://github.com/bwhtech/commera/pull/1051
+* fix(orders): show a store page for a replaced order link by @Rl0007 in https://github.com/bwhtech/commera/pull/1049
+* fix(orders): list product discounts in order summaries by @Rl0007 in https://github.com/bwhtech/commera/pull/1047
+* test(cart): give the empty cart link test its own request by @Rl0007 in https://github.com/bwhtech/commera/pull/1053
+* fix(cart): open the sign-in page from check out when guest checkout is off by @Rl0007 in https://github.com/bwhtech/commera/pull/1054
+* fix(checkout): say why cash on delivery is refused for a gift card cart by @Rl0007 in https://github.com/bwhtech/commera/pull/1056
+* fix(storefront): record checkout start on commera standard by @Rl0007 in https://github.com/bwhtech/commera/pull/1060
+* fix(pages): point owners to the draft that holds a page title by @Rl0007 in https://github.com/bwhtech/commera/pull/1061
+* fix(website): show AI agents immediately after the homepage hero by @NagariaHussain in https://github.com/bwhtech/commera/pull/1062
+* ci: build a fresh test site each year by @Rl0007 in https://github.com/bwhtech/commera/pull/1066
+* fix(checkout): create the cod charge account for the store by @Rl0007 in https://github.com/bwhtech/commera/pull/1044
+* fix(analytics): refuse to turn on ga4 or meta without an id by @Rl0007 in https://github.com/bwhtech/commera/pull/1048
+* fix(orders): load refund chains on frappe 16 by @Rl0007 in https://github.com/bwhtech/commera/pull/1046
+* fix(stock): hold stock for unconfirmed cash on delivery orders by @Rl0007 in https://github.com/bwhtech/commera/pull/1052
+* feat(orders): start the refund amount at the returned items' value by @Rl0007 in https://github.com/bwhtech/commera/pull/1055
+* style: remove added comments and docstrings by @Rl0007 in https://github.com/bwhtech/commera/pull/1063
+* fix(orders): stop treating gift-card-only orders as shipments by @Rl0007 in https://github.com/bwhtech/commera/pull/1058
+* fix(gift-cards): keep gift cards untaxed when a tax account is added later by @Rl0007 in https://github.com/bwhtech/commera/pull/1059
+* fix: name the demo storefront "Demo Store" by @NagariaHussain in https://github.com/bwhtech/commera/pull/1071
+* feat(orders): let store owners cancel an order from the dashboard by @Rl0007 in https://github.com/bwhtech/commera/pull/1067
+* fix(orders): name the short product when packing or shipping by @Rl0007 in https://github.com/bwhtech/commera/pull/1069
+* fix(auth): send a sign-in code to guests who have an order by @Rl0007 in https://github.com/bwhtech/commera/pull/1070
+* feat(taxes): add a tax rate without leaving commera settings by @Rl0007 in https://github.com/bwhtech/commera/pull/1072
+* feat(wholesale): email the customer when wholesale access is approved by @Rl0007 in https://github.com/bwhtech/commera/pull/1076
+* fix(cart): warn when stock falls below the cart quantity by @Rl0007 in https://github.com/bwhtech/commera/pull/1068
+* fix(catalog): keep the merchant's order for options other than size by @Rl0007 in https://github.com/bwhtech/commera/pull/1064
+* fix(wholesale): state the cash on delivery fee on quotes and quote emails by @Rl0007 in https://github.com/bwhtech/commera/pull/1074
+* fix(emails): email the shopper when a manual refund is recorded by @Rl0007 in https://github.com/bwhtech/commera/pull/1073
+* fix(orders): say a short order can be split by @Rl0007 in https://github.com/bwhtech/commera/pull/1077
+* fix(orders): treat store pickup orders as pickups, not deliveries by @Rl0007 in https://github.com/bwhtech/commera/pull/1075
+* test(emails): ignore jobs left in the queue by earlier tests by @Rl0007 in https://github.com/bwhtech/commera/pull/1080
+
+### New Contributors
+* @gajjug004 made their first contribution in https://github.com/bwhtech/commera/pull/1041
+
+**Full Changelog**: https://github.com/bwhtech/commera/compare/v16.0.0-rc.7...v16.0.0
+
 ## v16.0.0-rc.7
 
 ### What's Changed
