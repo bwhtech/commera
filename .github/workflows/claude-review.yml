@@ -9,25 +9,26 @@ on:
 concurrency:
   group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
 
+env:
+  PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+  COMMENT_ID: ${{ github.event.comment.id }}
+
 jobs:
-  review:
+  start:
     if: >-
       (github.event_name == 'pull_request_target' && github.event.label.name == 'claude-review') ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
        startsWith(github.event.comment.body, '/review') &&
        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association))
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     permissions:
       contents: read
       issues: write
       pull-requests: write
-      id-token: write
-
-    env:
-      PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
-      COMMENT_ID: ${{ github.event.comment.id }}
-
+    outputs:
+      head: ${{ steps.pr.outputs.head }}
+      bot: ${{ steps.app-token.outputs.app-slug || 'github-actions' }}
     steps:
       - name: Remove label
         if: github.event_name == 'pull_request_target'
@@ -55,13 +56,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: echo "head=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json headRefOid --jq .headRefOid)" >> "$GITHUB_OUTPUT"
 
+  # Reads untrusted code and text, so this job can write nothing but its own artifacts.
+  review:
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      checks: read
+      statuses: read
+      id-token: write
+    steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - uses: actions/checkout@v7
         with:
-          ref: ${{ steps.pr.outputs.head }}
+          ref: ${{ needs.start.outputs.head }}
           path: pr
           persist-credentials: false
           allow-unsafe-pr-checkout: true
@@ -72,7 +86,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REVIEW_REQUEST: ${{ github.event.comment.body }}
-        run: .github/scripts/review-context.sh "$PR_NUMBER" "${{ steps.app-token.outputs.app-slug || 'github-actions' }}" context
+        run: .github/scripts/review-context.sh "$PR_NUMBER" "${{ needs.start.outputs.bot }}" context
 
       - uses: anthropics/claude-code-action@v1
         id: claude
@@ -82,7 +96,7 @@ jobs:
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ env.PR_NUMBER }}
-            HEAD SHA: ${{ steps.pr.outputs.head }}
+            HEAD SHA: ${{ needs.start.outputs.head }}
 
             Review this pull request yourself, following ~/.claude/agents/frappe-reviewer.md and
             .github/review/method.md, then write review.json. Do not start subagents: in this runner a
@@ -98,7 +112,7 @@ jobs:
           claude_args: |
             --max-turns 80
             --add-dir pr
-            --allowedTools "Read,Grep,Glob,Write,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*)"
+            --allowedTools "Read,Grep,Glob,Edit(./review.json),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*)"
 
       - name: Keep the session log
         if: always() && steps.claude.outputs.execution_file != ''
@@ -108,27 +122,62 @@ jobs:
           path: ${{ steps.claude.outputs.execution_file }}
           retention-days: 7
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: claude-review
+          path: review.json
+          retention-days: 7
+
+  post:
+    needs: [start, review]
+    if: always() && needs.start.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Get frappe-reviewer token
+        id: app-token
+        if: vars.FRAPPE_REVIEWER_APP_ID != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.FRAPPE_REVIEWER_APP_ID }}
+          private-key: ${{ secrets.FRAPPE_REVIEWER_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v7
+        if: needs.review.result == 'success'
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        if: needs.review.result == 'success'
+        with:
+          name: claude-review
+
       - name: Post the review
+        if: needs.review.result == 'success'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-          REVIEW_COMMIT: ${{ steps.pr.outputs.head }}
-        run: .github/scripts/post-review.sh "$PR_NUMBER" review.json "${{ steps.app-token.outputs.app-slug || 'github-actions' }}"
+          REVIEW_COMMIT: ${{ needs.start.outputs.head }}
+        run: .github/scripts/post-review.sh "$PR_NUMBER" review.json "${{ needs.start.outputs.bot }}"
 
       - name: Offer to apply the fixes
-        if: hashFiles('review.json') != ''
+        if: needs.review.result == 'success'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
         run: |
           if jq -e '.event == "REQUEST_CHANGES"' review.json > /dev/null; then
-            .github/scripts/offer-fix.sh "$PR_NUMBER" "${{ steps.app-token.outputs.app-slug || 'github-actions' }}"
+            .github/scripts/offer-fix.sh "$PR_NUMBER" "${{ needs.start.outputs.bot }}"
           fi
 
       - name: Report the outcome
         if: always() && github.event_name == 'issue_comment'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-          OUTCOME: ${{ job.status == 'success' && '+1' || 'confused' }}
-          BOT: ${{ steps.app-token.outputs.app-slug || 'github-actions' }}
+          OUTCOME: ${{ job.status == 'success' && needs.review.result == 'success' && '+1' || 'confused' }}
+          BOT: ${{ needs.start.outputs.bot }}
         run: |
           reactions="repos/${{ github.repository }}/issues/comments/$COMMENT_ID/reactions"
           gh api -X POST "$reactions" -f content="$OUTCOME" --silent
