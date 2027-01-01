@@ -13,6 +13,7 @@ from frappe.utils.data import add_days, cint, cstr, flt, formatdate, getdate, st
 from commera.api.admin.inventory import get_inventory
 from commera.api.admin.plugins import query_deliveries
 from commera.catalog.publish import get_unpublishable_options
+from commera.catalog.stock import lock_order_shortfalls
 from commera.checkout.charges import get_order_charge_lines
 from commera.discounts.allocations import get_allocations, get_discount_rows, get_price_discount_rows
 from commera.emails.notifications import get_invoice_print_format
@@ -62,6 +63,7 @@ from commera.platform.compat import make_delivery_note
 from commera.platform.db import latest_committed_reads, retry_on_deadlock
 from commera.platform.list_query import get_list_order_by, parse_list_conditions
 from commera.platform.store_config import get_store_currency
+from commera.sdk import STORE_ORDER_TYPE
 
 # How many rows each Home panel shows before it sends the owner to the full screen.
 OVERVIEW_PANEL_LENGTH = 5
@@ -595,12 +597,14 @@ def can_fulfil_order(order, state) -> bool:
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock
 def confirm_order(sales_order: str):
 	frappe.has_permission("Sales Order", doc=sales_order, ptype="submit", throw=True)
 
 	order = frappe.get_doc("Sales Order", sales_order)
 	if order.docstatus != 0:
 		frappe.throw(_("Only an order waiting for confirmation can be confirmed."))
+	validate_order_stock(order)
 	order.submit()
 	first_name = (order.customer_name or order.customer or "").split(" ")[0]
 	log_fulfilment_event(
@@ -610,6 +614,23 @@ def confirm_order(sales_order: str):
 	)
 
 	return {"sales_order": order.name}
+
+
+def validate_order_stock(order):
+	if order.order_type != STORE_ORDER_TYPE or not order.custom_order_access_key:
+		return
+	shortfalls = [
+		_("{0}: {1} needed, {2} available").format(
+			row["item_name"], f"{row['needed']:g}", f"{row['available']:g}"
+		)
+		for row in lock_order_shortfalls(order)
+	]
+	if shortfalls:
+		frappe.throw(
+			_("Not enough stock to confirm this order. {0}. Add stock, then confirm it again.").format(
+				"; ".join(shortfalls)
+			)
+		)
 
 
 @frappe.whitelist(methods=["POST"])
