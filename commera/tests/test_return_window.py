@@ -18,7 +18,7 @@ from commera.orders.shopper_view.order_list import build_order_list_view
 from commera.platform.compat import make_delivery_note
 from commera.sdk.account import get_return_options
 from commera.shipping.testing import insert_shipment_record
-from commera.tests.test_admin_orders import make_test_sales_order
+from commera.tests.test_admin_orders import ensure_fiscal_year, make_test_sales_order
 from commera.tests.test_order_access import make_website_user
 
 DISPATCHED = "2026-01-01 10:00:00"
@@ -32,6 +32,7 @@ class TestReturnWindow(IntegrationTestCase):
 		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.set_user, "Administrator")
+		ensure_fiscal_year(DISPATCHED)
 		self.set_return_period(7)
 		self.shopper = make_website_user()
 		self.order = make_test_sales_order()

@@ -728,6 +728,8 @@ class CheckoutState(TypedDict):
 	amount_due: float
 	digital_only: bool
 	contains_gift_card: bool
+	# Why this cart cannot be paid on delivery; None when it can, or when the store has it off.
+	cod_refusal_reason: str | None
 	dropped_gift_cards: list[DroppedGiftCard]
 	po_no: str | None
 
