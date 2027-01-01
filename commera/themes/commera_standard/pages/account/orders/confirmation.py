@@ -76,14 +76,14 @@ def get_owned_order_summary(order_id):
 		"discounts": raw["discounts"],
 		"shipping": raw["shipping"],
 		"is_digital_only": is_digital_only,
-		"is_store_pickup": raw["is_store_pickup"],
-		"pickup_store": raw["pickup_store"],
+		"is_store_pickup": bool(raw.get("is_store_pickup")),
+		"pickup_store": raw.get("pickup_store"),
 		"plugin_fees": raw["plugin_fees"],
 		"taxes": raw["taxes"],
 		"cod_charge": raw["cod_charge"],
 		"rounding_adjustment": raw["rounding_adjustment"],
 		"payment_mode": _("Pay at pickup")
-		if raw["is_store_pickup"] and raw["payment_mode"] == COD_PAYMENT_MODE
+		if raw.get("is_store_pickup") and raw["payment_mode"] == COD_PAYMENT_MODE
 		else describe_payment_method(raw["payment_mode"]),
 		"payment_state": raw.get("payment_state"),
 		"payment_receipt": raw.get("payment_receipt"),
