@@ -10,9 +10,11 @@
 	<div class="fact">
 		{{ ui.address_block(_("Billed to"), doc.billing, extra_lines=[doc.customer_tax_id and brand.tax_id_label ~ " " ~ doc.customer_tax_id]) }}
 	</div>
+	{% if doc.needs_shipping %}
 	<div class="fact">
 		{{ ui.address_block(_("Shipped to"), doc.shipping, _("Same as billing address")) }}
 	</div>
+	{% endif %}
 	<div class="fact">
 		{{ ui.fact(_("Order"), doc.order_name, doc.transaction_date and _("Placed {0}").format(doc.transaction_date)) }}
 		{{ ui.fact(_("Payment"), doc.payment_method and _(doc.payment_method), doc.payment_status) }}

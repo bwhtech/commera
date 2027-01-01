@@ -123,14 +123,7 @@ def validate_cart(quotation):
 		if qty != cint(qty) or qty < 1:
 			frappe.throw(_("Each cart line needs a whole quantity of at least 1. Please review your cart."))
 	validate_stock_available(
-		[
-			{
-				"variant": {"item_code": row.item_code},
-				"item": {"display_name": row.get("item_name")},
-				"qty": row.qty,
-			}
-			for row in quotation.items
-		],
+		[{"variant": {"item_code": row.item_code}, "qty": row.qty} for row in quotation.items],
 		from_quotation=True,
 	)
 	validate_cart_market(quotation)

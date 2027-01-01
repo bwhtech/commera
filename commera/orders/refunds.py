@@ -37,10 +37,11 @@ from commera.gift_cards.refunds import (
 	validate_and_lock_purchased_gift_cards,
 )
 from commera.gift_cards.settings import is_gift_cards_enabled
-from commera.orders.cancellation import validate_can_cancel, validate_shoppers_order
+from commera.orders.cancellation import can_cancel_order, validate_can_cancel, validate_shoppers_order
 from commera.orders.invoicing import create_monetary_credit_note
 from commera.orders.payments import (
 	REFUND_ORDER_REMARK_PREFIX,
+	can_record_payment,
 	convert_amount,
 	gateway_base_rate,
 	get_refund_entry_original,
@@ -51,9 +52,11 @@ from commera.orders.payments import (
 	read_refunds_by_request,
 	refund_receipt_groups,
 	refund_receipt_key,
+	require_payment_permission,
 	settle_receipt_group,
 )
 from commera.orders.status import update_sales_order_ecommerce_status
+from commera.orders.totals import get_rounded_or_grand_total
 from commera.platform import telemetry
 from commera.platform.db import latest_committed_reads
 from commera.platform.session import system_user_session
@@ -62,6 +65,10 @@ from commera.platform.session import system_user_session
 def cancel_shopper_order(order_id: str):
 	# Before any lock: another shopper's order would wait on its rows and reveal its status.
 	validate_shoppers_order(order_id)
+	cancel_order(order_id)
+
+
+def cancel_order(order_id: str, *, by_staff: bool = False, expected_version: str | None = None):
 	with latest_committed_reads():
 		gateway_requests = lock_receipt_gateway_requests(order_id)
 		quotations = frappe.db.get_values(
@@ -70,22 +77,16 @@ def cancel_shopper_order(order_id: str):
 		if names := sorted({name for name in quotations if name}):
 			frappe.db.get_values("Quotation", {"name": ["in", names]}, "name", for_update=True)
 		order_doc = frappe.get_doc("Sales Order", order_id, for_update=True)
-		validate_can_cancel(order_doc)
+		validate_can_cancel(order_doc, check_owner=not by_staff)
 		invoice_names = read_order_invoice_names(order_id, for_update=True)
-		if invoice_names:
-			# A cancellation of another order may already hold its invoice items.
-			invoiced_orders = frappe.db.get_values(
-				"Sales Invoice Item",
-				{"parent": ["in", invoice_names]},
-				"sales_order",
-				pluck=True,
-				for_update=True,
-				wait=False,
+		if shares_invoice_with_another_order(order_id, invoice_names, for_update=True):
+			frappe.throw(
+				_("This order shares an invoice with another order. Contact the store to cancel it.")
 			)
-			if any(name and name != order_id for name in invoiced_orders):
-				frappe.throw(
-					_("This order shares an invoice with another order. Contact the store to cancel it.")
-				)
+		if by_staff and order_doc.custom_ecommerce_payment_mode == COD_PAYMENT_MODE:
+			refund_status = get_refund_status(order_id, for_update=True, gateway_requests=gateway_requests)
+			if has_unrefunded_payment(order_id, refund_status, for_update=True):
+				frappe.throw(_("Refund the payment recorded on this order before you cancel it."))
 
 	cancelling = False
 	try:
@@ -93,8 +94,13 @@ def cancel_shopper_order(order_id: str):
 		refund_plan = None
 		if order_doc.custom_ecommerce_payment_mode != "COD":
 			refund_plan = get_multi_tender_refund_plan(
-				order_id, gateway_requests=gateway_requests, cancelling=True
+				order_id,
+				gateway_requests=gateway_requests,
+				cancelling=True,
+				expected_version=expected_version,
 			)
+			if refund_plan and by_staff:
+				require_payment_permission(order_id)
 
 		if invoice_names:
 			cancel_order_invoices(invoice_names)
@@ -127,6 +133,90 @@ def cancel_shopper_order(order_id: str):
 				title="Order cancellation failed", reference_doctype="Sales Order", reference_name=order_id
 			)
 		raise
+
+
+def shares_invoice_with_another_order(order_id, invoice_names, *, for_update=False) -> bool:
+	if not invoice_names:
+		return False
+	# A cancellation of another order may already hold its invoice items.
+	invoiced_orders = frappe.db.get_values(
+		"Sales Invoice Item",
+		{"parent": ["in", invoice_names]},
+		"sales_order",
+		pluck=True,
+		for_update=for_update,
+		wait=not for_update,
+	)
+	return any(name and name != order_id for name in invoiced_orders)
+
+
+def has_unrefunded_payment(order_id: str, refund_status: dict, *, for_update=False) -> bool:
+	return refund_status["pending"] or (
+		not refund_status["fully_refunded"] and bool(get_order_payments(order_id, for_update=for_update))
+	)
+
+
+def get_staff_cancellation(order_id: str, refund_status: dict) -> dict | None:
+	order = frappe.get_doc("Sales Order", order_id)
+	if (
+		not frappe.has_permission("Sales Order", doc=order, ptype="submit")
+		or not can_cancel_order(order, check_owner=False)
+		or shares_invoice_with_another_order(order_id, read_order_invoice_names(order_id))
+	):
+		return None
+
+	purchased_cards = get_order_purchased_gift_card_context(
+		order_id, refund_status["total_refundable"], currency=order.currency
+	)["purchased_gift_cards"]
+	if any(line["is_used"] for line in purchased_cards):
+		return None
+
+	if order.custom_ecommerce_payment_mode == COD_PAYMENT_MODE:
+		if has_unrefunded_payment(order_id, refund_status):
+			return None
+		total = 0.0
+	elif refund_status["pending"]:
+		return None
+	elif is_cancelled_without_refund(order_id, refund_status):
+		total = 0.0
+	elif (
+		not refund_status["can_refund"]
+		or is_partly_refundable(refund_status)
+		or pays_back_through_manual_gateway(refund_status)
+		or not can_record_payment(order_id)
+	):
+		return None
+	else:
+		total = refund_status["total_refundable"]
+
+	gateway_share = min(total, refund_status["gateway_refundable"])
+	return {
+		"version": refund_status["version"],
+		"fully_refunded": refund_status["fully_refunded"],
+		"gateway_refund": 0.0 if refund_status["manual"] else gateway_share,
+		"manual_refund": gateway_share if refund_status["manual"] else 0.0,
+		"gift_card_refund": flt(total - gateway_share, get_refund_precision(order.currency)),
+		"disables_gift_cards": bool(purchased_cards),
+	}
+
+
+def is_cancelled_without_refund(order_id: str | None, refund_status: dict) -> bool:
+	return refund_status["fully_refunded"] or bool(
+		not refund_status["can_refund"] and order_id and is_nothing_due(order_id)
+	)
+
+
+def is_partly_refundable(refund_status: dict) -> bool:
+	return bool(
+		refund_status.get("reissue_tenders")
+		or refund_status["total_refundable"] < refund_status["remaining_captured"]
+	)
+
+
+def pays_back_through_manual_gateway(refund_status: dict) -> bool:
+	return refund_status["manual"] and is_manual_refund_gateway(
+		frappe.db.get_value("Payment Entry", refund_status["receipt"], "mode_of_payment")
+	)
 
 
 def read_order_invoice_names(order_id, *, for_update=False):
@@ -326,15 +416,10 @@ def validate_refund_status_for_execution(
 	if cancelling:
 		if refund_status["pending"]:
 			frappe.throw(_("A refund is pending for this order. Try cancelling again when it settles."))
-		if refund_status["fully_refunded"]:
-			return False
-		if not refund_status["can_refund"] and order_id and is_nothing_due(order_id):
+		if is_cancelled_without_refund(order_id, refund_status):
 			return False
 		# A cancellation pays back the original tenders, and an expired gift card takes no money back.
-		if (
-			refund_status.get("reissue_tenders")
-			or refund_status["total_refundable"] < refund_status["remaining_captured"]
-		):
+		if is_partly_refundable(refund_status):
 			frappe.throw(_("This order cannot be fully refunded online. Contact the store to cancel it."))
 	if not refund_status["can_refund"]:
 		frappe.throw(
@@ -423,7 +508,7 @@ def _plan_refund_execution(
 			frappe.throw(_("Contact the store to cancel this order and arrange a manual refund."))
 		if capture.paid_from_account_currency != capture.paid_to_account_currency:
 			frappe.throw(_("This payment crossed currencies; refund it from the accounts desk instead."))
-		planned.append({**leg, "capture": capture})
+		planned.append({**leg, "capture": capture, "cancelling": cancelling})
 	return refund_status, planned
 
 
@@ -550,6 +635,7 @@ def execute_refund_plan(order_id: str, planned_legs: list[dict], *, gateway_requ
 			leg["capture"],
 			leg["amount"] * leg["conversion"],
 			gateway_requests=gateway_requests,
+			cancelling=leg["cancelling"],
 		)
 		gateway_payment_entry = gateway_payment_entry or payment_entry_name
 		payment_entries.append(payment_entry_name)
@@ -655,6 +741,7 @@ def submit_refund_payment_entry(
 	paid_from: str | None = None,
 	gateway_requests=(),
 	emit_telemetry: bool = True,
+	cancelling: bool = False,
 ) -> str:
 	resolved_mode = mode_of_payment or payment_entry_doc.mode_of_payment
 	resolved_paid_from = paid_from or payment_entry_doc.paid_to
@@ -680,6 +767,7 @@ def submit_refund_payment_entry(
 				"remarks": f"{REFUND_ORDER_REMARK_PREFIX}{order_id}",
 			}
 		)
+		new_payment_entry.flags.order_to_email = None if cancelling else order_id
 		new_payment_entry.insert(ignore_permissions=True)
 		new_payment_entry.submit()
 
@@ -927,6 +1015,7 @@ def get_refund_refusal(
 		"non_gift_card_refundable": 0.0,
 		"purchased_gift_cards": [],
 		"total_refundable": 0.0,
+		"returned_refundable": 0.0,
 		"remaining_captured": 0.0,
 		"receipt": None,
 		"receipt_conversion": None,
@@ -1099,6 +1188,38 @@ def is_nothing_due(order_id: str) -> bool:
 	return flt(get_charge_amount(order), precision) == 0
 
 
+def read_returned_value(order) -> float:
+	returned_lines = frappe.get_all(
+		"Delivery Note Item",
+		filters={"against_sales_order": order.name, "docstatus": 1, "qty": ["<", 0]},
+		pluck="so_detail",
+	)
+	if not returned_lines:
+		return 0.0
+	credited_lines = {*returned_lines, *(row.name for row in order.items if row.get("commera_is_gift_card"))}
+	note_names = frappe.get_all(
+		"Sales Invoice Item",
+		filters={"sales_order": order.name, "docstatus": 1, "qty": ["<", 0]},
+		pluck="parent",
+		distinct=True,
+	)
+	if not note_names:
+		return 0.0
+	other_notes = {
+		row.parent
+		for row in frappe.get_all(
+			"Sales Invoice Item", filters={"parent": ["in", note_names]}, fields=["parent", "so_detail"]
+		)
+		if row.so_detail not in credited_lines
+	}
+	notes = frappe.get_all(
+		"Sales Invoice",
+		filters={"name": ["in", sorted(set(note_names) - other_notes)], "is_return": 1},
+		fields=["grand_total", "rounded_total", "disable_rounded_total"],
+	)
+	return sum(abs(get_rounded_or_grand_total(note)) for note in notes)
+
+
 def get_refund_status(
 	order_id: str | int, *, for_update=False, gateway_requests=None, permitted_payments=None
 ) -> dict:
@@ -1156,7 +1277,7 @@ def get_refund_status(
 	requests_by_ref = {row.order_ref: row for row in requests}
 	gift_card_receipt_map = read_gift_card_receipt_map(payments)
 	rate = flt(order.conversion_rate) or 1
-	total_refunded = displayed_refunded = 0.0
+	total_refunded = displayed_refunded = total_pending = 0.0
 	pending = False
 	gateway_tenders: list[dict] = []
 	gift_card_tenders: list[dict] = []
@@ -1186,6 +1307,7 @@ def get_refund_status(
 		order_pending = convert_amount(
 			balance.order_reserved, balance.gateway_currency, balance.gateway_rate, order.currency, rate
 		)
+		total_pending += order_pending
 		group_captured = sum(row["amount"] for row in group)
 		group_remaining = group_captured - group_refunded - order_pending
 		for row in group:
@@ -1335,6 +1457,7 @@ def get_refund_status(
 		)
 	)
 	only_charges = total_refunded >= flt(order.net_total, precision)
+	returned_unpaid = max(read_returned_value(order) - total_refunded - total_pending, 0.0)
 	return {
 		"version": version,
 		"manual": is_manual,
@@ -1352,6 +1475,7 @@ def get_refund_status(
 		"non_gift_card_refundable": purchased_context["non_gift_card_refundable"],
 		"purchased_gift_cards": purchased_context["purchased_gift_cards"],
 		"total_refundable": total_refundable,
+		"returned_refundable": flt(min(returned_unpaid, total_refundable), precision),
 		"remaining_captured": remaining_captured,
 		"receipt": receipt,
 		"receipt_conversion": receipt_conversion,

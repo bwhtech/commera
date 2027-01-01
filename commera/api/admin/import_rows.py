@@ -305,7 +305,6 @@ class RowChecker:
 		}
 		issue = self.read_amounts(row, parsed)
 		if self.has_discount_column and not self.text(row, "sale_price"):
-			# Not on sale: the shopper pays the regular price, with nothing crossed out.
 			parsed["sale_price"], parsed["compare_at_price"] = parsed["compare_at_price"], 0
 		issue = (
 			issue or self.check_required(row, parsed) or self.check_title(parsed) or self.check_stock(parsed)

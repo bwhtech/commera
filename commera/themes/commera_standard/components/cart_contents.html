@@ -42,7 +42,7 @@
 					</div>
 					<button type="button" @click="$store.cart.remove(line)" :disabled="$store.cart.busy" :aria-busy="$store.cart.busy === 'remove:' + line.line_id" class="-me-2 ms-auto inline-flex h-10 items-center rounded-lg px-2 text-base text-ink-gray-6 link hover:text-ink-gray-9">{{ _("Remove") }}{{ spinner("$store.cart.busy === 'remove:' + line.line_id", "size-4 text-ink-gray-6") }}</button>
 				</div>
-				<p x-cloak x-show="$store.cart.stock_limit_line === line.line_id" aria-live="polite" data-template="{{ _('Only {0} left') }}" x-text="$el.dataset.template.replace('{0}', Math.floor(line.quantity_available))" class="mt-2 text-base text-ink-gray-6"></p>
+				<p x-cloak x-show="$store.cart.stock_limit_line === line.line_id || $store.cart.is_over_stock(line)" aria-live="polite" data-template="{{ _('Only {0} left') }}" data-sold-out="{{ _('Sold out') }}" x-text="line.quantity_available < 1 ? $el.dataset.soldOut : $el.dataset.template.replace('{0}', Math.floor(line.quantity_available))" :class="$store.cart.is_over_stock(line) ? 'text-ink-red-7' : 'text-ink-gray-6'" class="mt-2 text-base"></p>
 			</div>
 		</li>
 	</template>

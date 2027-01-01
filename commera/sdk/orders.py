@@ -9,6 +9,7 @@ from commera.discounts.allocations import get_allocations
 from commera.gift_cards.allocations import get_gift_card_allocations
 from commera.orders.lifecycle import MAX_PAGE_LENGTH, describe_state, read_orders
 from commera.orders.payments import describe_payment_state, read_paid_orders
+from commera.orders.pickup import is_store_pickup
 from commera.orders.snapshot import read_shipping_addresses
 from commera.plugins.fields import validate_plugin_fieldnames
 from commera.sdk.lines import LineProducts
@@ -110,6 +111,7 @@ def get_order_result(
 		"payment_receipt_label": gateway.get("receipt_label"),
 		"is_paid": cstr(order.name) in paid_orders,
 		"is_cancelled": cint(order.docstatus) == 2,
+		"is_store_pickup": is_store_pickup(order),
 		"status": order.custom_ecommerce_status,
 		"stage": describe_state(order, order.lifecycle),
 		"shipping": charge_lines["shipping"],

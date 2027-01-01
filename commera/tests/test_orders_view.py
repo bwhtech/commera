@@ -163,7 +163,13 @@ class TestOrdersView(IntegrationTestCase):
 				"delivered_at": None,
 			},
 		]
-		steps = build_stepper("partly_delivered", "2026-12-07 11:20:00", split_packages, [{"qty": 1}])
+		steps = build_stepper(
+			"partly_delivered",
+			"2026-12-07 11:20:00",
+			split_packages,
+			[{"qty": 1}],
+			now=datetime(2026, 12, 10, 12),
+		)
 		self.assertEqual([s["key"] for s in steps], ["placed", "preparing", "shipped", "delivered"])
 		self.assertEqual([s["state"] for s in steps], ["done", "done", "partial", "current"])
 		self.assertEqual(steps[1]["date"], "Dec 8")

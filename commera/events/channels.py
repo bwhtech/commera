@@ -4,6 +4,8 @@ from typing import NamedTuple
 
 import frappe
 
+MANUAL_REFUND_EMAIL_FLAG = "email_manual_refund"
+
 
 class Channel(NamedTuple):
 	"""`wants` and `gave_up` are dotted paths, because each channel imports the delivery queue."""

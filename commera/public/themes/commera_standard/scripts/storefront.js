@@ -1219,7 +1219,6 @@ function checkout(config, wholesale = {}) {
 			if (this.state) {
 				this.restore_state();
 			}
-			// A market switch reloads the page; it is still the same checkout visit.
 			if (!this.restore_market_draft()) {
 				this.apply_prefill();
 				this.$watch('$store.cart.status', () => this.track_start());
@@ -2112,7 +2111,10 @@ function order_confirmation(config = {}) {
 		get payment_mode_label() {
 			const mode = this.details?.payment_mode;
 			if (!mode) return '';
-			return mode === 'COD' ? commera.t('Cash on delivery') : mode;
+			if (mode !== 'COD') return mode;
+			return this.details.is_store_pickup
+				? commera.t('Pay at pickup')
+				: commera.t('Cash on delivery');
 		},
 
 		async check_again() {
@@ -2470,6 +2472,15 @@ document.addEventListener('alpine:init', () => {
 			return (this.cart?.lines ?? [])
 				.filter((line) => line.item_code === item_code)
 				.reduce((sum, line) => sum + line.qty, 0);
+		},
+
+		is_over_stock(line) {
+			const available = line.quantity_available;
+			return (
+				line.available !== false &&
+				available != null &&
+				this.quantity_of(line.item_code) > Math.floor(available)
+			);
 		},
 
 		async add_one(line) {

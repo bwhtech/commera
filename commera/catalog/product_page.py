@@ -98,7 +98,12 @@ def get_available_sizes(product_variant, warehouse):
 		for size in product_variant.sizes
 	]
 
-	return sort_by_size_order(sizes, lambda row: row["size"])
+	return sort_by_size_order(
+		sizes,
+		lambda row: next(
+			(option["value"] for option in row["options"] if option["name"] == SIZE_ATTRIBUTE), None
+		),
+	)
 
 
 def get_selected_item(available_sizes, selected_size, selected_variant=None):

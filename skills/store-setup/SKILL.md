@@ -43,7 +43,7 @@ Courier accounts (`shipping.get_shipping_integrations()`) need login details. Se
 
 - `taxes_enabled` 1 or 0.
 - `prices_include_tax`: "Yes" when the prices shoppers see already have tax in them, "No" when tax is added at checkout. It changes what every shopper pays, so ask, and show `price_basis_preview`.
-- `default_tax_template` must be one of `tax_rate_options`, and `default_item_tax_template` one of `item_tax_template_options`. When the list is empty, the tax rate must be made in ERPNext first (`erp_links`).
+- `default_tax_template` must be one of `tax_rate_options`, and `default_item_tax_template` one of `item_tax_template_options`. To make a rate, `taxes.add_tax_rate(title, rate)` with the name and percentage the user gives. It adds the rate to both lists and does not turn it on. When `needs_india_compliance` is true it is refused, because GST rates come from India Compliance.
 - In India with `india_compliance_installed`, use `gstin` and `gst_address` = `{"address_line1": "", "city": "", "state": "", "pincode": ""}`. GST is then worked out from each product's HSN code. Without that app, say GST needs it.
 
 Never choose a tax rate or say whether the user must charge tax. That is for them or their accountant.

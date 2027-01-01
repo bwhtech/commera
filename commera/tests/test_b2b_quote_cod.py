@@ -1,5 +1,6 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 
+from html import unescape
 from unittest.mock import patch
 
 import frappe
@@ -13,6 +14,9 @@ from commera.checkout.approval import REVIEWED_CHECKOUT_FIELD, REVIEWED_TOTAL_FI
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.checkout.payments import resolve_checkout_payment
 from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.checkout.totals import get_payable_total
+from commera.emails import notifications
+from commera.localization.formatter import email_money
 from commera.sdk import cart as cart_sdk
 from commera.tests import test_b2b_quotes, test_cart_checkout
 from commera.tests.test_admin_orders import ensure_fiscal_year
@@ -178,3 +182,75 @@ class TestB2BQuoteCOD(IntegrationTestCase):
 		self.set_settings(cod_charge=10)
 		self.assertEqual(self.confirm()["order_name"], first["order_name"])
 		self.assertEqual(self.count_orders(), 1)
+
+	def get_cod_fees(self) -> dict:
+		quotation = frappe.get_doc("Quotation", self.quote)
+		buyer = quotes.format_quote_detail(quotation, for_buyer=True)
+		owner = quotes.format_quote_detail(quotation)
+		with patch.object(notifications, "send_customer_email") as send:
+			notifications.send_quote_ready_email(quotation)
+		context = send.call_args.args[2]
+		return {
+			"buyer": buyer["summary"]["cod_fee"],
+			"owner": owner["summary"]["cod_fee"],
+			"email": context["quote"]["cod_fee"],
+			"html": notifications.render_customer_email("quote_ready", context)["html"],
+			"totals": {owner["grand_total"], buyer["grand_total"], context["quote"]["total"]},
+		}
+
+	def assert_no_cod_fee(self):
+		fees = self.get_cod_fees()
+		self.assertEqual((fees["buyer"], fees["owner"], fees["email"]), (None, None, None))
+		self.assertNotIn("cash on delivery", fees["html"].lower())
+
+	def test_a_fee_for_cash_on_delivery_is_stated_apart_from_the_quote_total(self):
+		self.set_settings(cod_charge=49.5)
+		fees = self.get_cod_fees()
+		fee = {"amount": 49.5, "total": get_payable_total(frappe.get_doc("Quotation", self.quote), "COD")}
+		self.assertEqual((fees["buyer"], fees["owner"], fees["email"]), (fee, fee, fee))
+		self.assertEqual(fees["totals"], {self.total})
+		self.assertIn(
+			f"For cash on delivery, an additional {email_money(49.5, self.currency)} will be included.",
+			unescape(fees["html"]),
+		)
+
+	def test_no_fee_is_stated_when_cash_on_delivery_costs_nothing_or_is_not_offered(self):
+		for settings in (
+			{"cod_charge": 0},
+			{"cod_charge": 10, "cod_charge_applicable_below": self.total - 1},
+			{"cod_charge": 10, "cod_charge_applicable_below": 100000, "cod_enabled": 0},
+		):
+			with self.subTest(settings):
+				self.set_settings(**settings)
+				self.assert_no_cod_fee()
+
+	def test_an_expired_or_free_quote_states_no_fee(self):
+		self.set_settings(cod_charge=10)
+		frappe.db.set_value("Quotation", self.quote, "valid_till", "2020-01-01")
+		self.assert_no_cod_fee()
+		frappe.db.set_value("Quotation", self.quote, "valid_till", "2099-01-01")
+		free = frappe.get_doc("Quotation", self.quote)
+		free.grand_total = free.rounded_total = 0
+		self.assertIsNone(quotes.get_quote_cod_fee(free))
+
+	def test_an_accepted_quote_states_the_fee_its_order_has(self):
+		self.set_settings(cod_charge=10)
+		self.review(self.total + 10)
+		order = frappe.get_doc("Sales Order", self.confirm()["order_name"])
+		self.set_settings(cod_charge=25)
+		fee = {"amount": 10, "total": quotes.get_charge_amount(order)}
+		quotation = frappe.get_doc("Quotation", self.quote)
+		for for_buyer in (True, False):
+			detail = quotes.format_quote_detail(quotation, for_buyer=for_buyer)
+			self.assertEqual(detail["summary"]["cod_fee"], fee)
+			self.assertEqual(detail["grand_total"], self.total)
+		self.assertEqual(fee["total"], self.total + 10)
+
+	def test_an_order_paid_online_states_no_fee(self):
+		self.set_settings(cod_charge=10)
+		quotation = frappe.get_doc("Quotation", self.quote)
+		frappe.set_user("Administrator")
+		with patch.object(quotes, "invoice_settled_order", return_value=True):
+			quotes.place_quote_paid_order(quotation, "")
+		quotation.reload()
+		self.assertIsNone(quotes.format_quote_detail(quotation)["summary"]["cod_fee"])

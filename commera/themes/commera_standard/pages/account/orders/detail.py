@@ -27,7 +27,6 @@ def get_context(context):
 
 
 def get_unavailable_context(context, order_id):
-	"""The same page for a replaced link, a wrong key, and an order that does not exist."""
 	context.template_suffix = "unavailable"
 	context.http_status_code = 403
 	context.login_url = None
