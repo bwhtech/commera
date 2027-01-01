@@ -412,7 +412,70 @@ def read_paid_orders(
 				totals.refunds.append({"name": entry.name, "amount": amount, "date": date})
 		totals.refunded = flt(totals.refunded, allocated.precision)
 		paid_orders[key] = totals
-	return paid_orders
+	missing = [cstr(name) for name in order_names if cstr(name) not in paid_orders]
+	return paid_orders | read_cancelled_order_refunds(missing, permitted_payments=permitted_payments)
+
+
+def read_cancelled_order_refunds(order_names: list[str], *, permitted_payments=None) -> dict:
+	cancelled = (
+		frappe.get_all("Sales Order", {"name": ["in", order_names], "docstatus": 2}, pluck="name")
+		if order_names
+		else []
+	)
+	if not cancelled:
+		return {}
+	order = frappe.qb.DocType("Sales Order")
+	payout = frappe.qb.DocType("Payment Entry")
+	query = (
+		frappe.qb.from_(order)
+		.join(payout)
+		.on((payout.party_type == "Customer") & refund_order_match(order, payout))
+		.select(
+			order.name.as_("order_name"),
+			order.currency,
+			order.conversion_rate,
+			payout.name,
+			payout.posting_date,
+			payout.paid_amount,
+			payout.base_paid_amount,
+			payout.paid_from_account_currency,
+			Case().when(is_settled_refund(payout), 1).else_(0).as_("settled"),
+		)
+		.where(order.name.isin(cancelled))
+		.where(payout.payment_type == "Pay")
+		.where(payout.docstatus == 1)
+	)
+	if permitted_payments is not None:
+		query = query.where(payout.name.isin(permitted_payments))
+	refunded_orders = defaultdict(
+		lambda: frappe._dict(
+			received=0.0, base_received=0.0, refunded=0.0, base_refunded=0.0, refunded_on=None, refunds=[]
+		)
+	)
+	for row in query.run(as_dict=True):
+		totals = refunded_orders[cstr(row.order_name)]
+		amount = flt(
+			payment_amount_in(row, row.currency, flt(row.conversion_rate) or 1),
+			frappe.get_precision("Sales Order", "grand_total", row.currency),
+		)
+		totals.received += amount
+		totals.base_received += flt(row.base_paid_amount)
+		if row.settled:
+			date = getdate(row.posting_date)
+			totals.refunded += amount
+			totals.base_refunded += flt(row.base_paid_amount)
+			totals.refunded_on = max(date, totals.refunded_on or date)
+			totals.refunds.append({"name": row.name, "amount": amount, "date": date})
+	for request in read_gateway_requests(cancelled):
+		if flt(request.refund_amount) > 0 and cstr(request.ref_docname) not in refunded_orders:
+			rate = flt(request.order_conversion_rate) or 1
+			refunded_orders[cstr(request.ref_docname)].update(
+				received=flt(request.amount),
+				base_received=flt(request.amount) * rate,
+				refunded=flt(request.refund_amount),
+				base_refunded=flt(request.refund_amount) * rate,
+			)
+	return dict(refunded_orders)
 
 
 def describe_payment_state(order, paid_orders: dict) -> dict:

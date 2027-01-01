@@ -25,7 +25,7 @@ def build_stepper(
 	shipped_label = _("Ready for pickup") if is_store_pickup else _("Shipped")
 	delivered_label = _("Picked up") if is_store_pickup else _("Delivered")
 
-	if badge_key == "cancelled" or badge_key.startswith("gift_card_"):
+	if badge_key in ("cancelled", "refunded") or badge_key.startswith("gift_card_"):
 		return []
 
 	if badge_key == "returned":

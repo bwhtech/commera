@@ -64,6 +64,13 @@ def build_headline(
 			if is_store_pickup
 			else _("This order was cancelled before shipment"),
 		)
+	if key == "refunded":
+		return (
+			_("Order refunded"),
+			_("Refund of {0} has been issued").format(
+				format_money_plain(payment_summary["refunded_amount"], currency)
+			),
+		)
 	if key == "returned":
 		if payment_summary["state_key"] == "refunded":
 			amount_str = format_money_plain(payment_summary["refunded_amount"], currency)

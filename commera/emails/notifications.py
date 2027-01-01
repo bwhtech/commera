@@ -24,7 +24,7 @@ from commera.checkout.charges import get_charge_amount
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.customers.party import get_user_email
 from commera.discounts.allocations import get_price_discount_rows
-from commera.events.channels import MANUAL_REFUND_EMAIL_FLAG
+from commera.events.channels import CANCELLATION_REFUND_KEY, MANUAL_REFUND_EMAIL_FLAG
 from commera.gift_cards.accounting import is_tax_exempt_placeholder
 from commera.localization import Language, StorefrontLanguages
 from commera.localization.formatter import Formatter
@@ -35,6 +35,7 @@ from commera.orders.payments import (
 	REFUND_ORDER_REMARK_PREFIX,
 	describe_payment_method,
 	extract_payment_method,
+	read_paid_orders,
 )
 from commera.orders.pickup import get_pickup_store, is_store_pickup
 from commera.storefront.access import get_store_name
@@ -396,6 +397,14 @@ def add_delivered_context(context: dict, sales_order, event_data: dict):
 	]
 
 
+def add_cancelled_context(context: dict, sales_order, event_data: dict):
+	refund = event_data.get(CANCELLATION_REFUND_KEY)
+	if refund is None:
+		payment = read_paid_orders([sales_order.name]).get(sales_order.name) or {}
+		refund = max(flt(sales_order.advance_paid) - flt(payment.get("refunded")), 0.0)
+	context["order"]["paid_amount"] = refund
+
+
 def add_refunded_context(context: dict, sales_order, event_data: dict):
 	from commera.gift_cards.presentation import get_refund_payment_method_details
 
@@ -475,6 +484,7 @@ def add_returned_context(context: dict, sales_order, event_data: dict):
 EMAIL_CONTEXT = {
 	"order_shipped": add_shipped_context,
 	"order_delivered": add_delivered_context,
+	"order_cancelled": add_cancelled_context,
 	"order_refunded": add_refunded_context,
 	"order_returned": add_returned_context,
 }

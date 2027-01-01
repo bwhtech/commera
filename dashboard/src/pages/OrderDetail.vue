@@ -109,7 +109,7 @@ const refundIssuedGiftCards = computed(() =>
   issuedGiftCards.value.filter((card) => !card.sales_order_item),
 )
 const isConfirmationPending = computed(() => order.value?.state?.key === 'confirmation_pending')
-const isCancelledOrReturned = computed(() => ['cancelled', 'returned'].includes(order.value?.state?.key))
+const isCancelledOrReturned = computed(() => ['cancelled', 'returned', 'Closed'].includes(order.value?.state?.key))
 
 const unfulfilledUnits = computed(() => sumLinesUnits(unfulfilledLines.value))
 const shippedUnits = computed(() =>

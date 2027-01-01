@@ -420,6 +420,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(get_order(orders[1].name)["refunded_amount"], 0)
 		self.assertEqual(get_customer_summary(customer)["refunded_orders"], 1)
 		frappe.db.set_value("Payment Entry", payout, "remarks", "Offline payout")
+		frappe.get_doc("Sales Order", orders[0].name).update_status("Draft")
 		cancel_shopper_order(orders[0].name)
 		self.assertCountEqual([row.paid_amount for row in self.refunds_for(orders[0])], [100, 50])
 

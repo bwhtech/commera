@@ -77,6 +77,14 @@ test('deriveOrderFulfilmentStatus reflects to ship, packing, partial, shipped, a
     deriveOrderFulfilmentStatus({ state: { key: 'cancelled' }, packages: [], unfulfilled_lines: [] }).label(),
     'Cancelled',
   )
+  assert.equal(
+    deriveOrderFulfilmentStatus({
+      state: { key: 'Closed' },
+      packages: [],
+      unfulfilled_lines: [{ qty: 1 }],
+    }).label(),
+    'Closed',
+  )
   assert.deepEqual(
     Object.fromEntries(Object.entries(PACKAGE_STATUS).map(([key, meta]) => [key, meta.label()])),
     { in_progress: 'Packing', on_hold: 'On hold', fulfilled: 'Shipped', delivered: 'Delivered' },
