@@ -106,16 +106,24 @@ def fire_order_refunded(payment_entry, orders: list):
 	if gateway_refund_status(payment_entry.name) in ("Pending", "Failed"):
 		return
 	for order in orders:
-		fire_event(
-			"order_refunded",
-			"Sales Order",
-			order.name,
-			data={
-				"payment_entry": payment_entry.name,
-				"amount": get_amount_in_order_currency(payment_entry, order),
-			},
-			key=payment_entry.name,
-		)
+		data = {
+			"payment_entry": payment_entry.name,
+			"amount": get_amount_in_order_currency(payment_entry, order),
+		}
+		if should_email_manual_refund(payment_entry, order.name):
+			data["email_manual_refund"] = True
+		fire_event("order_refunded", "Sales Order", order.name, data=data, key=payment_entry.name)
+
+
+def should_email_manual_refund(payment_entry, order_name) -> bool:
+	from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
+
+	return (
+		payment_entry.mode_of_payment != GIFT_CARD_PAYMENT_MODE
+		and not payment_entry.amended_from
+		and cstr(payment_entry.flags.get("order_to_email", order_name)) == cstr(order_name)
+		and gateway_refund_status(payment_entry.name) is None
+	)
 
 
 def get_amount_in_order_currency(payment_entry, order) -> float:

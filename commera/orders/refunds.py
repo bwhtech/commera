@@ -424,7 +424,7 @@ def _plan_refund_execution(
 			frappe.throw(_("Contact the store to cancel this order and arrange a manual refund."))
 		if capture.paid_from_account_currency != capture.paid_to_account_currency:
 			frappe.throw(_("This payment crossed currencies; refund it from the accounts desk instead."))
-		planned.append({**leg, "capture": capture})
+		planned.append({**leg, "capture": capture, "cancelling": cancelling})
 	return refund_status, planned
 
 
@@ -551,6 +551,7 @@ def execute_refund_plan(order_id: str, planned_legs: list[dict], *, gateway_requ
 			leg["capture"],
 			leg["amount"] * leg["conversion"],
 			gateway_requests=gateway_requests,
+			cancelling=leg["cancelling"],
 		)
 		gateway_payment_entry = gateway_payment_entry or payment_entry_name
 		payment_entries.append(payment_entry_name)
@@ -656,6 +657,7 @@ def submit_refund_payment_entry(
 	paid_from: str | None = None,
 	gateway_requests=(),
 	emit_telemetry: bool = True,
+	cancelling: bool = False,
 ) -> str:
 	resolved_mode = mode_of_payment or payment_entry_doc.mode_of_payment
 	resolved_paid_from = paid_from or payment_entry_doc.paid_to
@@ -681,6 +683,7 @@ def submit_refund_payment_entry(
 				"remarks": f"{REFUND_ORDER_REMARK_PREFIX}{order_id}",
 			}
 		)
+		new_payment_entry.flags.order_to_email = None if cancelling else order_id
 		new_payment_entry.insert(ignore_permissions=True)
 		new_payment_entry.submit()
 
