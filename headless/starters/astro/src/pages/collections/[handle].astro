@@ -1,0 +1,68 @@
+---
+import { is_not_found } from "@commera/sdk";
+import Layout from "../../layouts/Layout.astro";
+import {
+	format_money,
+	get_shopper_context,
+	load_catalog_data,
+	safe_get_cart,
+} from "../../lib/commera.js";
+
+const handle = Astro.params.handle ?? "";
+const ctx = await get_shopper_context(Astro.cookies, Astro.request, {
+	client_address: Astro.clientAddress,
+});
+
+let collection;
+try {
+	collection = await load_catalog_data(
+		ctx,
+		Astro.cookies,
+		`collection:${handle}`,
+		["collections", `collection:${handle}`],
+		(c) => c.collections.get(handle),
+	);
+} catch (error) {
+	if (is_not_found(error)) {
+		return new Response("Collection not found", { status: 404 });
+	}
+	throw error;
+}
+
+const [products_page, cart] = await Promise.all([
+	load_catalog_data(
+		ctx,
+		Astro.cookies,
+		`collection:${handle}:products`,
+		["products", "products-index", "collections-index", `collection:${handle}`],
+		(c) => c.products.get_list({ collection: handle, page_size: 24 }),
+	),
+	safe_get_cart(ctx, Astro.cookies),
+]);
+---
+
+<Layout title={collection.title} description={collection.description} cart_count={cart?.total_quantity ?? 0}>
+	<div style="margin-bottom: 2rem;">
+		<a class="muted" href="/" style="font-size: 0.875rem;">&larr; All products</a>
+		<h1 style="margin: 0.5rem 0 0.5rem; font-size: 2rem; letter-spacing: -0.02em;">
+			{collection.title}
+		</h1>
+		{collection.description && <p class="muted" style="margin: 0;">{collection.description}</p>}
+	</div>
+
+	<div class="grid">
+		{products_page.products.map((product) => (
+			<a class="card" href={`/products/${product.handle}`}>
+				<div class="card-media">
+					{product.image && (
+						<img src={ctx.client.asset_url(product.image)} alt={product.title} loading="lazy" />
+					)}
+				</div>
+				<div class="card-body">
+					<div style="font-weight: 600; margin-bottom: 0.35rem;">{product.title}</div>
+					<div>{format_money(product.price, product.currency)}</div>
+				</div>
+			</a>
+		))}
+	</div>
+</Layout>
