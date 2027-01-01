@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Show the tag and commit but do not publish.
+        description: Show the release and the marketplace change but publish nothing.
         required: false
         type: boolean
         default: false
@@ -25,6 +25,9 @@ jobs:
     if: github.repository == 'bwhtech/commera'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+      commit: ${{ steps.publish.outputs.commit }}
     env:
       GH_TOKEN: ${{ secrets.COMMERA_RELEASE_TOKEN }}
     steps:
@@ -40,6 +43,39 @@ jobs:
           fetch-depth: 0
 
       - name: Publish
+        id: publish
         env:
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: bash .github/scripts/publish-release.sh
+
+  marketplace:
+    name: Open the Frappe Marketplace PR
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.MARKETPLACE_PR_TOKEN }}
+    steps:
+      - name: Require the marketplace token
+        run: |
+          [[ -n "$GH_TOKEN" ]] && exit 0
+          echo "::error::Add a MARKETPLACE_PR_TOKEN secret: a classic token with public_repo and workflow, from an account that has a fork of frappe/marketplace."
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          ref: version-16
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - run: pip install packaging
+
+      - name: Open or update the pull request
+        env:
+          TAG: ${{ needs.publish.outputs.tag }}
+          COMMIT: ${{ needs.publish.outputs.commit }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: bash .github/scripts/open-marketplace-pr.sh
