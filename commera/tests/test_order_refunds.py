@@ -420,6 +420,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(get_order(orders[1].name)["refunded_amount"], 0)
 		self.assertEqual(get_customer_summary(customer)["refunded_orders"], 1)
 		frappe.db.set_value("Payment Entry", payout, "remarks", "Offline payout")
+		frappe.get_doc("Sales Order", orders[0].name).update_status("Draft")
 		cancel_shopper_order(orders[0].name)
 		self.assertCountEqual([row.paid_amount for row in self.refunds_for(orders[0])], [100, 50])
 
@@ -708,6 +709,7 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_a_refund_reads_earlier_refunds_as_committed_under_the_order_row_lock(self):
 		"""A plain read keeps the snapshot from before the lock wait and misses a refund committed meanwhile."""
 		sales_order = self.make_paid_order()
+		self.make_refund_request(sales_order, refunded=0)
 
 		queries = record_queries(lambda: create_refund_payment_entry(sales_order.name, amount=1))
 

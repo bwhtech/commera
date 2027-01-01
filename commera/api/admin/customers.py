@@ -467,7 +467,9 @@ def get_customer(customer: str):
 	can_read_payments = frappe.has_permission("Payment Entry", ptype="read")
 	permitted_payments = get_permitted_payment_names() if can_read_payments else None
 	paid_orders = (
-		read_paid_orders([row.name for row in webshop_orders], permitted_payments=permitted_payments)
+		read_paid_orders(
+			[row.name for row in webshop_orders], orders=webshop_orders, permitted_payments=permitted_payments
+		)
 		if can_read_payments
 		else {}
 	)

@@ -16,6 +16,8 @@ def resolve_stage(order: dict, sig: dict) -> dict:
 		return {"key": "cancelled", "label": _("Cancelled")}
 	if stage_key == "returned":
 		return {"key": "returned", "label": _("Returned")}
+	if stage_key == "Closed" and sig.get("is_refunded"):
+		return {"key": "refunded", "label": _("Refunded")}
 	if sig.get("digital") and stage_key != "confirmation_pending":
 		key = sig["digital"]["key"]
 		return {"key": key, "label": cstr(DIGITAL_LABELS[key])}
@@ -47,6 +49,6 @@ def resolve_bucket(badge_key: str) -> str:
 		return "attention"
 	if badge_key in ("delivered", "partially_returned", "gift_card_sent"):
 		return "delivered"
-	if badge_key in ("cancelled", "returned", "gift_card_disabled"):
+	if badge_key in ("cancelled", "returned", "refunded", "gift_card_disabled"):
 		return "closed"
 	return "active"

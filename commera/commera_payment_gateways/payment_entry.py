@@ -30,9 +30,12 @@ def refund_gateway(receipt, *, for_update=False):
 		or is_manual_refund_gateway(receipt.mode_of_payment)
 	):
 		return None
+	name = frappe.db.get_value("Gateway Payment Request", {"order_ref": receipt.reference_no}, "name")
+	if not name:
+		return None
 	request = frappe.db.get_value(
 		"Gateway Payment Request",
-		{"order_ref": receipt.reference_no, "status": ["in", REFUNDABLE_STATUSES]},
+		{"name": name, "status": ["in", REFUNDABLE_STATUSES]},
 		["name", "gateway"],
 		as_dict=True,
 		for_update=for_update,
@@ -59,12 +62,10 @@ def read_gateway_requests(order_ids, *, for_update=False, references=()):
 	else:
 		query = query.where(request.ref_docname.isin(order_ids))
 	if for_update:
-		if not references:
-			names = query.select(request.name).run(pluck=True)
-			if not names:
-				return ()
-			query = frappe.qb.from_(request).where(request.name.isin(names))
-		query = query.for_update()
+		names = query.select(request.name).run(pluck=True)
+		if not names:
+			return ()
+		query = frappe.qb.from_(request).where(request.name.isin(names)).for_update()
 	return (
 		query.select(
 			request.name,

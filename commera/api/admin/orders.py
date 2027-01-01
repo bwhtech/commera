@@ -611,6 +611,7 @@ def can_fulfil_order(order, state) -> bool:
 	return resets it, so a returned order used to offer a live "Fulfil order" button."""
 	return (
 		cint(order.docstatus) == 1
+		and order.status != "Closed"
 		and flt(order.per_delivered) < 100
 		and state["key"] not in SETTLED_STAGES
 		and bool(get_lines_the_store_ships(order.lines))

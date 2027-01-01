@@ -115,7 +115,7 @@ def build_order_list_view(page: int = 1, page_size: int = 10, status_filter: str
 		payment_state = (
 			describe_payment_state(meta, paid_orders) if meta else {"key": "paid", "label": _("Paid")}
 		)
-		badge = resolve_customer_stage(order, sig)
+		badge = resolve_customer_stage(order, {**sig, "is_refunded": payment_state["key"] == "refunded"})
 		bucket = resolve_bucket(badge["key"])
 		next_step, is_urgent, hold_reason = build_list_next_step(
 			order, badge, sig, payment_state, return_period
@@ -137,7 +137,7 @@ def build_order_list_view(page: int = 1, page_size: int = 10, status_filter: str
 			"product_summary": product_summary,
 			"payment_state": payment_state,
 			"total_amount": total_amount,
-			"is_closed_total": badge["key"] in ("cancelled", "returned"),
+			"is_closed_total": badge["key"] in ("cancelled", "returned", "refunded"),
 		}
 		enriched.append(row)
 		counts["all"] += 1
@@ -269,7 +269,7 @@ def build_list_next_step(
 		is_failed = key == "gift_card_failed"
 		return headline if is_failed else subline or headline, is_failed, ""
 
-	if key == "cancelled":
+	if key in ("cancelled", "refunded"):
 		if payment_state["key"] == "refunded":
 			return _("Refunded {0}").format(format_money_plain(total_amount, currency)), False, ""
 		if payment_state["key"] == "partially_refunded":

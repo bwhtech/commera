@@ -4,6 +4,7 @@ import frappe
 from frappe import _, _lt
 from frappe.utils.data import cint, cstr, flt, now_datetime
 
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.commera_payment_gateways.shopper_payment import get_order_gateway_details
 from commera.discounts.allocations import get_order_discount_rows
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
@@ -251,11 +252,11 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 	sig["digital"] = read_digital_orders([order_name]).get(order_name) if is_digital_only else None
 	sig["is_store_pickup"] = is_store_pickup
 	sig["pickup_store"] = order["pickup_store"]
-	badge = resolve_customer_stage(order, sig)
-
 	paid_orders = read_paid_orders([order_name], orders={order_name: so_doc})
 	payment_totals = paid_orders.get(order_name) or frappe._dict(received=0.0, refunded=0.0, refunded_on=None)
 	payment_state = describe_payment_state(so_doc, paid_orders)
+	sig["is_refunded"] = payment_state["key"] == "refunded"
+	badge = resolve_customer_stage(order, sig)
 	total_amount = flt(order.get("rounded_total") or order.get("grand_total"))
 	refunded_amount = flt(payment_totals.get("refunded"))
 	paid_amount = flt(payment_totals.get("received"))
@@ -316,8 +317,11 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 				)
 
 	can_return = bool(returnable_items)
-	can_cancel = is_owner and can_cancel_order(
-		so_doc, check_owner=False, has_held_packages=bool(held_packages)
+	has_cash_to_return = order.get("payment_mode") == COD_PAYMENT_MODE and payment_summary["net_paid"] > 0
+	can_cancel = (
+		is_owner
+		and not has_cash_to_return
+		and can_cancel_order(so_doc, check_owner=False, has_held_packages=bool(held_packages))
 	)
 
 	cancelled_on_phrase = (
@@ -417,8 +421,8 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		gateway_label = payment_summary["method"]
 
 	# Specific cancel confirmation message using real payment state and amount.
-	if payment_summary["paid_amount"] > 0:
-		paid_str = format_money_plain(payment_summary["paid_amount"], order["currency"])
+	if payment_summary["net_paid"] > 0:
+		paid_str = format_money_plain(payment_summary["net_paid"], order["currency"])
 		if has_gift_card_tender and gateway_label and flt(payment_breakdown.get("gateway_total")) > 0:
 			cancel_notice = _(
 				"This cannot be undone. {0} will be refunded across your original payment methods (gift card and {1})."
@@ -431,6 +435,10 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 			cancel_notice = _(
 				"This cannot be undone. {0} will be refunded to your original payment method once processed."
 			).format(paid_str)
+	elif payment_summary["refunded_amount"] > 0:
+		cancel_notice = _(
+			"This cannot be undone. This order is already refunded in full, so no more money goes back."
+		)
 	else:
 		cancel_notice = _("This cannot be undone. No payment has been collected for this order.")
 	if digital_items:
@@ -446,7 +454,7 @@ def build_order_detail_view(order_id: str, order_key: str | None = None) -> dict
 		"is_digital_only": is_digital_only,
 		"is_store_pickup": is_store_pickup,
 		"pickup_store": order["pickup_store"],
-		"is_terminal": badge["key"] in ("cancelled", "returned"),
+		"is_terminal": badge["key"] in ("cancelled", "returned", "refunded"),
 		"badge": badge,
 		"hero_headline": hero_headline,
 		"hero_subline": hero_subline,

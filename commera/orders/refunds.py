@@ -21,6 +21,7 @@ from commera.commera_payment_gateways.payment_entry import (
 	read_order_gateway_requests,
 	refund_gateway,
 )
+from commera.events.catalog_events import on_sales_order_stock_reservation
 from commera.events.order_events import fire_order_refunded
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE, ensure_gift_card_accounting
 from commera.gift_cards.queries import get_currency_precision
@@ -37,7 +38,12 @@ from commera.gift_cards.refunds import (
 	validate_and_lock_purchased_gift_cards,
 )
 from commera.gift_cards.settings import is_gift_cards_enabled
-from commera.orders.cancellation import can_cancel_order, validate_can_cancel, validate_shoppers_order
+from commera.orders.cancellation import (
+	can_cancel_order,
+	is_being_prepared,
+	validate_can_cancel,
+	validate_shoppers_order,
+)
 from commera.orders.invoicing import create_monetary_credit_note
 from commera.orders.payments import (
 	REFUND_ORDER_REMARK_PREFIX,
@@ -55,11 +61,13 @@ from commera.orders.payments import (
 	require_payment_permission,
 	settle_receipt_group,
 )
-from commera.orders.status import update_sales_order_ecommerce_status
+from commera.orders.status import get_fulfilment_status, update_sales_order_ecommerce_status
 from commera.orders.totals import get_rounded_or_grand_total
 from commera.platform import telemetry
 from commera.platform.db import latest_committed_reads
 from commera.platform.session import system_user_session
+from commera.sdk import STORE_ORDER_TYPE
+from commera.storefront.cache import bump_stock
 
 
 def cancel_shopper_order(order_id: str):
@@ -83,10 +91,14 @@ def cancel_order(order_id: str, *, by_staff: bool = False, expected_version: str
 			frappe.throw(
 				_("This order shares an invoice with another order. Contact the store to cancel it.")
 			)
-		if by_staff and order_doc.custom_ecommerce_payment_mode == COD_PAYMENT_MODE:
+		if order_doc.custom_ecommerce_payment_mode == COD_PAYMENT_MODE:
 			refund_status = get_refund_status(order_id, for_update=True, gateway_requests=gateway_requests)
 			if has_unrefunded_payment(order_id, refund_status, for_update=True):
-				frappe.throw(_("Refund the payment recorded on this order before you cancel it."))
+				frappe.throw(
+					_("Refund the payment recorded on this order before you cancel it.")
+					if by_staff
+					else _("Contact the store to cancel this order and arrange a manual refund.")
+				)
 
 	cancelling = False
 	try:
@@ -107,6 +119,7 @@ def cancel_order(order_id: str, *, by_staff: bool = False, expected_version: str
 			order_doc.reload()
 
 		order_doc.flags.ignore_permissions = True
+		order_doc.flags.cancellation_refund = sum(leg["amount"] for leg in refund_plan or ())
 		cancelling = True
 		# Ownership is checked above. ERPNext's get_item_details checks Item permission directly on
 		# submit, which a shopper lacks and ignore_permissions does not reach.
@@ -133,6 +146,54 @@ def cancel_order(order_id: str, *, by_staff: bool = False, expected_version: str
 				title="Order cancellation failed", reference_doctype="Sales Order", reference_name=order_id
 			)
 		raise
+
+
+def close_refunded_order(order_id: str):
+	save_point = "close_refunded_order"
+	frappe.db.savepoint(save_point)
+	try:
+		if not is_open_and_unshipped(frappe.get_doc("Sales Order", order_id)):
+			return
+		with latest_committed_reads():
+			gateway_requests = lock_receipt_gateway_requests(order_id)
+			order = frappe.get_doc("Sales Order", order_id, for_update=True)
+			if not is_refunded_before_shipping(order, gateway_requests):
+				return
+			with system_user_session():
+				order.cancel_stock_reservation_entries(notify=False)
+				order.reload()
+				order.update_status("Closed")
+		on_sales_order_stock_reservation(order)
+		bump_stock()
+	except frappe.QueryDeadlockError:
+		raise
+	except Exception:
+		frappe.db.rollback(save_point=save_point)
+		frappe.log_error(
+			title="Refunded order not closed", reference_doctype="Sales Order", reference_name=order_id
+		)
+
+
+def is_open_and_unshipped(order, *, for_update=False) -> bool:
+	return not (
+		order.docstatus != 1
+		or order.order_type != STORE_ORDER_TYPE
+		or order.status in ("Closed", "Completed")
+		or any(row.delivered_by_supplier and flt(row.ordered_qty) for row in order.items)
+		or is_being_prepared(order.name, for_update=for_update)
+		or get_fulfilment_status(order.name) != "Order Received"
+	)
+
+
+def is_refunded_before_shipping(order, gateway_requests) -> bool:
+	if not is_open_and_unshipped(order, for_update=True):
+		return False
+	refund_status = get_refund_status(order.name, for_update=True, gateway_requests=gateway_requests)
+	return bool(
+		refund_status["fully_refunded"]
+		and not refund_status["pending"]
+		and refund_status["amount_refunded"] >= get_charge_amount(order) - 0.01
+	)
 
 
 def shares_invoice_with_another_order(order_id, invoice_names, *, for_update=False) -> bool:

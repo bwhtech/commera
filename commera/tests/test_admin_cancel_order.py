@@ -124,6 +124,9 @@ class TestCancelCashOnDeliveryOrder(IntegrationTestCase):
 		self.assertEqual(get_order_state(self.order_name)[0], 1)
 
 		create_order_refund(self.order_name)
+		self.assertEqual(frappe.db.get_value("Sales Order", self.order_name, "status"), "Closed")
+		self.assertIsNone(get_cancellation(self.order_name))
+		frappe.get_doc("Sales Order", self.order_name).update_status("Draft")
 		self.assertEqual(get_cancellation(self.order_name), {**NOTHING_TO_REFUND, "fully_refunded": True})
 		cancel_order(self.order_name)
 
@@ -220,6 +223,11 @@ class TestCancelPaidOrder(GiftCardCheckoutBase):
 		order, payment_request = self.place_split_order()
 		frappe.set_user(self.admin_user)
 		create_order_refund(order.name)
+		self.assertEqual(frappe.db.get_value("Sales Order", order.name, "status"), "Closed")
+		self.assertIsNone(get_cancellation(order.name))
+		frappe.set_user("Administrator")
+		frappe.get_doc("Sales Order", order.name).update_status("Draft")
+		frappe.set_user(self.admin_user)
 		self.assertEqual(get_cancellation(order.name), {**NOTHING_TO_REFUND, "fully_refunded": True})
 
 		cancel_order(order.name)

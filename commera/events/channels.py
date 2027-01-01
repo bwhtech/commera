@@ -5,6 +5,8 @@ from typing import NamedTuple
 import frappe
 
 MANUAL_REFUND_EMAIL_FLAG = "email_manual_refund"
+CANCELLATION_REFUND_KEY = "email_cancellation_refund"
+EMAIL_ONLY_KEYS = (MANUAL_REFUND_EMAIL_FLAG, CANCELLATION_REFUND_KEY)
 
 
 class Channel(NamedTuple):

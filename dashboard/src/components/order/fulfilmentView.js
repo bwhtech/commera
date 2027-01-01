@@ -23,6 +23,7 @@ export const ORDER_STATUS_META = {
   fulfilled: { label: () => __('Shipped'), theme: 'gray' },
   delivered: { label: () => __('Delivered'), theme: 'green' },
   cancelled: { label: () => __('Cancelled'), theme: 'red' },
+  closed: { label: () => __('Closed'), theme: 'gray' },
   partially_returned: { label: () => __('Partially returned'), theme: 'gray' },
   returned: { label: () => __('Returned'), theme: 'gray' },
 }
@@ -173,6 +174,7 @@ export function deriveOrderFulfilmentStatus(order) {
   if (stateKey === 'cancelled') return statusMeta.cancelled
   if (stateKey === 'partially_returned') return statusMeta.partially_returned
   if (stateKey === 'returned') return statusMeta.returned
+  if (stateKey === 'Closed') return statusMeta.closed
   if (stateKey === 'confirmation_pending') return statusMeta.confirmation_pending
 
   if (order?.needs_shipping === false) return { label: () => order.state.label, theme: statusTheme(stateKey) }

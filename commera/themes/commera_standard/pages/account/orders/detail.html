@@ -430,7 +430,7 @@
 			<section class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
 				<div class="border-b border-outline-gray-2 bg-surface-gray-1 px-5 py-4 dark:bg-surface-gray-2/70 sm:px-6">
 					<h3 class="text-md font-medium text-ink-gray-9">{{ _("Items in your order") if not v.packages else _("Still being prepared") if v.is_store_pickup else _("Awaiting shipment") }}</h3>
-					<p class="mt-1 text-sm text-ink-gray-6">{{ (_("Not ready for pickup yet · {0}") if v.is_store_pickup else _("Dispatch date not confirmed yet · {0}")).format(v.unfulfilled_count_label | e) }}</p>
+					<p class="mt-1 text-sm text-ink-gray-6">{{ v.unfulfilled_count_label | e if v.badge.key == "refunded" else (_("Not ready for pickup yet · {0}") if v.is_store_pickup else _("Dispatch date not confirmed yet · {0}")).format(v.unfulfilled_count_label | e) }}</p>
 				</div>
 				<ul class="divide-y divide-outline-gray-2">
 					{% for line in v.unfulfilled_items %}

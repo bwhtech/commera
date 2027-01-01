@@ -37,24 +37,30 @@ def get_cancel_block_reason(
 	if has_held_packages:
 		return _("This order is already being prepared for shipment.")
 
-	# Locking reads under REPEATABLE READ see Delivery Notes committed while the order lock waited.
-	live = {"against_sales_order": order_doc.name, "docstatus": ["<", 2]}
-	if frappe.db.get_value("Delivery Note Item", live, "name", for_update=for_update):
-		return _("This order is already being prepared for shipment.")
-
-	# A carrier booking made straight from the order, with no Delivery Note, would stay live.
-	if frappe.db.get_value(
-		"Shipment",
-		{"custom_sales_order": order_doc.name, "docstatus": ["<", 2]},
-		"name",
-		for_update=for_update,
-	):
+	if is_being_prepared(order_doc.name, for_update=for_update):
 		return _("This order is already being prepared for shipment.")
 
 	if check_owner and not is_shoppers_order(order_doc):
 		return _("Action not allowed")
 
 	return None
+
+
+def is_being_prepared(order_name: str, *, for_update: bool = False) -> bool:
+	# Locking reads under REPEATABLE READ see Delivery Notes committed while the order lock waited.
+	live = {"against_sales_order": order_name, "docstatus": ["<", 2]}
+	if frappe.db.get_value("Delivery Note Item", live, "name", for_update=for_update):
+		return True
+
+	# A carrier booking made straight from the order, with no Delivery Note, would stay live.
+	return bool(
+		frappe.db.get_value(
+			"Shipment",
+			{"custom_sales_order": order_name, "docstatus": ["<", 2]},
+			"name",
+			for_update=for_update,
+		)
+	)
 
 
 def can_cancel_order(
