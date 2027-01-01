@@ -82,8 +82,8 @@ def validate_shoppers_order(order_id: str) -> None:
 		frappe.throw(_("Order {0} not found").format(order_id), frappe.DoesNotExistError)
 
 
-def validate_can_cancel(order_doc) -> None:
+def validate_can_cancel(order_doc, *, check_owner: bool = True) -> None:
 	"""Raise ValidationError if the order cannot be cancelled, using locking reads."""
-	reason = get_cancel_block_reason(order_doc, for_update=True, check_owner=True)
+	reason = get_cancel_block_reason(order_doc, for_update=True, check_owner=check_owner)
 	if reason:
 		frappe.throw(reason)

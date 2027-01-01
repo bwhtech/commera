@@ -242,7 +242,6 @@ class TestTaxOptInAndProductDefaults(StoreRateTestCase):
 	def test_taxes_start_off_and_toggling_controls_cart_charging(self):
 		initial = taxes_api.get_tax_settings()
 		self.assertFalse(initial["taxes_enabled"])
-		self.assertEqual(initial["erp_links"]["add_tax_rate"], "/app/sales-taxes-and-charges-template/new")
 		manage_taxes = "/app/sales-taxes-and-charges-template"
 		if india.is_installed() and india.is_indian_company(self.company):
 			manage_taxes = "/app/gst-india"

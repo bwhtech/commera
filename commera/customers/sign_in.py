@@ -6,13 +6,14 @@ import pickle
 
 import frappe
 from frappe import _
+from frappe.contacts.doctype.contact.contact import get_contact_name
 from frappe.translate import print_language
 from frappe.utils import cint, cstr, validate_email_address
 from redis.exceptions import WatchError
 
 from commera.customers.one_time_codes import get_otp_attempts_key, get_otp_key, send_otp
 from commera.customers.party import get_user_by_email
-from commera.orders.access import get_order_email_origin
+from commera.orders.access import get_order_email_origin, has_guest_order
 
 MAX_OTP_ATTEMPTS = 5
 SHOPPER_ROLE = "Customer"
@@ -55,7 +56,7 @@ def verify_otp(email: str, otp: str, purpose: str | None = None):
 				frappe.local.cache.pop(cache_key, None)
 			if matches:
 				return
-			if exhausted:
+			if exhausted and purpose != LOGIN:
 				frappe.throw(_("Too many wrong codes. Please ask for a new one."))
 			break
 	frappe.throw(_("Invalid code") if purpose else _("Invalid OTP"))
@@ -111,7 +112,7 @@ def enqueue_shopper_otp(email: str, *, signup: bool, purpose: str):
 
 def deliver_shopper_otp(email: str, signup: bool, language: str, origin: str, purpose: str):
 	# Signup also signs in a shopper who has an account, so it always sends a code.
-	if not signup and not is_active_shopper(email):
+	if not signup and not can_receive_login_code(email):
 		return
 	with print_language(language):
 		try:
@@ -147,6 +148,20 @@ def create_shopper_user(email: str, first_name: str, last_name: str | None = Non
 def can_receive_otp(email: str) -> bool:
 	"""False for a disabled account or a staff account: OTP sign-in is for shoppers only."""
 	return not get_user_by_email(email) or is_active_shopper(email)
+
+
+def can_receive_login_code(email: str) -> bool:
+	return is_active_shopper(email) or (can_receive_otp(email) and has_guest_order(email))
+
+
+def create_shopper_user_from_contact(email: str) -> str:
+	contact_name = get_contact_name(email)
+	contact = contact_name and frappe.db.get_value(
+		"Contact", contact_name, ["first_name", "last_name"], as_dict=True
+	)
+	if contact and contact.first_name:
+		return create_shopper_user(email, contact.first_name, contact.last_name)
+	return create_shopper_user(email, get_placeholder_first_name(email))
 
 
 def get_placeholder_first_name(email: str) -> str:

@@ -9,8 +9,8 @@ from commera.customers.sign_in import (
 	SIGNUP,
 	can_receive_otp,
 	create_shopper_user,
+	create_shopper_user_from_contact,
 	enqueue_shopper_otp,
-	get_placeholder_first_name,
 	start_shopper_session,
 	validate_single_email,
 	validate_user_names,
@@ -36,12 +36,7 @@ def send_login_code(email: str) -> None:
 
 
 def log_in(email: str, code: str) -> CustomerProfile:
-	email = get_clean_email(email)
-	verify_otp(email, code, LOGIN)
-	account = get_account(email)
-	if not account:
-		frappe.throw(_("Invalid code"))
-	return start_session(account)
+	return sign_in_with_code(email, code, LOGIN)
 
 
 def send_signup_code(email: str, first_name: str, last_name: str | None = None) -> None:
@@ -77,11 +72,13 @@ def send_checkout_code(email: str) -> None:
 
 def sign_in_at_checkout(email: str, code: str) -> CustomerProfile:
 	"""Sign the shopper in, creating their account when the email is new."""
+	return sign_in_with_code(email, code, CHECKOUT)
+
+
+def sign_in_with_code(email: str, code: str, purpose: str) -> CustomerProfile:
 	email = get_clean_email(email)
-	verify_otp(email, code, CHECKOUT)
-	account = get_account(email) or frappe._dict(
-		name=create_shopper_user(email, get_placeholder_first_name(email)), enabled=1
-	)
+	verify_otp(email, code, purpose)
+	account = get_account(email) or frappe._dict(name=create_shopper_user_from_contact(email), enabled=1)
 	return start_session(account)
 
 

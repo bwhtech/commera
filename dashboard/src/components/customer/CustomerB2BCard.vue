@@ -65,7 +65,7 @@ async function save(key, patch, done) {
     if (updated) {
       await wholesaleRequest.reload()
       if (patch.b2b_status) emit('changed')
-      toast.success(done)
+      toast.success(typeof done === 'function' ? done(updated) : done)
     }
   } catch {
     // useAdminAction has already said why.
@@ -81,10 +81,10 @@ function setPriceList(value) {
 }
 
 const approve = () =>
-  save(
-    'approve',
-    { b2b_status: 'Approved' },
-    __('Wholesale access given. Email the customer to let them know — no automatic email is sent.'),
+  save('approve', { b2b_status: 'Approved' }, ({ emailed_to: recipient }) =>
+    recipient
+      ? __('Wholesale access given and emailed to {0}', [recipient])
+      : __('Wholesale access given. No email was sent.'),
   )
 
 async function reject() {

@@ -80,7 +80,7 @@ DEFAULT_PROMO_TILES = ("tile-1.webp", "tile-2.webp", "tile-3.webp", "tile-4.webp
 DEFAULT_WIDE_BANNER = "wide-1.webp"
 
 STORE_COPY = {
-	"store_name": "Commera",
+	"store_name": "Demo Store",
 	"contact_email": "hello@commera.demo",
 	"working_hours": "Mon - Sat, 10:00 - 19:00",
 	"newsletter_title": "Sign Up For Newsletter",
