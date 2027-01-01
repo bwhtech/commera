@@ -718,7 +718,6 @@ class TestOrderRefunds(IntegrationTestCase):
 		return_items(delivery_note, 1)
 		status = get_sales_order_refund_status(order.name)
 		self.assertEqual(status["returned_refundable"], credited)
-		# Shipping and the COD fee stay refundable on top of the returned items.
 		self.assertEqual(
 			flt(status["refundable_amount"] - status["returned_refundable"], 2), SHIPPING + COD_CHARGE
 		)

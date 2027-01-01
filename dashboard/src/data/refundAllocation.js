@@ -97,7 +97,6 @@ export function returnedRefundableOf(status) {
   return roundAmount(status?.returned_refundable ?? 0, status?.precision ?? 2)
 }
 
-// Returned items not refunded yet, plus any purchased gift cards selected here. Otherwise all that is left.
 function applySuggestedRefund(state, status) {
   const returned = returnedRefundableOf(status)
   if (returned <= 0) return applyFullRefund(state, status)

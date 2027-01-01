@@ -1102,7 +1102,6 @@ def is_nothing_due(order_id: str) -> bool:
 
 
 def read_returned_value(order) -> float:
-	"""The total of the credit notes made for items that came back."""
 	returned_lines = frappe.get_all(
 		"Delivery Note Item",
 		filters={"against_sales_order": order.name, "docstatus": 1, "qty": ["<", 0]},
@@ -1110,7 +1109,6 @@ def read_returned_value(order) -> float:
 	)
 	if not returned_lines:
 		return 0.0
-	# Refunding a purchased gift card credits its line without a return, and that refund is counted too.
 	credited_lines = {*returned_lines, *(row.name for row in order.items if row.get("commera_is_gift_card"))}
 	note_names = frappe.get_all(
 		"Sales Invoice Item",
@@ -1120,7 +1118,6 @@ def read_returned_value(order) -> float:
 	)
 	if not note_names:
 		return 0.0
-	# A refund to a new gift card books a credit note too, with no order line or with lines never returned.
 	other_notes = {
 		row.parent
 		for row in frappe.get_all(

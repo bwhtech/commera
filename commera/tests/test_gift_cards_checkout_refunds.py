@@ -1534,7 +1534,6 @@ class TestGiftCardEmailsAndInvoicePrint(GiftCardCheckoutBase):
 			),
 			patch.object(frappe.db, "commit"),
 		):
-			# An amount without a split goes to the original payment first, then to the gift cards.
 			first = create_order_refund(order.name, amount=30.0)
 			self.assertTrue(first["gateway_payment_entry"])
 			self.assertEqual(first["gift_card_refunds"], [])
