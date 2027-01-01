@@ -54,6 +54,7 @@ from commera.orders.payments import (
 	settle_receipt_group,
 )
 from commera.orders.status import update_sales_order_ecommerce_status
+from commera.orders.totals import get_rounded_or_grand_total
 from commera.platform import telemetry
 from commera.platform.db import latest_committed_reads
 from commera.platform.session import system_user_session
@@ -927,6 +928,7 @@ def get_refund_refusal(
 		"non_gift_card_refundable": 0.0,
 		"purchased_gift_cards": [],
 		"total_refundable": 0.0,
+		"returned_refundable": 0.0,
 		"remaining_captured": 0.0,
 		"receipt": None,
 		"receipt_conversion": None,
@@ -1099,6 +1101,38 @@ def is_nothing_due(order_id: str) -> bool:
 	return flt(get_charge_amount(order), precision) == 0
 
 
+def read_returned_value(order) -> float:
+	returned_lines = frappe.get_all(
+		"Delivery Note Item",
+		filters={"against_sales_order": order.name, "docstatus": 1, "qty": ["<", 0]},
+		pluck="so_detail",
+	)
+	if not returned_lines:
+		return 0.0
+	credited_lines = {*returned_lines, *(row.name for row in order.items if row.get("commera_is_gift_card"))}
+	note_names = frappe.get_all(
+		"Sales Invoice Item",
+		filters={"sales_order": order.name, "docstatus": 1, "qty": ["<", 0]},
+		pluck="parent",
+		distinct=True,
+	)
+	if not note_names:
+		return 0.0
+	other_notes = {
+		row.parent
+		for row in frappe.get_all(
+			"Sales Invoice Item", filters={"parent": ["in", note_names]}, fields=["parent", "so_detail"]
+		)
+		if row.so_detail not in credited_lines
+	}
+	notes = frappe.get_all(
+		"Sales Invoice",
+		filters={"name": ["in", sorted(set(note_names) - other_notes)], "is_return": 1},
+		fields=["grand_total", "rounded_total", "disable_rounded_total"],
+	)
+	return sum(abs(get_rounded_or_grand_total(note)) for note in notes)
+
+
 def get_refund_status(
 	order_id: str | int, *, for_update=False, gateway_requests=None, permitted_payments=None
 ) -> dict:
@@ -1156,7 +1190,7 @@ def get_refund_status(
 	requests_by_ref = {row.order_ref: row for row in requests}
 	gift_card_receipt_map = read_gift_card_receipt_map(payments)
 	rate = flt(order.conversion_rate) or 1
-	total_refunded = displayed_refunded = 0.0
+	total_refunded = displayed_refunded = total_pending = 0.0
 	pending = False
 	gateway_tenders: list[dict] = []
 	gift_card_tenders: list[dict] = []
@@ -1186,6 +1220,7 @@ def get_refund_status(
 		order_pending = convert_amount(
 			balance.order_reserved, balance.gateway_currency, balance.gateway_rate, order.currency, rate
 		)
+		total_pending += order_pending
 		group_captured = sum(row["amount"] for row in group)
 		group_remaining = group_captured - group_refunded - order_pending
 		for row in group:
@@ -1335,6 +1370,7 @@ def get_refund_status(
 		)
 	)
 	only_charges = total_refunded >= flt(order.net_total, precision)
+	returned_unpaid = max(read_returned_value(order) - total_refunded - total_pending, 0.0)
 	return {
 		"version": version,
 		"manual": is_manual,
@@ -1352,6 +1388,7 @@ def get_refund_status(
 		"non_gift_card_refundable": purchased_context["non_gift_card_refundable"],
 		"purchased_gift_cards": purchased_context["purchased_gift_cards"],
 		"total_refundable": total_refundable,
+		"returned_refundable": flt(min(returned_unpaid, total_refundable), precision),
 		"remaining_captured": remaining_captured,
 		"receipt": receipt,
 		"receipt_conversion": receipt_conversion,

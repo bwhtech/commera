@@ -391,6 +391,8 @@ doc_events = {
 			"commera.gift_cards.recipient.validate_doc_gift_card_recipients",
 		],
 		"after_insert": "commera.discounts.usage.record_discount_uses",
+		"on_update": "commera.events.catalog_events.on_unconfirmed_order_change",
+		"on_discard": "commera.events.catalog_events.on_unconfirmed_order_change",
 		"on_submit": [
 			"commera.orders.status.update_so_status_from_related_doc",
 			"commera.events.catalog_events.on_sales_order_stock_reservation",
@@ -408,7 +410,10 @@ doc_events = {
 			"commera.orders.status.update_so_status_from_related_doc",
 		],
 		"on_change": "commera.orders.status.update_so_status_when_closed",
-		"on_trash": "commera.analytics.events.unlink_deleted_order",
+		"on_trash": [
+			"commera.analytics.events.unlink_deleted_order",
+			"commera.events.catalog_events.on_unconfirmed_order_change",
+		],
 		"on_late_payment": "commera.commera_payment_gateways.late_payments.notify_store_owners",
 	},
 	"Stock Ledger Entry": {

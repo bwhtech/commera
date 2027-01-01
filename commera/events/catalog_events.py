@@ -11,6 +11,8 @@ from commera.catalog.variants import is_listed_item
 from commera.events.outbox import fire_event, fire_queued_event, get_event_handlers
 from commera.platform.store_config import get_ecommerce_warehouse
 from commera.platform.transaction_batch import get_transaction_batch
+from commera.sdk import STORE_ORDER_TYPE
+from commera.storefront.cache import bump_stock
 
 CHANGED_PRODUCTS_FLAG = "commera_changed_products"
 CHANGED_ITEMS_FLAG = "commera_changed_items"
@@ -122,6 +124,13 @@ def on_sales_order_stock_reservation(doc, method=None):
 	"""Submitting or cancelling an order reserves or releases stock without touching the stock ledger."""
 	warehouse = get_ecommerce_warehouse()
 	add_changed_items([row.item_code for row in doc.items if row.warehouse == warehouse])
+
+
+def on_unconfirmed_order_change(doc, method=None):
+	if doc.order_type != STORE_ORDER_TYPE:
+		return
+	on_sales_order_stock_reservation(doc)
+	bump_stock()
 
 
 def add_changed_items(item_codes: list[str]):

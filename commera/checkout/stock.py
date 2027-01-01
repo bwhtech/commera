@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr, flt
 
-from commera.catalog.stock import get_available_stocks
+from commera.catalog.stock import get_available_stocks, lock_order_shortfalls
 from commera.catalog.variants import get_listed_items
 from commera.checkout.prices import describe_items
 from commera.localization.market_prices import MarketPrices
@@ -73,19 +73,33 @@ def get_stock_shortfalls(items, *, from_quotation=False) -> list[str]:
 		available_qty = flt(stock_detail.get("stock_qty", 0))
 		if requested_qty > available_qty:
 			item_name = names[item_code]
-			shortfalls.append(
-				_("{0} - Requested: {1}, In Stock: {2}").format(
-					item_name, f"{requested_qty:g}", f"{available_qty:g}"
-				)
-			)
+			shortfalls.append(format_shortfall(item_name, requested_qty, available_qty))
 
 	return shortfalls
+
+
+def format_shortfall(item_name: str, requested_qty: float, available_qty: float) -> str:
+	return _("{0} - Requested: {1}, In Stock: {2}").format(
+		item_name, f"{requested_qty:g}", f"{available_qty:g}"
+	)
 
 
 def validate_stock_available(items, *, from_quotation=False):
 	"""Refuse a cart the warehouse cannot fulfil.
 	The cart page's check lives in the browser - a tampered client otherwise posts any quantity it likes."""
-	shortfalls = get_stock_shortfalls(items, from_quotation=from_quotation)
+	refuse_shortfalls(get_stock_shortfalls(items, from_quotation=from_quotation))
+
+
+def hold_order_stock(sales_order):
+	refuse_shortfalls(
+		[
+			format_shortfall(row["item_name"], row["needed"], row["available"])
+			for row in lock_order_shortfalls(sales_order)
+		]
+	)
+
+
+def refuse_shortfalls(shortfalls: list[str]):
 	if not shortfalls:
 		return
 

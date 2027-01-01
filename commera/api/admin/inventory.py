@@ -12,7 +12,7 @@ from pypika.terms import Field
 
 from commera.catalog.collections import build_collection_condition
 from commera.catalog.images import get_first_option_photos
-from commera.catalog.stock import LOW_STOCK_THRESHOLD, stock_receipt_payload
+from commera.catalog.stock import LOW_STOCK_THRESHOLD, get_held_qty_query, stock_receipt_payload
 from commera.commera.doctype.style_attribute_variant.style_attribute_variant import (
 	ensure_stock_items,
 )
@@ -99,7 +99,12 @@ class InventoryQuery:
 			.else_(LOW_STOCK_THRESHOLD)
 		)
 		self.stock = Coalesce(self.bin.actual_qty, 0) if warehouse else ValueWrapper(0)
-		self.committed = Coalesce(self.bin.reserved_qty, 0) if warehouse else ValueWrapper(0)
+		self.held = get_held_qty_query(warehouse).as_("held")
+		self.committed = (
+			Coalesce(self.bin.reserved_qty, 0) + Coalesce(self.held.stock_qty, 0)
+			if warehouse
+			else ValueWrapper(0)
+		)
 		self.available = self.stock - self.committed
 		self.filters = [self.build_condition(*row) for row in conditions]
 		if search:
@@ -129,6 +134,7 @@ class InventoryQuery:
 			query = query.left_join(self.bin).on(
 				(self.bin.item_code == self.csi.item_code) & (self.bin.warehouse == self.warehouse)
 			)
+			query = query.left_join(self.held).on(self.held.item_code == self.csi.item_code)
 		for criterion in self.filters:
 			query = query.where(criterion)
 		if availability in AVAILABILITIES:

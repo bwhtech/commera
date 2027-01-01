@@ -148,6 +148,12 @@ class TestCartPermalinkPage(ProductDetailPriceTestCase):
 		self.assertEqual(context.next_url, "/cart")
 
 	def test_link_with_nothing_to_add_says_so_instead_of_waiting(self):
+		if previous_request := getattr(frappe.local, "request", None):
+			self.addCleanup(setattr, frappe.local, "request", previous_request)
+		else:
+			self.addCleanup(delattr, frappe.local, "request")
+		frappe.local.request = Request(EnvironBuilder(path="/cart/,,,").get_environ())
+
 		html = get_response_content("cart/,,,")
 
 		self.assertIn("This cart link has nothing to add", html)
