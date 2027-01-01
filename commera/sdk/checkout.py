@@ -21,6 +21,7 @@ from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.customers.addresses import is_shoppers_address
 from commera.customers.party import get_user_email
 from commera.gift_cards.checkout import has_gift_card_items, is_digital_only_doc
+from commera.gift_cards.redemption import get_cod_refusal_reason
 from commera.orders.packages import payable_total
 from commera.plugins.hooks import get_handlers
 from commera.sdk.cart import get_open_cart_quotation
@@ -309,6 +310,7 @@ def get_checkout_state(quotation) -> CheckoutState:
 			)
 		}
 	summary = get_priced_checkout_summary(quotation)
+	cod_enabled = frappe.get_cached_value("Commera Settings", "Commera Settings", "cod_enabled")
 	return {
 		"cart": quotation.name,
 		"version": get_checkout_version(quotation, addresses=addresses),
@@ -327,6 +329,7 @@ def get_checkout_state(quotation) -> CheckoutState:
 		"amount_due": summary["amount_due"],
 		"digital_only": is_digital_only_doc(quotation),
 		"contains_gift_card": has_gift_card_items(quotation),
+		"cod_refusal_reason": get_cod_refusal_reason(quotation) if cod_enabled else None,
 		"dropped_gift_cards": list(quotation.flags.get("dropped_gift_cards") or []),
 		"po_no": quotation.get("commera_b2b_po_no") or None,
 	}

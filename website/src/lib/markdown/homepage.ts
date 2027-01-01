@@ -24,9 +24,9 @@ export function renderHomepageMarkdown(site: URL): string {
 	const sections = [
 		renderHeader(),
 		renderKeyLinks(site),
+		renderAgents(),
 		renderStorefront(),
 		renderPaymentsAndShipping(),
-		renderAgents(),
 		renderDashboard(),
 		renderFeatures(),
 		renderEcosystem(),
