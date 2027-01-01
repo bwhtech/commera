@@ -24,7 +24,8 @@ while IFS= read -r spec; do
 		journeys/shopper-buys.spec.ts|journeys/stripe-payment.spec.ts)
 			bucket3+=("$spec")
 			;;
-		smoke/routes.spec.ts|screens/state-flows.spec.ts|screens/navigation-footer.spec.ts)
+		# Must not run before stripe-payment on one server: it leaves "no gateways" in that process's cache.
+		journeys/shopper-orders.spec.ts|smoke/routes.spec.ts|screens/state-flows.spec.ts|screens/navigation-footer.spec.ts)
 			bucket4+=("$spec")
 			;;
 		*)

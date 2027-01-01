@@ -219,6 +219,15 @@ export async function readConfirmation(page: Page) {
 	return (await orderLine.innerText()).replace(/^Order /, '').trim();
 }
 
+export async function checkoutWithCod(page: Page, email: string) {
+	await saveAddress(page, makeAddress(email));
+	await chooseDelivery(page);
+	await choosePayment(page, 'Cash on Delivery');
+	const total = await getShownTotal(page);
+	await placeOrder(page);
+	return { orderName: await readConfirmation(page), total };
+}
+
 export async function viewOrder(page: Page, orderName: string) {
 	await page.getByRole('link', { name: 'View order' }).click();
 	await page.waitForURL(/\/account\/orders\/detail/);
