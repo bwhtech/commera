@@ -198,6 +198,7 @@ def save_collection(title: str) -> dict:
 
 def rename_collection_record(collection: str, title: str) -> dict:
 	collection = get_collection(collection)
+	frappe.has_permission(CATEGORY, doc=collection, ptype="write", throw=True)
 	title = get_collection_title(title, collection)
 	frappe.db.set_value(CATEGORY, collection, "title", title)
 	# set_value skips the doc events: refresh the menu, cached pages, and the search index here.
@@ -448,4 +449,7 @@ def get_collection_title(title: str, collection: str | None = None) -> str:
 def get_writable_configurators(item_templates: list | str) -> dict[str, str]:
 	frappe.has_permission("Item", ptype="write", throw=True)
 	frappe.has_permission(CATEGORY, ptype="write", throw=True)
-	return get_product_configurators(parse_item_templates(item_templates))
+	item_templates = parse_item_templates(item_templates)
+	for item_template in item_templates:
+		frappe.has_permission("Item", doc=item_template, ptype="write", throw=True)
+	return get_product_configurators(item_templates)

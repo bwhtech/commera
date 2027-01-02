@@ -116,5 +116,5 @@ def search_link_options(doctype, search_text=None):
 
 	# ponytail: first 100 matches only - the picker searches server-side, so anything further
 	# down is reachable by typing; paginate if a doctype outgrows even a searched list
-	records = frappe.get_all(doctype, filters=filters, pluck="name", order_by="name asc", limit=100)
+	records = frappe.get_list(doctype, filters=filters, pluck="name", order_by="name asc", limit=100)
 	return [{"label": name, "value": name} for name in records]

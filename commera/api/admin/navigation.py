@@ -4,6 +4,8 @@
 import frappe
 from frappe.utils import cstr
 
+from commera.platform.list_query import get_readable_criterion
+
 LINK_TARGET_DOCTYPES = (
 	"Item Group",
 	"Brand",
@@ -34,7 +36,7 @@ def get_link_options(doctype: str, search_text: str | None = None):
 	if search_text:
 		filters["name"] = ("like", f"%{search_text}%")
 
-	records = frappe.get_all(
+	records = frappe.get_list(
 		doctype, filters=filters, pluck="name", order_by="name asc", limit=LINK_OPTION_LIMIT
 	)
 	return [{"label": name, "value": name} for name in records]
@@ -44,7 +46,7 @@ def get_collection_options(search_text):
 	filters = {"enabled": 1}
 	if search_text:
 		filters["title"] = ("like", f"%{search_text}%")
-	return frappe.get_all(
+	return frappe.get_list(
 		"Commera Collection",
 		filters=filters,
 		fields=["title as label", "name as value"],
@@ -61,6 +63,7 @@ def get_product_options(search_text):
 		.left_join(item)
 		.on(item.name == configurator.item_template)
 		.select(configurator.name, item.item_name)
+		.where(get_readable_criterion("Style Attribute Configurator", configurator.name))
 		.orderby(item.item_name)
 		.limit(LINK_OPTION_LIMIT)
 	)

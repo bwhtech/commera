@@ -9,10 +9,9 @@ from frappe.query_builder.functions import Coalesce, Count
 from pypika.functions import Sum
 from pypika.terms import Case
 
+from commera.catalog.publish import get_writable_variants, publish_variants
 from commera.catalog.stock import get_held_qty_query
-from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import (
-	set_variants_published,
-)
+from commera.platform.list_query import get_readable_criterion
 
 
 def execute(filters=None):
@@ -133,6 +132,8 @@ def get_data(filters=None):
 			style_attribute_variant.is_published,
 			available_qty_expr.as_("available_qty"),
 		)
+		.where(get_readable_criterion("Item", style_attribute_variant.item_style))
+		.where(get_readable_criterion("Style Attribute Variant", style_attribute_variant.name))
 		.groupby(style_attribute_variant.name)
 	)
 	if filters:
@@ -161,4 +162,5 @@ def bulk_publish(filters: dict | str):
 def set_report_rows_published(publish: int, filters: dict | str):
 	frappe.has_permission("Style Attribute Variant", "write", throw=True)
 	filters = frappe.parse_json(filters) if filters else {}
-	return set_variants_published(publish, [row.name for row in get_data(filters)])
+	names = get_writable_variants([row.name for row in get_data(filters)])
+	return {"updated_count": len(publish_variants(publish, names=names))}

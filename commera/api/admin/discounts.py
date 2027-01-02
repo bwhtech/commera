@@ -31,7 +31,7 @@ from commera.discounts.selection import (
 	get_discount as get_live_discount,
 )
 from commera.platform import telemetry
-from commera.platform.list_query import parse_list_conditions
+from commera.platform.list_query import get_readable_criterion, parse_list_conditions
 
 DOCTYPE = "Commera Discount"
 PAGE_LENGTH = 20
@@ -216,10 +216,10 @@ def get_match_state(row) -> str:
 
 def get_narrowing_condition(discount, search: str | None, conditions: list | str | None):
 	"""What the search box and the Filter control leave, before a tab narrows it further."""
-	condition = None
 	parsed = parse_list_conditions(conditions, DISCOUNT_FILTER_FIELDS)
-	if parsed:
-		condition = discount.name.isin(frappe.qb.get_query(DOCTYPE, fields=["name"], filters=parsed))
+	condition = discount.name.isin(
+		frappe.qb.get_query(DOCTYPE, fields=["name"], filters=parsed, ignore_permissions=False)
+	)
 	if search:
 		matching = frappe.get_all(
 			"Commera Discount Code", filters={"code": ("like", f"%{cstr(search)}%")}, pluck="discount"
@@ -330,7 +330,7 @@ def get_code_summaries(discounts: list[str]) -> dict[str, dict]:
 @frappe.whitelist()
 @frappe.read_only()
 def get_discount(name: str) -> dict:
-	frappe.has_permission(DOCTYPE, ptype="read", throw=True)
+	frappe.has_permission(DOCTYPE, doc=name, ptype="read", throw=True)
 	discount = frappe.get_doc(DOCTYPE, name)
 	record = {field: discount.get(field) for field in EDITABLE_FIELDS}
 	for table, fields in TABLES.items():
@@ -459,7 +459,7 @@ def delete_discount(name: str):
 
 @frappe.whitelist(methods=["POST"])
 def create_codes(name: str, count: int, prefix: str | None = None) -> dict:
-	frappe.has_permission(DOCTYPE, ptype="write", throw=True)
+	frappe.has_permission(DOCTYPE, doc=name, ptype="write", throw=True)
 	created = enqueue_codes(name, count, prefix or "")
 	note_change(name, _("generated {0} unique codes").format(cint(count)))
 	return {"created": created, "queued": cint(count) - created}
@@ -467,7 +467,7 @@ def create_codes(name: str, count: int, prefix: str | None = None) -> dict:
 
 @frappe.whitelist()
 def download_codes(name: str):
-	frappe.has_permission(DOCTYPE, ptype="read", throw=True)
+	frappe.has_permission(DOCTYPE, doc=name, ptype="read", throw=True)
 	rows = frappe.get_all(
 		"Commera Discount Code",
 		filters={"discount": name, "is_generated": 1},
@@ -688,7 +688,7 @@ def search_targets(target_type: str, search: str | None = None, sellable: int = 
 	search = f"%{cstr(search)}%"
 	if target_type == "Item":
 		frappe.has_permission("Item", ptype="read", throw=True)
-		rows = frappe.get_all(
+		rows = frappe.get_list(
 			"Item",
 			filters={"disabled": 0, "has_variants": 0}
 			if cint(sellable)
@@ -706,6 +706,7 @@ def search_targets(target_type: str, search: str | None = None, sellable: int = 
 			frappe.qb.from_(item_group)
 			.select(item_group.name)
 			.where((item_group.rgt == item_group.lft + 1) & item_group.name.like(search))
+			.where(get_readable_criterion("Item Group", item_group.name))
 			.orderby(item_group.name)
 			.limit(20)
 		).run(pluck=True)
@@ -725,7 +726,7 @@ def search_targets(target_type: str, search: str | None = None, sellable: int = 
 		]
 	if target_type == "Brand":
 		frappe.has_permission("Brand", ptype="read", throw=True)
-		names = frappe.get_all(
+		names = frappe.get_list(
 			"Brand", filters={"name": ("like", search)}, pluck="name", order_by="name", limit=20
 		)
 		return [{"label": name, "value": name} for name in names]

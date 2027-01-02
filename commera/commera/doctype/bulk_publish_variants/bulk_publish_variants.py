@@ -9,6 +9,7 @@ from frappe.utils import cint
 from commera.catalog.publish import (
 	PRODUCT_DOCTYPE,
 	get_variants_to_publish,
+	get_writable_variants,
 	publish_variants,
 	save_publish_state,
 )
@@ -24,6 +25,8 @@ def set_variants_published(publish: int | str, names: list | str):
 	names = parse_list(names)
 	if not names:
 		return {"updated_count": 0}
+	for name in names:
+		frappe.has_permission(PRODUCT_DOCTYPE, "write", doc=name, throw=True)
 
 	return {"updated_count": len(publish_variants(cint(publish), names=names))}
 
@@ -95,7 +98,7 @@ class BulkPublishVariants(Document):
 
 		query = query.select(style_attribute_variant.name)
 		query = query.distinct()
-		matched_names = [row["name"] for row in query.run(as_dict=True)]
+		matched_names = get_writable_variants([row["name"] for row in query.run(as_dict=True)])
 		changed_names = publish_variants(publish, names=matched_names) if matched_names else []
 
 		return {"updated_count": len(changed_names), "total_matched": len(matched_names)}

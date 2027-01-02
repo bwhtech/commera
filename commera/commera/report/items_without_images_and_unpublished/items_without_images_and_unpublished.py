@@ -6,6 +6,8 @@ from frappe import _
 from frappe.query_builder import DocType
 from frappe.query_builder.functions import Count
 
+from commera.platform.list_query import get_readable_criterion
+
 
 def execute(filters=None):
 	columns, data = get_columns(), get_data()
@@ -64,6 +66,8 @@ def get_data():
 		frappe.qb.from_(style_attribute_variant)
 		.left_join(website_slideshow_item)
 		.on(website_slideshow_item.parent == style_attribute_variant.name)
+		.where(get_readable_criterion("Item", style_attribute_variant.item_style))
+		.where(get_readable_criterion("Style Attribute Variant", style_attribute_variant.name))
 		.groupby(style_attribute_variant.name)
 		.having((style_attribute_variant.is_published == 0) | (Count(website_slideshow_item.image) == 0))
 		.select(
