@@ -11,10 +11,10 @@ import commera.sdk
 from commera.localization import Localization
 from commera.localization import formatter as formatter_module
 from commera.localization.cart_currency import CartCurrency
+from commera.localization.currency_signs import get_currency_symbol
 from commera.localization.date_formats import DateFormats
 from commera.localization.formatter import DEFAULT_NUMBER_FORMAT, Formatter
 from commera.localization.languages import Language
-from commera.utils import get_currency_symbol
 
 # packages/storefront/test/formatter.test.js passes the same cases with the JavaScript formatter.
 CASES_DIR = Path(__file__).resolve().parents[2] / "packages" / "storefront" / "test"

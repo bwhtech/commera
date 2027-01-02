@@ -5,13 +5,14 @@ from functools import cached_property
 import frappe
 from frappe import _
 
-from commera.localization import get_localization
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
 	get_variant_title,
 	names_option,
 )
+from commera.gift_cards.checkout import get_gift_card_item_codes
+from commera.localization import get_localization
 from commera.sdk.catalog import get_option_color, translate_products, translate_term
 from commera.sdk.types import CartLineProduct
 from commera.search.record_builder import images_for_variants
@@ -42,9 +43,13 @@ class LineProducts:
 			return _(item_name, lang=self.localization.language.code) if item_name else item_name
 		return get_product_label(product)
 
-	def get_order_title(self, item_code: str, item_name: str | None) -> str | None:
+	def get_order_title(
+		self, item_code: str, item_name: str | None, *, with_options: bool = True
+	) -> str | None:
 		"""As get_title, but an imported ERPNext variant keeps ERPNext's "<title>-<abbreviations>" name, so an
 		order line is titled from its product in every language."""
+		if not with_options and (product := self.products.get(item_code)) and product.title:
+			return product.title
 		if self.localization.language.code != self.localization.default_language.code:
 			return self.get_title(item_code, item_name)
 		product = self.products.get(item_code)
@@ -65,17 +70,19 @@ class LineProducts:
 		"""The published product, size and image that sell each item."""
 		if not self.item_codes:
 			return {}
-		from commera.storefront_cache import get_or_compute
+		from commera.storefront.cache import get_or_compute
 
 		def _build():
 			published = {code: product for code, product in self.products.items() if product.is_published}
 			images = images_for_variants(list({product.name for product in published.values()}))
+			gift_card_codes = get_gift_card_item_codes(set(published))
 			return {
 				code: {
 					"handle": product.route,
 					"title": product.title,
 					"variant_title": get_cart_options(product),
 					"image": images.get(product.name, {}).get("image"),
+					"is_gift_card": code in gift_card_codes,
 				}
 				for code, product in published.items()
 			}
@@ -94,7 +101,7 @@ class LineProducts:
 		if not self.item_codes:
 			return {}
 		if self._size_rows is None:
-			from commera.storefront_cache import get_or_compute
+			from commera.storefront.cache import get_or_compute
 
 			def _load_plain():
 				sizes = frappe.get_all(

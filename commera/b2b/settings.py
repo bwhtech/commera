@@ -30,7 +30,7 @@ def get_wholesale_customer():
 	"""Read only the current buyer's linked customer. Catalog reads must never create a portal link."""
 	if frappe.session.user == "Guest" or not is_b2b_enabled():
 		return None
-	from commera.core import get_existing_party_ref
+	from commera.customers.party import get_existing_party_ref
 
 	party = get_existing_party_ref(frappe.session.user)
 	if not party or party[0] != "Customer" or party[2]:

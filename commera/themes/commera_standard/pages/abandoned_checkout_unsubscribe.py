@@ -1,6 +1,6 @@
 from frappe import _
 
-from commera import seo
+from commera.discovery import seo
 from commera.www import abandoned_checkout_unsubscribe
 
 no_cache = True

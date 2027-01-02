@@ -3,7 +3,7 @@
 
 import frappe
 
-from commera.branding import BRAND_ASSET_FIELDS, LEGACY_SETTINGS, WEBSITE_SETTINGS
+from commera.storefront.branding import BRAND_ASSET_FIELDS, LEGACY_SETTINGS, WEBSITE_SETTINGS
 
 
 def execute():

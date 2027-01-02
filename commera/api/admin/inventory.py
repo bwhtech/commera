@@ -11,18 +11,20 @@ from frappe.utils.data import cint, cstr, flt
 from pypika.terms import Field
 
 from commera.catalog.collections import build_collection_condition
-from commera.catalog.listing import LOW_STOCK_THRESHOLD
-from commera.commera_ecommerce.doctype.style_attribute_variant.style_attribute_variant import (
+from commera.catalog.images import get_first_option_photos
+from commera.catalog.stock import LOW_STOCK_THRESHOLD, get_held_qty_query, stock_receipt_payload
+from commera.commera.doctype.style_attribute_variant.style_attribute_variant import (
 	ensure_stock_items,
 )
-from commera.core import retry_on_deadlock, run_once_per_request_key, stock_receipt_payload
-from commera.list_query import (
+from commera.platform.db import retry_on_deadlock
+from commera.platform.list_query import (
 	build_day_condition,
 	build_number_condition,
 	get_condition_values,
 	parse_list_conditions,
 )
-from commera.utils import get_first_option_photos
+from commera.platform.request_keys import run_once_per_request_key
+from commera.platform.store_config import get_ecommerce_warehouse
 
 PAGE_LENGTH = 50
 
@@ -97,7 +99,12 @@ class InventoryQuery:
 			.else_(LOW_STOCK_THRESHOLD)
 		)
 		self.stock = Coalesce(self.bin.actual_qty, 0) if warehouse else ValueWrapper(0)
-		self.committed = Coalesce(self.bin.reserved_qty, 0) if warehouse else ValueWrapper(0)
+		self.held = get_held_qty_query(warehouse).as_("held")
+		self.committed = (
+			Coalesce(self.bin.reserved_qty, 0) + Coalesce(self.held.stock_qty, 0)
+			if warehouse
+			else ValueWrapper(0)
+		)
 		self.available = self.stock - self.committed
 		self.filters = [self.build_condition(*row) for row in conditions]
 		if search:
@@ -127,6 +134,7 @@ class InventoryQuery:
 			query = query.left_join(self.bin).on(
 				(self.bin.item_code == self.csi.item_code) & (self.bin.warehouse == self.warehouse)
 			)
+			query = query.left_join(self.held).on(self.held.item_code == self.csi.item_code)
 		for criterion in self.filters:
 			query = query.where(criterion)
 		if availability in AVAILABILITIES:
@@ -226,10 +234,6 @@ def describe_availability(quantity, low_level: int = LOW_STOCK_THRESHOLD):
 	return "In stock"
 
 
-def get_ecommerce_warehouse():
-	return frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
-
-
 @frappe.whitelist(methods=["POST"])
 @retry_on_deadlock
 def receive_stock(
@@ -296,7 +300,7 @@ def set_stock(counts: list | str):
 	frappe.has_permission("Stock Entry", ptype="create", throw=True)
 	counts = frappe.parse_json(counts)
 	if not isinstance(counts, list) or not counts:
-		frappe.throw(_("counts must list item_code, quantity and expected_quantity"))
+		frappe.throw(_("counts must list item_code, quantity, and expected_quantity"))
 
 	warehouse = get_ecommerce_warehouse()
 	if not warehouse:

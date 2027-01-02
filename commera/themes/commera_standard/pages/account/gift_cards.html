@@ -1,6 +1,7 @@
 {% extends "components/base.html" %}
 {% from "components/account_shell.html" import account_shell with context %}
 {% from "components/macros/empty_state.html" import empty_state %}
+{% from "components/macros/gift_card.html" import gift_card_face with context %}
 {% from "components/macros/icons.html" import icon %}
 
 {% block body %}
@@ -32,8 +33,9 @@
 		{% set remaining_pct = ((card.available_balance / card.initial_value) * 100) | round(1) if card.initial_value else 0 %}
 		{% set remaining_pct = 0 if remaining_pct < 0 else (100 if remaining_pct > 100 else remaining_pct) %}
 		<li class="overflow-hidden rounded-2xl border border-outline-gray-2 bg-surface-base">
-			<div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-				<div class="flex min-w-0 flex-col gap-2">
+			<div class="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6">
+				<a href="{{ card.url | e }}" tabindex="-1" aria-hidden="true" class="w-48 shrink-0 rounded-lg shadow-md{{ ' opacity-50' if not card.status_view.redeemable }}">{{ gift_card_face() }}</a>
+				<div class="flex min-w-0 flex-1 flex-col gap-2">
 					<div class="flex flex-wrap items-center gap-2.5">
 						<span class="text-sm font-medium text-ink-gray-9">
 							{% if card.last_characters %}
@@ -66,13 +68,13 @@
 						aria-valuemax="{{ card.initial_value }}"
 						aria-label="{{ _('Remaining gift card balance') }}"
 					>
-						<div class="h-full rounded-full bg-brand" style="width: {{ remaining_pct }}%"></div>
+						<div class="h-full rounded-full bg-gift-card" style="width: {{ remaining_pct }}%"></div>
 					</div>
 					{% endif %}
 					<p class="flex flex-col gap-0.5 text-sm text-ink-gray-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
 						<span>
 							{% if card.formatted_expires_on %}
-							{{ _("Expires {0}").format("<bdi>" ~ (card.formatted_expires_on | e) ~ "</bdi>") }}
+							{{ (_("Expired {0}") if (card.expired or card.status == "Expired") else _("Expires {0}")).format("<bdi>" ~ (card.formatted_expires_on | e) ~ "</bdi>") }}
 							{% else %}
 							{{ _("Never expires") }}
 							{% endif %}

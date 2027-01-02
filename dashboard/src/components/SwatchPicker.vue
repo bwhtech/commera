@@ -64,7 +64,7 @@ async function uploadPattern(event) {
         type="button"
         class="inline-flex shrink-0 items-center gap-1 rounded-full p-0.5 hover:bg-surface-gray-3 focus-visible:focus-ring"
         :class="{ 'bg-surface-gray-3': open }"
-        :aria-label="__('{0} colour', [props.label])"
+        :aria-label="__('{0} color', [props.label])"
         :aria-expanded="open"
         :disabled="props.saving || isUploading"
       >
@@ -82,11 +82,11 @@ async function uploadPattern(event) {
         <div v-else class="space-y-3">
           <Thumb :image="props.image" size="aspect-video w-full" />
           <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="uploadPattern" />
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <Button
               class="flex-1"
               icon-left="lucide-upload"
-              :label="props.image ? __('Replace') : __('Upload')"
+              :label="props.image ? __('Replace image') : __('Upload image')"
               :loading="isUploading"
               @click="fileInput?.click()"
             />
@@ -94,7 +94,7 @@ async function uploadPattern(event) {
               v-if="props.image && props.color"
               class="flex-1"
               icon-left="lucide-trash-2"
-              :label="__('Remove')"
+              :label="__('Remove image')"
               :loading="props.saving && !isUploading"
               @click="emit('save', { image: '' })"
             />

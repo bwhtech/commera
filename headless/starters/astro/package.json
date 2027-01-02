@@ -1,0 +1,24 @@
+{
+	"name": "@commera/astro-starter",
+	"version": "0.1.0",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"scripts": {
+		"dev": "astro dev --port 4321",
+		"build": "astro build",
+		"start": "node ./scripts/start.mjs",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@astrojs/node": "^9.5.4",
+		"@commera/sdk": "^0.1.0",
+		"astro": "^5.17.1"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.3",
+		"typescript": "^5.9.3",
+		"vitest": "^4.1.2"
+	}
+}

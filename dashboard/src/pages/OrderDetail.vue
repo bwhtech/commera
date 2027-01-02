@@ -36,9 +36,11 @@ import { erpnextLink, printUrl } from '../data/erpnext'
 import { errorMessage } from '../data/errors'
 import { moneyIn, shortDate } from '../data/format'
 import { compactMaskedCode, giftCardStatusKey } from '../data/giftCards'
+import { describeCancellation } from '../data/orderCancellation'
 import { emailCustomer } from '../data/recordEmail'
 import { useRecordPlugins } from '../data/recordPlugins'
 import { __ } from '../data/translation'
+import { askConfirm } from '../utils/confirmDialog'
 import { useIsMobile } from '../utils/useIsMobile'
 import { giftCardRoute, orderRoute } from '../ia/routes'
 import { listRoute, orderNeighbours } from '../utils/useListQuery'
@@ -52,11 +54,15 @@ const orderRequest = useAdminRead('orders.get_order', {
 })
 const order = computed(() => orderRequest.data)
 
-const refundStatusRequest = useMethodRead('commera.api.orders.get_sales_order_refund_status', {
+const refundStatusRequest = useMethodRead('commera.api.admin.refunds.get_sales_order_refund_status', {
   params: () => ({ order_id: route.params.id }),
   refetch: true,
 })
 const refundStatus = computed(() => refundStatusRequest.data ?? {})
+// The Refund action is hidden once a gift card sold on this order is used, so say why.
+const usedGiftCardReason = computed(() =>
+  !refundStatus.value.can_refund && refundStatus.value.purchased_gift_cards?.length ? refundStatus.value.reason : '',
+)
 const refundOpen = ref(false)
 const returnOpen = ref(false)
 watch(() => route.params.id, () => {
@@ -84,6 +90,7 @@ const itemsByDetail = computed(() => {
   return map
 })
 
+const isStorePickup = computed(() => Boolean(order.value?.is_store_pickup))
 const packages = computed(() => order.value?.packages ?? [])
 const unfulfilledLines = computed(() => order.value?.unfulfilled_lines ?? [])
 const supplierItems = computed(() => (order.value?.items ?? []).filter((item) => item.delivered_by_supplier))
@@ -102,7 +109,7 @@ const refundIssuedGiftCards = computed(() =>
   issuedGiftCards.value.filter((card) => !card.sales_order_item),
 )
 const isConfirmationPending = computed(() => order.value?.state?.key === 'confirmation_pending')
-const isCancelledOrReturned = computed(() => ['cancelled', 'returned'].includes(order.value?.state?.key))
+const isCancelledOrReturned = computed(() => ['cancelled', 'returned', 'Closed'].includes(order.value?.state?.key))
 
 const unfulfilledUnits = computed(() => sumLinesUnits(unfulfilledLines.value))
 const shippedUnits = computed(() =>
@@ -131,8 +138,9 @@ const canActOnPool = computed(
 const metaLine = computed(() => {
   if (!order.value) return ''
   const parts = [__('Placed {0}', [shortDate(order.value.placed_on)])]
-  if (order.value.delivery_option) parts.push(sentenceCase(order.value.delivery_option))
-  if (order.value.is_cod) parts.push(__('Cash on delivery'))
+  if (isStorePickup.value) parts.push(__('Store pickup'))
+  else if (order.value.delivery_option) parts.push(sentenceCase(order.value.delivery_option))
+  if (order.value.is_cod) parts.push(isStorePickup.value ? __('Pay at pickup') : __('Cash on delivery'))
   // A buyer's own PO number often starts with "PO" already, so the prefix is added only when missing.
   const po = order.value.po_no
   if (po) parts.push(/^PO\b/i.test(po) ? po : __('PO {0}', [po]))
@@ -179,7 +187,7 @@ const orderActions = [
   {
     label: __('Print packing slip'),
     icon: 'lucide-file-text',
-    condition: () => order.value?.state?.key !== 'cancelled',
+    condition: () => order.value?.needs_shipping && order.value.state?.key !== 'cancelled',
     onClick: () => printPackingSlip(),
   },
   {
@@ -193,6 +201,13 @@ const orderActions = [
     icon: 'lucide-rotate-ccw',
     condition: () => Boolean(!refundStatusRequest.loading && !refundStatusRequest.error && refundStatus.value.can_refund && order.value?.can_record_payment),
     onClick: () => (refundOpen.value = true),
+  },
+  {
+    label: __('Cancel order'),
+    icon: 'lucide-ban',
+    theme: 'red',
+    condition: () => Boolean(!refundStatusRequest.loading && !refundStatusRequest.error && refundStatus.value.cancellation),
+    onClick: handleCancelOrder,
   },
 ]
 
@@ -231,6 +246,7 @@ const activePackage = computed(() => packages.value.find((pkg) => pkg.id === ui.
 
 // Admin write actions.
 const confirmAction = useAdminAction('orders.confirm_order')
+const cancelOrderAction = useAdminAction('orders.cancel_order')
 const markProcessingAction = useAdminAction('fulfilment.mark_processing')
 const fulfilItemsAction = useAdminAction('fulfilment.fulfil_items')
 const addToPackageAction = useAdminAction('fulfilment.add_to_package')
@@ -247,11 +263,12 @@ const markNotDeliveredAction = useAdminAction('fulfilment.mark_package_not_deliv
 const recordPaymentAction = useAdminAction('fulfilment.record_payment')
 const recordLabelAction = useAdminAction('fulfilment.record_label_printed')
 
+const moreActionsButton = ref(null)
 const busyAction = ref(null)
 const confirming = ref(false)
 const dialogBusy = ref(false)
 
-async function runAction(key, action, params, successMessage, { reloadRefund = false } = {}) {
+async function runAction(key, action, params, successMessage) {
   if (busyAction.value) return false
   busyAction.value = key
   try {
@@ -261,7 +278,7 @@ async function runAction(key, action, params, successMessage, { reloadRefund = f
     if (typeof message === 'string' && message) toast.success(message)
     else if (message?.title) toast.success(message.title, message.options)
     await orderRequest.reload()
-    if (reloadRefund) refundStatusRequest.reload()
+    refundStatusRequest.reload()
     return true
   } finally {
     busyAction.value = null
@@ -279,6 +296,40 @@ async function confirmOrder() {
   } finally {
     confirming.value = false
   }
+}
+
+const shippedMessage = (no, units) =>
+  isStorePickup.value
+    ? __('Package {0} is ready for pickup · {1}', [no, unitsLabel(units)])
+    : __('Package {0} marked as shipped · {1}', [no, unitsLabel(units)])
+
+const deliveredMessage = (no) =>
+  isStorePickup.value ? __('Package {0} picked up', [no]) : __('Package {0} marked as delivered', [no])
+
+const unpackedMessage = (no) =>
+  isStorePickup.value
+    ? __('Package {0} unpacked · items back in To prepare', [no])
+    : __('Package {0} unpacked · items back in To ship', [no])
+
+async function handleCancelOrder() {
+  if (busyAction.value) return
+  const salesOrder = order.value.name
+  const { cancellation, currency, precision } = refundStatus.value
+  const confirmed = await askConfirm({
+    title: __('Cancel this order?'),
+    message: describeCancellation(cancellation, (amount) => moneyIn(amount, currency, precision)),
+    confirmLabel: __('Cancel order'),
+    cancelLabel: __('Keep order'),
+    returnFocus: () => moreActionsButton.value?.$el?.focus({ preventScroll: true }),
+  })
+  if (!confirmed) return
+  const cancelled = await runAction(
+    'cancel_order',
+    cancelOrderAction,
+    { sales_order: salesOrder, expected_version: cancellation.version },
+    __('Order cancelled'),
+  )
+  if (!cancelled) reloadAfterRefund()
 }
 
 function handleMarkProcessing(items) {
@@ -299,7 +350,7 @@ function handleFulfilNow(items) {
     'fulfil_items',
     fulfilItemsAction,
     { sales_order: order.value.name, items: items ? JSON.stringify(items) : undefined },
-    (res) => __('Package {0} marked as shipped · {1}', [res?.package_no ?? nextNo, unitsLabel(units)]),
+    (res) => shippedMessage(res?.package_no ?? nextNo, units),
   )
 }
 
@@ -364,7 +415,7 @@ function handleRemoveFromPackage({ deliveryNote, items }) {
     },
     (res) => {
       const no = res?.package_no ?? pkg?.no ?? ''
-      if (res?.unpacked) return __('Package {0} unpacked · items back in To ship', [no])
+      if (res?.unpacked) return unpackedMessage(no)
       return res?.label_invalidated
         ? {
             title: __('Removed {0} from Package {1}', [unitsLabel(units), no]),
@@ -381,7 +432,7 @@ function handleMarkPackageFulfilled(deliveryNote) {
     `fulfil:${deliveryNote}`,
     markPackageFulfilledAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Package {0} marked as shipped · {1}', [pkg?.no ?? '', unitsLabel(sumLinesUnits(pkg?.lines))]),
+    shippedMessage(pkg?.no ?? '', sumLinesUnits(pkg?.lines)),
   )
 }
 
@@ -391,17 +442,39 @@ function handleUnpack(deliveryNote) {
     `unpack:${deliveryNote}`,
     unpackPackageAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Package {0} unpacked · items back in To ship', [pkg?.no ?? '']),
+    unpackedMessage(pkg?.no ?? ''),
   )
 }
 
-function handleCancelFulfilment(deliveryNote) {
+async function handleCancelFulfilment(deliveryNote) {
+  if (busyAction.value) return
   const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  const no = pkg?.no ?? ''
+  const confirmed = await askConfirm(
+    isStorePickup.value
+      ? {
+          title: __('Mark Package {0} as not ready?', [no]),
+          message: __('Returns these items to To prepare, restores their stock in ERPNext, and cancels this Delivery Note.'),
+          confirmLabel: __('Mark as not ready'),
+          cancelLabel: __('Keep ready'),
+        }
+      : {
+          title: __('Cancel Package {0} shipment?', [no]),
+          message: __(
+            'Returns these items to To ship, restores their stock in ERPNext, and cancels this Delivery Note. Re-shipping creates a new package.',
+          ),
+          confirmLabel: __('Cancel shipment'),
+          cancelLabel: __('Keep shipped'),
+        },
+  )
+  if (!confirmed) return
   runAction(
     `cancel:${deliveryNote}`,
     cancelFulfilmentAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Shipment of Package {0} cancelled · items back in To ship', [pkg?.no ?? '']),
+    isStorePickup.value
+      ? __('Package {0} is no longer ready · items back in To prepare', [no])
+      : __('Shipment of Package {0} cancelled · items back in To ship', [no]),
   )
 }
 
@@ -425,18 +498,41 @@ function handleDeliverClick(deliveryNote) {
     `deliver:${deliveryNote}`,
     markDeliveredAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Package {0} marked as delivered', [pkg?.no ?? '']),
-    { reloadRefund: true },
+    deliveredMessage(pkg?.no ?? ''),
   )
 }
 
-function handleNotDelivered(deliveryNote) {
+async function handleNotDelivered(deliveryNote) {
+  if (busyAction.value) return
   const pkg = packages.value.find((entry) => entry.id === deliveryNote)
+  const no = pkg?.no ?? ''
+  const confirmed = await askConfirm(
+    isStorePickup.value
+      ? {
+          title: __('Mark Package {0} as not picked up?', [no]),
+          message: __(
+            'Moves Package {0} back to Ready for pickup. Any payment or invoice already recorded stays in place, and the customer is not emailed.',
+            [no],
+          ),
+          confirmLabel: __('Mark as not picked up'),
+          cancelLabel: __('Keep picked up'),
+        }
+      : {
+          title: __('Mark Package {0} as not delivered?', [no]),
+          message: __(
+            'Moves Package {0} back to Shipped. Any payment or invoice already recorded stays in place, and the customer is not emailed.',
+            [no],
+          ),
+          confirmLabel: __('Mark as not delivered'),
+          cancelLabel: __('Keep delivered'),
+        },
+  )
+  if (!confirmed) return
   runAction(
     `undeliver:${deliveryNote}`,
     markNotDeliveredAction,
     { sales_order: order.value.name, delivery_note: deliveryNote },
-    __('Package {0} marked as not delivered', [pkg?.no ?? '']),
+    isStorePickup.value ? __('Package {0} marked as not picked up', [no]) : __('Package {0} marked as not delivered', [no]),
   )
 }
 
@@ -500,7 +596,7 @@ async function handleConfirmDeliver({ deliveryNote, collected, amount, requestKe
     })
     if (!ok) return
     ui.dialog = null
-    toast.success(__('Package {0} marked as delivered', [pkg?.no ?? '']))
+    toast.success(deliveredMessage(pkg?.no ?? ''))
     await orderRequest.reload()
     refundStatusRequest.reload()
   } finally {
@@ -509,6 +605,7 @@ async function handleConfirmDeliver({ deliveryNote, collected, amount, requestKe
 }
 
 async function handleLabelPrinted({ deliveryNote, paperSize, revision, complete }) {
+  const pkg = packages.value.find((entry) => entry.id === deliveryNote)
   dialogBusy.value = true
   let ok = false
   try {
@@ -528,7 +625,11 @@ async function handleLabelPrinted({ deliveryNote, paperSize, revision, complete 
     return
   }
   ui.dialog = null
-  toast.success(__('Label sent to the printer'))
+  toast.success(
+    pkg?.label_url
+      ? __('Carrier label opened and marked as printed')
+      : __('Print dialog opened and label marked as printed'),
+  )
   await orderRequest.reload()
 }
 
@@ -616,6 +717,7 @@ const loadFailure = computed(() =>
         />
         <Dropdown :options="moreActions" align="end">
           <Button
+            ref="moreActionsButton"
             icon="lucide-ellipsis"
             :label="__('More actions')"
             class="max-sm:relative max-sm:before:absolute max-sm:before:-inset-1"
@@ -633,6 +735,7 @@ const loadFailure = computed(() =>
             <p v-if="refundStatus?.pending" role="status" class="text-sm text-ink-gray-7">
               {{ __('A refund is pending confirmation from the payment provider.') }}
             </p>
+            <p v-if="usedGiftCardReason" class="text-sm text-ink-gray-7">{{ usedGiftCardReason }}</p>
             <div class="flex flex-col gap-2">
               <!-- Badges drop below the header under lg so order id and actions never collide. -->
               <div class="flex flex-wrap items-center gap-1.5 lg:hidden" data-order-badges-inline>
@@ -655,7 +758,11 @@ const loadFailure = computed(() =>
                 <span class="flex-1" />
                 <p v-if="partlyFulfilled" class="hidden text-sm text-ink-gray-6 sm:block">
                   <span class="tabular-nums text-ink-gray-9">{{ shippedUnits }}</span>
-                  {{ __('of {0} shipped', [unitsLabel(totalStoreUnits)]) }}
+                  {{
+                    isStorePickup
+                      ? __('of {0} ready or picked up', [unitsLabel(totalStoreUnits)])
+                      : __('of {0} shipped', [unitsLabel(totalStoreUnits)])
+                  }}
                 </p>
               </div>
             </div>
@@ -678,6 +785,7 @@ const loadFailure = computed(() =>
                 :items-by-detail="itemsByDetail"
                 :packages="packages"
                 :can-act="canActOnPool"
+                :is-store-pickup="isStorePickup"
                 :confirmation-pending="isConfirmationPending"
                 :busy-action="busyAction"
                 @mark-processing="handleMarkProcessing"
@@ -691,6 +799,7 @@ const loadFailure = computed(() =>
                 v-for="pkg in packages"
                 :key="pkg.id"
                 :pkg="pkg"
+                :is-store-pickup="isStorePickup"
                 :items-by-detail="itemsByDetail"
                 :busy-action="busyAction"
                 @tracking="openDialog('tracking', $event)"
@@ -862,6 +971,7 @@ const loadFailure = computed(() =>
     />
     <HoldDialog
       v-model:open="holdOpen"
+      :order="order"
       :pkg="activePackage"
       :loading="dialogBusy"
       @save="handleSaveHold"

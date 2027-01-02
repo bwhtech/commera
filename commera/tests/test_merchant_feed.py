@@ -9,12 +9,12 @@ import frappe
 from frappe.utils import get_url, set_request
 from frappe.website.serve import get_response
 
-from commera import storefront_cache
-from commera.llms_txt import LlmsTxt
+from commera.discovery.llms_txt import LlmsTxt
+from commera.discovery.merchant_feed import FEED_PATH, GOOGLE_NAMESPACE, MerchantFeed, merchant_id
 from commera.localization import pin_localization, resolve
 from commera.localization.content import register
 from commera.localization.market_prices import MarketPrices
-from commera.merchant_feed import FEED_PATH, GOOGLE_NAMESPACE, MerchantFeed, merchant_id
+from commera.storefront import cache as storefront_cache
 from commera.tests.test_llms_txt import VALID_EAN_13
 from commera.tests.test_market_card_prices import CardPriceTestCase
 from commera.tests.test_market_prices import make_price_list
@@ -310,8 +310,8 @@ class TestMerchantFeed(CardPriceTestCase):
 		for day, amount in (("2030-01-01", 100), ("2030-01-02", 80), ("2030-01-03", 100)):
 			with (
 				self.subTest(day=day),
-				patch("commera.merchant_feed.nowdate", return_value=day),
-				patch("commera.base_prices.nowdate", return_value=day),
+				patch("commera.discovery.merchant_feed.nowdate", return_value=day),
+				patch("commera.catalog.base_prices.nowdate", return_value=day),
 			):
 				xml = MerchantFeed().get_xml()
 				frappe.local.cache.clear()

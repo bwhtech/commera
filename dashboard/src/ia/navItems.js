@@ -44,12 +44,12 @@ export const NAV_ITEMS = {
   // itself holds nothing, so opening it lands on the first report.
   analytics: { label: __('Analytics'), icon: moduleIcon('analytics'), to: '/analytics', children: getAvailableReports(hasInsights) },
   products: { label: __('Products'), icon: moduleIcon('products'), to: '/products', keywords: ['catalogue', 'catalog', 'items'] },
-  stock: { label: __('Stock'), icon: moduleIcon('stock'), to: '/inventory', keywords: ['inventory', 'warehouse'] },
+  stock: { label: __('Stock'), icon: moduleIcon('stock'), to: '/inventory', keywords: ['inventory', 'warehouse', 'add stock', 'receive', 'inward', 'grn'] },
   collections: { label: __('Collections'), icon: moduleIcon('collections'), to: '/collections', keywords: ['category', 'categories', 'group'] },
   attributes: { label: __('Options'), icon: moduleIcon('options'), to: '/attributes', keywords: ['attribute', 'variant', 'option', 'size', 'colour', 'color'] },
   theme: { label: __('Themes'), icon: moduleIcon('themes'), to: '/storefront/theme', keywords: ['design', 'brand', 'template', 'look'] },
   navigation: { label: __('Menus'), icon: moduleIcon('menus'), to: '/storefront/menus', keywords: ['menu', 'navigation', 'header', 'footer', 'links'] },
-  pages: { label: __('Info Pages'), icon: moduleIcon('pages'), to: '/storefront/pages', keywords: ['about', 'policy', 'returns', 'terms', 'privacy', 'content'] },
+  pages: { label: __('Info pages'), icon: moduleIcon('pages'), to: '/storefront/pages', keywords: ['about', 'policy', 'returns', 'terms', 'privacy', 'content'] },
   translations: { label: __('Translations'), icon: moduleIcon('translations'), to: '/storefront/translations', keywords: ['translate', 'language', 'arabic', 'localize', 'rtl'] },
   reviews: { label: __('Reviews'), icon: moduleIcon('reviews'), to: '/reviews', keywords: ['ratings', 'feedback', 'testimonials', 'approve'] },
 }

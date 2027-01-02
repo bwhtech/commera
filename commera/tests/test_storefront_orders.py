@@ -5,7 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.orders import fulfil_order
 from commera.api.storefront import orders
-from commera.order_access import set_order_access_key
+from commera.orders.access import set_order_access_key
 from commera.sdk.types import ReturnOptions, ShopperOrderDetail
 from commera.shipping.testing import insert_shipment_record
 from commera.tests.test_admin_orders import make_test_sales_order
@@ -81,8 +81,8 @@ class TestStorefrontOrders(IntegrationTestCase):
 			orders.request_return(self.sales_order.name, [{"item_code": self.item_code, "reason": "Size"}])
 
 	def test_an_untracked_parcel_still_offers_the_unreturned_unit(self):
+		from commera.orders.shopper_view.order_detail import build_order_detail_view
 		from commera.orders.status import update_sales_order_ecommerce_status
-		from commera.shop_themes.orders_view import build_order_detail_view
 
 		frappe.db.set_single_value("Commera Settings", "return_period", 30)
 		name = self.sales_order.name

@@ -85,10 +85,13 @@ function onboardingStep(page: Page, key: string) {
 	return page.locator(`[data-onboarding-step="${key}"]`);
 }
 
-async function pressContinue(page: Page, from: string, to: string) {
-	await onboardingStep(page, from)
-		.getByRole('button', { name: 'Continue' })
-		.click();
+async function pressContinue(
+	page: Page,
+	from: string,
+	to: string,
+	label = 'Continue',
+) {
+	await onboardingStep(page, from).getByRole('button', { name: label }).click();
 	await expect(onboardingStep(page, to)).toBeVisible();
 }
 
@@ -133,7 +136,7 @@ function withoutAbortedRequests(problems: string[]) {
 }
 
 async function finishOnboarding(page: Page, api: Api) {
-	const failed = page.getByText('Your store could not be set up');
+	const failed = page.getByText('Store setup stopped');
 	const onboarding = page.locator('[data-onboarding]');
 	await expect
 		.poll(
@@ -149,9 +152,89 @@ async function finishOnboarding(page: Page, api: Api) {
 		throw new Error(`the store setup job failed: ${error}`);
 	}
 	await expect(page.locator('body')).toContainText('Orders');
+	const guide = page.getByRole('dialog', {
+		name: 'Let your agent do the work',
+	});
+	await checkAgentGuide(page, api, guide);
 	await page.reload();
 	await expect(page.locator('body')).toContainText('Orders');
 	await expect(page.locator('[data-onboarding]')).toHaveCount(0);
+	await expect(guide).toHaveCount(0);
+}
+
+async function checkAgentGuide(page: Page, api: Api, guide: Locator) {
+	if (
+		!(await page.evaluate(() => Reflect.get(window, 'mcp_settings_available')))
+	)
+		return;
+	const settings = await admin(api, 'ai_agents.get_ai_agent_settings');
+	if (!settings.enable_mcp || !settings.mcp_url) return;
+
+	await expect(guide.locator('code:visible')).toHaveText(
+		String(settings.mcp_url),
+	);
+	const layout = () =>
+		guide.evaluate((dialog) => [
+			dialog.clientHeight,
+			dialog.querySelector<HTMLElement>('[aria-pressed]')?.offsetTop,
+			...Array.from(dialog.querySelectorAll('li'), (step) => step.offsetTop),
+		]);
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+	});
+	const providers = [
+		['ChatGPT', 'help.openai.com'],
+		['Claude', 'support.claude.com'],
+		['Antigravity', 'antigravity.google'],
+	];
+	const canCopy = await page.evaluate(() => window.isSecureContext);
+	if (canCopy) {
+		await page
+			.context()
+			.grantPermissions(['clipboard-write', 'clipboard-read']);
+	}
+	const promptLayout = await layout();
+	await expect(guide.getByRole('link')).toHaveAttribute(
+		'href',
+		'https://docs.bwh.tech/commera',
+	);
+	for (const [name] of providers) {
+		const option = guide.getByRole('button', { name, exact: true });
+		await option.click();
+		await expect(option).toHaveAttribute('aria-pressed', 'true');
+		await expect(guide.getByText(new RegExp(`store to ${name}`))).toBeVisible();
+		if (canCopy) {
+			await guide.getByRole('button', { name: 'Copy prompt' }).click();
+			await expect(guide.getByText('Prompt copied')).toBeVisible();
+			const prompt = await page.evaluate(() => navigator.clipboard.readText());
+			expect(prompt).toContain(`store to ${name}`);
+			expect(prompt).toContain(settings.mcp_url);
+			expect(prompt).toContain('https://docs.bwh.tech/commera');
+		}
+		expect(await layout()).toEqual(promptLayout);
+	}
+	if (canCopy) {
+		await guide.getByRole('button', { name: 'Copy URL' }).click();
+		await expect(
+			guide.getByRole('button', { name: 'URL copied' }),
+		).toBeVisible();
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+			settings.mcp_url,
+		);
+	}
+	await guide.getByRole('button', { name: 'Set up manually' }).click();
+	const manualLayout = await layout();
+	expect(manualLayout.slice(0, 2)).toEqual(promptLayout.slice(0, 2));
+	for (const [name, host] of providers) {
+		const option = guide.getByRole('button', { name, exact: true });
+		await option.click();
+		await expect(option).toHaveAttribute('aria-pressed', 'true');
+		const link = guide.getByRole('link', { name: `${name} setup guide` });
+		await expect(link).toHaveAttribute('href', new RegExp(`^https://${host}/`));
+		expect(await layout()).toEqual(manualLayout);
+	}
+	await guide.getByRole('button', { name: 'Not now' }).click();
+	await expect(guide).toHaveCount(0);
 }
 
 function importDialog(page: Page) {
@@ -317,7 +400,7 @@ test.describe(() => {
 		await expect(
 			onboardingStep(page, 'store').getByLabel('Store name'),
 		).toHaveValue(storeName);
-		await pressContinue(page, 'store', 'done');
+		await pressContinue(page, 'store', 'done', 'Create store');
 		await finishOnboarding(page, api);
 
 		const addProduct = page.getByRole('button', {
@@ -403,7 +486,7 @@ test('an ERPNext site onboards onto its own company, price list and warehouse', 
 		await accounting.click();
 	await store.getByRole('button', { name: 'Price list' }).click();
 	await page.getByRole('option', { name: priceListName }).click();
-	await pressContinue(page, 'store', 'done');
+	await pressContinue(page, 'store', 'done', 'Connect store');
 	await finishOnboarding(page, api);
 
 	const saved = await readSettings(api);
@@ -508,7 +591,7 @@ test('ERPNext items import as drafts, publish with one click and sell on the sto
 		.poll(async () => {
 			const cart = await shopper.api.get<{
 				lines: { variant: { item_code: string } }[];
-			} | null>('commera.api.server_cart.get_server_cart');
+			} | null>('commera.api.storefront.browser_cart.get_server_cart');
 			return cart?.lines.map((line) => line.variant.item_code) ?? [];
 		})
 		.toContain(itemCodes[0]);
@@ -610,7 +693,7 @@ test('the owner adds a collection, an attribute and a product from the option an
 	await attributeInputs.nth(1).fill('Linen, Denim');
 	await page
 		.getByRole('dialog')
-		.getByRole('button', { name: 'Submit' })
+		.getByRole('button', { name: 'Create option' })
 		.click();
 	await expect
 		.poll(async () => {

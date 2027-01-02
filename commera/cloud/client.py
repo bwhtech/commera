@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import frappe
 import requests
 from frappe import _
@@ -19,7 +21,17 @@ def is_linked() -> bool:
 
 
 def call_cloud(path: str, data: dict | None = None) -> dict:
-	"""Post to a Commera Cloud API path with this site's key. A refused key queues a new link."""
+	"""Post to a Commera Cloud API path with this site's key."""
+	return send(requests.post, path, json=data or {})
+
+
+def read_cloud(path: str) -> dict:
+	"""Get a Commera Cloud API path with this site's key."""
+	return send(requests.get, path)
+
+
+def send(request: Callable, path: str, **options) -> dict:
+	"""A refused key queues a new link."""
 	settings = frappe.get_single("Commera Cloud Settings")
 	site_key = settings.site_key_value
 	if settings.disabled or not settings.server_url or not site_key:
@@ -29,12 +41,12 @@ def call_cloud(path: str, data: dict | None = None) -> dict:
 		link.queue_link_if_pending()
 		frappe.throw(_("This site's hostname changed since it linked to Commera Cloud."))
 
-	response = requests.post(
+	response = request(
 		f"{settings.server_url}{path}",
-		json=data or {},
 		headers={SITE_KEY_HEADER: site_key},
 		timeout=TIMEOUT_SECONDS,
 		allow_redirects=False,
+		**options,
 	)
 	if response.status_code == 401:
 		link.retry_after_refusal()

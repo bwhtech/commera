@@ -67,7 +67,7 @@ if [[ "$mode" == "be" ]]; then
 		restore_site_from_dump test_site "$t_db" "$t_pass" "$cache_dir/site" "$cache_dir/dump.sql"
 		mariadb "${client[@]}" -e "FLUSH PRIVILEGES;"
 		pilot frappe --site test_site migrate
-		pilot frappe --site test_site execute commera.install.before_tests
+		pilot frappe --site test_site execute commera.setup.testing.before_tests
 		mariadb-dump "${client[@]}" --single-transaction --hex-blob "$t_db" > "$snapshot"
 		rm -rf "$cache_dir"
 		mkdir -p "$cache_dir"
@@ -77,7 +77,7 @@ if [[ "$mode" == "be" ]]; then
 	else
 		echo "::notice::Backend site snapshot MISS — creating and seeding test_site"
 		create_base_site test_site
-		pilot frappe --site test_site execute commera.install.before_tests
+		pilot frappe --site test_site execute commera.setup.testing.before_tests
 		db_name="$(jq -er .db_name sites/test_site/site_config.json)"
 		mariadb-dump "${client[@]}" --single-transaction --hex-blob "$db_name" > "$snapshot"
 		rm -rf "$cache_dir"

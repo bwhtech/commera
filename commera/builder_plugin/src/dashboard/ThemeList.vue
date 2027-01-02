@@ -29,13 +29,15 @@
 					v-else-if="loadError"
 					:icon="AlertIcon"
 					title="Could not load store themes"
-					:description="loadError" />
+					:description="loadError">
+					<Button label="Try again" variant="solid" theme="gray" @click="load" />
+				</EmptyState>
 
 				<EmptyState
 					v-else-if="!themes.length"
 					:icon="PaletteIcon"
 					title="No store themes yet"
-					description="A new theme starts with empty Home, Listing and Product pages. Ask Bob to design them.">
+					description="A new theme starts with empty Home, Listing, and Product pages. Ask Bob to design them.">
 					<Button
 						v-if="canCreateThemes()"
 						label="New theme"
@@ -93,27 +95,42 @@ const PaletteIcon = lucideIcon('lucide-palette');
 
 const themes = ref(null);
 const liveThemeName = ref('');
+const storefrontPublished = ref(false);
 const loadError = ref('');
 const isCreating = ref(false);
 
 const liveTheme = computed(() => themes.value?.find((theme) => theme.is_live) ?? null);
 const libraryThemes = computed(() => themes.value?.filter((theme) => !theme.is_live) ?? []);
 // the live theme can be one that is not designed in Builder, such as the starter theme
-const libraryNote = computed(() =>
-	liveTheme.value ? 'Shoppers only see the live theme.' : `Shoppers see ${liveThemeName.value} until you switch to one of these.`,
-);
+const libraryNote = computed(() => {
+	if (!storefrontPublished.value) {
+		return liveTheme.value
+			? 'Your store is private. Only the current theme shows when you preview it.'
+			: `Your store is private. ${liveThemeName.value} is the current theme until you switch to one of these.`;
+	}
+	return liveTheme.value
+		? 'Shoppers only see the live theme.'
+		: `Shoppers see ${liveThemeName.value} until you switch to one of these.`;
+});
 
 async function load() {
+	loadError.value = '';
+	if (!themes.value?.length) themes.value = null;
 	try {
 		const result = await getThemes();
 		themes.value = result.themes;
 		liveThemeName.value = result.live_theme;
+		storefrontPublished.value = Boolean(result.storefront_published);
 	} catch (error) {
 		themes.value = [];
-		loadError.value = errorMessage(error, 'Try again in a moment.');
+		loadError.value = errorMessage(error, 'Check your connection and try again.');
 	}
 }
 load();
 
-const { activating, confirmActivate } = useSwitchTheme(() => liveThemeName.value, load);
+const { activating, confirmActivate } = useSwitchTheme(
+	() => liveThemeName.value,
+	load,
+	() => storefrontPublished.value,
+);
 </script>

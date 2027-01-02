@@ -5,7 +5,7 @@ from unittest.mock import patch
 import frappe
 
 from commera.api.admin.catalog import create_product
-from commera.option_filters import get_option_params, get_selected_options
+from commera.catalog.option_filters import get_option_params, get_selected_options
 from commera.sdk import catalog
 from commera.tests.test_admin_catalog import DeleteProductTestCase
 
@@ -66,6 +66,18 @@ class TestOptionFilters(DeleteProductTestCase):
 				self.scent: {"Vanilla": 1},
 			},
 		)
+
+	def test_sizes_follow_the_size_attribute_order(self):
+		attribute = frappe.get_doc("Item Attribute", "Size")
+		rows = attribute.item_attribute_values
+		large = next(row for row in rows if row.attribute_value == "L")
+		rows.remove(large)
+		rows.insert(0, large)
+		for index, row in enumerate(rows, start=1):
+			row.idx = index
+		attribute.save()
+
+		self.assertEqual(list(self.get_facets(self.list_products())["Size"]), ["L", "M"])
 
 	def test_a_value_finds_products_that_sell_it_with_another_option(self):
 		self.assertEqual(self.get_names(self.list_products(Size=["L"])), {self.shirt, self.candle})

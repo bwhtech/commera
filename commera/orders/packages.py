@@ -11,11 +11,14 @@ from frappe import _
 from frappe.contacts.doctype.address.address import get_company_address
 from frappe.utils.data import cint, cstr, flt, get_time, getdate, now_datetime
 
-from commera.core import COD_PAYMENT_MODE, latest_committed_reads
+from commera.catalog.stock import lock_delivery_shortfalls
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.customers.addresses import get_address_lines
 from commera.localization.formatter import Formatter
+from commera.orders.pickup import is_store_pickup
 from commera.orders.status import update_sales_order_ecommerce_status
+from commera.platform.db import latest_committed_reads
 from commera.shipping.tracking import read_delivered_scans
-from commera.utils import get_address_lines
 
 FULFILMENT_LOG_SUBJECT = "commera_fulfilment"
 
@@ -137,18 +140,41 @@ def next_package_number(sales_order: str) -> int:
 	return len(notes) + 1
 
 
+def format_shortfalls(shortfalls: list[dict]) -> str:
+	return "; ".join(
+		_("{0}: {1} needed, {2} available").format(
+			row["item_name"], f"{row['needed']:g}", f"{row['available']:g}"
+		)
+		for row in shortfalls
+	)
+
+
+def validate_delivery_stock(delivery_note):
+	if shortfalls := lock_delivery_shortfalls(delivery_note):
+		frappe.throw(
+			_(
+				"Not enough stock for these items. {0}. Add stock, or split the order and ship what you have."
+			).format(format_shortfalls(shortfalls))
+		)
+
+
 def submit_fulfilled_delivery_note(order, delivery_note, pkg_no: int | None = None) -> int:
 	"""Stamp fulfilment fields, insert and submit the Delivery Note, and log the shipment milestone."""
 	pkg_no = pkg_no or next_package_number(order.name)
 	delivery_note.custom_fulfilment_status = "Fulfilled"
 	delivery_note.custom_fulfilled_at = now_datetime()
 	delivery_note.insert()
+	validate_delivery_stock(delivery_note)
 	delivery_note.submit()
 	total_units = sum(flt(row.qty) for row in delivery_note.items)
 	log_fulfilment_event(
 		order.name,
-		_("Package {0} marked as shipped · {1}").format(pkg_no, units_text(total_units)),
-		"lucide-truck",
+		(
+			_("Package {0} is ready for pickup · {1}")
+			if is_store_pickup(order)
+			else _("Package {0} marked as shipped · {1}")
+		).format(pkg_no, units_text(total_units)),
+		"lucide-package-check" if is_store_pickup(order) else "lucide-truck",
 	)
 	update_sales_order_ecommerce_status(order.name)
 	return pkg_no
@@ -481,6 +507,32 @@ def build_package_revision(
 	return hashlib.sha256(encoded).hexdigest()[:16]
 
 
+def read_online_gateway_payment_ids(payments: list[dict]) -> set[str]:
+	"""Return Payment Entry names captured through an online gateway rather than manual or offline receipts."""
+	payment_ids = [cstr(payment["id"]) for payment in payments if payment.get("id")]
+	if not payment_ids:
+		return set()
+	from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE, get_available_payment_modes
+	from commera.orders.payments import PAYMENT_REMARK_PREFIX
+
+	gateway_modes = set(frappe.get_all(PROFILE_DOCTYPE, pluck="name")) | set(get_available_payment_modes())
+	if not gateway_modes:
+		return set()
+	entries = frappe.db.get_values(
+		"Payment Entry",
+		{"name": ["in", payment_ids]},
+		["name", "mode_of_payment", "remarks"],
+		as_dict=True,
+	)
+	return {
+		cstr(row.name)
+		for row in entries
+		if not cstr(row.remarks).strip().startswith(PAYMENT_REMARK_PREFIX)
+		and cstr(row.mode_of_payment).strip() != COD_PAYMENT_MODE
+		and cstr(row.mode_of_payment).strip() in gateway_modes
+	}
+
+
 def read_fulfilment_events(
 	sales_order: str,
 	order,
@@ -547,10 +599,12 @@ def read_fulfilment_events(
 					{
 						"id": f"pkg-fulf:{pkg['id']}",
 						"at": pkg["fulfilled_at"],
-						"text": _("Package {0} marked as shipped · {1}").format(
-							pkg["no"], units_text(pkg_units)
-						),
-						"icon": "lucide-truck",
+						"text": (
+							_("Package {0} is ready for pickup · {1}")
+							if is_store_pickup(order)
+							else _("Package {0} marked as shipped · {1}")
+						).format(pkg["no"], units_text(pkg_units)),
+						"icon": "lucide-package-check" if is_store_pickup(order) else "lucide-truck",
 					}
 				)
 			if pkg["tracking"]:
@@ -568,13 +622,18 @@ def read_fulfilment_events(
 					{
 						"id": f"pkg-deliv:{pkg['id']}",
 						"at": pkg["delivered_at"],
-						"text": _("Package {0} marked as delivered").format(pkg["no"]),
+						"text": (
+							_("Package {0} picked up")
+							if is_store_pickup(order)
+							else _("Package {0} marked as delivered")
+						).format(pkg["no"]),
 						"icon": "lucide-circle-check",
 					}
 				)
 
+	online_payment_ids = read_online_gateway_payment_ids(payments)
 	for payment in payments:
-		is_online = order.custom_ecommerce_payment_mode != COD_PAYMENT_MODE
+		is_online = cstr(payment.get("id")) in online_payment_ids
 		label = (
 			_("{0} paid online · {1}").format(
 				format_amount(payment["amount"], order.currency), payment["method"]
@@ -599,7 +658,9 @@ def read_fulfilment_events(
 		_("Order placed"), format_amount(payable_total(order), order.currency)
 	)
 	if is_cod:
-		placed_text = f"{placed_text} · {_('Cash on delivery')}"
+		placed_text = (
+			f"{placed_text} · {_('Pay at pickup') if is_store_pickup(order) else _('Cash on delivery')}"
+		)
 	events.append(
 		{
 			"id": f"placed:{order.name}",

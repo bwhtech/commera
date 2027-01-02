@@ -87,7 +87,7 @@ class StorefrontMarkets:
 		cached = getattr(frappe.local, attr, None)
 		if cached is not None and not frappe.flags.in_test and cached[0] == lang:
 			return cached[1]
-		from commera.storefront_cache import get_l1_epoch_cached
+		from commera.storefront.cache import get_l1_epoch_cached
 
 		loaded = get_l1_epoch_cached(
 			"sf_markets",
@@ -204,7 +204,7 @@ def get_market_rows() -> list[dict]:
 
 def clear_market_cache():
 	"""Clear now, and again once the transaction ends: a request in between may cache the old rows."""
-	from commera.storefront_cache import clear_l1_objects
+	from commera.storefront.cache import clear_l1_objects
 
 	frappe.cache.delete_value(CACHE_KEY)
 	clear_l1_objects()
@@ -213,7 +213,7 @@ def clear_market_cache():
 
 
 def delete_cached_rows():
-	from commera.storefront_cache import clear_l1_objects
+	from commera.storefront.cache import clear_l1_objects
 
 	frappe.cache.delete_value(CACHE_KEY)
 	clear_l1_objects()
@@ -252,7 +252,7 @@ def get_child_values(doctype: str, fieldname: str) -> dict[str, list[str]]:
 
 
 def get_default_currency() -> str:
-	from commera.utils import get_store_currency
+	from commera.platform.store_config import get_store_currency
 
 	return get_store_currency()
 
@@ -261,8 +261,8 @@ def get_primary_tax_template() -> str | None:
 	"""The store's tax rate from Settings → Taxes. India Compliance's GST, once the seller registers, wins."""
 	from frappe.utils import cint
 
+	from commera.platform.store_config import get_store_company
 	from commera.taxes.regional import india
-	from commera.utils import get_store_company
 
 	settings = frappe.get_cached_doc("Commera Settings")
 	if not cint(settings.get("taxes_enabled")):
@@ -274,7 +274,7 @@ def get_primary_tax_template() -> str | None:
 
 
 def get_primary_market_title() -> str:
-	from commera.utils import get_store_company
+	from commera.platform.store_config import get_store_company
 
 	company = get_store_company()
 	return (company and frappe.get_cached_value("Company", company, "country")) or frappe._("Primary market")
@@ -282,7 +282,7 @@ def get_primary_market_title() -> str:
 
 def get_store_country() -> str | None:
 	"""The lowercase ISO code of the store company's country."""
-	from commera.utils import get_store_company
+	from commera.platform.store_config import get_store_company
 
 	company = get_store_company()
 	country = frappe.get_cached_value("Company", company, "country") if company else None

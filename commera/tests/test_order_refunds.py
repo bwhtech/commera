@@ -11,19 +11,25 @@ from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe.tests import IntegrationTestCase
 from frappe.utils.data import flt
 
-from commera.api.admin.orders import get_customer_summary, get_order, get_orders, read_paid_orders
-from commera.api.orders import (
+from commera.api.admin.analytics import get_revenue_report
+from commera.api.admin.customers import get_customers
+from commera.api.admin.orders import (
 	cancel_order,
-	create_order_refund,
-	get_sales_order_refund_status,
+	get_customer_summary,
+	get_order,
+	get_orders,
+	read_paid_orders,
 )
+from commera.api.admin.refunds import create_order_refund, get_sales_order_refund_status
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	GatewayPaymentRequest,
 )
-from commera.orders.invoicing import create_payment_entry, create_sales_invoice
+from commera.orders.invoicing import create_payment_entry, create_sales_invoice, read_order_invoices
 from commera.orders.packages import log_fulfilment_event
-from commera.orders.refunds import cancel_failed_refund_entries, get_order_payments
-from commera.roles import COMMERA_ADMIN
+from commera.orders.payments import OriginalPaymentEntry
+from commera.orders.refunds import cancel_failed_refund_entries, cancel_shopper_order, get_order_payments
+from commera.orders.totals import get_rounded_or_grand_total
+from commera.platform.roles import COMMERA_ADMIN
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_admin_fulfilment import (
 	SPLIT_OF_31,
@@ -31,10 +37,19 @@ from commera.tests.test_admin_fulfilment import (
 	make_order_totalling,
 	record_queries,
 )
-from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
+from commera.tests.test_admin_orders import COMPANY, ITEM_RATE, make_test_sales_order
 from commera.tests.test_order_access import make_staff_user
+from commera.tests.test_return_credit_notes import (
+	COD_CHARGE,
+	SHIPPING,
+	TAX_RATE,
+	get_credit_notes,
+	make_delivery_return,
+	make_order,
+	return_items,
+	ship,
+)
 from commera.tests.test_server_cart import commit_on_other_connection
-from commera.utils import get_rounded_or_grand_total
 
 try:
 	from erpnext.selling.doctype.sales_order.mapper import make_delivery_note
@@ -182,7 +197,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		order.db_set("custom_ecommerce_payment_mode", "M-Pesa")
 		self.assertTrue(get_sales_order_refund_status(order.name)["manual"])
 		with self.assertRaisesRegex(frappe.ValidationError, "manual refund"):
-			cancel_order(order.name)
+			cancel_shopper_order(order.name)
 		self.assertEqual(order.reload().docstatus, 1)
 		self.assertFalse(self.refunds_for(order))
 
@@ -239,7 +254,7 @@ class TestOrderRefunds(IntegrationTestCase):
 
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 18)
 		with self.assertRaisesRegex(frappe.ValidationError, "refund is pending"):
-			cancel_order(order.name)
+			cancel_shopper_order(order.name)
 		self.assertEqual(order.reload().docstatus, 1)
 		with self.assertRaisesRegex(frappe.ValidationError, "between 0 and 18"):
 			create_refund_payment_entry(order.name, 19)
@@ -274,7 +289,7 @@ class TestOrderRefunds(IntegrationTestCase):
 			(row["payment_state"]["key"], get_order(order.name)["payment_state"]["key"]),
 			("refunded", "refunded"),
 		)
-		cancel_order(order.name)
+		cancel_shopper_order(order.name)
 		self.assertEqual(order.reload().docstatus, 2)
 		self.assertEqual(self.refunds_for(order), [])
 
@@ -287,14 +302,14 @@ class TestOrderRefunds(IntegrationTestCase):
 		request = self.make_refund_request(order, refunded=0, amount=60)
 
 		with self.assertRaisesRegex(frappe.ValidationError, "Contact the store to cancel"):
-			cancel_order(order.name)
+			cancel_shopper_order(order.name)
 
 		self.assertEqual(order.reload().docstatus, 1)
 		self.assertEqual(self.refunds_for(order), [])
 
 		# Once the gateway share is settled, the cash receipt alone covers the rest.
 		request.db_set("refund_amount", 60)
-		cancel_order(order.name)
+		cancel_shopper_order(order.name)
 		self.assertEqual(order.reload().docstatus, 2)
 		self.assertEqual([flt(refund.paid_amount) for refund in self.refunds_for(order)], [40])
 
@@ -330,6 +345,35 @@ class TestOrderRefunds(IntegrationTestCase):
 		amended.insert(ignore_permissions=True)
 		amended.submit()
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
+
+	def test_a_twice_amended_refund_resolves_to_its_original_and_the_lists_load(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		self.make_refund_request(order, refunded=0)
+		original = create_refund_payment_entry(order.name, 60)
+		payout = frappe.get_doc("Payment Entry", original)
+		for _attempt in range(2):
+			payout.cancel()
+			amendment = frappe.copy_doc(payout)
+			amendment.update({"amended_from": payout.name, "docstatus": 0})
+			amendment.insert(ignore_permissions=True)
+			amendment.submit()
+			payout = amendment
+
+		payment = frappe.qb.DocType("Payment Entry")
+		resolved = (
+			frappe.qb.from_(payment)
+			.select(OriginalPaymentEntry(payment))
+			.where(payment.name == payout.name)
+			.run(pluck=True)
+		)
+		self.assertEqual(resolved, [original])
+
+		orders = {row["name"]: row for row in get_orders(search=order.name)["orders"]}
+		self.assertIn(order.name, orders)
+		customers = {row["id"]: row for row in get_customers(search=order.customer)["customers"]}
+		self.assertIn(order.customer, customers)
+		self.assertTrue(get_revenue_report(days=7))
+		self.assertEqual(read_paid_orders([order.name])[order.name].refunded, 60)
 
 	def test_the_order_list_leaves_out_a_gateway_refund_the_user_cannot_read(self):
 		order = self.make_paid_order(make_order_totalling(100))
@@ -382,7 +426,8 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(get_order(orders[1].name)["refunded_amount"], 0)
 		self.assertEqual(get_customer_summary(customer)["refunded_orders"], 1)
 		frappe.db.set_value("Payment Entry", payout, "remarks", "Offline payout")
-		cancel_order(orders[0].name)
+		frappe.get_doc("Sales Order", orders[0].name).update_status("Draft")
+		cancel_shopper_order(orders[0].name)
 		self.assertCountEqual([row.paid_amount for row in self.refunds_for(orders[0])], [100, 50])
 
 	def test_cancellation_reverses_the_receipt_currency_amount(self):
@@ -400,7 +445,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		request.db_set({"status": "Paid", "currency_code": order.currency})
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 100)
 		with patch("bwh_payments_core.engine.payment_request.GatewayPaymentRequestMixin.refund") as mirror:
-			cancel_order(order.name)
+			cancel_shopper_order(order.name)
 		payout = self.refunds_for(order)[0]
 		self.assertEqual(payout.paid_amount, 80)
 		self.assertEqual(mirror.call_args.args, (100,))
@@ -435,7 +480,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 100)
 		# The synthetic currency metadata sits over an INR ledger, so verify the planned payout.
 		with patch("commera.orders.refunds.submit_refund_payment_entry") as submit:
-			cancel_order(order.name)
+			cancel_shopper_order(order.name)
 		name, capture, amount = submit.call_args.args
 		self.assertEqual((name, capture.name, amount), (order.name, receipt.name, 100))
 
@@ -588,7 +633,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		frappe.db.set_value("Payment Entry", refund, "mode_of_payment", "Wire Transfer")
 
 		self.assertEqual(get_sales_order_refund_status(order.name)["refundable_amount"], 40)
-		cancel_order(order.name)
+		cancel_shopper_order(order.name)
 		self.assertEqual(order.reload().docstatus, 2)
 
 	def test_cancellation_refuses_a_shared_invoice_before_touching_payments(self):
@@ -608,7 +653,7 @@ class TestOrderRefunds(IntegrationTestCase):
 			patch("commera.orders.refunds.get_multi_tender_refund_plan") as plan,
 			self.assertRaisesRegex(frappe.ValidationError, "shares an invoice"),
 		):
-			cancel_order(order.name)
+			cancel_shopper_order(order.name)
 		plan.assert_not_called()
 		self.assertEqual(order.reload().docstatus, 1)
 		self.assertEqual(frappe.db.get_value("Sales Invoice", row.parent, "docstatus"), 1)
@@ -670,6 +715,7 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_a_refund_reads_earlier_refunds_as_committed_under_the_order_row_lock(self):
 		"""A plain read keeps the snapshot from before the lock wait and misses a refund committed meanwhile."""
 		sales_order = self.make_paid_order()
+		self.make_refund_request(sales_order, refunded=0)
 
 		queries = record_queries(lambda: create_refund_payment_entry(sales_order.name, amount=1))
 
@@ -684,6 +730,103 @@ class TestOrderRefunds(IntegrationTestCase):
 		payment_lock = next(i for i, query in enumerate(locks) if 'from "tabpayment entry"' in query)
 		self.assertLess(gateway_lock, order_lock)
 		self.assertLess(order_lock, payment_lock)
+
+	def test_staff_refunds_and_cancels_run_again_only_while_nothing_is_committed(self):
+		def commit_then_fail(*args, **kwargs):
+			frappe.db.after_commit.run()
+			raise frappe.QueryDeadlockError
+
+		deadlock, timeout = frappe.QueryDeadlockError, frappe.QueryTimeoutError
+		for path, action in (
+			("commera.api.admin.refunds.refund_order", create_order_refund),
+			("commera.api.admin.orders.cancel_order_and_refund", cancel_order),
+		):
+			order = self.make_paid_order()
+			for side_effect, error, calls in (
+				([deadlock, {}], None, 2),
+				([deadlock] * 3, "still being saved", 3),
+				([timeout], "still being saved", 1),
+				(commit_then_fail, deadlock, 1),
+			):
+				with (
+					self.subTest(action=action.__name__, error=error, calls=calls),
+					patch(path, side_effect=side_effect) as run,
+					patch("commera.platform.db.time.sleep"),
+					patch.object(frappe.db, "rollback", side_effect=frappe.db.after_commit.reset),
+				):
+					if error is None:
+						action(order.name)
+					elif isinstance(error, str):
+						self.assertRaisesRegex(frappe.ValidationError, error, action, order.name)
+					else:
+						self.assertRaises(error, action, order.name)
+					self.assertEqual(run.call_count, calls)
+
+	def make_paid_order_with_charges(self):
+		return self.make_paid_order(make_order(shipping_and_cod=True, tax=True, discount=20))
+
+	def test_a_returned_item_sets_the_suggested_refund_from_its_credit_note(self):
+		order = self.make_paid_order_with_charges()
+		order_total = get_rounded_or_grand_total(order)
+		self.assertEqual(get_sales_order_refund_status(order.name)["returned_refundable"], 0)
+
+		delivery_note = ship(order)
+		return_items(delivery_note, 1)
+
+		invoice_name = read_order_invoices(order.name)[0]
+		[credit_note] = get_credit_notes(frappe._dict(name=invoice_name))
+		credited = abs(get_rounded_or_grand_total(credit_note))
+		status = get_sales_order_refund_status(order.name)
+		self.assertEqual(credited, (ITEM_RATE - 10) * (1 + TAX_RATE / 100))
+		self.assertEqual(status["returned_refundable"], credited)
+		self.assertEqual(status["refundable_amount"], order_total)
+
+		create_refund_payment_entry(order.name, credited)
+		status = get_sales_order_refund_status(order.name)
+		self.assertEqual(status["returned_refundable"], 0)
+		self.assertEqual(status["refundable_amount"], flt(order_total - credited, 2))
+
+		return_items(delivery_note, 1)
+		status = get_sales_order_refund_status(order.name)
+		self.assertEqual(status["returned_refundable"], credited)
+		self.assertEqual(
+			flt(status["refundable_amount"] - status["returned_refundable"], 2), SHIPPING + COD_CHARGE
+		)
+
+	def test_an_earlier_or_pending_refund_lowers_the_suggested_refund(self):
+		order = self.make_paid_order(make_order())
+		return_items(ship(order), 1)
+		create_refund_payment_entry(order.name, 30)
+		self.assertEqual(get_sales_order_refund_status(order.name)["returned_refundable"], ITEM_RATE - 30)
+
+		request = self.make_refund_request(order, refunded=0)
+		frappe.get_doc(
+			{
+				"doctype": "Gateway Refund",
+				"name": frappe.generate_hash(length=12),
+				"payment_request": request.name,
+				"status": "Pending",
+				"amount": 10,
+			}
+		).db_insert()
+		self.assertEqual(get_sales_order_refund_status(order.name)["returned_refundable"], ITEM_RATE - 40)
+
+	def test_a_draft_return_does_not_change_the_suggested_refund(self):
+		order = self.make_paid_order(make_order())
+		make_delivery_return(ship(order).name).insert()
+		self.assertEqual(get_sales_order_refund_status(order.name)["returned_refundable"], 0)
+
+	def test_partial_refunds_in_a_row_never_pass_what_was_paid(self):
+		order = self.make_paid_order(make_order_totalling(100))
+		for amount in (40, 35):
+			create_refund_payment_entry(order.name, amount)
+		for amount in (25.01, 0, -5, 0.001):
+			with self.subTest(amount=amount), self.assertRaises(frappe.ValidationError):
+				create_refund_payment_entry(order.name, amount)
+		create_refund_payment_entry(order.name, 25)
+		with self.assertRaises(frappe.ValidationError):
+			create_refund_payment_entry(order.name, 1)
+		self.assertEqual(sum(flt(refund.paid_amount) for refund in self.refunds_for(order)), 100)
 
 	def test_a_refund_on_another_order_is_not_counted(self):
 		"""Two orders paid through the same gateway carry different sessions; matching on the mode of
@@ -733,7 +876,7 @@ class TestOrderRefunds(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			create_refund_payment_entry(order.name, 100)
 
-		cancel_order(order.name)
+		cancel_shopper_order(order.name)
 		self.assertEqual(order.reload().docstatus, 2)
 		self.assertCountEqual([flt(row.paid_amount) for row in self.refunds_for(order)], [100, 40])
 
@@ -812,7 +955,7 @@ class TestOrderRefunds(IntegrationTestCase):
 			get_sales_order_refund_status(sales_order.name)["refundable_amount"], flt(sales_order.grand_total)
 		)
 
-		cancel_order(sales_order.name)
+		cancel_shopper_order(sales_order.name)
 
 		self.assertEqual(frappe.db.get_value("Sales Order", sales_order.name, "docstatus"), 2)
 		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice_name, "docstatus"), 2)
@@ -853,7 +996,7 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_legacy_recovery_refuses_ambiguous_unallocated_receipts(self):
 		order = self.make_paid_order(make_order_totalling(100))
 		capture = frappe.get_doc("Payment Entry", get_order_payments(order.name)[0].name)
-		cancel_order(order.name)
+		cancel_shopper_order(order.name)
 		request = self.make_refund_request(order, refunded=0)
 		self.record_failed_payout(request, self.refunds_for(order)[0].name)
 
@@ -869,7 +1012,7 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_legacy_recovery_refuses_a_replacement_with_the_same_reference(self):
 		order = self.make_paid_order(make_order_totalling(100))
 		capture = frappe.get_doc("Payment Entry", get_order_payments(order.name)[0].name)
-		cancel_order(order.name)
+		cancel_shopper_order(order.name)
 		request = self.make_refund_request(order, refunded=0)
 		self.record_failed_payout(request, self.refunds_for(order)[0].name)
 		capture.reload().cancel()
@@ -886,7 +1029,7 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_a_cancelled_recorded_capture_can_be_retried_through_its_amendment(self):
 		order = self.make_paid_order(make_order_totalling(100))
 		capture = frappe.get_doc("Payment Entry", get_order_payments(order.name)[0].name)
-		cancel_order(order.name)
+		cancel_shopper_order(order.name)
 		request = self.make_refund_request(order, refunded=0)
 		request.db_set("capture_payment_entry", capture.name)
 		self.record_failed_payout(request, self.refunds_for(order)[0].name)
@@ -910,7 +1053,7 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_a_recorded_capture_does_not_hide_a_second_legacy_capture(self):
 		order = self.make_paid_order(make_order_totalling(100))
 		capture = frappe.get_doc("Payment Entry", get_order_payments(order.name)[0].name)
-		cancel_order(order.name)
+		cancel_shopper_order(order.name)
 		legacy_request = self.make_refund_request(order, refunded=0)
 		self.record_failed_payout(legacy_request, self.refunds_for(order)[0].name)
 
@@ -998,7 +1141,7 @@ class TestOrderRefunds(IntegrationTestCase):
 			patch.object(frappe.db, "commit"),
 		):
 			with self.assertRaisesRegex(RuntimeError, "gateway down"):
-				cancel_order(order.name)
+				cancel_shopper_order(order.name)
 			self.assertEqual(order.reload().docstatus, 2)
 			self.assertEqual(self.gateway_refund_statuses(request), ["Failed"])
 
@@ -1037,7 +1180,7 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_the_customer_owes_nothing_after_a_cancelled_paid_order(self):
 		sales_order = self.make_paid_order()
 
-		cancel_order(sales_order.name)
+		cancel_shopper_order(sales_order.name)
 
 		ledger = frappe.get_all(
 			"GL Entry",
@@ -1054,14 +1197,14 @@ class TestOrderRefunds(IntegrationTestCase):
 		delivery_note.insert()
 
 		with self.assertRaises(frappe.ValidationError):
-			cancel_order(sales_order.name)
+			cancel_shopper_order(sales_order.name)
 		self.assertEqual(self.refunds_for(sales_order), [])
 		self.assertEqual(frappe.db.get_value("Sales Order", sales_order.name, "docstatus"), 1)
 
 	def test_a_cod_order_is_cancelled_without_a_refund(self):
 		sales_order = self.make_cod_order()
 
-		cancel_order(sales_order.name)
+		cancel_shopper_order(sales_order.name)
 
 		self.assertEqual(frappe.db.get_value("Sales Order", sales_order.name, "docstatus"), 2)
 		self.assertEqual(self.refunds_for(sales_order), [])
@@ -1069,7 +1212,7 @@ class TestOrderRefunds(IntegrationTestCase):
 	def test_a_cancelled_order_reads_cancelled_straight_away(self):
 		sales_order = self.make_cod_order()
 
-		cancel_order(sales_order.name)
+		cancel_shopper_order(sales_order.name)
 
 		self.assertEqual(
 			frappe.db.get_value("Sales Order", sales_order.name, "custom_ecommerce_status"), "Cancelled"

@@ -1,0 +1,75 @@
+name: Headless SDK & Starters
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+    paths:
+      - 'headless/**'
+      - 'commera/api/storefront/**'
+      - 'commera/sdk/types.py'
+      - 'commera/sdk/events.py'
+      - 'commera/events/webhooks.py'
+      - 'scripts/check_sdk_contract.py'
+      - '.github/workflows/headless.yml'
+  pull_request:
+    paths:
+      - 'headless/**'
+      - 'commera/api/storefront/**'
+      - 'commera/sdk/types.py'
+      - 'commera/sdk/events.py'
+      - 'commera/events/webhooks.py'
+      - 'scripts/check_sdk_contract.py'
+      - '.github/workflows/headless.yml'
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: headless-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  headless:
+    name: 'Build, typecheck, and test headless workspace'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Check Python-to-SDK contract
+        run: python3 scripts/check_sdk_contract.py
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: headless/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: headless/pnpm-lock.yaml
+
+      - name: Install headless dependencies
+        working-directory: headless
+        run: pnpm install --frozen-lockfile
+
+      - name: Build, typecheck, and test via Turborepo
+        working-directory: headless
+        run: pnpm build && pnpm typecheck && pnpm test
+
+      - name: Verify external Node-only TypeScript and require/import consumers
+        working-directory: headless
+        run: node scripts/verify-package.mjs
+
+      - name: Verify built Astro starter origin and proxy handling
+        working-directory: headless
+        run: node scripts/verify-astro.mjs

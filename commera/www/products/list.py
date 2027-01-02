@@ -3,20 +3,14 @@ from frappe import _
 from frappe.utils import flt
 from frappe.utils.caching import redis_cache
 
-from commera import seo
-from commera.product_collections import get_collection_by_slug, get_subcategory_collections
+from commera.catalog.collection_products import get_collection_by_slug, get_subcategory_collections
+from commera.catalog.grid import get_product_list, get_total_product_count
+from commera.catalog.swatches import get_swatch_map
+from commera.discovery import seo
 from commera.search import query as search_query
 from commera.search.facets import get_product_filters
-from commera.shop_data import get_collection_node
-from commera.swatches import get_swatch_map
-from commera.utils import (
-	PAGE_SIZE_OPTIONS,
-	get_current_page,
-	get_nested_links,
-	get_page_size,
-	get_product_list,
-	get_total_product_count,
-)
+from commera.storefront.paging import PAGE_SIZE_OPTIONS, get_current_page, get_page_size
+from commera.storefront.shop_data import get_collection_node
 
 no_cache = 1
 

@@ -4,14 +4,15 @@
 import frappe
 from frappe.utils.data import cint
 
-from commera import telemetry
 from commera.api.admin.integrations import is_profile_enabled
 from commera.api.admin.payments import PROFILE_DOCTYPE as PAYMENT_PROFILE_DOCTYPE
 from commera.api.admin.shipping_rates import get_rule_rows
 from commera.builder_themes.pages import get_home_page_preview
 from commera.commera_payment_gateways.connectors import get_connector_class, get_connector_doctypes
-from commera.onboarding import is_gst_setup_failed
-from commera.roles import COMMERA_ADMIN
+from commera.platform import telemetry
+from commera.platform.roles import COMMERA_ADMIN
+from commera.platform.store_config import get_store_company
+from commera.setup.onboarding import is_gst_setup_failed
 from commera.shipping.providers import get_enabled_profiles, is_offline_provider
 from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	BUILDER_THEME_TYPE,
@@ -19,9 +20,8 @@ from commera.shop_themes.doctype.shop_theme.shop_theme import (
 	get_theme_context,
 	resolve_active_theme,
 )
-from commera.storefront_access import SETTINGS_DOCTYPE, get_store_name
+from commera.storefront.access import SETTINGS_DOCTYPE, get_store_name
 from commera.taxes.regional import india
-from commera.utils import get_store_company
 
 PUBLISH_ROLE = "System Manager"
 
@@ -80,6 +80,20 @@ def has_stock(warehouse):
 	)
 
 
+def has_brand(theme: str | None) -> bool:
+	if frappe.get_cached_doc("Website Settings").banner_image:
+		return True
+	if not theme:
+		return False
+	settings_doctype = get_theme_context(theme).get("settings_doctype")
+	if not settings_doctype or not frappe.db.exists("DocType", settings_doctype):
+		return False
+	meta = frappe.get_meta(settings_doctype)
+	if not meta.issingle or not meta.has_field("logo"):
+		return False
+	return bool(frappe.get_cached_doc(settings_doctype).get("logo"))
+
+
 def get_store_preview(theme: str | None) -> dict:
 	if not theme:
 		return {"image": None, "image_dark": None}
@@ -122,7 +136,7 @@ def get_home():
 			"products": has_published_product(),
 			"payments": has_online_payments(),
 			"shipping": has_shipping(settings),
-			"brand": bool(frappe.get_cached_doc("Website Settings").banner_image),
+			"brand": has_brand(theme),
 		},
 	}
 
@@ -133,7 +147,7 @@ def set_storefront_published(published: int | str):
 
 	was_published = cint(frappe.db.get_single_value(SETTINGS_DOCTYPE, "storefront_published"))
 	frappe.db.set_single_value(SETTINGS_DOCTYPE, "storefront_published", cint(published))
-	from commera.storefront_cache import bump_shop
+	from commera.storefront.cache import bump_shop
 
 	bump_shop()
 	if cint(published) and not was_published:

@@ -21,9 +21,9 @@ from commera.api.admin.imports import (
 	publish_imported_products,
 	run_import,
 )
+from commera.catalog.option_rules import get_default_stock_uom
 from commera.catalog.pricing import get_selling_rates
-from commera.product_options import get_default_stock_uom
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
 
 SIZE_ATTRIBUTE = "Size"
 
@@ -190,7 +190,7 @@ class TestRunImportImages(RunImportTestCase):
 		assignments = {get_image_group_key(self.title, self.color): [self.make_photo()]}
 
 		with patch(
-			"commera.commera_ecommerce.doctype.style_attribute_variant.style_attribute_variant"
+			"commera.commera.doctype.style_attribute_variant.style_attribute_variant"
 			".StyleAttributeVariant.add_images",
 			side_effect=frappe.ValidationError("this variant will not take photos"),
 		):
@@ -393,13 +393,56 @@ class TestImportPrices(RunImportTestCase):
 		file_url = self.make_import_file(
 			[
 				"Product Title,Collection,Color,Size,Price,Discounted price,Stock",
-				f"{self.title},{self.collection},{self.color},S,120,,0",
+				f"{self.title},{self.collection},{self.color},S,,,0",
 			]
 		)
 
 		issue = parse_and_validate(file_url)["rows"][0]["issue"]
 
 		self.assertEqual(issue, {"level": "error", "text": "Price is missing."})
+
+	def test_an_empty_price_next_to_an_original_price_is_refused(self):
+		file_url = self.make_import_file(
+			["Product Title,Collection,Price,Original price", f"{self.title},{self.collection},,120"]
+		)
+
+		issue = parse_and_validate(file_url)["rows"][0]["issue"]
+
+		self.assertEqual(issue, {"level": "error", "text": "Price is missing."})
+
+	def test_a_row_without_a_sale_price_sells_at_the_plain_price(self):
+		for price_header, sale_header in (("Price", "Sale price"), ("Regular price", "Discounted price")):
+			with self.subTest(price_header=price_header):
+				file_url = self.make_import_file(
+					[
+						f"Product Title,Collection,Color,Size,{price_header},{sale_header},Stock",
+						f"{self.title},{self.collection},{self.color},S,120,,0",
+						f"{self.title} sale,{self.collection},{self.color},S,120,90,0",
+					]
+				)
+
+				rows = parse_and_validate(file_url)["rows"]
+
+				self.assertEqual([row["issue"] for row in rows], [None, None])
+				self.assertEqual(
+					[(row["sale_price"], row["compare_at_price"]) for row in rows], [(120, 0), (90, 120)]
+				)
+
+	def test_a_product_without_a_sale_price_is_imported_at_the_plain_price(self):
+		result = run_import(
+			self.make_import_file(
+				[
+					"Product Title,Collection,Price,Sale price",
+					f"{self.title},{self.collection},120,",
+				]
+			)
+		)
+
+		self.assertEqual(result["row_errors"], [])
+		rates = frappe.get_all(
+			"Item Price", filters={"item_code": ["like", f"{self.title}%"]}, pluck="price_list_rate"
+		)
+		self.assertEqual(set(rates), {120})
 
 	def test_a_single_price_column_is_what_the_shopper_pays(self):
 		file_url = self.make_import_file(

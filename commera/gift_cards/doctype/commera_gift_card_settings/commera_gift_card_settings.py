@@ -8,7 +8,7 @@ from frappe.utils.data import cint, flt
 
 from commera.gift_cards.accounting import ensure_gift_card_accounting
 from commera.gift_cards.settings import validate_configured_account
-from commera.store_config import get_store_company
+from commera.platform.store_config import get_store_company
 
 EXPIRY_POLICIES = ("Never", "After Duration")
 EXPIRY_UNITS = ("Days", "Months", "Years")

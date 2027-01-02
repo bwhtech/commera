@@ -12,16 +12,11 @@ from frappe.model.meta import get_field_precision
 from frappe.utils.data import cstr, flt, fmt_money, getdate
 from frappe.utils.number_format import NumberFormat
 
+from commera.localization.currency_signs import get_currency_symbol, is_currency_symbol_hidden
 from commera.localization.date_formats import DATE_STYLES, DateFormats, get_babel_locale
 from commera.localization.languages import Language
 from commera.localization.resolver import get_localization
-from commera.utils import (
-	CURRENCY_SIGNS,
-	get_currency_symbol,
-	get_selling_currencies,
-	get_store_currency,
-	is_currency_symbol_hidden,
-)
+from commera.platform.store_config import CURRENCY_SIGNS, get_selling_currencies, get_store_currency
 
 DEFAULT_NUMBER_FORMAT = "#,###.##"
 NO_BREAK_SPACE = "\u00a0"

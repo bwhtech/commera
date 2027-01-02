@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fileSize, isSameMapping, missingFields, remapColumn, stillNeeded, suggestionParams } from '../../src/data/importMapping.js'
+import {
+  fieldLabel,
+  fileSize,
+  isSameMapping,
+  missingFields,
+  remapColumn,
+  stillNeeded,
+  suggestionParams,
+} from '../../src/data/importMapping.js'
+
+test('collection field displays as Category to merchants', () => {
+  assert.equal(fieldLabel('collection'), 'Category')
+})
 
 test('title and price are required, and collection only without a collection for every row', () => {
   assert.deepEqual(missingFields({ Name: 'title' }, ''), ['sale_price', 'collection'])

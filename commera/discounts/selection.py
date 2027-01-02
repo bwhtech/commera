@@ -16,13 +16,13 @@ MAX_DISCOUNT_CODES = 5
 
 
 def clear_automatic_discounts_cache(*_args, **_kwargs):
-	from commera.storefront_cache import bump_discounts
+	from commera.storefront.cache import bump_discounts
 
 	bump_discounts()
 
 
 def get_automatic_discount_names() -> list[str]:
-	from commera.storefront_cache import get_epoch_cached
+	from commera.storefront.cache import get_epoch_cached
 
 	return get_epoch_cached(
 		"automatic_discounts",

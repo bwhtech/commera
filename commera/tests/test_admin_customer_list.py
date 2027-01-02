@@ -10,7 +10,7 @@ from frappe.utils.data import add_days, getdate
 from commera.api.admin.customers import get_customer, get_customers
 from commera.api.admin.orders import get_shipping_address
 from commera.orders.refunds import refund_order
-from commera.roles import COMMERA_ADMIN
+from commera.platform.roles import COMMERA_ADMIN
 from commera.tests.test_admin_customers import (
 	ITEM_RATE,
 	ensure_gateway,
@@ -64,7 +64,7 @@ class TestCustomerList(IntegrationTestCase):
 		]
 		self.assertTrue(parents)
 		self.assertEqual({row.key for row in parents}, {"PRIMARY"})
-		self.assertTrue(frappe.db.has_index("tabGateway Refund", "payment_entry_index"))
+		self.assertTrue(frappe.db.get_column_index("tabGateway Refund", "payment_entry"))
 
 	def pay(self, customer, qty=1):
 		return pay_for(make_webshop_order(customer, self.item_code, qty=qty, submit=True))

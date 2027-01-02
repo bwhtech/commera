@@ -73,15 +73,15 @@ class TestRemoveSummerTheme(IntegrationTestCase):
 
 	def test_active_non_summer_theme_is_untouched(self):
 		self.insert_theme("Commera Standard")
-		self.insert_theme("Shop Default Theme")
-		frappe.db.set_single_value("Shop Theme Settings", "active_theme", "Shop Default Theme")
+		self.insert_theme("Shop Base Theme")
+		frappe.db.set_single_value("Shop Theme Settings", "active_theme", "Shop Base Theme")
 
 		with patch.object(remove_summer_theme, "drop_removed_tables"):
 			remove_summer_theme.execute()
 
 		self.assertEqual(
 			frappe.db.get_single_value("Shop Theme Settings", "active_theme"),
-			"Shop Default Theme",
+			"Shop Base Theme",
 		)
 
 	def test_child_themes_and_layouts_are_repointed_and_cleaned_up(self):

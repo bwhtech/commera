@@ -6,7 +6,9 @@ import {
   deriveOrderFulfilmentStatus,
   deriveOrderPaymentBadge,
   emailBreakParts,
+  holdReasonsFor,
   orderDueAmount,
+  paymentMethodsFor,
   sentenceCase,
   shortOrderName,
 } from '../../src/components/order/fulfilmentView.js'
@@ -75,6 +77,14 @@ test('deriveOrderFulfilmentStatus reflects to ship, packing, partial, shipped, a
     deriveOrderFulfilmentStatus({ state: { key: 'cancelled' }, packages: [], unfulfilled_lines: [] }).label(),
     'Cancelled',
   )
+  assert.equal(
+    deriveOrderFulfilmentStatus({
+      state: { key: 'Closed' },
+      packages: [],
+      unfulfilled_lines: [{ qty: 1 }],
+    }).label(),
+    'Closed',
+  )
   assert.deepEqual(
     Object.fromEntries(Object.entries(PACKAGE_STATUS).map(([key, meta]) => [key, meta.label()])),
     { in_progress: 'Packing', on_hold: 'On hold', fulfilled: 'Shipped', delivered: 'Delivered' },
@@ -92,7 +102,7 @@ test('deriveOrderPaymentBadge handles paid, COD, due, refunded, and cancelled un
   )
   assert.deepEqual(
     deriveOrderPaymentBadge({ grand_total: 1000, paid_amount: 0, is_cod: false, payment_state: { key: 'pending' } }),
-    { label: 'Payment due', theme: 'amber' },
+    { label: 'Payment pending', theme: 'amber' },
   )
   assert.equal(
     deriveOrderPaymentBadge({ state: { key: 'cancelled' }, payment_state: { key: 'not_charged' } }),
@@ -143,4 +153,33 @@ test('cash collection follows the final invoice balance, including rounding', ()
 test('delivery and subsequent payments reject invalid amounts and allow partial collection', () => {
   for (const amount of ['', '0', '-1', '999', 'NaN']) assert.ok(collectionError(amount, 998, String))
   for (const amount of ['499', '998']) assert.equal(collectionError(amount, 998, String), '')
+})
+
+test('deriveOrderFulfilmentStatus uses the server wording for an order with nothing to ship', () => {
+  const order = {
+    needs_shipping: false,
+    state: { key: 'gift_card_scheduled', label: 'Scheduled' },
+    packages: [],
+    unfulfilled_lines: [],
+  }
+  const status = deriveOrderFulfilmentStatus(order)
+  assert.deepEqual([status.label(), status.theme], ['Scheduled', 'blue'])
+  assert.equal(deriveOrderFulfilmentStatus({ ...order, state: { key: 'cancelled' } }).label(), 'Cancelled')
+})
+
+test('pickup orders read as prepare, ready, and picked up, and drop courier choices', () => {
+  const pickup = { is_store_pickup: true, state: { key: 'to_fulfil' }, packages: [], unfulfilled_lines: [{ qty: 2 }] }
+  const label = (order) => deriveOrderFulfilmentStatus({ ...pickup, ...order }).label()
+  assert.equal(label({}), 'To prepare')
+  assert.equal(label({ packages: [{ status: 'fulfilled' }] }), 'Partly ready')
+  assert.equal(label({ packages: [{ status: 'fulfilled' }], unfulfilled_lines: [] }), 'Ready for pickup')
+  assert.equal(label({ packages: [{ status: 'delivered' }], unfulfilled_lines: [] }), 'Picked up')
+  assert.equal(label({ state: { key: 'cancelled' } }), 'Cancelled')
+  const unpaid = { is_cod: true, payment_state: { key: 'cod' } }
+  assert.equal(deriveOrderPaymentBadge({ ...pickup, ...unpaid }).label, 'Pay at pickup')
+  assert.equal(deriveOrderPaymentBadge(unpaid).label, 'Cash on delivery')
+  assert.ok(!holdReasonsFor(pickup).some((reason) => /address|courier/i.test(reason)))
+  assert.ok(holdReasonsFor({}).includes('Address needs checking'))
+  assert.ok(!paymentMethodsFor(pickup).includes('Courier remittance'))
+  assert.ok(paymentMethodsFor({}).includes('Courier remittance'))
 })

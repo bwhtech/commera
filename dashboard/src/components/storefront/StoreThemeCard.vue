@@ -26,7 +26,7 @@ const { thumbnail } = useThemeSummary(() => props.theme)
       <Button
         class="relative after:absolute after:-inset-1.5"
         size="md"
-        :label="__('Install')"
+        :label="__('Install theme')"
         :aria-label="__('Install {0}', [theme.theme_name])"
         :loading="installing"
         :disabled="disabled"

@@ -11,7 +11,8 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import CallbackManager
 from rq.job import JobStatus
 
-from commera import utils
+from commera.catalog import grid as product_grid
+from commera.catalog.grid import translated_title_matches
 from commera.localization import content as localization_content
 from commera.localization import register
 from commera.search import query as search_query
@@ -22,12 +23,11 @@ from commera.search.sqlite_product_search import SqliteProductSearch
 from commera.search.translations import search_languages_changed
 from commera.tests.test_localization import set_storefront_languages
 from commera.tests.test_markets import UAE, make_market, use_markets
-from commera.utils import translated_title_matches
 
 TEST_INDEX_NAME = "test_commera_search_languages.db"
 PRODUCT = "Style Attribute Variant"
 CATEGORY = "Commera Collection"
-SETTINGS_MODULE = "commera.commera_ecommerce.doctype.commera_settings.commera_settings"
+SETTINGS_MODULE = "commera.commera.doctype.commera_settings.commera_settings"
 
 FRENCH_TITLE, FRENCH_TERM = "Zzbidule Rouge Premium", "zzbidule"
 ARABIC_TITLE, ARABIC_TERM = "ودجت أحمر فاخر", "ودجت"
@@ -125,7 +125,7 @@ class TestSearchLanguages(SearchCatalogue, IntegrationTestCase):
 		self.assertFalse(search_query.use_qb_fallback({"search": ARABIC_TERM}))
 		self.assertEqual(self.product_names(ARABIC_TERM), [self.red])
 		self.assertEqual(
-			[card["name"] for card in utils.get_product_list({"search": ARABIC_TERM})], [self.red]
+			[card["name"] for card in product_grid.get_product_list({"search": ARABIC_TERM})], [self.red]
 		)
 
 	def test_translated_category_names_are_indexed(self):
@@ -233,18 +233,24 @@ class TestSearchLanguages(SearchCatalogue, IntegrationTestCase):
 		frappe.set_user("Guest")
 		self.addCleanup(frappe.set_user, "Administrator")
 		self.assertTrue(search_query.use_qb_fallback({"search": "Zzd"}))
-		self.assertNotIn(self.blue, [card["name"] for card in utils.get_product_list({"search": "Zzd"})])
+		self.assertNotIn(
+			self.blue, [card["name"] for card in product_grid.get_product_list({"search": "Zzd"})]
+		)
 		self.assertEqual(translated_title_matches("Zzding").run(pluck=True), [])
 
 	def test_the_like_fallback_needs_a_search_language(self):
 		self.publish("en")
 		self.assertIsNone(translated_title_matches("Zzbid"))
-		self.assertNotIn(self.red, [card["name"] for card in utils.get_product_list({"search": "Zzb"})])
+		self.assertNotIn(
+			self.red, [card["name"] for card in product_grid.get_product_list({"search": "Zzb"})]
+		)
 
 	def test_short_terms_match_translated_titles_on_frappe_qb(self):
 		# Too short for SQLite, so frappe.qb serves it and must look in the translations too.
 		self.assertTrue(search_query.use_qb_fallback({"search": "ودج"}))
-		self.assertEqual([card["name"] for card in utils.get_product_list({"search": "ودج"})], [self.red])
+		self.assertEqual(
+			[card["name"] for card in product_grid.get_product_list({"search": "ودج"})], [self.red]
+		)
 		self.assertEqual(translated_title_matches("Zzbid").run(pluck=True), [self.red])
 
 	# -- markets -----------------------------------------------------------------------------------
@@ -310,10 +316,10 @@ class TestSearchLanguages(SearchCatalogue, IntegrationTestCase):
 		with self.market_request("AE"):
 			self.assertTrue(search_query.use_qb_fallback({"search": "Zzk"}))
 			self.assertEqual(
-				[card["name"] for card in utils.get_product_list({"search": "Zzk"})], [self.blue]
+				[card["name"] for card in product_grid.get_product_list({"search": "Zzk"})], [self.blue]
 			)
 		self.assertIsNone(translated_title_matches("Zzk"))
-		self.assertEqual(utils.get_product_list({"search": "Zzk"}), [])
+		self.assertEqual(product_grid.get_product_list({"search": "Zzk"}), [])
 
 	def test_saving_a_market_title_reindexes_its_record(self):
 		self.use_gulf_market()
@@ -446,7 +452,7 @@ class TestSearchLanguages(SearchCatalogue, IntegrationTestCase):
 		with (
 			patch(f"{SETTINGS_MODULE}.enqueue_full_rebuild") as rebuild,
 			patch(f"{SETTINGS_MODULE}.clear_website_cache"),
-			patch("commera.migrate.setup_robots_txt"),
+			patch("commera.commera.doctype.commera_settings.commera_settings.setup_robots_txt"),
 		):
 			settings.on_update()
 		rebuild.assert_called_once_with(deduplicate=True)

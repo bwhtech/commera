@@ -8,7 +8,6 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
-from commera.core import retry_on_deadlock
 from commera.gift_cards import breakage, bulk, emails, ledger, products
 from commera.gift_cards.queries import (
 	GIFT_CARD_DOCTYPE,
@@ -21,7 +20,8 @@ from commera.gift_cards.settings import (
 	get_gift_card_settings_payload,
 	save_gift_card_settings_values,
 )
-from commera.roles import is_commera_admin
+from commera.platform.db import retry_on_deadlock
+from commera.platform.roles import is_commera_admin
 
 
 def require_gift_card_admin(doctype: str, ptype: str = "read") -> None:
@@ -255,6 +255,13 @@ def disable_gift_card(
 	return ledger.disable(name, reason=reason, recognize_breakage=recognize_breakage)
 
 
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_gift_card_product_defaults() -> dict:
+	require_gift_card_admin(GIFT_CARD_DOCTYPE, "create")
+	return products.get_gift_card_product_defaults()
+
+
 @frappe.whitelist(methods=["POST"])
 def create_gift_card_product(
 	title: str,
@@ -265,6 +272,7 @@ def create_gift_card_product(
 	expiry_days: int | None = None,
 	template_suffix: str | None = None,
 	publish: int | bool = 0,
+	gst_hsn_code: str | None = None,
 ) -> dict:
 	require_gift_card_admin(GIFT_CARD_DOCTYPE, "create")
 	return products.create_gift_card_product(
@@ -276,6 +284,7 @@ def create_gift_card_product(
 		expiry_days=expiry_days,
 		template_suffix=template_suffix,
 		publish=publish,
+		gst_hsn_code=gst_hsn_code,
 	)
 
 

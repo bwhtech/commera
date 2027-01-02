@@ -12,15 +12,17 @@ from commera.api.admin import orders as admin_orders
 from commera.api.storefront import checkout as checkout_api
 from commera.api.storefront import wholesale as b2b_api
 from commera.b2b.quotes import effective_quote_status
-from commera.cart_stock import MAX_CART_LINES
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.checkout.payment_request import on_payment_request_update
 from commera.checkout.payments import resolve_checkout_payment
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
+from commera.checkout.stock import MAX_CART_LINES
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
 	GATEWAY,
 	configure_stripe_gateway,
 )
-from commera.core import COD_PAYMENT_MODE, get_party
-from commera.doc_events.payment_request import on_payment_request_update
+from commera.customers.party import get_party
+from commera.platform.compat import get_company_account
 from commera.sdk import cart as cart_sdk
 from commera.tests import test_cart_checkout, test_market_taxes
 from commera.tests.test_admin_orders import ensure_fiscal_year
@@ -454,7 +456,7 @@ class TestB2BQuotes(IntegrationTestCase):
 		configure_stripe_gateway()
 		gateway = GATEWAY
 		if not frappe.db.exists("Mode of Payment", gateway):
-			cash_account = frappe.get_cached_value("Company", self.company, "default_cash_account")
+			cash_account = get_company_account(self.company, "default_cash_account")
 			frappe.get_doc(
 				{
 					"doctype": "Mode of Payment",
@@ -534,7 +536,7 @@ class TestB2BQuotes(IntegrationTestCase):
 		self.assertEqual(sent["grand_total"], 0)
 
 		frappe.set_user(buyer)
-		with patch("commera.checkout.payments.get_payment_modes_for_currency", side_effect=AssertionError):
+		with patch("commera.checkout.gateways.get_payment_modes_for_currency", side_effect=AssertionError):
 			detail = b2b_api.get_buyer_quote(sent["name"])
 			self.assertEqual(detail["checkout"]["payment_methods"], [])
 			session = b2b_api.start_quote_payment(

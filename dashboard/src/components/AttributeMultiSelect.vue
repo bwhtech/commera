@@ -193,7 +193,7 @@ onScopeDispose(() => document.removeEventListener('keydown', addOnEnter, true))
         v-if="item.canPickColour"
         type="button"
         class="inline-flex shrink-0 rounded-full hover:ring-2 hover:ring-outline-gray-3 focus-visible:focus-ring"
-        :aria-label="__('{0} colour', [item.label])"
+        :aria-label="__('{0} color', [item.label])"
         @pointerdown.stop
         @pointerup.stop
         @keydown.enter.stop
@@ -212,7 +212,7 @@ onScopeDispose(() => document.removeEventListener('keydown', addOnEnter, true))
         data-colour-editor
         class="space-y-3 p-3"
         role="group"
-        :aria-label="__('{0} colour', [editing.value])"
+        :aria-label="__('{0} color', [editing.value])"
         @keydown="$event.key !== 'Escape' && $event.stopPropagation()"
         @keydown.enter="$event.target.closest('button') || saveColour()"
       >

@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera import jobs
+from commera.emails import back_in_stock
 from commera.tests import test_payment_hooks as payment_hooks
 
 STORE_WAREHOUSE = "Stores - LSD"
@@ -35,8 +35,11 @@ class TestBackInStockEmail(IntegrationTestCase):
 		self.reset_after_commit()
 		self.notified_items = []
 		for job_patch in (
-			patch("commera.jobs.frappe.enqueue", side_effect=enqueue_inline),
-			patch("commera.jobs.notify_users_if_item_in_stock", side_effect=self.notified_items.append),
+			patch("commera.emails.back_in_stock.frappe.enqueue", side_effect=enqueue_inline),
+			patch(
+				"commera.emails.back_in_stock.notify_users_if_item_in_stock",
+				side_effect=self.notified_items.append,
+			),
 		):
 			job_patch.start()
 			self.addCleanup(job_patch.stop)
@@ -44,7 +47,7 @@ class TestBackInStockEmail(IntegrationTestCase):
 	def reset_after_commit(self):
 		# Nothing commits inside a test, so earlier tests' after-commit callbacks are still queued.
 		frappe.db.after_commit.reset()
-		frappe.local.flags.pop(jobs.RESTOCKED_ITEMS_FLAG, None)
+		frappe.local.flags.pop(back_in_stock.RESTOCKED_ITEMS_FLAG, None)
 
 	def commit_and_get_notified(self) -> list[str]:
 		frappe.db.after_commit.run()
@@ -122,11 +125,11 @@ class TestBackInStockEmail(IntegrationTestCase):
 	def test_a_voucher_queues_one_check_for_each_restocked_item(self):
 		item_code = self.create_stock_item()
 
-		with patch("commera.jobs.frappe.enqueue", side_effect=enqueue_inline) as enqueue:
+		with patch("commera.emails.back_in_stock.frappe.enqueue", side_effect=enqueue_inline) as enqueue:
 			self.make_stock_entry(item_code, "Material Receipt", (1, 2, 3))
 			self.commit_and_get_notified()
 
-		enqueue.assert_called_once_with(jobs.notify_restocked_items, item_codes=[item_code])
+		enqueue.assert_called_once_with(back_in_stock.notify_restocked_items, item_codes=[item_code])
 
 	def test_only_entries_that_add_stock_to_the_store_queue_a_check(self):
 		item_code = self.create_stock_item()
@@ -152,21 +155,23 @@ class TestBackInStockEmail(IntegrationTestCase):
 					actual_qty=actual_qty,
 					is_cancelled=0,
 				)
-				jobs.send_product_back_in_stock_email(entry, "after_insert")
-				self.assertIsNone(frappe.local.flags.get(jobs.RESTOCKED_ITEMS_FLAG))
+				back_in_stock.send_product_back_in_stock_email(entry, "after_insert")
+				self.assertIsNone(frappe.local.flags.get(back_in_stock.RESTOCKED_ITEMS_FLAG))
 
 
 class TestBackInStockStockCheck(IntegrationTestCase):
 	def test_subscribers_are_not_emailed_while_the_item_is_still_out_of_stock(self):
 		variant = frappe._dict(is_published=1, route="zz", display_name="Zz")
 		with (
-			patch("commera.jobs.is_customer_email_enabled", return_value=True),
-			patch("commera.jobs.frappe.get_all", return_value=["ZZ-VARIANT"]) as get_all,
-			patch("commera.jobs.frappe.get_cached_doc", return_value=variant),
-			patch("commera.jobs.get_available_stocks", return_value={"ZZ-ITEM": {"in_stock": 0}}),
-			patch("commera.jobs.claim_oos_subscription", MagicMock()) as claim,
+			patch("commera.emails.back_in_stock.is_customer_email_enabled", return_value=True),
+			patch("commera.emails.back_in_stock.frappe.get_all", return_value=["ZZ-VARIANT"]) as get_all,
+			patch("commera.emails.back_in_stock.frappe.get_cached_doc", return_value=variant),
+			patch(
+				"commera.emails.back_in_stock.get_available_stocks", return_value={"ZZ-ITEM": {"in_stock": 0}}
+			),
+			patch("commera.emails.back_in_stock.claim_oos_subscription", MagicMock()) as claim,
 		):
-			jobs.notify_users_if_item_in_stock("ZZ-ITEM")
+			back_in_stock.notify_users_if_item_in_stock("ZZ-ITEM")
 
 		get_all.assert_called_once()
 		claim.assert_not_called()
@@ -186,7 +191,9 @@ class TestBackInStockClaim(IntegrationTestCase):
 			}
 		).db_insert()
 
-		self.assertTrue(jobs.claim_oos_subscription(item_code, user))
-		self.assertFalse(jobs.claim_oos_subscription(item_code, user), "the second job must not send again")
-		self.assertTrue(jobs.set_oos_notified(item_code, user, notified=False))
-		self.assertTrue(jobs.claim_oos_subscription(item_code, user))
+		self.assertTrue(back_in_stock.claim_oos_subscription(item_code, user))
+		self.assertFalse(
+			back_in_stock.claim_oos_subscription(item_code, user), "the second job must not send again"
+		)
+		self.assertTrue(back_in_stock.set_oos_notified(item_code, user, notified=False))
+		self.assertTrue(back_in_stock.claim_oos_subscription(item_code, user))

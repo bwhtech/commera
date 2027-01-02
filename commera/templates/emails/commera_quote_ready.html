@@ -3,8 +3,11 @@
 {{ email.header(brand) }}
 {%- call email.card(first=True) %}
 {{ email.heading(_("{0}, your quote is ready.").format(first_name) if first_name else _("Your quote is ready.")) }}
-{{ email.intro(_("Review your custom pricing and complete checkout before {0}.").format(quote.valid_till) if quote.valid_till else _("Review your custom pricing and complete checkout when you're ready.")) }}
+{{ email.intro(_("Review your custom pricing and place your order by {0}.").format(quote.valid_till) if quote.valid_till else _("Review your custom pricing and complete checkout when you're ready.")) }}
 {{ email.amount_panel(_("Quote total"), email_money(quote.total, quote.currency), _("Quote {0}"), quote.display_id) }}
+{%- if quote.cod_fee %}
+{{ email.paragraph(_("For cash on delivery, an additional {0} will be included.").format(email_money(quote.cod_fee.amount, quote.currency))) }}
+{%- endif %}
 {{ email.button(quote_url, _("Review quote")) }}
 {%- endcall %}
 {%- call email.card() %}

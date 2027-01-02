@@ -15,6 +15,7 @@ interface Props {
 }
 
 const { name, social, target = '#example' } = Astro.props;
+const hasArt = Astro.slots.has('art');
 const feature: FeaturePage = PRODUCT_PAGES[name];
 const [first, second, accent] = feature.headline;
 const socialSrc = social ?? `${ogImagePath(feature.href)}?v=2`;
@@ -27,7 +28,7 @@ const socialSrc = social ?? `${ogImagePath(feature.href)}?v=2`;
 	closingCta={feature.closingCta}
 	socialImage={{ src: socialSrc, alt: first + ' ' + second + accent + ' ' + feature.og.alt }}
 >
-	<section class="hero wrap">
+	<section class:list={['hero wrap', { centered: !hasArt }]}>
 		<div>
 			<h1>
 				{first}<br />
@@ -43,9 +44,7 @@ const socialSrc = social ?? `${ogImagePath(feature.href)}?v=2`;
 				<a class="button secondary" href={target}>{feature.secondaryCta ?? 'See how it works'} <Icon id="arrow-down" size={16} /></a>
 			</div>
 		</div>
-		<div class="art">
-			<slot name="art" />
-		</div>
+		{hasArt && <div class="art"><slot name="art" /></div>}
 	</section>
 
 	<slot />
@@ -76,6 +75,14 @@ const socialSrc = social ?? `${ogImagePath(feature.href)}?v=2`;
 	h1:first-child { margin-block-start: 0; }
 	h1 svg { bottom: -3%; }
 	.cta { margin-bottom: 0; }
+	.centered {
+		display: block;
+		text-align: center;
+		padding-block: clamp(50px, 5vw, 76px);
+	}
+	.centered h1 { font-size: min(9.65vw, 78px); margin-bottom: 26px; }
+	.centered p { max-width: 58ch; margin-inline: auto; text-wrap: balance; }
+	.centered .cta { justify-content: center; }
 	.art { position: relative; container-type: inline-size; }
 	.art::before {
 		content: "";
@@ -92,6 +99,7 @@ const socialSrc = social ?? `${ogImagePath(feature.href)}?v=2`;
 	@media (max-width: 830px) {
 		.hero { padding-block: 44px 38px; gap: 38px; }
 		h1 { font-size: min(10.3vw, 70px); }
+		.centered h1 { margin-bottom: 20px; }
 		.art { width: min(96%, 480px); margin-inline: auto; }
 		.faq { grid-template-columns: 1fr; gap: 12px; max-width: 660px; }
 	}

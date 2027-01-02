@@ -69,15 +69,15 @@ function commitNumber(fieldname, event, label) {
         </SettingsRow>
 
         <SettingsRow
-          :title="__('Charge below order value')"
-          :description="__('Orders up to this total pay the COD charge. Leave at 0 to never charge it.')"
+          :title="__('Apply COD charge up to')"
+          :description="__('Orders up to and including this total (in store currency) pay the COD charge. Leave at 0 to never charge it.')"
         >
           <TextInput
             :model-value="values.cod_charge_applicable_below"
             class="w-full sm:w-40"
             type="number"
             :disabled="save.loading"
-            @change="commitNumber('cod_charge_applicable_below', $event, __('Order value'))"
+            @change="commitNumber('cod_charge_applicable_below', $event, __('COD charge limit'))"
           />
         </SettingsRow>
       </template>
@@ -86,7 +86,7 @@ function commitNumber(fieldname, event, label) {
            hiding it with the rest would make that unreachable whenever COD is off. -->
       <SettingsRow
         :title="__('Charge account')"
-        :description="__('Delivery charges post here too.')"
+        :description="__('Required to apply COD or delivery charges at checkout. Both post to this account.')"
       >
         <SettingsLinkControl
           :field="ACCOUNT_FIELD"

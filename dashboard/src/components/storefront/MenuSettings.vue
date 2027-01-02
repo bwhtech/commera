@@ -227,7 +227,7 @@ function deleteMenu() {
           theme="red"
           icon-left="lucide-trash-2"
           class="-ms-2 max-lg:h-11 [@media(pointer:coarse)]:h-11"
-          :label="__('Delete')"
+          :label="__('Delete menu')"
           :loading="deleteAction.loading"
           @click="deleteMenu"
         />

@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import { usePageQuery } from '../utils/pageWidth'
 import { Button, toast } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -103,15 +104,32 @@ const selectedLabel = (count) => (count === 1 ? __('1 order selected') : __('{0}
 const fulfilAction = useAdminAction('orders.fulfil_order', { quiet: true })
 const { running: bulkRunning, run: runBulk } = useBulkAction()
 
+const selectedPickups = computed(() => {
+  const ordersByName = new Map(rows.value.map((row) => [row.name, row]))
+  return [...selection.value].filter((name) => ordersByName.get(name)?.is_store_pickup).length
+})
+const fulfilLabel = computed(() => {
+  if (!selectedPickups.value) return __('Mark as shipped')
+  return selectedPickups.value === selection.value.length
+    ? __('Mark as ready for pickup')
+    : __('Mark as shipped or ready')
+})
+
 // There is no bulk-fulfil endpoint (fulfil_order ships one order at a time), so it is one call
 // per order, and a refusal is reported with the rest rather than stopping half way.
 async function markShipped() {
   const view = listView.value
+  const hasPickups = selectedPickups.value > 0
   await runBulk('Mark as shipped', [...selection.value], (name) => fulfilAction.submit({ sales_order: name }), {
-    sentences: {
-      all: (count) => (count === 1 ? __('1 order marked as shipped') : __('{0} orders marked as shipped', [count])),
-      some: (done, total, failed) => __('{0} of {1} orders marked as shipped. {2} failed', [done, total, failed]),
-    },
+    sentences: hasPickups
+      ? {
+          all: (count) => (count === 1 ? __('1 order updated') : __('{0} orders updated', [count])),
+          some: (done, total, failed) => __('{0} of {1} orders updated. {2} failed', [done, total, failed]),
+        }
+      : {
+          all: (count) => (count === 1 ? __('1 order marked as shipped') : __('{0} orders marked as shipped', [count])),
+          some: (done, total, failed) => __('{0} of {1} orders marked as shipped. {2} failed', [done, total, failed]),
+        },
     after: ({ failed }) => {
       if (view === listView.value) {
         selection.value = failed.map(({ item }) => item)
@@ -135,12 +153,20 @@ function printDeliveryNotes() {
     else nothingToPrint.push(name)
   }
 
+  if (!deliveryNotes.length) {
+    if (nothingToPrint.length) {
+      toast.warning(__('Start packing or ship {0} before printing packing slips.', [nothingToPrint.join(', ')]))
+    }
+    return
+  }
+
   // Named, not silently dropped — otherwise a mixed selection prints short and
   // the merchant packs one parcel fewer than they selected.
   if (nothingToPrint.length) {
-    toast.warning(__('No packing slip yet for {0}, so there is nothing to print.', [nothingToPrint.join(', ')]))
+    toast.warning(
+      __('Skipped {0} (not packed yet). Printing packing slips for the rest.', [nothingToPrint.join(', ')]),
+    )
   }
-  if (!deliveryNotes.length) return
 
   window.open(printUrl('Delivery Note', deliveryNotes, 'Commera Packing Slip'), '_blank', 'noopener')
 }
@@ -148,7 +174,7 @@ function printDeliveryNotes() {
 
 <template>
   <!-- No header actions: a shopper places their own order (the ownership rule in
-       commera/utils.py), and there is no export endpoint. -->
+       commera/orders/access.py), and there is no export endpoint. -->
   <AppPageHeader :title="__('Orders')" />
 
   <PageBody>
@@ -188,7 +214,7 @@ function printDeliveryNotes() {
       </template>
 
       <template #bulk-actions>
-        <Button :label="__('Mark as shipped')" :loading="bulkRunning === 'Mark as shipped'" @click="markShipped" />
+        <Button :label="fulfilLabel" :loading="bulkRunning === 'Mark as shipped'" @click="markShipped" />
         <Button :label="__('Print packing slips')" @click="printDeliveryNotes" />
       </template>
 

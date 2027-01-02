@@ -19,7 +19,7 @@ const emit = defineEmits(['tracking', 'printed'])
 const size = ref('4 × 6 in')
 const sizes = [
   { label: __('4 × 6 in'), value: '4 × 6 in' },
-  { label: __('A4, 2 per page'), value: 'A4' },
+  { label: __('A4'), value: 'A4' },
 ]
 
 const cod = computed(() => packageCodAmount(props.order, props.pkg))
@@ -190,7 +190,7 @@ function buildPrintableLabelHtml() {
       <div v-if="!pkg.tracking" class="flex flex-wrap items-center gap-2 rounded-4 bg-surface-amber-1 px-3 py-2">
         <span class="lucide-info size-4 shrink-0 text-ink-amber-6" aria-hidden="true" />
         <p class="min-w-0 flex-1 text-p-sm text-ink-amber-7">
-          {{ __('No tracking ID yet. The courier can still scan the order number.') }}
+          {{ __('No tracking ID yet. This label prints the order number as text, with no scannable barcode.') }}
         </p>
         <Button
           v-if="pkg.status === 'fulfilled'"
@@ -200,6 +200,10 @@ function buildPrintableLabelHtml() {
           @click="open = false; emit('tracking', pkg.id)"
         />
       </div>
+
+      <p v-if="pkg.label_url" class="text-center text-p-sm text-ink-gray-6">
+        {{ __("Summary preview only. Opening the label loads the carrier's printable file in a new tab.") }}
+      </p>
 
       <div
         ref="labelPreview"
@@ -276,7 +280,7 @@ function buildPrintableLabelHtml() {
           variant="solid"
           theme="gray"
           icon-left="lucide-printer"
-          :label="__('Print label')"
+          :label="pkg?.label_url ? __('Open carrier label') : __('Print label')"
           :loading="loading"
           :disabled="Boolean(carrierMismatch)"
           @click="print"

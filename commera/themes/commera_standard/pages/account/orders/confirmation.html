@@ -1,6 +1,6 @@
 {% extends "components/base.html" %}
 {% from "components/macros/icons.html" import icon, spinner %}
-{% from "components/macros/summary_line.html" import summary_line %}
+{% from "components/macros/summary_line.html" import summary_line with context %}
 {% from "components/macros/skeleton.html" import skeleton %}
 
 {% block uncontained_body %}
@@ -25,11 +25,27 @@
 			<p x-show="collects_phone && !payment?.receipt" class="text-p-md text-ink-gray-6">{{ _("M-Pesa sends the receipt number to your phone by SMS.") }}</p>
 		</div>
 
+		<template x-if="details?.is_store_pickup && details.pickup_store">
+			<section class="rounded-2xl border border-outline-gray-2 p-6">
+				<h2 class="mb-3 text-3xl">{{ _("Pick up from") }}</h2>
+				<address class="not-italic text-p-md text-ink-gray-7">
+					<span class="block font-medium text-ink-gray-9"><bdi x-text="details.pickup_store.title"></bdi></span>
+					<template x-for="(line, index) in details.pickup_store.lines" :key="index">
+						<span class="block"><bdi x-text="line"></bdi></span>
+					</template>
+					<span x-show="details.pickup_store.phone" class="mt-1 block"><bdi dir="ltr" x-text="details.pickup_store.phone"></bdi></span>
+					<span x-show="details.pickup_store.hours" class="mt-1 block"><bdi x-text="details.pickup_store.hours"></bdi></span>
+				</address>
+				<a x-show="details.pickup_store.directions_url" :href="details.pickup_store.directions_url" target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-base text-ink-gray-7 link hover:text-ink-gray-9">{{ _("Directions") }}</a>
+				<p x-show="status === 'paid'" class="mt-4 text-p-md text-ink-gray-6">{{ _("Your order page shows when it is ready to collect.") }}</p>
+			</section>
+		</template>
+
 		<div x-show="details" class="rounded-2xl bg-surface-gray-1 p-6">
 			<h2 class="mb-5 text-3xl">{{ _("Order summary") }}</h2>
 			<ul class="flex flex-col gap-4 border-b border-outline-gray-2 pb-5">
 				<template x-for="line in details?.items ?? []" :key="line.line_id">
-					{{ summary_line("line.image", "line.title", "line.size", "line.qty", "money(line.amount)", note="recipient_summary(line.attributes)") }}
+					{{ summary_line("line.image", "line.title", "!line.is_gift_card && line.size", "line.qty", "money(line.amount)", note="recipient_summary(line.attributes)", gift_card="line.is_gift_card") }}
 				</template>
 			</ul>
 			<div class="tabular flex flex-col gap-3 pt-4 text-md">
@@ -43,10 +59,13 @@
 						<span dir="ltr" class="shrink-0 whitespace-nowrap" x-html="signed_money(-discount.amount)"></span>
 					</div>
 				</template>
-				<div class="flex justify-between gap-3">
-					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Shipping") }}</span>
-					<span x-show="shipping_amount" class="shrink-0 whitespace-nowrap" x-html="money(shipping_amount)"></span>
-					<span x-show="!shipping_amount" class="shrink-0 whitespace-nowrap font-medium text-ink-green-6">{{ _("Free") }}</span>
+				<div x-show="!details?.is_digital_only" class="flex justify-between gap-3">
+					<span class="min-w-0 [overflow-wrap:anywhere]">
+						<span x-show="details?.is_store_pickup">{{ _("Store pickup") }}</span>
+						<span x-show="!details?.is_store_pickup">{{ _("Shipping") }}</span>
+					</span>
+					<span x-show="!details?.is_store_pickup && shipping_amount" class="shrink-0 whitespace-nowrap" x-html="money(shipping_amount)"></span>
+					<span x-show="details?.is_store_pickup || !shipping_amount" class="shrink-0 whitespace-nowrap font-medium text-ink-green-6">{{ _("Free") }}</span>
 				</div>
 				<template x-for="(discount, index) in shipping_discounts" :key="index">
 					<div class="flex justify-between gap-3 text-ink-gray-7">
@@ -68,9 +87,9 @@
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Rounding") }}</span>
 					<span dir="ltr" class="shrink-0 whitespace-nowrap" x-html="signed_money(details?.rounding_adjustment ?? 0)"></span>
 				</div>
-				<div x-show="details?.payment_mode" class="flex justify-between gap-3 border-t border-outline-gray-2 pt-3">
+				<div x-show="payment_mode_label" class="flex justify-between gap-3 border-t border-outline-gray-2 pt-3">
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Payment") }}</span>
-					<span class="text-ink-gray-7"><bdi x-text="details?.payment_mode"></bdi></span>
+					<span class="text-ink-gray-7"><bdi x-text="payment_mode_label"></bdi></span>
 				</div>
 				<div class="mt-2 flex justify-between gap-3 border-t border-outline-gray-2 pt-4 text-2xl font-medium">
 					<span class="min-w-0 [overflow-wrap:anywhere]">{{ _("Order total") }}</span>
@@ -83,7 +102,7 @@
 					</div>
 				</template>
 				<div x-show="details?.gift_card_amount > 0 && ((details?.rounded_total || details?.grand_total || 0) - details.gift_card_amount) > 0" class="flex justify-between gap-3 text-base text-ink-gray-7">
-					<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="details?.payment_mode || '{{ _('Payment') }}'"></bdi></span>
+					<span class="min-w-0 [overflow-wrap:anywhere]"><bdi x-text="payment_mode_label || {{ _('Payment') | tojson | forceescape }}"></bdi></span>
 					<span class="shrink-0 whitespace-nowrap" x-html="money(Math.max((details?.rounded_total || details?.grand_total || 0) - (details?.gift_card_amount || 0), 0))"></span>
 				</div>
 			</div>
@@ -123,7 +142,8 @@
 			</div>
 		</template>
 		<p x-show="status === 'failed' && !payment?.message && error" class="text-p-md text-ink-gray-6" role="alert" x-text="error"></p>
-		<p x-show="status === 'failed' && !payment?.message && !error" class="text-p-md text-ink-gray-6">{{ _("We could not confirm a payment for this order. Your cart is still saved.") }}</p>
+		<p x-show="status === 'failed' && !payment?.message && !error && is_cash_on_delivery" class="text-p-md text-ink-gray-6">{{ _("We could not place your order. Your cart is still saved.") }}</p>
+		<p x-show="status === 'failed' && !payment?.message && !error && !is_cash_on_delivery" class="text-p-md text-ink-gray-6">{{ _("We could not confirm a payment for this order. Your cart is still saved.") }}</p>
 
 		<template x-if="status === 'failed' && collects_phone">
 			<div class="flex w-full max-w-md flex-col gap-4">

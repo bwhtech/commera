@@ -8,12 +8,12 @@ from frappe.website.serve import get_response_content
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api.cart import update_variant
+from commera.api.storefront.browser_cart import update_variant
+from commera.customers.addresses import get_country_list
 from commera.localization.routing import localize_request
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import DEFAULT_ROUTES
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_product_details import ProductDetailPriceTestCase
-from commera.utils import get_country_list
 from commera.www.cart import permalink
 from commera.www.cart.checkout import get_checkout_prefill
 from commera.www.cart.checkout import get_context as get_checkout_context
@@ -148,6 +148,12 @@ class TestCartPermalinkPage(ProductDetailPriceTestCase):
 		self.assertEqual(context.next_url, "/cart")
 
 	def test_link_with_nothing_to_add_says_so_instead_of_waiting(self):
+		if previous_request := getattr(frappe.local, "request", None):
+			self.addCleanup(setattr, frappe.local, "request", previous_request)
+		else:
+			self.addCleanup(delattr, frappe.local, "request")
+		frappe.local.request = Request(EnvironBuilder(path="/cart/,,,").get_environ())
+
 		html = get_response_content("cart/,,,")
 
 		self.assertIn("This cart link has nothing to add", html)

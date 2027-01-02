@@ -4,11 +4,11 @@ no_cache = True
 from frappe.query_builder import DocType
 from frappe.query_builder.functions import Min
 
-from commera import seo
-from commera.commera_ecommerce.doctype.landing_page_settings.landing_page_settings import (
+from commera.catalog.grid import get_product_list
+from commera.commera.doctype.landing_page_settings.landing_page_settings import (
 	get_translated_landing_page,
 )
-from commera.utils import get_product_list
+from commera.discovery import seo
 
 
 def get_context(context):

@@ -36,6 +36,7 @@ import {
   removeSampleProductsAction,
   sampleProductsChanged,
 } from '../data/sampleProducts'
+import { askConfirm } from '../utils/confirmDialog'
 import { useBulkAction } from '../utils/useBulkAction'
 import { __ } from '../data/translation'
 
@@ -91,8 +92,17 @@ const archiveAction = useAdminAction('catalog.update_product', { quiet: true })
 const { running: bulkRunning, run: runBulk } = useBulkAction()
 
 async function archiveSelected() {
+  const ids = [...selection.value]
+  if (!ids.length) return
+  const confirmed = await askConfirm({
+    title: ids.length === 1 ? __('Archive 1 product?') : __('Archive {0} products?', [ids.length]),
+    message: __('Unpublishes selected products and hides them from your storefront. Past orders keep their line items.'),
+    confirmLabel: ids.length === 1 ? __('Archive 1 product') : __('Archive {0} products', [ids.length]),
+    cancelLabel: __('Cancel'),
+  })
+  if (!confirmed) return
   const view = listView.value
-  await runBulk('Archive', [...selection.value], (id) => archiveAction.submit({ item_template: id, disabled: 1 }), {
+  await runBulk('Archive', ids, (id) => archiveAction.submit({ item_template: id, disabled: 1 }), {
     sentences: {
       all: (count) => (count === 1 ? __('1 product archived') : __('{0} products archived', [count])),
       some: (done, total, failed) => __('{0} of {1} products archived. {2} failed', [done, total, failed]),
@@ -210,7 +220,7 @@ function collectionSummary(product) {
         >
           <span class="lucide-flask-conical size-4 shrink-0 text-ink-gray-6" aria-hidden="true" />
           <p class="min-w-0 flex-1 basis-64 text-base text-ink-gray-7">
-            {{ __('Demo products are in your catalogue. Remove them when you add your own.') }}
+            {{ __('Demo products are in your catalog. Remove them when you add your own.') }}
           </p>
           <Button
             variant="outline"

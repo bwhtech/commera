@@ -4,25 +4,25 @@ import random
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.orders import create_order_refund
+from commera.api.admin.refunds import create_order_refund
 from commera.api.storefront import account, checkout
 from commera.checkout.addresses import add_customer_address
 from commera.commera_payment_gateways.doctype.gateway_payment_request import test_gateway_payment_request
-from commera.core import get_party
-from commera.order_access import (
+from commera.customers.party import get_party
+from commera.orders.access import (
 	OWNER_ACCESS,
 	get_order_access,
 	get_shopper_order_condition,
 	reset_order_access_key,
+	validate_document_access,
 )
+from commera.orders.shopper_view.order_detail import build_order_detail_view
 from commera.sdk.types import CustomerAddress, CustomerProfile, ShopperOrderDetail, ShopperOrderPage
-from commera.shop_themes.orders_view import build_order_detail_view
 from commera.shop_themes.tests.test_commera_standard_catalog import IntegrationTestCommeraStandardCatalog
 from commera.tests.test_admin_orders import COMPANY, make_test_sales_order
 from commera.tests.test_cod_invoicing import deliver, make_cod_order
 from commera.tests.test_order_access import make_website_user
 from commera.tests.test_storefront_api import get_shopper_messages
-from commera.utils import validate_document_access
 from commera.www.account.orders.index import get_orders_list
 
 ADDRESS = {
@@ -388,6 +388,27 @@ class TestStorefrontAccount(IntegrationTestCase):
 		self.assertIn("mx-auto w-full flex max-w-5xl flex-col gap-6", html)
 		self.assertNotIn("LGR7OWQX0R", html)
 		self.assertNotIn("Paid from", html)
+
+	def test_a_replaced_order_link_and_a_missing_order_get_the_same_store_page(self):
+		order = self.make_order()
+		sales_order = frappe.get_doc("Sales Order", order)
+		old_key = reset_order_access_key(sales_order)
+		reset_order_access_key(sales_order)
+		frappe.set_user("Guest")
+		IntegrationTestCommeraStandardCatalog.setUp(self)
+		pages = []
+		for order_id, key in ((order, old_key), ("ZZ-MISSING", old_key), (order, None)):
+			form = {"order_id": order_id, "key": key} if key else {"order_id": order_id}
+			with self.subTest(form=form):
+				status, html = IntegrationTestCommeraStandardCatalog.render(
+					self, "pages/account/orders/detail.html", "/en/account/orders/detail", **form
+				)
+				self.assertEqual(status, 403)
+				self.assertIn("This order link no longer works", html)
+				self.assertIn('/track-order" class="button-primary"', html)
+				self.assertIn("/account/login?redirect-to=", html)
+				pages.append(html.replace(order_id, "ORDER"))
+		self.assertEqual(pages[0], pages[1])
 
 	def render_standard_order_page(self, order: str, key: str | None = None) -> str:
 		IntegrationTestCommeraStandardCatalog.setUp(self)

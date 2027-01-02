@@ -62,12 +62,8 @@
         <div class="hidden md:block">
             <h3 class="text-sm text-secondary-accent font-medium capitalize">{{_('payment method')}}</h3>
             <h3 class="text-sm font-normal mt-3 ">
-                {% if order.custom_ecommerce_payment_mode %}
-                {% if order.custom_ecommerce_payment_mode != "COD" %}
-                {{_('Card')}}
-                {% else %}
-                <bdi>{{ _(order.custom_ecommerce_payment_mode) | e }}</bdi>
-                {% endif %}
+                {% if order.payment_method %}
+                <bdi>{{ order.payment_method | e }}</bdi>
                 {% endif %}
             </h3>
         </div>
@@ -173,7 +169,10 @@
     </div>
 </div>
 {% else %}
-<div class="text-center">{{_('No orders found')}}...</div>
+<div class="py-12 text-center space-y-4">
+    <p class="text-base text-gray-600">{{ _('No orders yet') }}</p>
+    <a href="{{ url('/products') | e }}" class="inline-block rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-secondary-accent">{{ _('Start shopping') }}</a>
+</div>
 {% endfor %}
 </div>
 {% if orders|length > 0 %}

@@ -5,15 +5,19 @@ import jwt
 import requests
 from frappe import _
 from frappe.integrations.frappe_providers.cloud_settings import PilotClient, is_v2_site
+from frappe.rate_limiter import rate_limit
 from frappe.utils import get_sites, get_url, now_datetime
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from commera.cloud.urls import CLOUD_URL_CONFIG_KEY, LINK_PATH, get_cloud_url
+from commera.commera.doctype.commera_cloud_settings.commera_cloud_settings import LINK_FIELDS
 
 # Frappe Cloud writes the team to common_site_config.json on every server it creates.
 FRAPPE_CLOUD_TEAM_CONFIG_KEY = "fc_team"
 ATTEMPTED_CACHE_KEY = "commera_cloud_link_attempted"
 ATTEMPT_INTERVAL_SECONDS = 60 * 60
+VERIFICATION_CACHE_KEY = "commera_cloud_verification"
+VERIFICATION_TTL_SECONDS = 5 * 60
 
 
 def get_server_url() -> str:
@@ -114,6 +118,32 @@ def link_site_now() -> dict:
 	}
 
 
+def start_verification() -> dict:
+	"""Commera Cloud reads the token back from `verify_link`, which proves that this site owns its hostname."""
+	verification = {
+		"state": frappe.generate_hash(length=40),
+		"verification_token": frappe.generate_hash(length=64),
+	}
+	frappe.cache.set_value(
+		f"{VERIFICATION_CACHE_KEY}:{verification['state']}",
+		verification["verification_token"],
+		expires_in_sec=VERIFICATION_TTL_SECONDS,
+	)
+	return verification
+
+
+# Commera Cloud calls this exact path, so it cannot move.
+# nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=60, seconds=60, ip_based=True)
+def verify_link(state: str) -> dict:
+	"""Only Commera Cloud and this site know the state, and both drop it within minutes."""
+	verification_token = frappe.cache.get_value(f"{VERIFICATION_CACHE_KEY}:{state}", expires=True)
+	if not verification_token:
+		frappe.throw(_("This link request has expired."), frappe.DoesNotExistError)
+	return {"verification_token": verification_token}
+
+
 def link_site() -> None:
 	"""Exchange a Frappe Cloud team identity token for this site's Commera Cloud key, and save it."""
 	if not is_on_frappe_cloud():
@@ -178,3 +208,9 @@ def save_link(server_url: str, link: dict, linked_hostname: str | None = None) -
 	)
 	# A background job runs as whoever queued it, which may be any user of the site.
 	settings.save(ignore_permissions=True)
+
+
+def clear_link() -> None:
+	settings = frappe.get_single("Commera Cloud Settings")
+	settings.update(dict.fromkeys(LINK_FIELDS))
+	settings.save()

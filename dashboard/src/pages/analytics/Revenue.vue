@@ -108,6 +108,7 @@ const noRevenueState = {
       {{ __('View orders in this period') }} <span class="lucide-arrow-up-right size-3.5" aria-hidden="true" />
     </RouterLink>
     <ReportStats
+      v-if="!(reportRequest.error && !reportRequest.data)"
       class="mt-5"
       :stats="stats"
       :compare="compare"

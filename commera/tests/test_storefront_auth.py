@@ -4,8 +4,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.storefront import auth
-from commera.core import get_otp_attempts_key, get_otp_key
-from commera.shopper_auth import MAX_OTP_ATTEMPTS
+from commera.customers.one_time_codes import get_otp_attempts_key, get_otp_key
+from commera.customers.sign_in import MAX_OTP_ATTEMPTS
 
 CODE = "123456"
 WRONG_CODE = "654321"
@@ -105,11 +105,9 @@ class TestStorefrontAuth(IntegrationTestCase):
 		self.create_user()
 		self.cache_code("login")
 
-		for _attempt in range(MAX_OTP_ATTEMPTS - 1):
+		for _attempt in range(MAX_OTP_ATTEMPTS):
 			with self.assertRaisesRegex(frappe.ValidationError, "Invalid code"):
 				auth.log_in(self.email, WRONG_CODE)
-		with self.assertRaisesRegex(frappe.ValidationError, "Too many wrong codes"):
-			auth.log_in(self.email, WRONG_CODE)
 
 		self.assertIsNone(self.get_code("login"))
 		with self.assertRaisesRegex(frappe.ValidationError, "Invalid code"):

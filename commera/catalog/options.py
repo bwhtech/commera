@@ -11,25 +11,7 @@ from frappe.utils import create_batch
 from frappe.utils.data import cstr, flt
 
 from commera.catalog.attributes import create_attribute_record, save_missing_swatches
-from commera.catalog.pricing import (
-	add_pricing_comment,
-	apply_variant_prices,
-	get_selling_price_lists,
-	get_size_prices,
-	require_variant_pricing_permissions,
-	upsert_item_prices,
-)
-from commera.catalog.variant_jobs import (
-	ASYNC_VARIANT_THRESHOLD,
-	enqueue_product_variants,
-	hold_sync_variant_lock,
-	reserve_variant_job,
-	restore_or_release_job,
-)
-from commera.catalog.variants import get_combination_key, sync_variant_options
-from commera.gift_cards.checkout import is_gift_card_item
-from commera.plugin_events import add_changed_products
-from commera.product_options import (
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	DEFAULT_SIZE_VALUE,
@@ -41,11 +23,29 @@ from commera.product_options import (
 	get_variant_title,
 	make_unique_abbreviation,
 )
+from commera.catalog.pricing import (
+	add_pricing_comment,
+	apply_variant_prices,
+	get_selling_price_lists,
+	get_size_prices,
+	require_variant_pricing_permissions,
+	upsert_item_prices,
+)
+from commera.catalog.swatches import ensure_default_swatch
+from commera.catalog.variant_jobs import (
+	ASYNC_VARIANT_THRESHOLD,
+	enqueue_product_variants,
+	hold_sync_variant_lock,
+	reserve_variant_job,
+	restore_or_release_job,
+)
+from commera.catalog.variants import get_combination_key, sync_variant_options
+from commera.events.catalog_events import add_changed_products
+from commera.gift_cards.checkout import is_gift_card_item
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.shipping.item_specs import get_shared_specs, get_shipping_specs, save_package_specs
-from commera.storefront_cache import bump_catalog
-from commera.swatches import ensure_default_swatch
+from commera.storefront.cache import bump_catalog
 from commera.taxes.service import copy_template_tax_to_variant
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 MAX_PRODUCT_VARIANTS = 10_000
 
@@ -600,7 +600,7 @@ def fit_variant_names(size_item, item_template: str, title: str):
 def parse_option_size_pairs(pairs: list | str | None) -> list:
 	rows = frappe.parse_json(pairs) if pairs else []
 	if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
-		frappe.throw(_("Colours and sizes could not be read"))
+		frappe.throw(_("Colors and sizes could not be read"))
 
 	parsed = []
 	for row in rows:
@@ -673,23 +673,6 @@ def get_listed_combinations(item_template: str | int, configurator: str, attribu
 		for key, item in get_variant_items_by_combination(item_template, attributes).items()
 		if item.name in listed_codes
 	}
-
-
-def sort_by_size_order(rows: list, get_size) -> list:
-	"""Sizes in the Size attribute's own order (S, M, L), not the order their items were made in. A
-	size the attribute does not list keeps its place after the listed ones."""
-	size_rank = {
-		cstr(value).casefold(): rank
-		for rank, value in enumerate(
-			frappe.get_all(
-				"Item Attribute Value",
-				filters={"parent": SIZE_ATTRIBUTE},
-				order_by="idx asc",
-				pluck="attribute_value",
-			)
-		)
-	}
-	return sorted(rows, key=lambda row: size_rank.get(cstr(get_size(row)).casefold(), len(size_rank)))
 
 
 def price_new_variants(

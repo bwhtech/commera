@@ -17,10 +17,10 @@ from commera.api.admin.pages import (
 	get_pages,
 	save_page,
 )
-from commera.commera_ecommerce.doctype.commera_settings.footer.footer_preview import (
+from commera.commera.doctype.commera_settings.footer.footer_preview import (
 	get_footer_editor_data,
 )
-from commera.commera_ecommerce.doctype.shop_web_page.shop_web_page import DuplicatePageRouteError
+from commera.commera.doctype.shop_web_page.shop_web_page import DuplicatePageRouteError
 from commera.tests.test_order_access import make_website_user
 
 PREFIX = "ZZ Test Page"
@@ -141,6 +141,25 @@ class TestAdminPages(IntegrationTestCase):
 		with self.assertRaises(DuplicatePageTitleError) as rename_err:
 			save_page(name=second["name"], title=first["name"], content="<p>x</p>")
 		self.assertNotIn("Shop Web Page", str(rename_err.exception))
+
+	def test_a_title_taken_by_an_unpublished_page_points_the_owner_to_it(self):
+		draft = self.make_page("Privacy Policy")
+		save_page(name=draft["name"], published=0)
+		other = self.make_page("Other Policy")
+		message = f'"{draft["name"]}" already exists as an unpublished info page. Open it from Info pages to edit and publish it.'
+
+		with self.assertRaises(DuplicatePageTitleError) as create_error:
+			save_page(title=draft["name"].lower(), content="<p>x</p>")
+		self.assertEqual(str(create_error.exception), message)
+
+		with self.assertRaises(DuplicatePageTitleError) as rename_error:
+			save_page(name=other["name"], title=draft["name"])
+		self.assertEqual(str(rename_error.exception), message)
+
+		save_page(name=draft["name"], published=1)
+		with self.assertRaises(DuplicatePageTitleError) as published_error:
+			save_page(title=draft["name"], content="<p>x</p>")
+		self.assertEqual(str(published_error.exception), "Another info page already uses this title.")
 
 	def test_save_page_allows_case_only_title_rename(self):
 		created = self.make_page("terms of service")

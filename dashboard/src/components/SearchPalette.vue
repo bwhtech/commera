@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { refDebounced } from '@vueuse/core'
-import { Icon, KeyboardShortcut, useKeyboardShortcut } from 'frappe-ui'
+import { Button, Icon, KeyboardShortcut, useKeyboardShortcut } from 'frappe-ui'
 import {
   CommandPalette,
   CommandPaletteEmpty,
@@ -14,6 +14,7 @@ import {
 } from 'frappe-ui/experimental'
 import EmptyState from './EmptyState.vue'
 import { useAdminRead } from '../data/api'
+import { errorMessage } from '../data/errors'
 import { money, priceRange } from '../data/format'
 import { openAppearancePicker } from '../ia/appearancePicker'
 import { SETTINGS_TABS, openSettings } from '../ia/settings'
@@ -57,36 +58,27 @@ const ordersRequest = useAdminRead('orders.get_orders', { params: searchParams, 
 const customersRequest = useAdminRead('customers.get_customers', { params: searchParams, immediate: false, refetch: true })
 const collectionsRequest = useAdminRead('catalog.list_collections', { params: searchParams, immediate: false, refetch: true })
 
+const searchRequests = [productsRequest, ordersRequest, customersRequest, collectionsRequest]
+
 // Records only appear once there is something to match; with an empty query the
 // palette is a short list of what you most likely came for.
-const productHits = computed(() => (needle.value ? (productsRequest.data?.products ?? []) : []))
-const orderHits = computed(() => (needle.value ? (ordersRequest.data?.orders ?? []) : []))
-const customerHits = computed(() => (needle.value ? (customersRequest.data?.customers ?? []) : []))
-const collectionHits = computed(() => (needle.value ? (collectionsRequest.data?.collections ?? []) : []))
+const productHits = computed(() => (needle.value && !productsRequest.error ? (productsRequest.data?.products ?? []) : []))
+const orderHits = computed(() => (needle.value && !ordersRequest.error ? (ordersRequest.data?.orders ?? []) : []))
+const customerHits = computed(() => (needle.value && !customersRequest.error ? (customersRequest.data?.customers ?? []) : []))
+const collectionHits = computed(() => (needle.value && !collectionsRequest.error ? (collectionsRequest.data?.collections ?? []) : []))
 
-// A hit list that is briefly empty mid-flight is not a miss: without this the palette flashes
-// "nothing matches" between letters.
 const searching = computed(
-  () =>
-    needle.value !== settledNeedle.value ||
-    productsRequest.loading ||
-    ordersRequest.loading ||
-    customersRequest.loading ||
-    collectionsRequest.loading,
+  () => needle.value !== settledNeedle.value || searchRequests.some((request) => request.loading),
 )
 
-const noRecordHits = computed(
-  () =>
-    Boolean(needle.value) &&
-    !searching.value &&
-    !productHits.value.length &&
-    !orderHits.value.length &&
-    !customerHits.value.length &&
-    !collectionHits.value.length,
+const searchFailed = computed(
+  () => Boolean(needle.value) && !searching.value && searchRequests.every((request) => Boolean(request.error)),
 )
 
-// The miss reads the same wherever it lands — inside the list above a group of matching
-// commands, or in the palette's own empty slot — so both sites bind this one set.
+function retrySearch() {
+  for (const request of searchRequests) request.reload()
+}
+
 const noMatchState = computed(() => ({
   compact: true,
   icon: 'lucide-search',
@@ -108,7 +100,6 @@ const GO_TO = computed(() =>
 const CREATE = [
   ...(isAdmin ? CREATE_COMMANDS.map(withRun) : []),
   { id: 'import', label: __('Import products from CSV'), icon: 'lucide-upload', keywords: ['csv', 'bulk', 'shopify', 'migrate'], run: openImport },
-  { id: 'receive', label: __('Add stock'), icon: 'lucide-package-plus', keywords: ['inward', 'grn', 'receive'], run: () => router.push('/inventory') },
 ]
 
 const SETTINGS = [
@@ -260,14 +251,12 @@ function onSelect(value) {
           </template>
           {{ collection.title }}
           <template #suffix>
-            <span class="text-sm text-ink-gray-5">{{ __('{0} products', [collection.count]) }}</span>
+            <span class="text-sm text-ink-gray-5">
+              {{ collection.count === 1 ? __('1 product') : __('{0} products', [collection.count]) }}
+            </span>
           </template>
         </CommandPaletteItem>
       </CommandPaletteGroup>
-
-      <!-- Waits for a command group to sit under: with nothing at all, the palette reports
-           empty itself through CommandPaletteEmpty below. -->
-      <EmptyState v-if="noRecordHits && commandGroups.length" v-bind="noMatchState" />
 
       <CommandPaletteGroup v-for="group in commandGroups" :key="group.label" :label="group.label">
         <CommandPaletteItem
@@ -287,7 +276,16 @@ function onSelect(value) {
     </CommandPaletteList>
 
     <CommandPaletteEmpty>
-      <EmptyState v-bind="noMatchState" />
+      <EmptyState
+        v-if="searchFailed"
+        compact
+        icon="lucide-triangle-alert"
+        :title="__('Could not search your store')"
+        :description="errorMessage(productsRequest.error)"
+      >
+        <Button :label="__('Try again')" variant="subtle" theme="gray" @click="retrySearch" />
+      </EmptyState>
+      <EmptyState v-else v-bind="noMatchState" />
     </CommandPaletteEmpty>
 
     <CommandPaletteFooter class="max-md:hidden">

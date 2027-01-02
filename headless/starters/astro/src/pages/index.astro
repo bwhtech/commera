@@ -1,0 +1,106 @@
+---
+import Layout from "../layouts/Layout.astro";
+import {
+	format_money,
+	get_shopper_context,
+	load_catalog_data,
+	safe_get_cart,
+	sanitize_page,
+	sanitize_sort,
+} from "../lib/commera.js";
+
+const ctx = await get_shopper_context(Astro.cookies, Astro.request, {
+	client_address: Astro.clientAddress,
+});
+const sort = sanitize_sort(Astro.url.searchParams.get("sort"));
+const page = sanitize_page(Astro.url.searchParams.get("page"));
+
+const [collections, products_page, cart] = await Promise.all([
+	load_catalog_data(ctx, Astro.cookies, "collections:all", ["collections", "collections-index"], (c) =>
+		c.collections.get_list(),
+	),
+	load_catalog_data(
+		ctx,
+		Astro.cookies,
+		`products:index:${sort}:${page}`,
+		["products", "products-index"],
+		(c) => c.products.get_list({ sort, page, page_size: 12 }),
+	),
+	safe_get_cart(ctx, Astro.cookies),
+]);
+---
+
+<Layout title="Storefront" cart_count={cart?.total_quantity ?? 0}>
+	<section style="margin-bottom: 2.5rem;">
+		<p class="muted" style="margin: 0 0 0.5rem; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em;">
+			Headless Astro + @commera/sdk
+		</p>
+		<h1 style="margin: 0 0 0.75rem; font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -0.03em; line-height: 1.1;">
+			Server-rendered commerce, wired directly to ERPNext.
+		</h1>
+		<p class="muted" style="margin: 0; max-width: 58ch;">
+			Browse live catalog items, manage server-side carts, hand off to hosted checkout, and refresh pages instantaneously through signed webhooks.
+		</p>
+	</section>
+
+	{collections.length > 0 && (
+		<section style="margin-bottom: 2.5rem;">
+			<h2 style="margin: 0 0 1rem; font-size: 1.1rem;">Collections</h2>
+			<div style="display: flex; flex-wrap: wrap; gap: 0.65rem;">
+				{collections.map((collection) => (
+					<a class="btn" href={`/collections/${collection.handle}`}>
+						{collection.title}
+					</a>
+				))}
+			</div>
+		</section>
+	)}
+
+	<section>
+		<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem;">
+			<h2 style="margin: 0; font-size: 1.1rem;">
+				Products ({products_page.total})
+			</h2>
+			<form method="GET" action="/" style="display: flex; gap: 0.5rem; align-items: center;">
+				<label for="sort" class="muted" style="font-size: 0.875rem;">Sort</label>
+				<select id="sort" name="sort" onchange="this.form.submit()" class="btn">
+					<option value="default" selected={sort === "default"}>Featured</option>
+					<option value="new_arrival" selected={sort === "new_arrival"}>Newest</option>
+					<option value="price_low" selected={sort === "price_low"}>Price: low to high</option>
+					<option value="price_high" selected={sort === "price_high"}>Price: high to low</option>
+					<option value="name" selected={sort === "name"}>Name</option>
+				</select>
+			</form>
+		</div>
+
+		{products_page.products.length === 0 ? (
+			<p class="muted">No published products found on this Commera site yet.</p>
+		) : (
+			<div class="grid">
+				{products_page.products.map((product) => (
+					<a class="card" href={`/products/${product.handle}`}>
+						<div class="card-media">
+							{product.image && (
+								<img src={ctx.client.asset_url(product.image)} alt={product.title} loading="lazy" />
+							)}
+						</div>
+						<div class="card-body">
+							{product.vendor && (
+								<div class="muted" style="font-size: 0.78rem; margin-bottom: 0.2rem;">
+									{product.vendor}
+								</div>
+							)}
+							<div style="font-weight: 600; margin-bottom: 0.35rem;">{product.title}</div>
+							<div style="display: flex; gap: 0.5rem; align-items: baseline; font-size: 0.92rem;">
+								<span>{format_money(product.price, product.currency)}</span>
+								{product.compare_at_price && (
+									<s class="muted">{format_money(product.compare_at_price, product.currency)}</s>
+								)}
+							</div>
+						</div>
+					</a>
+				))}
+			</div>
+		)}
+	</section>
+</Layout>

@@ -82,9 +82,13 @@ test('the table opens with ownership and highlights what the merchant keeps', ()
 		'Ownership and control', 'Payments and fees', 'Storefront and checkout',
 		'Staff and fulfilment', 'Accounting and support', 'Markets and tools',
 	]);
-	assert.deepEqual([countRows('IN'), countRows('US')], [26, 24]);
+	assert.deepEqual([countRows('IN'), countRows('US')], [30, 28]);
 	const wins = featureGroups[0].rows.filter(([, ours]) => ours.tone === 'win').map(([name]) => name);
 	assert.deepEqual(wins, ['Platform source', 'Data access', 'Leaving']);
+	const allWins = featureGroups.flatMap((group) => group.rows).filter(([, ours]) => ours.tone === 'win').map(([name]) => name);
+	for (const name of ['Cash on delivery', 'Separate page per colour', 'Reviews and wishlist', 'Gift cards', 'Live carrier rates']) {
+		assert.ok(allWins.includes(name), name);
+	}
 });
 
 test('the calculator talks about the merchant\'s own gateway, not one provider', () => {

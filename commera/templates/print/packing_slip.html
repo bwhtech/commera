@@ -13,7 +13,7 @@
 {% block body %}
 {{ ui.masthead(brand, _("Packing slip"), doc.packed_on) }}
 
-{{ ui.hero(doc.shipping.name, doc.shipping.lines + [doc.contact_mobile], _("Order number"), doc.order_name, label=_("Ship to")) }}
+{{ ui.hero(doc.shipping.name, doc.shipping.lines + [doc.contact_mobile], _("Order number"), doc.order_name, label=_("Pick up by") if doc.is_store_pickup else _("Ship to")) }}
 
 <section class="facts">
 	<div class="fact">

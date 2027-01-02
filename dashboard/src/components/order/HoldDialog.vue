@@ -1,22 +1,24 @@
 <script setup>
-import { reactive, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import { Button, Dialog, Select, Textarea } from 'frappe-ui'
 import { __ } from '../../data/translation'
-import { HOLD_REASONS } from './fulfilmentView'
+import { holdReasonsFor } from './fulfilmentView'
 
 /** Put a Processing or Fulfilled package on hold with a team-visible reason. */
 const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
+  order: { type: Object, default: null },
   pkg: { type: Object, default: null },
   loading: { type: Boolean, default: false },
 })
 const emit = defineEmits(['save'])
 
-const form = reactive({ reason: HOLD_REASONS[0], note: '' })
-const reasons = HOLD_REASONS.map((reason) => ({ label: __(reason), value: reason }))
+const reasonValues = computed(() => holdReasonsFor(props.order))
+const form = reactive({ reason: reasonValues.value[0], note: '' })
+const reasons = computed(() => reasonValues.value.map((reason) => ({ label: __(reason), value: reason })))
 
 watch(open, (isOpen) => {
-  if (isOpen) Object.assign(form, { reason: HOLD_REASONS[0], note: '' })
+  if (isOpen) Object.assign(form, { reason: reasonValues.value[0], note: '' })
 })
 
 function submit() {

@@ -202,7 +202,7 @@ test.describe('gift cards lifecycle', () => {
 
 		await recipientPage.goto(cardPath);
 		await expect(
-			recipientPage.getByText('Gift card balance', { exact: true }),
+			recipientPage.getByRole('heading', { name: 'Digital gift card' }),
 		).toBeVisible();
 		await expect(recipientPage.locator('article')).toContainText(
 			String(DENOMINATION),
@@ -304,7 +304,9 @@ test.describe('gift cards lifecycle', () => {
 
 		const refundResponse = merchantPage.waitForResponse(
 			(response) =>
-				response.url().includes('commera.api.orders.create_order_refund') &&
+				response
+					.url()
+					.includes('commera.api.admin.refunds.create_order_refund') &&
 				response.status() === 200,
 		);
 		await refundDialog.getByRole('button', { name: /^Refund / }).click();
@@ -412,7 +414,7 @@ async function addGiftCardToCart(
 	await page.goto(`${SHOP}/products/${productHandle}`);
 	const main = page.getByRole('main');
 	await expect(
-		main.getByText('Digital delivery by email. No shipping required.'),
+		main.getByText('Delivered by email', { exact: true }),
 	).toBeVisible();
 
 	const denomButton = main.getByRole('button', {
@@ -421,9 +423,7 @@ async function addGiftCardToCart(
 	await denomButton.click();
 	await expect(denomButton).toHaveAttribute('aria-pressed', 'true');
 
-	await main
-		.getByRole('checkbox', { name: 'Send this gift card to someone else' })
-		.check();
+	await main.getByText('Someone else', { exact: true }).click();
 	await main.locator('input[name="recipient_email"]').fill(recipient.email);
 	await main.locator('input[name="recipient_name"]').fill(recipient.name);
 	await main
@@ -454,14 +454,14 @@ async function saveDigitalBillingAddress(page: Page, address: Address) {
 			.fill(address[field]);
 	}
 	const methodsLoaded = page.waitForResponse(/checkout\.list_payment_methods/);
-	await main.getByRole('button', { name: 'Continue' }).click();
+	await main.getByRole('button', { name: /^Continue to / }).click();
 	await methodsLoaded;
 	await expect(main.getByText(address.full_address).first()).toBeVisible();
 }
 
 async function saveOrReuseShippingAddress(page: Page, address: Address) {
 	const main = page.getByRole('main');
-	const continueButton = main.getByRole('button', { name: 'Continue' });
+	const continueButton = main.getByRole('button', { name: /^Continue to / });
 	if (!(await continueButton.isVisible())) return;
 
 	const firstName = main.getByRole('textbox', { name: 'First name' });

@@ -43,9 +43,8 @@ site_paths=(
 	'commera/patches/**'
 	'commera/hooks.py'
 	'commera/modules.txt'
-	'commera/install*.py'
-	'commera/migrate.py'
-	'commera/roles.py'
+	'commera/setup/**'
+	'commera/platform/roles.py'
 	'commera/shop_themes/**'
 	'commera/themes/**'
 	'.github/scripts/setup-mariadb-sites.sh'
@@ -57,14 +56,15 @@ if [[ "$mode" == "e2e" ]]; then
 		'commera/public/images/**'
 	)
 fi
+site_year="$(TZ=Asia/Kolkata date +%Y)"
 site_hash="$(git ls-files -s -- "${site_paths[@]}" | sha256sum | cut -c1-12)"
 
 {
 	echo "frappe_sha=${frappe_sha}"
 	echo "bench_prefix=commera-bench-v1-${mode}-${os}-${arch}-py${py_ver}-"
 	echo "bench_key=commera-bench-v1-${mode}-${os}-${arch}-py${py_ver}-${upstream_hash}-${bench_hash}"
-	echo "site_prefix=commera-site-v1-${mode}-${os}-${arch}-py${py_ver}-"
-	echo "site_key=commera-site-v1-${mode}-${os}-${arch}-py${py_ver}-${upstream_hash}-${site_hash}"
+	echo "site_prefix=commera-site-v1-${mode}-${os}-${arch}-py${py_ver}-${site_year}-"
+	echo "site_key=commera-site-v1-${mode}-${os}-${arch}-py${py_ver}-${site_year}-${upstream_hash}-${site_hash}"
 } >> "$GITHUB_OUTPUT"
 
 if [[ "$mode" == "e2e" ]]; then

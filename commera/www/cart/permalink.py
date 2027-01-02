@@ -4,13 +4,14 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr
 
-from commera.cart_stock import get_cart_prices
-from commera.guest import is_guest, is_guest_checkout_enabled
+from commera.catalog.option_rules import sort_by_size_order
+from commera.catalog.stock import get_available_stocks
+from commera.checkout.guest import is_guest, is_guest_checkout_enabled
+from commera.checkout.stock import get_cart_prices
 from commera.localization import url
 from commera.localization.market_prices import MarketPrices
-from commera.product_detail import size_sort_key
 from commera.sdk.lines import LineProducts
-from commera.utils import get_available_stocks, get_next_url
+from commera.storefront.urls import get_next_url
 
 no_cache = True
 
@@ -50,11 +51,18 @@ def parse_cart_codes(codes: str | None) -> tuple[dict[str, int], list[str]]:
 		requested_quantities[item_code] = requested_quantities.get(item_code, 0) + cint(qty)
 
 	if skipped_count:
-		notices.append(
-			_("{0} more products were skipped: a cart link holds at most {1} products.").format(
-				skipped_count, MAX_CART_LINES
+		if skipped_count == 1:
+			notices.append(
+				_("1 more product was skipped: a cart link holds at most {0} products.").format(
+					MAX_CART_LINES
+				)
 			)
-		)
+		else:
+			notices.append(
+				_("{0} more products were skipped: a cart link holds at most {1} products.").format(
+					skipped_count, MAX_CART_LINES
+				)
+			)
 	return requested_quantities, notices
 
 
@@ -88,11 +96,16 @@ def get_cart_lines(
 			notices.append(_("{0} is out of stock.").format(size_row.item_name))
 			continue
 		if requested_qty > in_stock_qty:
-			notices.append(
-				_("Only {0} of {1} are in stock, so the quantity was lowered.").format(
-					in_stock_qty, size_row.item_name
+			if in_stock_qty == 1:
+				notices.append(
+					_("Only 1 of {0} is in stock, so the quantity was lowered.").format(size_row.item_name)
 				)
-			)
+			else:
+				notices.append(
+					_("Only {0} of {1} are in stock, so the quantity was lowered.").format(
+						in_stock_qty, size_row.item_name
+					)
+				)
 
 		default_price, price = price_by_item_code[item_code]
 		if price is None and not keep_unavailable:
@@ -153,12 +166,10 @@ def get_sizes_by_variant(variant_names: list[str]) -> dict[str, list[dict]]:
 	stock_by_item_code = get_available_stocks([row.item_code for row in size_rows], warehouse)
 
 	sizes_by_variant = {variant_name: [] for variant_name in variant_names}
-	for row in size_rows:
+	for row in sort_by_size_order(size_rows, lambda row: row.size):
 		sizes_by_variant[row.parent].append(
 			{"item_code": row.item_code, "size": row.size, "stock_detail": stock_by_item_code[row.item_code]}
 		)
-	for sizes in sizes_by_variant.values():
-		sizes.sort(key=lambda size: size_sort_key(size["size"]))
 	return sizes_by_variant
 
 

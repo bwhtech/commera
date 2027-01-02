@@ -50,7 +50,7 @@ defineEmits([
 
         <div v-if="group.card" class="ms-auto flex shrink-0 items-center gap-2">
           <template v-if="group.connected">
-            <Button :label="__('Settings')" @click="$emit('configure', group.card.slug)" />
+            <Button :label="__('Configure')" @click="$emit('configure', group.card.slug)" />
             <Switch
               :model-value="true"
               size="sm"

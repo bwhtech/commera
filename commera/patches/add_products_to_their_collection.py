@@ -1,7 +1,7 @@
 import frappe
 from frappe.utils import now
 
-from commera.product_collections import COLLECTIONS_FIELD, PRODUCT_COLLECTION
+from commera.catalog.collection_products import COLLECTIONS_FIELD, PRODUCT_COLLECTION
 from commera.search.build import enqueue_full_rebuild
 
 FIELDS = [

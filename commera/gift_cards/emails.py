@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import operator
+import re
 from functools import reduce
 from urllib.parse import quote, urljoin
 
@@ -16,22 +17,24 @@ from frappe.query_builder import Order
 from frappe.translate import print_language
 from frappe.utils import add_days, cint, cstr, flt, formatdate, now_datetime, today
 
-from commera.gift_cards.codes import get_gift_card_secret_code, mask_gift_card_code
-from commera.gift_cards.ledger import get_currency_precision
-from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
-from commera.localization import Language, StorefrontLanguages
-from commera.localization.formatter import NO_BREAK_SPACE, Formatter, email_money
-from commera.notifications import (
+from commera.emails.notifications import (
 	deliver_customer_email,
 	get_brand_context,
 	get_portal_user_email,
 	is_customer_email_enabled,
 	send_customer_email,
 )
-from commera.order_access import get_order_email_origin, get_order_link, set_order_access_key
-from commera.store_config import get_store_company, get_store_currency
-from commera.storefront_access import get_store_name
-from commera.utils import CURRENCY_SIGNS
+from commera.gift_cards.codes import get_gift_card_secret_code, mask_gift_card_code
+from commera.gift_cards.ledger import get_currency_precision
+from commera.gift_cards.queries import GIFT_CARD_DOCTYPE
+from commera.localization import Language, StorefrontLanguages
+from commera.localization.formatter import NO_BREAK_SPACE, Formatter, email_money
+from commera.orders.access import get_order_email_origin, get_order_link, set_order_access_key
+from commera.platform.store_config import CURRENCY_SIGNS, get_store_company, get_store_currency
+from commera.shop_themes.doctype.shop_theme.shop_theme import get_theme_context, resolve_active_theme
+from commera.storefront.access import get_store_name
+
+HEX_COLOR = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 
 EMAIL_ISSUED = "gift_card_issued"
 EMAIL_RECEIVED = "gift_card_received"
@@ -482,7 +485,7 @@ def build_gift_card_email_context(
 	resolved_language = language or get_card_language(card)
 	resolved_delivery_status = delivery_status or get_card_delivery_status(card)
 	allow_card_url = include_secret_code if include_card_url is None else include_card_url
-	brand = get_brand_context(card.company, origin=get_order_email_origin())
+	brand = get_gift_card_brand(card.company, origin=get_order_email_origin())
 	store_name = brand["name"] or get_store_name()
 	sender_name = get_card_sender_name(card, store_name)
 	first_name = sender_name.split(" ")[0] if sender_name and sender_name != store_name else ""
@@ -549,11 +552,42 @@ def build_gift_card_email_context(
 	}
 
 
+def get_gift_card_brand(company: str | None = None, *, origin: str | None = None) -> dict:
+	brand = get_brand_context(company, origin=origin)
+	settings_doctype = get_theme_context(resolve_active_theme()).get("settings_doctype")
+	settings = frappe.get_cached_doc(settings_doctype) if settings_doctype else frappe._dict()
+
+	def read_color(fieldname: str) -> str | None:
+		color = cstr(settings.get(fieldname)).strip()
+		return color if HEX_COLOR.fullmatch(color) else None
+
+	card_color = read_color("gift_card_color")
+	background = card_color or read_color("brand_color")
+	text_color = read_color("gift_card_text_color") or (
+		None if card_color else read_color("brand_text_color")
+	)
+	logo = settings.get("gift_card_logo")
+	return {
+		**brand,
+		"gift_card_color": background,
+		"gift_card_text_color": text_color or (get_readable_text_color(background) if background else None),
+		"gift_card_logo": urljoin(brand["url"], logo) if logo else brand["logo"],
+	}
+
+
+def get_readable_text_color(background: str) -> str:
+	digits = background.lstrip("#")
+	if len(digits) == 3:
+		digits = "".join(digit * 2 for digit in digits)
+	red, green, blue = (int(digits[index : index + 2], 16) for index in (0, 2, 4))
+	return "#000000" if (red * 299 + green * 587 + blue * 114) / 1000 > 150 else "#ffffff"
+
+
 def get_sample_gift_card_email_args(
 	email_key: str, *, delivery_status: str | None = None, support_email: str | None = None
 ) -> dict:
 	"""Sample preview context for Settings > Emails preview and test send."""
-	brand = get_brand_context()
+	brand = get_gift_card_brand()
 	store_name = brand["name"] or get_store_name()
 	company = get_store_company()
 	currency = get_store_currency(company) if company else "USD"

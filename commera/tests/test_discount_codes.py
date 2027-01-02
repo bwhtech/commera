@@ -20,11 +20,11 @@ except ImportError:
 		make_sales_invoice as make_sales_invoice_from_delivery_note,
 	)
 
-from commera.cart_charges import apply_delivery_option, get_checkout_summary
-from commera.checkout.payments import drop_refused_codes
-from commera.checkout_state import CheckoutPriceChangedError
-from commera.compat import _make_sales_order, make_sales_invoice
-from commera.core import new_cart_quotation
+from commera.api.admin.orders import get_order
+from commera.checkout.quotation import new_cart_quotation
+from commera.checkout.refusals import CheckoutPriceChangedError
+from commera.checkout.review import drop_refused_codes
+from commera.checkout.totals import apply_delivery_option, get_checkout_summary
 from commera.discounts.allocations import get_allocations
 from commera.discounts.codes import add_code, generate_codes, get_code_discount
 from commera.discounts.doctype.commera_discount.commera_discount import DiscountCodeError
@@ -42,6 +42,8 @@ from commera.discounts.usage import (
 	record_discount_uses,
 	validate_discount_limits,
 )
+from commera.platform.compat import _make_sales_order, make_sales_invoice
+from commera.shop_themes.theme_resolver import load_page_controller
 
 SHIRT_RATE = 90.0
 CAP_RATE = 40.0
@@ -342,6 +344,34 @@ class TestDiscountCodes(DiscountCodeTestCase):
 
 		self.assertAlmostEqual(self.get_line(quotation, self.cap).amount, 2 * CAP_RATE, places=1)
 		self.assertEqual(self.get_line(quotation, self.shirt).rate, SHIRT_RATE)
+
+	def test_a_product_discount_is_listed_in_the_order_summaries(self):
+		code = self.create_code(
+			discount_type="Buy X Get Y",
+			buy_value=2,
+			get_quantity=1,
+			uses_per_order=1,
+			targets=[
+				{"role": "Buys", "target_type": "Item", "target": self.shirt},
+				{"role": "Gets", "target_type": "Item", "target": self.shirt},
+			],
+		)
+		sales_order = self.place_order(self.create_quotation({self.shirt: 3}, (code,)))
+		self.assertAlmostEqual(sales_order.total, 2 * SHIRT_RATE, places=1)
+
+		order = get_order(sales_order.name)
+		confirmation = load_page_controller(
+			[frappe.get_app_path("commera", "themes", "commera_standard")],
+			"pages/account/orders/confirmation.html",
+		)
+		_order, details = confirmation.get_owned_order_summary(sales_order.name)
+
+		self.assertAlmostEqual(order["items_total"], 3 * SHIRT_RATE, places=1)
+		self.assertAlmostEqual(details["total"], 3 * SHIRT_RATE, places=1)
+		self.assertEqual([row["label"] for row in order["order_discounts"]], [code])
+		self.assertAlmostEqual(
+			order["items_total"] - order["order_discounts"][0]["amount"], sales_order.total, places=2
+		)
 
 	def test_buy_x_get_y_needs_the_bought_units(self):
 		code = self.create_code(
@@ -1654,7 +1684,7 @@ class TestDiscountUsageAcrossRequests(IntegrationTestCase):
 		frappe.db.commit()
 
 	def test_a_placement_sees_a_use_another_request_committed_after_it_started(self):
-		from commera.core import retry_on_deadlock
+		from commera.platform.db import retry_on_deadlock
 
 		self.assertEqual(frappe.db.get_value("Commera Discount", self.discount, "times_used"), 0)
 
@@ -1671,7 +1701,7 @@ class TestDiscountUsageAcrossRequests(IntegrationTestCase):
 			validate(frappe.new_doc("Sales Order"), {(self.discount, self.code): 10}, {self.discount: 10}, [])
 
 	def test_two_placements_committed_together_both_count(self):
-		from commera.core import retry_on_deadlock
+		from commera.platform.db import retry_on_deadlock
 
 		self.assertEqual(frappe.db.get_value("Commera Discount", self.discount, "times_used"), 0)
 

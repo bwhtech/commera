@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 
-from commera.utils import get_addresses
+from commera.customers.addresses import get_addresses
 
 no_cache = True
 

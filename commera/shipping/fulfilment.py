@@ -3,7 +3,7 @@ from frappe import _
 from frappe.contacts.doctype.address.address import get_company_address
 from frappe.utils.data import cint, cstr, flt, today
 
-from commera.compat import is_linked_to_party
+from commera.platform.compat import is_linked_to_party
 from commera.shipping.item_specs import get_parcel_dimensions, get_shipping_specs
 from commera.shipping.providers import get_available_shipping_providers, get_provider, is_offline_provider
 

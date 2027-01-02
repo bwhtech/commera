@@ -4,13 +4,8 @@ from datetime import datetime
 
 from frappe.tests import IntegrationTestCase
 
-from commera.shop_themes.orders_view import (
-	_build_hero_copy,
-	_build_list_next_step,
-	_build_stepper,
-	_resolve_bucket,
-	_resolve_customer_stage,
-	build_product_summary,
+from commera.orders.shopper_view.headline import build_headline
+from commera.orders.shopper_view.labels import (
 	format_compact_date,
 	format_day_label,
 	format_event_timestamp,
@@ -18,6 +13,9 @@ from commera.shop_themes.orders_view import (
 	normalize_carrier_status,
 	short_order_id,
 )
+from commera.orders.shopper_view.order_list import build_list_next_step, build_product_summary
+from commera.orders.shopper_view.stages import resolve_bucket, resolve_customer_stage
+from commera.orders.shopper_view.stepper import build_stepper
 
 
 class TestOrdersView(IntegrationTestCase):
@@ -74,32 +72,32 @@ class TestOrdersView(IntegrationTestCase):
 
 	def test_resolve_customer_stage_and_buckets(self):
 		# Hold takes precedence over preparing/to_fulfil
-		held_badge = _resolve_customer_stage(
+		held_badge = resolve_customer_stage(
 			{"stage": {"key": "delivery_note_drafted", "label": "Preparing"}},
 			{"held": {"reason": "Address needs checking"}},
 		)
 		self.assertEqual(held_badge["key"], "on_hold")
-		self.assertEqual(_resolve_bucket(held_badge["key"]), "attention")
+		self.assertEqual(resolve_bucket(held_badge["key"]), "attention")
 
 		# Split order with at least one delivered package shows Partly delivered
-		split_badge = _resolve_customer_stage(
+		split_badge = resolve_customer_stage(
 			{"stage": {"key": "partly_fulfilled", "label": "Partly shipped"}},
 			{"delivered_count": 1, "shipped_count": 1},
 		)
 		self.assertEqual(split_badge["key"], "partly_delivered")
-		self.assertEqual(_resolve_bucket(split_badge["key"]), "active")
+		self.assertEqual(resolve_bucket(split_badge["key"]), "active")
 
 		# Out for delivery promotes shipped stage
-		ofd_badge = _resolve_customer_stage(
+		ofd_badge = resolve_customer_stage(
 			{"stage": {"key": "shipped", "label": "Shipped"}},
 			{"out_for_delivery": True},
 		)
 		self.assertEqual(ofd_badge["key"], "out_for_delivery")
 
 		# Cancelled & returned map to closed bucket
-		self.assertEqual(_resolve_bucket("cancelled"), "closed")
-		self.assertEqual(_resolve_bucket("returned"), "closed")
-		self.assertEqual(_resolve_bucket("delivered"), "delivered")
+		self.assertEqual(resolve_bucket("cancelled"), "closed")
+		self.assertEqual(resolve_bucket("returned"), "closed")
+		self.assertEqual(resolve_bucket("delivered"), "delivered")
 
 	def test_list_next_step_surfaces_hold_split_cod_and_closed_money_states(self):
 		base_order = {
@@ -110,7 +108,7 @@ class TestOrdersView(IntegrationTestCase):
 			"items": [{"qty": 2}, {"qty": 1}, {"qty": 1}],
 		}
 		# On hold
-		text, urgent, reason = _build_list_next_step(
+		text, urgent, reason = build_list_next_step(
 			base_order,
 			{"key": "on_hold"},
 			{"held": {"reason": "Address needs checking"}},
@@ -122,7 +120,7 @@ class TestOrdersView(IntegrationTestCase):
 		self.assertIn("Address needs checking", text)
 
 		# Split order
-		text, urgent, _ = _build_list_next_step(
+		text, urgent, _ = build_list_next_step(
 			base_order,
 			{"key": "partly_delivered"},
 			{"delivered_count": 1, "shipped_count": 1, "allocated_qty": 3.0},
@@ -135,7 +133,7 @@ class TestOrdersView(IntegrationTestCase):
 		self.assertIn("1 unit awaiting shipment", text)
 
 		# Cancelled unpaid
-		text, urgent, _ = _build_list_next_step(
+		text, urgent, _ = build_list_next_step(
 			base_order,
 			{"key": "cancelled"},
 			{},
@@ -146,7 +144,7 @@ class TestOrdersView(IntegrationTestCase):
 
 	def test_stepper_is_monotonic_single_current_and_handles_returned_and_cancelled(self):
 		# Cancelled hides stepper
-		self.assertEqual(_build_stepper("cancelled", "2026-12-01", [], []), [])
+		self.assertEqual(build_stepper("cancelled", "2026-12-01", [], []), [])
 
 		# Split order: exactly 1 current step; preparing date clamped <= shipped date
 		split_packages = [
@@ -165,7 +163,13 @@ class TestOrdersView(IntegrationTestCase):
 				"delivered_at": None,
 			},
 		]
-		steps = _build_stepper("partly_delivered", "2026-12-07 11:20:00", split_packages, [{"qty": 1}])
+		steps = build_stepper(
+			"partly_delivered",
+			"2026-12-07 11:20:00",
+			split_packages,
+			[{"qty": 1}],
+			now=datetime(2026, 12, 10, 12),
+		)
 		self.assertEqual([s["key"] for s in steps], ["placed", "preparing", "shipped", "delivered"])
 		self.assertEqual([s["state"] for s in steps], ["done", "done", "partial", "current"])
 		self.assertEqual(steps[1]["date"], "Dec 8")
@@ -173,12 +177,12 @@ class TestOrdersView(IntegrationTestCase):
 		self.assertEqual(steps[3]["sublabel"], "1 package")
 
 		# On-hold order highlights preparing as hold
-		hold_steps = _build_stepper("on_hold", "2026-12-06", [], [])
+		hold_steps = build_stepper("on_hold", "2026-12-06", [], [])
 		self.assertEqual([s["state"] for s in hold_steps], ["done", "hold", "upcoming", "upcoming"])
 		self.assertEqual(hold_steps[1]["sublabel"], "On hold")
 
 		# Returned order renders 3-step return progress
-		ret_steps = _build_stepper(
+		ret_steps = build_stepper(
 			"returned",
 			"2026-11-26",
 			[{"delivered_at": "2026-11-30 14:15:00"}],
@@ -200,7 +204,7 @@ class TestOrdersView(IntegrationTestCase):
 				"delivered_at": "2026-12-12 18:45:00",
 			}
 		]
-		steps = _build_stepper("delivered", "2026-12-12", same_day_packages, [], now=now)
+		steps = build_stepper("delivered", "2026-12-12", same_day_packages, [], now=now)
 		self.assertEqual([s["date"] for s in steps], ["Today", "Today", "2:30 PM", "6:45 PM"])
 		self.assertIn("6:45 PM", steps[3]["full_date"])
 
@@ -214,11 +218,11 @@ class TestOrdersView(IntegrationTestCase):
 				"delivered_at": "2026-12-12",
 			}
 		]
-		fallback_steps = _build_stepper("delivered", "2026-12-12", date_only_packages, [], now=now)
+		fallback_steps = build_stepper("delivered", "2026-12-12", date_only_packages, [], now=now)
 		self.assertEqual([s["date"] for s in fallback_steps], ["Today", "Today", "Today", "Today"])
 
 		# Returned 3-step timeline also shows time of day for same-day delivery
-		ret_steps = _build_stepper(
+		ret_steps = build_stepper(
 			"returned",
 			"2026-12-12",
 			[{"delivered_at": "2026-12-12 18:45:00"}],
@@ -231,7 +235,7 @@ class TestOrdersView(IntegrationTestCase):
 
 	def test_hero_copy_handles_split_cod_and_returned_states(self):
 		order = {"currency": "INR"}
-		headline, subline = _build_hero_copy(
+		headline, subline = build_headline(
 			order,
 			{"key": "partly_delivered"},
 			{"delivered_count": 1, "shipped_count": 1},
@@ -248,7 +252,7 @@ class TestOrdersView(IntegrationTestCase):
 		self.assertIn("1 unit awaiting shipment", subline)
 
 		# COD out-for-delivery promotes courier ETA cleanly without repetition
-		ofd_head, ofd_sub = _build_hero_copy(
+		ofd_head, ofd_sub = build_headline(
 			order,
 			{"key": "out_for_delivery"},
 			{},
@@ -268,7 +272,7 @@ class TestOrdersView(IntegrationTestCase):
 		self.assertEqual(ofd_sub, "Delhivery · expected by 7:00 PM")
 
 		# Shipped orders omit the courier summary line so multi-package orders don't show only one provider
-		shipped_head, shipped_sub = _build_hero_copy(
+		shipped_head, shipped_sub = build_headline(
 			order,
 			{"key": "shipped"},
 			{},

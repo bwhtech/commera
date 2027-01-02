@@ -9,10 +9,10 @@ import frappe
 from frappe import _
 from frappe.utils.data import cstr, flt
 
-from commera.cart_charges import get_charge_amount
+from commera.checkout.charges import get_charge_amount
+from commera.gift_cards.allocations import get_doc_precision, get_gift_card_allocations
 from commera.gift_cards.codes import mask_gift_card_code
 from commera.gift_cards.recipient import is_truthy_flag
-from commera.gift_cards.redemption import get_doc_precision, get_gift_card_allocations
 from commera.sdk import format as format_sdk
 
 PRIVATE_CARD_RESPONSE_HEADERS = {
@@ -98,7 +98,7 @@ def get_transaction_type_label(transaction_type: str | None) -> str:
 		"Debit": _("Balance deducted"),
 		"Expire": _("Expired"),
 		"Disable": _("Disabled"),
-		"Breakage": _("Breakage"),
+		"Unredeemed balance": _("Unredeemed balance"),
 	}
 	key = cstr(transaction_type).strip()
 	return labels.get(key, _(key) if key else "")
@@ -117,7 +117,7 @@ def format_recipient_summary(raw_attributes: dict | str | None) -> str:
 	if not name and not email:
 		return ""
 	who = f"{name} ({email})" if name and email else (name or email)
-	parts = [_("Recipient: {0}").format(who)]
+	parts = [_("For {0}").format(who)]
 	if send_on:
 		formatted_date = format_sdk.date(send_on, "medium") or send_on
 		parts.append(_("Sends on {0}").format(formatted_date))
@@ -126,12 +126,12 @@ def format_recipient_summary(raw_attributes: dict | str | None) -> str:
 
 def build_gift_card_page_context(context):
 	"""Populate shared context and private security headers for all /gift-cards/<token> routes."""
-	from commera import seo
-	from commera.branding import get_configured_brand_assets
+	from commera.discovery import seo
+	from commera.emails.notifications import is_customer_email_enabled
 	from commera.gift_cards.emails import EMAIL_RECEIVED
-	from commera.notifications import is_customer_email_enabled
 	from commera.sdk import gift_cards as gift_cards_sdk
-	from commera.store_frame import get_shop_details
+	from commera.storefront.branding import get_configured_brand_assets
+	from commera.storefront.frame import get_shop_details
 
 	context.no_cache = 1
 	# Set private security headers before lookup so 404 responses also never leak tokens.

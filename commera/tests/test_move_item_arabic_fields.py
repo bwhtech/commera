@@ -10,11 +10,11 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_field,
 from frappe.tests import IntegrationTestCase
 from frappe.utils import now
 
-from commera.install import TEST_ITEM_GROUP
 from commera.localization import CURRENT, register, resolve, translate
 from commera.localization.content import get_source_hash
 from commera.patches import move_item_arabic_fields_to_content_translation as migration
 from commera.sdk import catalog
+from commera.setup.testing import TEST_ITEM_GROUP
 from commera.tests import get_test_configurator
 from commera.tests.test_content_translation import use_storefront_language
 from commera.tests.test_localization import use_storefront_languages

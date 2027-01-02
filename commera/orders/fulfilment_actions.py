@@ -8,13 +8,14 @@ from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.utils import sha256_hash, validate_url
 from frappe.utils.data import cint, cstr, flt, now_datetime
 
-from commera.core import COD_PAYMENT_MODE, latest_committed_reads
-from commera.notifications import (
+from commera.checkout.cod import COD_PAYMENT_MODE
+from commera.emails.notifications import (
 	EVENT_EMAILS,
 	get_order_recipient,
 	is_customer_email_enabled,
 	send_order_email,
 )
+from commera.events.outbox import fire_event
 from commera.orders.invoicing import (
 	ensure_sales_invoice,
 	get_order_due,
@@ -32,6 +33,7 @@ from commera.orders.packages import (
 	read_order_packages,
 	submit_fulfilled_delivery_note,
 	units_text,
+	validate_delivery_stock,
 )
 from commera.orders.payments import (
 	read_order_payments_detail,
@@ -56,8 +58,9 @@ from commera.orders.picking import (
 	validate_package_dn,
 	validate_packing_slip_edits,
 )
+from commera.orders.pickup import is_store_pickup
 from commera.orders.status import update_sales_order_ecommerce_status
-from commera.plugin_events import fire_event
+from commera.platform.db import latest_committed_reads
 from commera.shipping.shipment import CANCELLABLE_STATUSES
 from commera.shipping.tracking import read_delivered_scans
 
@@ -82,6 +85,7 @@ def start_packing_package(sales_order: str, items: str | list | None = None) -> 
 	dn = build_delivery_note_for_picks(order, selected, ratio)
 	dn.custom_fulfilment_status = "Processing"
 	dn.insert()
+	validate_delivery_stock(dn)
 
 	total_units = sum(selected.values())
 	log_fulfilment_event(
@@ -156,6 +160,7 @@ def add_items_to_package(sales_order: str, delivery_note: str, items: str | list
 
 	dn.calculate_taxes_and_totals()
 	dn.save()
+	validate_delivery_stock(dn)
 
 	pkg_no = get_package_number(order.name, dn.name)
 	total_units = sum(selected.values())
@@ -228,7 +233,11 @@ def remove_items_from_package(sales_order: str, delivery_note: str, items: str |
 		delete_draft_package_dn(dn)
 		log_fulfilment_event(
 			order.name,
-			_("Package {0} unpacked · items back in To ship").format(pkg_no),
+			(
+				_("Package {0} unpacked · items back in To prepare")
+				if is_store_pickup(order)
+				else _("Package {0} unpacked · items back in To ship")
+			).format(pkg_no),
 			"lucide-undo-2",
 		)
 		update_sales_order_ecommerce_status(order.name)
@@ -245,7 +254,11 @@ def remove_items_from_package(sales_order: str, delivery_note: str, items: str |
 	total_units = sum(selected.values())
 	log_fulfilment_event(
 		order.name,
-		_("Removed {0} from Package {1} · back in To ship").format(units_text(total_units), pkg_no),
+		(
+			_("Removed {0} from Package {1} · back in To prepare")
+			if is_store_pickup(order)
+			else _("Removed {0} from Package {1} · back in To ship")
+		).format(units_text(total_units), pkg_no),
 		"lucide-package-minus",
 	)
 	update_sales_order_ecommerce_status(order.name)
@@ -272,13 +285,18 @@ def fulfil_draft_package(sales_order: str, delivery_note: str) -> dict:
 	dn.custom_fulfilment_status = "Fulfilled"
 	dn.custom_fulfilled_at = now_datetime()
 	dn.save()
+	validate_delivery_stock(dn)
 	dn.submit()
 
 	total_units = sum(flt(row.qty) for row in dn.items)
 	log_fulfilment_event(
 		order.name,
-		_("Package {0} marked as shipped · {1}").format(pkg_no, units_text(total_units)),
-		"lucide-truck",
+		(
+			_("Package {0} is ready for pickup · {1}")
+			if is_store_pickup(order)
+			else _("Package {0} marked as shipped · {1}")
+		).format(pkg_no, units_text(total_units)),
+		"lucide-package-check" if is_store_pickup(order) else "lucide-truck",
 	)
 	update_sales_order_ecommerce_status(order.name)
 	return {"delivery_note": dn.name}
@@ -301,7 +319,11 @@ def unpack_draft_package(sales_order: str, delivery_note: str) -> dict:
 
 	log_fulfilment_event(
 		order.name,
-		_("Package {0} unpacked · items back in To ship").format(pkg_no),
+		(
+			_("Package {0} unpacked · items back in To prepare")
+			if is_store_pickup(order)
+			else _("Package {0} unpacked · items back in To ship")
+		).format(pkg_no),
 		"lucide-undo-2",
 	)
 	update_sales_order_ecommerce_status(order.name)
@@ -339,7 +361,11 @@ def cancel_shipped_package(sales_order: str, delivery_note: str) -> dict:
 
 	log_fulfilment_event(
 		order.name,
-		_("Shipment of Package {0} cancelled · items back in To ship").format(pkg_no),
+		(
+			_("Package {0} is no longer ready · items back in To prepare")
+			if is_store_pickup(order)
+			else _("Shipment of Package {0} cancelled · items back in To ship")
+		).format(pkg_no),
 		"lucide-ban",
 	)
 	update_sales_order_ecommerce_status(order.name)
@@ -589,7 +615,9 @@ def deliver_package(
 	pkg_no = get_package_number(order.name, dn.name)
 	log_fulfilment_event(
 		order.name,
-		_("Package {0} marked as delivered").format(pkg_no),
+		(
+			_("Package {0} picked up") if is_store_pickup(order) else _("Package {0} marked as delivered")
+		).format(pkg_no),
 		"lucide-circle-check",
 	)
 
@@ -616,7 +644,11 @@ def fail_package_delivery(sales_order: str, delivery_note: str) -> dict:
 	pkg_no = get_package_number(order.name, dn.name)
 	log_fulfilment_event(
 		order.name,
-		_("Package {0} marked as not delivered").format(pkg_no),
+		(
+			_("Package {0} marked as not picked up")
+			if is_store_pickup(order)
+			else _("Package {0} marked as not delivered")
+		).format(pkg_no),
 		"lucide-circle-dashed",
 	)
 	update_sales_order_ecommerce_status(order.name)

@@ -8,11 +8,11 @@ import html5lib
 from frappe.utils.data import fmt_money
 
 from commera.localization.cart_currency import CartCurrency
+from commera.localization.currency_signs import get_currency_symbol
 from commera.localization.formatter import Formatter, email_money, get_html_currency_symbol
 from commera.localization.languages import Language
 from commera.shop_themes.tests.test_theme_engine import STOREFRONT_CONFIG_PATTERN
 from commera.tests.test_cart_currency import CartCurrencyTestCase
-from commera.utils import get_currency_symbol
 
 SIGNS = (("SAR", "\u20c1"), ("AED", "\u20c3"))
 OTHER_CURRENCIES = ("INR", "USD", "EUR")
@@ -32,8 +32,6 @@ class TestCurrencySigns(CartCurrencyTestCase):
 			with self.subTest(theme=theme.name):
 				css = "\n".join(path.read_text() for path in styles)
 				self.assertIn('"Commera Currency Signs",', css)
-		shop = (root / "public/themes/shop_default_theme/tailwind.output.css").read_text()
-		self.assertIn('--font-sans: "Commera Currency Signs",', shop)
 		compiled = (root / "public/css/tailwind.css").read_text()
 		self.assertIn('.currency-sign {\n  font-family: "Commera Currency Signs", sans-serif;', compiled)
 

@@ -3,7 +3,7 @@ from pathlib import Path
 import frappe
 from frappe.model.rename_doc import get_link_fields, update_link_field_values
 
-from commera.webshop_migration import release_payment_gateways_module
+from commera.importers.webshop import release_payment_gateways_module
 
 OLD_MODULE = "Payment Gateways"
 MODULE = "Commera Payment Gateways"

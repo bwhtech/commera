@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.utils.data import cint
+from frappe.utils.data import cint, cstr, flt
 
-from commera.core import system_user_session
-from commera.store_config import get_store_company
+from commera.platform.session import system_user_session
+from commera.platform.store_config import get_store_company
 from commera.taxes.regional import india
 
 SETTINGS_DOCTYPE = "Commera Gift Card Settings"
@@ -20,6 +20,8 @@ PROMOTIONAL_EXPENSE_ACCOUNT_NAME = "Gift Card Promotional Expense"
 BREAKAGE_INCOME_ACCOUNT_NAME = "Gift Card Breakage Income"
 TAX_EXEMPT_ACCOUNT_NAME = "Gift Card Tax Exempt"
 TAX_EXEMPT_TEMPLATE_TITLE = "Gift Card Tax Exempt"
+# A gift card sale is not a supply under GST (CBIC Circular 243/37/2024), so it is not nil-rated either.
+GIFT_CARD_GST_TREATMENT = "Non-GST"
 
 
 def ensure_gift_card_accounting(
@@ -195,15 +197,27 @@ def ensure_gift_card_payment_mode(company: str, liability_account: str) -> str:
 	return payment_mode.name
 
 
-def ensure_tax_exempt_item_template(company: str) -> str:
-	if nil_rated := india.get_nil_rated_template(company):
-		return nil_rated
+def cover_tax_account(account, method=None) -> None:
+	if account.account_type != "Tax" or cint(account.is_group) or cint(account.disabled):
+		return
+	if get_tax_exempt_item_template(account.company):
+		ensure_tax_exempt_item_template(account.company)
 
-	existing = frappe.db.get_value(
+
+def get_tax_exempt_item_template(company: str) -> str | None:
+	return frappe.db.get_value(
 		"Item Tax Template",
 		{"company": company, "title": TAX_EXEMPT_TEMPLATE_TITLE, "disabled": 0},
 		"name",
 	)
+
+
+def ensure_tax_exempt_item_template(company: str) -> str:
+	existing = get_tax_exempt_item_template(company)
+	if existing:
+		cover_new_tax_accounts(existing, company)
+	if non_gst := india.get_untaxed_template(company, GIFT_CARD_GST_TREATMENT):
+		return non_gst
 	if existing:
 		return existing
 
@@ -228,8 +242,33 @@ def ensure_tax_exempt_item_template(company: str) -> str:
 			"taxes": [{"tax_type": account, "tax_rate": 0} for account in tax_accounts],
 		}
 	)
+	set_zero_rate_treatment(template)
 	template.insert(ignore_permissions=True)
 	return template.name
+
+
+def is_tax_exempt_placeholder(tax) -> bool:
+	return cstr(tax.account_head).startswith(f"{TAX_EXEMPT_ACCOUNT_NAME} - ") and not flt(tax.tax_amount)
+
+
+def cover_new_tax_accounts(template_name: str, company: str) -> None:
+	"""A tax account added after the template, such as GST turned on later, would otherwise tax gift cards."""
+	template = frappe.get_doc("Item Tax Template", template_name)
+	covered = {row.tax_type for row in template.taxes}
+	missing = [account for account in get_company_tax_accounts(company) if account not in covered]
+	if not missing:
+		return
+	for account in missing:
+		template.append("taxes", {"tax_type": account, "tax_rate": 0})
+	set_zero_rate_treatment(template)
+	template.flags.ignore_validate = True
+	template.save(ignore_permissions=True)
+
+
+def set_zero_rate_treatment(template) -> None:
+	"""India Compliance marks a new template taxable, and then refuses its 0% rate."""
+	if template.meta.has_field("gst_treatment"):
+		template.gst_treatment = GIFT_CARD_GST_TREATMENT
 
 
 def get_company_tax_accounts(company: str) -> list[str]:

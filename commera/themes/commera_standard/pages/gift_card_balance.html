@@ -2,6 +2,8 @@
 {% from "components/macros/empty_state.html" import empty_state %}
 {% from "components/macros/form.html" import required_mark, submit_button %}
 
+{% from "components/macros/gift_card.html" import gift_card_thumb with context %}
+
 {% block uncontained_body %}
 <section class="section-x py-8 md:py-14">
 	<div class="mx-auto flex max-w-xl flex-col gap-6">
@@ -56,11 +58,14 @@
 					class="flex flex-col gap-5 rounded-2xl border p-5 transition-colors duration-150 ease-out sm:p-6"
 				>
 					<div class="flex flex-wrap items-center justify-between gap-3 border-b border-outline-gray-2 pb-4">
-						<div class="min-w-0">
+						<div class="flex min-w-0 items-center gap-4">
+							<span class="w-20 shrink-0">{{ gift_card_thumb() }}</span>
+							<div class="min-w-0">
 							<p class="eyebrow">{{ _("Gift card") }}</p>
 							<p class="mt-1 text-sm font-medium text-ink-gray-9">
 								<bdi dir="ltr">•••• <span class="font-mono tabular" x-text="result?.last_characters || String(result?.masked_code || '').slice(-4)"></span></bdi>
 							</p>
+							</div>
 						</div>
 						<span
 							:class="status_badge_class(result)"
@@ -97,7 +102,7 @@
 							aria-label="{{ _('Remaining gift card balance') }}"
 						>
 							<div
-								:class="is_stale_result ? 'bg-ink-gray-5' : 'bg-brand'"
+								:class="is_stale_result ? 'bg-ink-gray-5' : 'bg-gift-card'"
 								class="h-full rounded-full transition-[width,background-color] duration-200 ease-out motion-reduce:transition-none"
 								:style="{ width: balance_percent + '%' }"
 							></div>
@@ -109,7 +114,8 @@
 							<span
 								x-show="result?.formatted_expires_on || result?.expires_on"
 								data-template="{{ _('Expires {0}') | e }}"
-								x-text="format_expiry($el.dataset.template)"
+								data-expired-template="{{ _('Expired {0}') | e }}"
+								x-text="format_expiry((result?.expired || result?.status === 'Expired') ? $el.dataset.expiredTemplate : $el.dataset.template)"
 							></span>
 							<span x-show="!result?.formatted_expires_on && !result?.expires_on">{{ _("Never expires") }}</span>
 						</span>

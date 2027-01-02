@@ -1,4 +1,4 @@
-from commera.commera_ecommerce.doctype.commera_menu.legacy_menus import add_default_menus
+from commera.commera.doctype.commera_menu.legacy_menus import add_default_menus
 
 
 def execute():

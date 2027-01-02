@@ -7,23 +7,23 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr, sha256_hash
 
 from commera.api.storefront import rate_limited_guest_api
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import (
-	adopt_guest_cart,
-	get_session_cart,
-	set_guest_cart_key,
-)
-from commera.core import retry_on_deadlock
-from commera.guest import (
+from commera.checkout.guest import (
 	CART_TOKEN_HEADER,
 	get_guest_cart_token,
 	is_guest,
 	set_guest_cart_cookie,
 	validate_cart_token,
 )
+from commera.commera.doctype.commera_cart.commera_cart import (
+	adopt_guest_cart,
+	get_session_cart,
+	set_guest_cart_key,
+)
 from commera.localization import get_localization, url
+from commera.platform.db import retry_on_deadlock
 from commera.sdk import cart as cart_sdk
 from commera.sdk.types import AppliedCodeCart, PricedCart
-from commera.utils import get_next_url
+from commera.storefront.urls import get_next_url
 
 CHECKOUT_CODE_PREFIX = "commera:storefront_checkout:"
 CHECKOUT_CODE_SECONDS = 5 * 60
@@ -33,8 +33,8 @@ CHECKOUT_SIGN_IN_SECONDS = 10 * 60
 # Each call acts on the cart of the X-Commera-Cart-Token header the storefront server sends.
 @rate_limited_guest_api("GET", limit=1200, seconds=60 * 60)
 def get_cart() -> PricedCart | None:
-	from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart_meta
-	from commera.storefront_cache import cached_cart_response, is_cache_enabled
+	from commera.commera.doctype.commera_cart.commera_cart import get_session_cart_meta
+	from commera.storefront.cache import cached_cart_response, is_cache_enabled
 
 	if not is_cache_enabled():
 		return cart_sdk.get_priced_cart()
@@ -166,7 +166,7 @@ def get_checkout_url() -> dict:
 	if not get_session_cart(for_update=False):
 		frappe.throw(_("Add something to your cart first."), frappe.DoesNotExistError)
 	if "token" in handoff and not frappe.request.headers.get(CART_TOKEN_HEADER):
-		return {"path": get_next_url()}
+		return {"path": get_next_url(url("/cart/checkout"))}
 
 	code = frappe.generate_hash(length=32)
 	# An account code outlives a guest one: the browser may have to sign in before it can use it.

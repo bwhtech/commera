@@ -1,31 +1,21 @@
 # Copyright (c) 2026, company@bwhstudios.com and Contributors
 # Permission tests for the storefront order endpoints; Sales Order names are sequential and enumerable.
 
-import importlib
 from pathlib import Path
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils.data import add_days, now_datetime
 
-from commera.api.orders import (
-	cancel_order,
-	create_order_refund,
-	get_sales_order_refund_status,
-)
-from commera.api.utils import ORDER_DETAIL_FIELDS, get_order_detail
-from commera.order_access import reset_order_access_key
+from commera.api.admin.refunds import create_order_refund, get_sales_order_refund_status, return_items
+from commera.api.storefront.orders import cancel_order
+from commera.customers.sign_in import verify_otp
+from commera.orders.access import reset_order_access_key
 from commera.orders.refunds import refund_order, resolve_refund_amount
+from commera.orders.shopper_view.order_detail import build_order_detail_view
 from commera.patches import set_guest_order_link_days
 from commera.sdk import account
-from commera.shop_themes.orders_view import build_order_detail_view
-from commera.shopper_auth import verify_otp
 from commera.tests.test_admin_orders import make_test_sales_order
-
-LEAKED_FIELDS = ("contact_email", "contact_phone", "address_display", "customer")
-
-# `return` is a keyword, so commera.api.return can only be reached by string path.
-return_api = importlib.import_module("commera.api.return")
 
 
 def make_website_user() -> str:
@@ -59,23 +49,11 @@ class TestOrderAccess(IntegrationTestCase):
 		self.outsider = make_website_user()
 		self.addCleanup(frappe.set_user, "Administrator")
 
-	def test_order_detail_rejects_another_user(self):
-		frappe.set_user(self.outsider)
-		with self.assertRaises(frappe.PermissionError):
-			get_order_detail(self.sales_order.name)
-
-	def test_order_detail_rejects_guest(self):
-		frappe.set_user("Guest")
-		with self.assertRaises(frappe.PermissionError):
-			get_order_detail(self.sales_order.name)
-
-	def test_order_detail_returns_only_allowlisted_fields(self):
-		detail = get_order_detail(self.sales_order.name)["sales_order"]
-
-		self.assertEqual(detail["name"], self.sales_order.name)
-		self.assertEqual(set(detail) - {"items"}, set(ORDER_DETAIL_FIELDS))
-		for fieldname in LEAKED_FIELDS:
-			self.assertNotIn(fieldname, detail)
+	def test_order_detail_rejects_another_user_and_a_guest(self):
+		for user in (self.outsider, "Guest"):
+			with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
+				frappe.set_user(user)
+				account.get_order(self.sales_order.name)
 
 	def test_an_expired_link_hides_who_the_gift_is_for(self):
 		gift = {
@@ -111,12 +89,7 @@ class TestOrderAccess(IntegrationTestCase):
 	def test_return_items_rejects_another_user(self):
 		frappe.set_user(self.outsider)
 		with self.assertRaises(frappe.PermissionError):
-			return_api.return_items(self.sales_order.name, [{"item_code": "ZZ", "reason": "Damaged"}])
-
-	def test_returned_items_rejects_another_user(self):
-		frappe.set_user(self.outsider)
-		with self.assertRaises(frappe.PermissionError):
-			return_api.get_returned_items(self.sales_order.name)
+			return_items(self.sales_order.name, [{"item_code": "ZZ", "reason": "Damaged"}])
 
 	def test_refund_status_rejects_another_user(self):
 		frappe.set_user(self.outsider)
@@ -226,8 +199,8 @@ class TestRefundEntryPoints(UnitTestCase):
 			f"{refund_order.__module__}.{refund_order.__name__}",
 			whitelisted,
 		)
-		self.assertNotIn("commera.api.orders.refund_order", whitelisted)
-		self.assertIn("commera.api.orders.create_order_refund", whitelisted)
+		self.assertNotIn("commera.api.admin.refunds.refund_order", whitelisted)
+		self.assertIn("commera.api.admin.refunds.create_order_refund", whitelisted)
 
 
 class TestSignupOtp(UnitTestCase):

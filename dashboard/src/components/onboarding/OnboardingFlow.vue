@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Alert, Button, Spinner } from 'frappe-ui'
 import { bootValue, storeName } from '../../data/boot'
+import { errorMessage } from '../../data/errors'
 import {
   completeOnboarding,
   loadOnboarding,
@@ -85,6 +86,11 @@ const stepProps = computed(() => {
 const title = computed(() => {
   if (step.value.key === 'you') return draft.fullName ? __('Welcome, {0}', [draft.fullName.trim().split(' ')[0]]) : step.value.title
   return step.value.title
+})
+
+const submitLabel = computed(() => {
+  if (step.value.key !== 'store') return __('Continue')
+  return draft.existingStore ? __('Connect store') : __('Create store')
 })
 
 async function load() {
@@ -198,7 +204,7 @@ async function finish() {
     finishing.value = false
     return
   }
-  homeArrival.entrance = 'onboarding'
+  homeArrival.value = 'onboarding'
   // format.js reads the boot's currency once at load. Setup may have changed it, and then every
   // money figure would wear the old symbol until a reload.
   if (bootValue('currency', '') !== draft.currency) {
@@ -252,9 +258,12 @@ async function finish() {
         </div>
       </header>
 
-      <div v-if="!record" class="flex flex-1 items-center justify-center">
-        <div v-if="onboardingLoadError" class="space-y-3 text-center">
-          <p class="text-base text-ink-gray-6">{{ __('Could not load your setup') }}</p>
+      <div v-if="!record" class="flex flex-1 items-center justify-center px-4">
+        <div v-if="onboardingLoadError" class="max-w-sm space-y-3 text-center">
+          <div class="space-y-1">
+            <p class="text-base text-ink-gray-7">{{ __('Could not load your setup') }}</p>
+            <p class="text-sm text-ink-gray-6">{{ errorMessage(onboardingLoadError) }}</p>
+          </div>
           <Button :label="__('Try again')" :loading="loadStatus === 'loading'" @click="load" />
         </div>
         <Spinner v-else class="size-5 text-ink-gray-5" />
@@ -276,7 +285,7 @@ async function finish() {
           class="mb-6"
           theme="red"
           :title="storeSetup.error || __('Store setup failed')"
-          :primary-action="{ label: __('Retry'), loading: retrying, onClick: retrySetup }"
+          :primary-action="{ label: __('Retry setup'), loading: retrying, onClick: retrySetup }"
         />
         <Alert
           v-else-if="storeSetup.status === 'running' && storeSetup.poll === 'stalled'"
@@ -309,7 +318,7 @@ async function finish() {
                   type="submit"
                   variant="solid"
                   size="md"
-                  :label="__('Continue')"
+                  :label="submitLabel"
                   class="w-full aria-disabled:!bg-surface-gray-2 aria-disabled:!text-ink-gray-4"
                   :aria-disabled="missing ? 'true' : undefined"
                   :loading="saving"

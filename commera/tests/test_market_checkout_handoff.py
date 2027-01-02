@@ -5,10 +5,10 @@ from frappe.auth import CookieManager
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from commera.api.server_cart import get_server_cart, sync_server_cart
+from commera.api.storefront.browser_cart import get_server_cart, sync_server_cart
 from commera.api.storefront.cart import add_lines, claim_checkout_cart, get_checkout_url, open_checkout
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
-from commera.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE
+from commera.checkout.guest import CART_TOKEN_HEADER, GUEST_CART_COOKIE
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.tests.test_market_cart import MarketCartTestCase
 
 STOREFRONT_CART = "commera.api.storefront.cart"
@@ -78,6 +78,16 @@ class TestMarketCheckoutHandoff(MarketCartTestCase):
 
 		self.assertEqual(get_checkout_url(), {"path": "/en-ae/cart/checkout"})
 
+	def test_a_guest_opens_checkout_to_be_asked_to_sign_in_when_guest_checkout_is_off(self):
+		self.start_checkout(_country="AE")
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		frappe.db.set_single_value("Commera Settings", "allow_guest_checkout", 0)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+
+		self.send(f"{STOREFRONT_CART}.get_checkout_url", cookie=self.token, _lang="en", _country="AE")
+
+		self.assertEqual(get_checkout_url(), {"path": "/en-ae/cart/checkout"})
+
 	def test_the_handoff_keeps_every_line(self):
 		query = self.start_checkout(qty=2, _country="AE")
 		self.send(f"{STOREFRONT_CART}.claim_checkout_cart", **query)
@@ -85,7 +95,7 @@ class TestMarketCheckoutHandoff(MarketCartTestCase):
 		browser_token = frappe.local.cookie_manager.cookies[GUEST_CART_COOKIE]["value"]
 
 		# The handoff page's cart script reads the cart, then may send the browser's empty list.
-		self.send("commera.api.server_cart.get_server_cart", cookie=browser_token)
+		self.send("commera.api.storefront.browser_cart.get_server_cart", cookie=browser_token)
 		shown = [(line["variant"]["item_code"], line["qty"]) for line in get_server_cart()["lines"]]
 		self.assertEqual(shown, [(self.item_code, 2)])
 		self.assertTrue(sync_server_cart([])["conflict"])

@@ -79,12 +79,25 @@ function renderedText(value) {
 }
 
 test('formatVariantStage describes each background stage cleanly', () => {
+  assert.equal(formatVariantStage({ stage: 'queued', total: 1 }), 'Queued 1 variant…')
   assert.equal(formatVariantStage({ stage: 'queued', total: 120 }), 'Queued 120 variants…')
   assert.equal(formatVariantStage({ stage: 'queued', total: 0 }), 'Updating variants…')
   assert.equal(formatVariantStage({ stage: 'variants', done: 40, total: 120 }), 'Creating variants (40 of 120)…')
   assert.equal(formatVariantStage({ stage: 'pricing' }), 'Setting variant prices…')
   assert.equal(formatVariantStage({ stage: 'pages' }), 'Updating product pages…')
-  assert.equal(formatVariantStage({ stage: 'done' }), 'Finished creating variants.')
+  assert.equal(formatVariantStage({ stage: 'done', created: 1 }), '1 variant created.')
+  assert.equal(formatVariantStage({ stage: 'done', created: 12 }), '12 variants created.')
+  assert.equal(formatVariantStage({ stage: 'done', created: 5, disabled: 2 }), 'Variants updated.')
+  assert.equal(formatVariantStage({ stage: 'done', restored: 1 }), 'Variants updated.')
+  assert.equal(formatVariantStage({ stage: 'done' }), 'Variants updated.')
+  assert.equal(
+    formatVariantStage({ stage: 'failed', can_retry: true }),
+    'Could not finish updating variants. Completed changes were kept — retry to finish.',
+  )
+  assert.equal(
+    formatVariantStage({ stage: 'failed', can_retry: false }),
+    'Could not finish updating variants. Completed changes were kept. Open Edit options to try again.',
+  )
   assert.equal(formatVariantStage({ stage: 'failed', error: 'Boom' }), 'Boom')
 })
 

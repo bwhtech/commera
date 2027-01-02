@@ -1,5 +1,5 @@
 # Copyright (c) 2026, ivend and Contributors
-# Tests for the pure SEO helpers (commera/seo.py) and the sitemap
+# Tests for the pure SEO helpers (commera/discovery/seo.py) and the sitemap
 # controller (commera/www/sitemap.py). Real-DB, auto-rolled-back.
 
 import re
@@ -11,11 +11,12 @@ import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils import get_url
 
-from commera import seo, website_context
+from commera.discovery import seo
+from commera.discovery.robots import get_private_path_rules
 from commera.localization import Language, alternates
 from commera.localization.markets import StorefrontMarkets
 from commera.localization.urls import SiteLocales
-from commera.migrate import get_private_path_rules
+from commera.storefront import website_context
 from commera.tests import get_test_configurator, get_test_item
 from commera.tests.test_localization import use_storefront_languages
 from commera.tests.test_localization_urls import LocaleUrlTestCase
@@ -798,7 +799,7 @@ class TestGenerateProductJsonLd(SitemapFixtureMixin, IntegrationTestCase):
 	"""The Desk preview button routes through get_product_detail, so price and stock match the product page."""
 
 	def test_generated_schema_matches_product_detail(self):
-		from commera.product_detail import get_product_detail
+		from commera.catalog.product_page import get_product_detail
 
 		variant_name = frappe.db.get_value("Style Attribute Variant", {"route": self.published_route}, "name")
 		schema = frappe.parse_json(seo.generate_product_json_ld(variant_name))

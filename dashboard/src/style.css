@@ -103,6 +103,17 @@ a {
   }
 }
 
+/* What replaces a skeleton fades in where it stands. */
+.cloud-arrive {
+  transition: opacity 200ms theme('transitionTimingFunction.out-strong');
+}
+
+@starting-style {
+  .cloud-arrive {
+    opacity: 0;
+  }
+}
+
 /* The reload bar ends the panel, so the body above it needs less end space. */
 :has(+ .sidebar-reload-bar) [data-slot='scroll-area-viewport'] {
   padding-bottom: 1.5rem;

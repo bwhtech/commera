@@ -19,6 +19,14 @@
 
 [[edge_functions]]
   function = "markdown-negotiation"
+  path = "/features"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
   path = "/features/order-fulfilment"
 
 [[edge_functions]]
@@ -48,6 +56,22 @@
 [[edge_functions]]
   function = "markdown-negotiation"
   path = "/features/inventory-management/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/gift-cards"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/gift-cards/"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/sell-to-businesses"
+
+[[edge_functions]]
+  function = "markdown-negotiation"
+  path = "/features/sell-to-businesses/"
 
 [[edge_functions]]
   function = "markdown-negotiation"
@@ -89,6 +113,18 @@
   for = "/changelog/"
   [headers.values]
     Link = "</changelog.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features"
+  [headers.values]
+    Link = "</features.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/"
+  [headers.values]
+    Link = "</features.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
     Vary = "Accept"
 
 [[headers]]
@@ -137,6 +173,30 @@
   for = "/features/inventory-management/"
   [headers.values]
     Link = "</features/inventory-management.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/gift-cards"
+  [headers.values]
+    Link = "</features/gift-cards.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/gift-cards/"
+  [headers.values]
+    Link = "</features/gift-cards.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/sell-to-businesses"
+  [headers.values]
+    Link = "</features/sell-to-businesses.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Vary = "Accept"
+
+[[headers]]
+  for = "/features/sell-to-businesses/"
+  [headers.values]
+    Link = "</features/sell-to-businesses.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
     Vary = "Accept"
 
 [[headers]]

@@ -7,8 +7,8 @@ from frappe.core.api.user_invitation import cancel_invitation, invite_by_email, 
 from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.utils import get_user_by_email, validate_email_address
 
-from commera.plugin_events import PLUGINS_USER
-from commera.roles import COMMERA_ADMIN, COMMERA_USER, is_commera_admin
+from commera.platform.roles import COMMERA_ADMIN, COMMERA_USER, is_commera_admin
+from commera.plugins.user import PLUGINS_USER
 
 SYSTEM_MANAGER = "System Manager"
 COMMERA_ROLES = (COMMERA_ADMIN, COMMERA_USER)

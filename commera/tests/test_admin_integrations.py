@@ -230,6 +230,14 @@ class TestAdminPaymentIntegrations(IntegrationTestCase):
 		self.assertTrue(frappe.db.get_value("Mode of Payment", GATEWAY, "enabled"))
 		self.assertIn(GATEWAY, get_available_payment_modes())
 
+	def test_the_enabled_gateways_are_cached_for_every_server_process(self):
+		self.assertNotIn(GATEWAY, get_available_payment_modes())
+		cache_key = "commera.commera_payment_gateways.connectors._get_enabled_payment_modes"
+		self.assertTrue(frappe.cache.get_keys(cache_key))
+
+		save_payment_integration(SLUG, 1, FULL_CREDENTIALS)
+		self.assertIn(GATEWAY, get_available_payment_modes())
+
 	def test_enabling_fills_the_empty_return_urls_with_the_shop_pages(self):
 		custom_failure_url = "https://shop.example/payment-failed"
 		frappe.db.set_single_value(

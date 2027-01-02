@@ -33,9 +33,11 @@ from commera.api.admin.orders import (
 	read_paid_orders,
 )
 from commera.b2b.settings import is_b2b_enabled
-from commera.list_query import get_list_order_by, parse_list_conditions
+from commera.orders.digital import pick_digital_names
 from commera.orders.packages import payable_total
+from commera.orders.payments import describe_payment_method
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
+from commera.platform.list_query import get_list_order_by, parse_list_conditions
 
 PAGE_LENGTH = 20
 
@@ -465,7 +467,9 @@ def get_customer(customer: str):
 	can_read_payments = frappe.has_permission("Payment Entry", ptype="read")
 	permitted_payments = get_permitted_payment_names() if can_read_payments else None
 	paid_orders = (
-		read_paid_orders([row.name for row in webshop_orders], permitted_payments=permitted_payments)
+		read_paid_orders(
+			[row.name for row in webshop_orders], orders=webshop_orders, permitted_payments=permitted_payments
+		)
 		if can_read_payments
 		else {}
 	)
@@ -524,6 +528,10 @@ def read_customer_webshop_orders(customer: str) -> list:
 				"per_delivered",
 				"total_qty",
 				"custom_ecommerce_payment_mode",
+				"custom_ecommerce_status",
+				"commera_contains_gift_card",
+				"commera_digital_only",
+				"custom_is_store_pickup",
 			]
 		)
 		.where(sales_order.order_type == "Shopping Cart")
@@ -557,7 +565,9 @@ def get_customer_spending(customer: str, lifetime_orders: list, paid_orders: dic
 	)
 	return {
 		"spent": spent,
-		"payment_mode": payment_modes.most_common(1)[0][0] if payment_modes else None,
+		"payment_mode": (
+			describe_payment_method(payment_modes.most_common(1)[0][0]) if payment_modes else None
+		),
 		**get_most_bought(paid),
 		"partly_paid_orders": sum(
 			describe_payment_state(row, paid_orders)["key"] == "partially_paid" for row in lifetime_orders
@@ -628,7 +638,7 @@ def read_customer_orders(webshop_orders: list, paid_orders: dict | None) -> list
 		return []
 
 	order_names = [row.name for row in orders]
-	lifecycles = read_order_lifecycles(order_names)
+	lifecycles = read_order_lifecycles(order_names, pick_digital_names(orders))
 
 	rows = []
 	for row in orders:

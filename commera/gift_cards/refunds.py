@@ -12,7 +12,7 @@ from frappe import _
 from frappe.query_builder.functions import Abs, Sum
 from frappe.utils.data import cint, cstr, flt, fmt_money
 
-from commera.core import latest_committed_reads, system_user_session
+from commera.emails.notifications import get_order_recipient
 from commera.gift_cards import ledger
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.codes import mask_gift_card_code
@@ -22,7 +22,8 @@ from commera.gift_cards.gl import (
 )
 from commera.gift_cards.queries import GIFT_CARD_DOCTYPE, TRANSACTION_DOCTYPE
 from commera.gift_cards.settings import is_gift_cards_enabled
-from commera.notifications import get_order_recipient
+from commera.platform.db import latest_committed_reads
+from commera.platform.session import system_user_session
 
 try:
 	from erpnext.accounts.doctype.sales_invoice.mapper import make_sales_return
@@ -161,6 +162,12 @@ def get_order_purchased_gift_card_context(
 		}
 
 	used_cards = _get_used_gift_card_names([cstr(row.name) for row in active_cards])
+	line_taxes = _get_line_taxes(order_id)
+	if not has_non_gift_card_lines:
+		# A rounded-up total would otherwise leave small change to refund on a used card.
+		rounding = flt(frappe.db.get_value("Sales Order", order_id, "rounding_adjustment"))
+		last_line = cstr(item_rows[-1].name)
+		line_taxes[last_line] = line_taxes.get(last_line, 0.0) + max(rounding, 0.0)
 	cards_by_detail: dict[str, list] = {}
 	for card in active_cards:
 		cards_by_detail.setdefault(cstr(card.sales_order_item), []).append(card)
@@ -173,6 +180,8 @@ def get_order_purchased_gift_card_context(
 		if not row_cards:
 			continue
 		row_paid = flt(item_row.net_amount) if flt(item_row.net_amount) > 0 else flt(item_row.amount)
+		# Tax charged on a gift card is refunded only with the card, never on its own.
+		row_paid += line_taxes.get(detail, 0.0)
 		row_qty = flt(item_row.qty) or len(row_cards) or 1
 		active_line_paid = flt(row_paid * (len(row_cards) / row_qty), precision)
 		line_paid_by_detail[detail] = active_line_paid
@@ -223,6 +232,59 @@ def get_order_purchased_gift_card_context(
 	}
 
 
+def _get_line_taxes(order_id: str) -> dict[str, float]:
+	"""Tax on each order line in the order's currency, without shipping and other fixed charges."""
+	detail = frappe.qb.DocType("Item Wise Tax Detail")
+	tax = frappe.qb.DocType("Sales Taxes and Charges")
+	order = frappe.qb.DocType("Sales Order")
+	rows = (
+		frappe.qb.from_(detail)
+		.inner_join(tax)
+		.on(detail.tax_row == tax.name)
+		.inner_join(order)
+		.on(detail.parent == order.name)
+		.select(detail.item_row, Sum(detail.amount), order.conversion_rate)
+		.where(
+			(detail.parenttype == "Sales Order")
+			& (detail.parent == cstr(order_id))
+			& tax.charge_type.isin(["On Net Total", "On Item Quantity"])
+		)
+		.groupby(detail.item_row, order.conversion_rate)
+		.run()
+	)
+	return {cstr(item_row): flt(amount) / (flt(rate) or 1.0) for item_row, amount, rate in rows}
+
+
+def get_used_gift_cards_refusal(context: dict) -> str | None:
+	"""Why nothing on the order can be refunded: all that is left was paid for gift cards already used."""
+	purchased = context["purchased_gift_cards"]
+	if (
+		not purchased
+		or context["non_gift_card_refundable"] > 0
+		or any(not line["is_used"] for line in purchased)
+	):
+		return None
+	used_cards = _get_used_gift_card_names([cstr(card.name) for card in context["cards"]])
+	messages = (
+		_get_used_card_message(card, has_debit=cstr(card.name) in used_cards) for card in context["cards"]
+	)
+	return next((message for message in messages if message), None)
+
+
+def _format_refund_cap_error(formatted_cap: str, *, untargeted_items: int, untargeted_cards: int) -> str:
+	if untargeted_items == 1 and untargeted_cards == 1:
+		return _(
+			"Refund amount exceeds the {0} refundable without disabling an additional purchased gift card. Include the purchased gift card item to refund more."
+		).format(formatted_cap)
+	if untargeted_items == 1:
+		return _(
+			"Refund amount exceeds the {0} refundable without disabling additional purchased gift cards. Include the purchased gift card item to refund more."
+		).format(formatted_cap)
+	return _(
+		"Refund amount exceeds the {0} refundable without disabling additional purchased gift cards. Include the purchased gift card items to refund more."
+	).format(formatted_cap)
+
+
 def resolve_and_lock_purchased_gift_cards_for_refund(
 	order_id: str,
 	target_amount: float,
@@ -251,10 +313,17 @@ def resolve_and_lock_purchased_gift_cards_for_refund(
 		targeted_paid_total = flt(sum(line_paid_by_detail[detail] for detail in target_details), precision)
 		allowed_cap = flt(non_gift_card_cap + targeted_paid_total, precision)
 		if requested > allowed_cap:
+			untargeted_items = len(line_paid_by_detail) - len(target_details)
+			target_detail_set = set(target_details)
+			untargeted_cards = sum(
+				1 for card in context["cards"] if cstr(card.sales_order_item) not in target_detail_set
+			)
 			frappe.throw(
-				_(
-					"Refund amount exceeds the {0} refundable without disabling additional purchased gift cards. Include the purchased gift card item(s) to refund more."
-				).format(fmt_money(allowed_cap, precision=precision, currency=currency))
+				_format_refund_cap_error(
+					fmt_money(allowed_cap, precision=precision, currency=currency),
+					untargeted_items=untargeted_items,
+					untargeted_cards=untargeted_cards,
+				)
 			)
 		if not target_details:
 			return []
@@ -436,40 +505,34 @@ def _assert_purchased_cards_untouched(cards: list) -> None:
 		return
 	used_cards = _get_used_gift_card_names([cstr(row.name) for row in cards])
 	for row in cards:
-		precision = ledger.get_currency_precision(row.currency)
-		spent = max(flt(flt(row.initial_value) - flt(row.balance), precision), 0.0)
-		reserved = flt(row.reserved_amount, precision)
-		has_debit = cstr(row.name) in used_cards
-		if spent <= 0 and reserved <= 0 and not has_debit:
-			continue
-		masked = mask_gift_card_code(row.last_characters)
-		if spent > 0 and reserved > 0:
-			frappe.throw(
-				_(
-					"Cannot refund this order automatically because gift card {0} has {1} spent and {2} reserved."
-				).format(
-					masked,
-					fmt_money(spent, precision=precision, currency=row.currency),
-					fmt_money(reserved, precision=precision, currency=row.currency),
-				)
-			)
-		if spent > 0:
-			frappe.throw(
-				_(
-					"Cannot refund this order automatically because gift card {0} has {1} already spent."
-				).format(masked, fmt_money(spent, precision=precision, currency=row.currency))
-			)
-		if reserved > 0:
-			frappe.throw(
-				_(
-					"Cannot refund this order automatically because gift card {0} has {1} reserved in an active checkout."
-				).format(masked, fmt_money(reserved, precision=precision, currency=row.currency))
-			)
-		frappe.throw(
-			_("Cannot refund this order automatically because gift card {0} has already been used.").format(
-				masked
-			)
-		)
+		if message := _get_used_card_message(row, has_debit=cstr(row.name) in used_cards):
+			frappe.throw(message)
+
+
+def _get_used_card_message(card, *, has_debit: bool = False) -> str | None:
+	precision = ledger.get_currency_precision(card.currency)
+	spent = max(flt(flt(card.initial_value) - flt(card.balance), precision), 0.0)
+	reserved = flt(card.reserved_amount, precision)
+	masked = mask_gift_card_code(card.last_characters)
+	spent_label = fmt_money(spent, precision=precision, currency=card.currency)
+	reserved_label = fmt_money(reserved, precision=precision, currency=card.currency)
+	if spent > 0 and reserved > 0:
+		return _(
+			"Cannot refund this order automatically because gift card {0} has {1} spent and {2} reserved."
+		).format(masked, spent_label, reserved_label)
+	if spent > 0:
+		return _(
+			"Cannot refund this order automatically because gift card {0} has {1} already spent."
+		).format(masked, spent_label)
+	if reserved > 0:
+		return _(
+			"Cannot refund this order automatically because gift card {0} has {1} reserved in an active checkout."
+		).format(masked, reserved_label)
+	if has_debit:
+		return _(
+			"Cannot refund this order automatically because gift card {0} has already been used."
+		).format(masked)
+	return None
 
 
 def _reverse_purchased_gift_card_invoices(order_id: str, cards: list) -> str | None:

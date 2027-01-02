@@ -161,7 +161,7 @@ def gst_template_access():
 	if frappe.session.user == "Administrator" or not is_installed():
 		yield
 		return
-	from commera.core import system_user_session
+	from commera.platform.session import system_user_session
 
 	with system_user_session():
 		yield
@@ -235,7 +235,7 @@ def set_company_gstin(quotation, party_details):
 
 
 def get_pickup_address(warehouse: str) -> str | None:
-	from commera.utils import get_pickup_addresses
+	from commera.shipping.pickup import get_pickup_addresses
 
 	pickup = get_pickup_addresses([warehouse]).get(warehouse)
 	return pickup.name if pickup else None
@@ -397,11 +397,12 @@ def find_address_copy(doc, party: str, gstin: str | None, title: str) -> str | N
 # Seller registration
 
 
-def get_nil_rated_template(company: str) -> str | None:
+def get_untaxed_template(company: str, treatment: str) -> str | None:
+	"""India Compliance's own 0% template for a treatment, such as Nil-Rated or Non-GST."""
 	if not is_installed() or not is_indian_company(company):
 		return None
 	return frappe.db.get_value(
-		"Item Tax Template", {"company": company, "gst_treatment": "Nil-Rated", "disabled": 0}, "name"
+		"Item Tax Template", {"company": company, "gst_treatment": treatment, "disabled": 0}, "name"
 	)
 
 
@@ -622,7 +623,7 @@ def get_address_fields(values: dict) -> dict:
 		for key in GST_ADDRESS_FIELDS
 	}
 	if not all(fields.values()):
-		frappe.throw(_("Fill in the address, city, state and PIN code."))
+		frappe.throw(_("Fill in the address, city, state, and PIN code."))
 	return fields
 
 

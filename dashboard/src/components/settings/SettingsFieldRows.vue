@@ -35,19 +35,6 @@ function plainText(html) {
   return element.textContent.replace(/\s+/g, ' ').trim()
 }
 
-// A group led by a switch — an analytics service the store either reports to or does not —
-// keeps its fields hidden until it is on: ids and credentials are only worth asking for once
-// the thing that uses them is switched on.
-function groupFields(group) {
-  if (group.toggle && !isOn(group.toggle)) return []
-  return group.fields
-}
-
-function isOn(field) {
-  const value = props.values[field.fieldname]
-  return Boolean(value) && value !== '0'
-}
-
 // A secret already stored is the one thing this screen cannot show, so it says so instead.
 function hint(field) {
   const description = plainText(__(field.description))
@@ -93,7 +80,7 @@ function hasHeading(group) {
     <p v-else-if="group.label" class="pt-5 text-sm text-ink-gray-5 !border-t-0">{{ __(group.label) }}</p>
     <component
       :is="isStacked(field) ? StackedSettingsRow : SettingsRow"
-      v-for="(field, index) in groupFields(group)"
+      v-for="(field, index) in group.fields"
       :key="field.fieldname"
       :class="index === 0 && hasHeading(group) ? '!border-t-0' : undefined"
       :title="isStacked(field) || !field.required ? __(field.label) : `${__(field.label)} *`"

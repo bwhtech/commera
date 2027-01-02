@@ -6,10 +6,11 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 
-from commera.doc_events.payment_request import on_payment_request_update
-from commera.notifications import seed_customer_emails
-from commera.plugin_events import NOTIFICATIONS_HANDLER, fire_event, get_event_key
-from commera.storefront_access import get_store_name
+from commera.checkout.payment_request import on_payment_request_update
+from commera.emails.notifications import seed_customer_emails
+from commera.events.channels import EMAILS
+from commera.events.outbox import fire_event, get_event_key
+from commera.storefront.access import get_store_name
 from commera.tests import test_customer_emails, test_payment_hooks
 from commera.tests.test_admin_customers import make_customer, make_item, make_webshop_order
 from commera.tests.test_customer_emails import SHOPPER
@@ -43,7 +44,7 @@ def run_enqueued_jobs_now(test_case):
 	enqueue = frappe.enqueue
 
 	def enqueue_now(method, *args, **kwargs):
-		kwargs.update(now=True, enqueue_after_commit=False)
+		kwargs.update(now=True, enqueue_after_commit=False, deduplicate=False)
 		return enqueue(method, *args, **kwargs)
 
 	for enqueue_patch in (
@@ -82,7 +83,7 @@ class TestOrderEventEmails(IntegrationTestCase):
 			"Commera Event Delivery",
 			filters={
 				"parent": get_event_key(event, "Sales Order", sales_order.name, key),
-				"handler": NOTIFICATIONS_HANDLER,
+				"handler": EMAILS.handler,
 			},
 			pluck="status",
 		)
@@ -131,7 +132,7 @@ class TestOrderEventEmails(IntegrationTestCase):
 		frappe.flags.mute_emails = False
 		sales_order = self.make_order()
 
-		with patch("commera.notifications.EmailAccount.find_outgoing", return_value=None):
+		with patch("commera.emails.notifications.EmailAccount.find_outgoing", return_value=None):
 			self.fire("order_delivered", sales_order)
 
 		self.assertEqual(self.get_queued_emails(sales_order.name), [])

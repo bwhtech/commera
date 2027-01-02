@@ -13,7 +13,21 @@ from frappe import _
 from frappe.utils import nowdate
 from frappe.utils.data import cint, cstr, flt
 
+from commera.catalog.collection_products import (
+	add_category_collection,
+	add_collection_products,
+	save_legacy_collections,
+	set_collections,
+)
 from commera.catalog.collections import parse_collections, save_category
+from commera.catalog.option_rules import (
+	DEFAULT_OPTION_ATTRIBUTE,
+	DEFAULT_OPTION_VALUE,
+	ensure_attribute_exists,
+	get_default_stock_uom,
+	get_new_product_title_limit,
+	get_variant_title,
+)
 from commera.catalog.options import add_missing_attribute_values, fit_variant_names
 from commera.catalog.pricing import (
 	get_selling_price_lists,
@@ -22,28 +36,18 @@ from commera.catalog.pricing import (
 )
 from commera.catalog.products import check_title_length, save_product_published
 from commera.catalog.variants import get_category, get_combination_key, sync_variant_options
-from commera.core import get_unreserved_name
+from commera.customers.party import get_unreserved_name
 from commera.gift_cards.accounting import SETTINGS_DOCTYPE, ensure_gift_card_accounting
 from commera.gift_cards.checkout import get_gift_card_item_codes, is_gift_card_item
 from commera.gift_cards.queries import get_currency_precision
-from commera.product_collections import (
-	add_category_collection,
-	add_collection_products,
-	save_legacy_collections,
-	set_collections,
-)
-from commera.product_options import (
-	DEFAULT_OPTION_ATTRIBUTE,
-	DEFAULT_OPTION_VALUE,
-	ensure_attribute_exists,
-	get_default_stock_uom,
-	get_new_product_title_limit,
-	get_variant_title,
-)
-from commera.store_config import get_store_company, get_store_currency
+from commera.platform.store_config import get_store_company, get_store_currency
+from commera.taxes.regional import india
+from commera.taxes.service import is_hsn_shown
 
 DENOMINATION_ATTRIBUTE = "Denomination"
 DEFAULT_GIFT_CARD_CATEGORY = "Gift Cards"
+# "Other services n.e.c.": the GST list has no code of its own for gift cards or vouchers.
+DEFAULT_GIFT_CARD_HSN = "999799"
 GIFT_CARD_ITEM_FIELDS = (
 	"is_stock_item",
 	"weight_per_unit",
@@ -63,6 +67,7 @@ def create_gift_card_product(
 	expiry_days: int | None = None,
 	template_suffix: str | None = None,
 	publish: int | bool = 0,
+	gst_hsn_code: str | None = None,
 ) -> dict:
 	"""Create a non-stock, tax-exempt gift card product template and fixed denomination variants."""
 	frappe.has_permission("Item", ptype="create", throw=True)
@@ -89,6 +94,7 @@ def create_gift_card_product(
 	default_price_list, _sale_price_list = get_selling_price_lists()
 
 	resolved_category = resolve_gift_card_category(category)
+	hsn_code = resolve_gift_card_hsn(gst_hsn_code, resolved_category)
 	add_category_collection(resolved_category)
 	parsed_collections = parse_collections(collections)
 
@@ -115,6 +121,7 @@ def create_gift_card_product(
 		liability_account=accounting["liability_account"],
 		tax_template=accounting["tax_exempt_item_tax_template"],
 	)
+	set_hsn_code(template, hsn_code)
 	template.insert()
 
 	configurator = frappe.new_doc("Style Attribute Configurator")
@@ -148,6 +155,7 @@ def create_gift_card_product(
 			liability_account=accounting["liability_account"],
 			tax_template=accounting["tax_exempt_item_tax_template"],
 		)
+		set_hsn_code(variant, hsn_code)
 		variant.insert()
 		item_code_by_key[key] = variant.name
 		rate_by_key[(variant.name, default_price_list)] = amount
@@ -223,6 +231,7 @@ def set_up_added_amount(item_template: str, variant) -> None:
 	template = frappe.get_cached_doc("Item", item_template)
 	for field in GIFT_CARD_ITEM_FIELDS:
 		variant.set(field, template.get(field))
+	set_hsn_code(variant, template.get("gst_hsn_code"))
 	accounting = resolve_product_accounting(get_store_company())
 	apply_gift_card_item_accounting(
 		variant,
@@ -282,6 +291,38 @@ def resolve_gift_card_category(category: str | None) -> str:
 	if frappe.db.exists("Item Group", DEFAULT_GIFT_CARD_CATEGORY):
 		return DEFAULT_GIFT_CARD_CATEGORY
 	return save_category(DEFAULT_GIFT_CARD_CATEGORY)["name"]
+
+
+def get_gift_card_product_defaults() -> dict:
+	"""The HSN / SAC code a new gift card product starts with, and whether the store needs one."""
+	code = resolve_gift_card_hsn(None, DEFAULT_GIFT_CARD_CATEGORY)
+	return {
+		"show_hsn": is_hsn_shown(),
+		"hsn_required": india.is_hsn_required(get_store_company()),
+		"gst_hsn_code": code or "",
+		"gst_hsn_label": india.get_hsn_label(code),
+	}
+
+
+def resolve_gift_card_hsn(hsn_code: str | None, category: str) -> str | None:
+	"""The chosen code, else the category's own, else the default where the store's settings accept it."""
+	if not is_hsn_shown():
+		return None
+	if code := cstr(hsn_code).strip():
+		if not frappe.db.exists("GST HSN Code", code):
+			frappe.throw(_("Choose an HSN / SAC code from the list."))
+		return code
+	if code := india.get_category_hsn(category):
+		return code
+	is_long_enough = len(DEFAULT_GIFT_CARD_HSN) >= india.get_min_hsn_digits()
+	if is_long_enough and frappe.db.exists("GST HSN Code", DEFAULT_GIFT_CARD_HSN):
+		return DEFAULT_GIFT_CARD_HSN
+	return None
+
+
+def set_hsn_code(item_doc, hsn_code: str | None) -> None:
+	if hsn_code and item_doc.meta.has_field("gst_hsn_code"):
+		item_doc.gst_hsn_code = hsn_code
 
 
 def build_gift_card_template(

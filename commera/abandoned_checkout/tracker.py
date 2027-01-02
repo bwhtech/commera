@@ -13,8 +13,8 @@ from frappe.utils import (
 	validate_email_address,
 )
 
-from commera.commera_ecommerce.doctype.commera_cart.commera_cart import get_session_cart
-from commera.guest import get_guest_cart_key, is_guest
+from commera.checkout.guest import get_guest_cart_key, is_guest
+from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
 from commera.localization import get_localization
 from commera.sdk import STORE_ORDER_TYPE
 

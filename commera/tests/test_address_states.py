@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.core import get_cart_quotation
+from commera.checkout.quotation import get_cart_quotation
 from commera.localization.address_states import (
 	AddressStateError,
 	get_address_format,

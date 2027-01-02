@@ -39,8 +39,8 @@ from commera.analytics.queries import (
 from commera.api.admin.settings import coerce_field_value
 from commera.catalog.pricing import get_default_rates, get_item_templates_by_item_code
 from commera.discounts.allocations import get_allocations
-from commera.roles import COMMERA_ADMIN
-from commera.store_config import get_store_currency
+from commera.platform.roles import COMMERA_ADMIN
+from commera.platform.store_config import get_store_currency
 
 ANALYTICS_SETTINGS_DOCTYPE = "Analytics Settings"
 
@@ -282,7 +282,7 @@ def read_window_totals(from_date, to_date):
 
 	sales_order = frappe.qb.DocType("Sales Order")
 	rows = (
-		get_permitted_orders_query([sales_order.name, sales_order.base_grand_total])
+		get_permitted_orders_query([sales_order.name, sales_order.base_grand_total, sales_order.docstatus])
 		.where(is_webshop_order(sales_order))
 		.where(sales_order.transaction_date >= from_date)
 		.where(sales_order.transaction_date <= to_date)
@@ -291,7 +291,7 @@ def read_window_totals(from_date, to_date):
 	order_names = [row.name for row in rows]
 	exclusions = get_gift_card_order_exclusions(order_names)
 	gift_card_returned = get_gift_card_returned_amounts(list(exclusions))
-	refunds_by_order = get_refund_totals_by_order(order_names)
+	refunds_by_order = get_refund_totals_by_order(order_names, orders=rows)
 	revenue, orders, refunds = 0.0, 0, 0.0
 	for row in rows:
 		order_revenue, is_merchandise = get_merchandise_order_revenue(row, exclusions)
@@ -332,6 +332,7 @@ def get_revenue_report(months: int = REPORT_MONTHS_DEFAULT, days: int = 0):
 				sales_order.base_discount_amount,
 				sales_order.currency,
 				sales_order.conversion_rate,
+				sales_order.docstatus,
 				sales_order.custom_discount_allocations,
 			]
 		)
@@ -585,7 +586,7 @@ def read_default_rates_map(item_codes: list[str]) -> dict[str, float]:
 	"""Default selling price list rates for inventory valuation, using a fast tuple query when prices are direct."""
 	if not item_codes:
 		return {}
-	from commera.base_prices import can_use_direct_item_price, is_public_price, is_valid_on
+	from commera.catalog.base_prices import can_use_direct_item_price, is_public_price, is_valid_on
 	from commera.catalog.pricing import get_selling_price_lists
 
 	if can_use_direct_item_price():

@@ -11,7 +11,7 @@ from commera.automation.reference_flows import (
 	find_abandoned_checkout_flow_name,
 )
 from commera.automation.templates import create_flow_from_template, list_automation_templates
-from commera.list_query import matches_condition, parse_list_conditions
+from commera.platform.list_query import matches_condition, parse_list_conditions
 
 FLOW_DOCTYPE = "Automation Flow"
 RUN_DOCTYPE = "Automation Run"

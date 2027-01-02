@@ -84,8 +84,10 @@ function confirmRemove(people) {
   const only = people.length === 1 ? people[0] : null
   dialog.confirm({
     title: only ? __('Remove {0}?', [only.title]) : __('Remove {0} users?', [people.length]),
-    message: __('They can no longer open this dashboard. Their account is kept.'),
-    confirmLabel: __('Remove'),
+    message: only
+      ? __('They lose access to the Commera dashboard. Their Frappe account and other ERPNext roles stay intact.')
+      : __('They lose access to the Commera dashboard. Their Frappe accounts and other ERPNext roles stay intact.'),
+    confirmLabel: __('Remove access'),
     theme: 'red',
     onConfirm: async () => {
       const { error } = await userActions.attempt(
@@ -132,7 +134,7 @@ function actionsFor(row) {
 </script>
 
 <template>
-  <SettingsPanelHeader :title="__('Users')" :description="__('People who can open this dashboard.')">
+  <SettingsPanelHeader :title="__('Users')" :description="__('People with access to this dashboard.')">
     <template v-if="!request.error || request.data" #actions>
       <Button
         variant="solid"
@@ -188,7 +190,7 @@ function actionsFor(row) {
             <span class="me-auto truncate text-base font-medium tabular-nums text-ink-gray-8" aria-live="polite">
               {{ __('{0} selected', [selected.length]) }}
             </span>
-            <Button theme="red" :label="__('Remove')" @click="confirmRemove(selected)" />
+            <Button theme="red" :label="__('Remove access')" @click="confirmRemove(selected)" />
           </div>
         </Transition>
       </div>
@@ -281,10 +283,12 @@ function actionsFor(row) {
                   icon="lucide-lock"
                   class="text-ink-gray-4"
                   :class="TOUCH_TARGET"
-                  :aria-label="__('Managed in ERPNext')"
+                  :aria-label="__('System Managers have Commera access automatically. Change their role in ERPNext.')"
                 />
               </template>
-              <p class="px-3 py-2 text-sm text-ink-gray-7">{{ __('Managed in ERPNext') }}</p>
+              <p class="px-3 py-2 text-sm text-ink-gray-7">
+                {{ __('System Managers have Commera access automatically. Change their role in ERPNext.') }}
+              </p>
             </Popover>
           </li>
         </TransitionGroup>

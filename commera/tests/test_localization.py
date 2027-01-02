@@ -81,10 +81,18 @@ class TestLocalizationResolver(IntegrationTestCase):
 		self.assertEqual(admin_path, "/products")
 
 	def test_lang_parameter_picks_a_language_when_the_path_has_no_prefix(self):
-		self.assertEqual(resolve("/api/method/commera.api.cart", "ar")[0].language.code, "ar")
-		self.assertEqual(resolve("/api/method/commera.api.cart", "ar")[0].root_prefix, "/ar")
-		self.assertEqual(resolve("/api/method/commera.api.cart", "de")[0].language.code, "en")
-		self.assertEqual(resolve("/api/method/commera.api.cart", "fr")[0].language.code, "en")
+		self.assertEqual(
+			resolve("/api/method/commera.api.storefront.cart.get_cart", "ar")[0].language.code, "ar"
+		)
+		self.assertEqual(
+			resolve("/api/method/commera.api.storefront.cart.get_cart", "ar")[0].root_prefix, "/ar"
+		)
+		self.assertEqual(
+			resolve("/api/method/commera.api.storefront.cart.get_cart", "de")[0].language.code, "en"
+		)
+		self.assertEqual(
+			resolve("/api/method/commera.api.storefront.cart.get_cart", "fr")[0].language.code, "en"
+		)
 		self.assertEqual(resolve("/ar/cart", "en")[0].language.code, "ar")
 
 	def test_available_languages_are_the_published_ones_with_the_default_first(self):
@@ -216,7 +224,7 @@ class TestSeedStorefrontLanguagesPatch(IntegrationTestCase):
 		self.assertEqual(codes(resolve("/")[0].available_languages), ["en", "fr"])
 
 	def test_a_new_store_starts_with_only_its_default_language(self):
-		from commera.migrate import seed_default_storefront_language
+		from commera.localization.languages import seed_default_storefront_language
 
 		set_storefront_languages()
 

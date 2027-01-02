@@ -6,10 +6,11 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from commera.api.signup import send_checkout_otp, verify_checkout_otp
+from commera.api.storefront.auth import send_checkout_code, sign_in_at_checkout
 from commera.checkout.addresses import replace_placeholder_names
-from commera.core import _create_party_for_user, get_otp_key
-from commera.shopper_auth import CHECKOUT
+from commera.customers.one_time_codes import get_otp_key
+from commera.customers.party import _create_party_for_user
+from commera.customers.sign_in import CHECKOUT
 
 OTP = "123456"
 
@@ -41,27 +42,27 @@ class TestCheckoutSignin(IntegrationTestCase):
 	def cache_otp(self):
 		frappe.cache.set_value(self.otp_key, OTP, expires_in_sec=60)
 
-	def test_send_checkout_otp_answers_alike_for_new_and_existing_emails(self):
+	def test_send_checkout_code_answers_alike_for_new_and_existing_emails(self):
 		with patch.dict(frappe.conf, {"developer_mode": 1}):
-			response_for_new_email = send_checkout_otp(self.email)
+			response_for_new_email = send_checkout_code(self.email)
 			first_code = frappe.cache.get_value(self.otp_key)
 
 			self.create_user("Zz")
-			response_for_existing_email = send_checkout_otp(self.email)
+			response_for_existing_email = send_checkout_code(self.email)
 
 		self.assertTrue(first_code)
 		self.assertTrue(frappe.cache.get_value(self.otp_key))
 		self.assertEqual(response_for_new_email, response_for_existing_email)
 
-	def test_send_checkout_otp_keys_the_code_on_the_lowercased_email(self):
+	def test_send_checkout_code_keys_the_code_on_the_lowercased_email(self):
 		with patch.dict(frappe.conf, {"developer_mode": 1}):
-			send_checkout_otp(f"  {self.email.upper()} ")
+			send_checkout_code(f"  {self.email.upper()} ")
 
 		self.assertTrue(frappe.cache.get_value(self.otp_key))
 
-	def test_send_checkout_otp_sends_no_code_to_a_disabled_or_staff_account(self):
+	def test_send_checkout_code_sends_no_code_to_a_disabled_or_staff_account(self):
 		with patch.dict(frappe.conf, {"developer_mode": 1}):
-			shopper_response = send_checkout_otp(self.email)
+			shopper_response = send_checkout_code(self.email)
 		self.assertTrue(frappe.cache.get_value(self.otp_key))
 		frappe.cache.delete_value(self.otp_key)
 		user = self.create_user("Zz")
@@ -74,55 +75,55 @@ class TestCheckoutSignin(IntegrationTestCase):
 					user.db_set("enabled", 1)
 					user.add_roles("System Manager")
 				with patch("frappe.sendmail") as sendmail, patch.dict(frappe.conf, {"developer_mode": 0}):
-					response = send_checkout_otp(self.email)
+					response = send_checkout_code(self.email)
 
 				self.assertEqual(response, shopper_response)
 				sendmail.assert_not_called()
 				self.assertIsNone(frappe.cache.get_value(self.otp_key))
 
-	def test_verify_checkout_otp_creates_a_user_named_after_the_email_and_signs_in(self):
+	def test_sign_in_at_checkout_creates_a_user_named_after_the_email_and_signs_in(self):
 		self.cache_otp()
 
-		verify_checkout_otp(self.email.upper(), OTP)
+		sign_in_at_checkout(self.email.upper(), OTP)
 
 		user = frappe.get_doc("User", self.email)
 		self.assertEqual(user.first_name, self.local_part)
 		self.assertIn("Customer", frappe.get_roles(self.email))
 		self.login_manager.login_as.assert_called_once_with(self.email)
 
-	def test_verify_checkout_otp_signs_an_existing_user_in_without_renaming_them(self):
+	def test_sign_in_at_checkout_signs_an_existing_user_in_without_renaming_them(self):
 		self.create_user("Asha")
 		self.cache_otp()
 
-		verify_checkout_otp(self.email, OTP)
+		sign_in_at_checkout(self.email, OTP)
 
 		self.assertEqual(frappe.db.get_value("User", self.email, "first_name"), "Asha")
 		self.login_manager.login_as.assert_called_once_with(self.email)
 
-	def test_verify_checkout_otp_refuses_a_wrong_code(self):
+	def test_sign_in_at_checkout_refuses_a_wrong_code(self):
 		self.cache_otp()
 
 		with self.assertRaisesRegex(frappe.ValidationError, "Invalid code"):
-			verify_checkout_otp(self.email, "654321")
+			sign_in_at_checkout(self.email, "654321")
 
 		self.assertFalse(frappe.db.exists("User", self.email))
 		self.login_manager.login_as.assert_not_called()
 
-	def test_verify_checkout_otp_refuses_a_staff_account(self):
+	def test_sign_in_at_checkout_refuses_a_staff_account(self):
 		user = self.create_user("Zz")
 		user.add_roles("System Manager")
 		self.cache_otp()
 
 		with self.assertRaisesRegex(frappe.AuthenticationError, "log in with your password"):
-			verify_checkout_otp(self.email, OTP)
+			sign_in_at_checkout(self.email, OTP)
 		self.login_manager.login_as.assert_not_called()
 
-	def test_verify_checkout_otp_refuses_a_disabled_account(self):
+	def test_sign_in_at_checkout_refuses_a_disabled_account(self):
 		self.create_user("Zz", enabled=0)
 		self.cache_otp()
 
 		with self.assertRaises(frappe.AuthenticationError):
-			verify_checkout_otp(self.email, OTP)
+			sign_in_at_checkout(self.email, OTP)
 
 		self.login_manager.login_as.assert_not_called()
 

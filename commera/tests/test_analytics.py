@@ -9,10 +9,10 @@ from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils import add_days, now_datetime
 
 from commera.analytics import events
-from commera.api.admin.analytics import get_base_discount_given
-from commera.api.analytics import capture
-from commera.api.analytics_dashboard import get_traffic_sources
-from commera.commera_ecommerce.doctype.storefront_analytics_event.storefront_analytics_event import (
+from commera.api.admin.analytics import get_base_discount_given, save_analytics_settings
+from commera.api.admin.analytics_dashboard import get_traffic_sources
+from commera.api.storefront.analytics import capture
+from commera.commera.doctype.storefront_analytics_event.storefront_analytics_event import (
 	StorefrontAnalyticsEvent,
 )
 from commera.tests import get_test_item
@@ -309,6 +309,44 @@ class TestCaptureSkipsStaff(AnalyticsCaptureTestBase):
 	def test_device_is_blank_without_a_request(self):
 		self.post(event="page_view")
 		self.assertEqual(self.only_captured_row(["device"])["device"], "")
+
+
+class TestAnalyticsProviderIds(IntegrationTestCase):
+	def store_settings(self, **values):
+		cleared = {"enable_ga4": 0, "ga4_measurement_id": "", "enable_facebook": 0, "fb_pixel_id": ""}
+		frappe.db.set_single_value("Analytics Settings", {**cleared, **values})
+		frappe.clear_document_cache("Analytics Settings", "Analytics Settings")
+		self.addCleanup(frappe.clear_document_cache, "Analytics Settings", "Analytics Settings")
+
+	def test_a_provider_without_its_id_is_not_turned_on(self):
+		self.store_settings()
+		for enabled_field, id_field, message in (
+			("enable_ga4", "ga4_measurement_id", "Fill in Measurement ID before enabling GA4"),
+			("enable_facebook", "fb_pixel_id", "Fill in Pixel ID before enabling Meta"),
+		):
+			for blank in ("", "  "):
+				with (
+					self.subTest(enabled_field=enabled_field, blank=blank),
+					self.assertRaisesRegex(frappe.ValidationError, message),
+				):
+					save_analytics_settings(**{enabled_field: 1, id_field: blank})
+			saved = save_analytics_settings(**{enabled_field: 1, id_field: "ZZ-1"})
+			self.assertEqual((saved[enabled_field], saved[id_field]), (1, "ZZ-1"))
+
+	def test_the_id_of_a_provider_that_is_on_is_not_cleared(self):
+		self.store_settings(enable_facebook=1, fb_pixel_id="ZZ-1")
+
+		with self.assertRaisesRegex(frappe.ValidationError, "Fill in Pixel ID"):
+			save_analytics_settings(fb_pixel_id="")
+
+		self.assertEqual(save_analytics_settings(enable_facebook=0, fb_pixel_id="")["enable_facebook"], 0)
+
+	def test_a_store_already_on_without_ids_saves_its_other_settings(self):
+		self.store_settings(enable_ga4=1, enable_facebook=1)
+
+		saved = save_analytics_settings(ga4_property_id="123", enable_first_party=1)
+
+		self.assertEqual((saved["ga4_property_id"], saved["enable_ga4"]), ("123", 1))
 
 
 class TestClearOldLogs(IntegrationTestCase):

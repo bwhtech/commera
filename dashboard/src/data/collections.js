@@ -1,5 +1,5 @@
 // The collection picker is offered from two places — one product's ⋯ menu and the Products bulk
-// bar — so the list, the wording and the count it reports live here rather than in each screen.
+// bar — so the list, the wording, and the count it reports live here rather than in each screen.
 import { computed } from 'vue'
 import { toast } from 'frappe-ui'
 import { askValue } from '../utils/confirmDialog'
@@ -42,15 +42,23 @@ const MODES = {
     action: addAction,
     title: (label) => __('Add {0} to a collection', [label]),
     message: () => __('Products keep the collections they are already in.'),
-    confirmLabel: () => __('Add'),
+    confirmLabel: () => __('Add to collection'),
     done: (count, collection) => __('{0} added to {1}', [productWord(count), collection]),
+    unchanged: (total, collection) =>
+      total === 1
+        ? __('Already in {0}', [collection])
+        : __('All selected products are already in {0}', [collection]),
   },
   remove: {
     action: removeAction,
     title: (label) => __('Remove {0} from a collection', [label]),
     message: () => __('Products keep their other collections and their category.'),
-    confirmLabel: () => __('Remove'),
+    confirmLabel: () => __('Remove from collection'),
     done: (count, collection) => __('{0} removed from {1}', [productWord(count), collection]),
+    unchanged: (total, collection) =>
+      total === 1
+        ? __('Not in {0}', [collection])
+        : __('None of the selected products are in {0}', [collection]),
   },
 }
 
@@ -65,7 +73,7 @@ export async function pickCollectionFor(itemTemplates, { label, mode = 'add', on
     return
   }
 
-  const { action, title, message, confirmLabel, done } = MODES[mode]
+  const { action, title, message, confirmLabel, done, unchanged } = MODES[mode]
   askValue({
     title: title(label),
     message: message(),
@@ -80,7 +88,9 @@ export async function pickCollectionFor(itemTemplates, { label, mode = 'add', on
 
       // The server reports which products it actually changed (one already in the collection is
       // skipped), and under which collection it resolved the name to — the toast says that.
-      toast.success(done(response.updated.length, response.collection))
+      const updatedCount = response.updated.length
+      if (updatedCount === 0) toast.info(unchanged(itemTemplates.length, response.collection))
+      else toast.success(done(updatedCount, response.collection))
       onDone?.()
       return true
     },

@@ -6,22 +6,25 @@ from frappe import _
 from frappe.utils import add_days, create_batch, nowdate
 from frappe.utils.data import cint, cstr, flt
 
-from commera.catalog.listing import get_low_stock_levels, get_shared_level, get_size_stock
-from commera.catalog.options import get_current_options, get_variant_values, sort_by_size_order
-from commera.catalog.pricing import get_size_prices
-from commera.catalog.publish import get_publish_blockers
-from commera.catalog.variant_jobs import get_active_variant_job
-from commera.category_tree import get_item_group_category
-from commera.orders.queries import get_permitted_orders_query
-from commera.product_collections import get_collections_by_product
-from commera.product_options import (
+from commera.catalog.category_tree import get_item_group_category
+from commera.catalog.collection_products import get_collections_by_product
+from commera.catalog.listing import get_size_stock
+from commera.catalog.option_rules import (
 	DEFAULT_OPTION_ATTRIBUTE,
 	DEFAULT_OPTION_VALUE,
 	MAX_PRODUCT_OPTIONS,
+	SIZE_ATTRIBUTE,
+	sort_by_size_order,
 )
+from commera.catalog.options import get_current_options, get_variant_values
+from commera.catalog.pricing import get_size_prices
+from commera.catalog.publish import get_publish_blockers
+from commera.catalog.stock import get_low_stock_levels, get_shared_level
+from commera.catalog.variant_jobs import get_active_variant_job
+from commera.orders.queries import get_permitted_orders_query
+from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.shipping.item_specs import SPEC_KEYS, get_shipping_specs
 from commera.taxes.service import read_product_tax
-from commera.utils import IN_CLAUSE_CHUNK_SIZE
 
 
 def build_product_detail(item_template: str) -> dict:
@@ -75,7 +78,15 @@ def build_product_detail(item_template: str) -> dict:
 			order_by="idx asc",
 		)
 	]
-	sizes = sort_by_size_order(size_rows, lambda row: row.size) if size_rows else []
+	values_by_item = get_variant_values([row.item_code for row in size_rows if row.item_code])
+	sizes = (
+		sort_by_size_order(
+			size_rows,
+			lambda row: values_by_item.get(row.item_code, {SIZE_ATTRIBUTE: row.size}).get(SIZE_ATTRIBUTE),
+		)
+		if size_rows
+		else []
+	)
 	images = [
 		row
 		for chunk in create_batch(variant_names, IN_CLAUSE_CHUNK_SIZE)
@@ -89,7 +100,6 @@ def build_product_detail(item_template: str) -> dict:
 
 	item_codes = [row.item_code for row in sizes if row.item_code]
 	option_attribute = configurators[0].item_attribute if configurators else None
-	values_by_item = get_variant_values(item_codes)
 	page_rank = {name: rank for rank, name in enumerate(variant_names)}
 	options = get_current_options(
 		option_attribute,

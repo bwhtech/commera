@@ -17,6 +17,9 @@ const props = defineProps({
 const money = (amount) => moneyIn(amount, props.order.currency)
 const emit = defineEmits(['confirm'])
 
+const isStorePickup = computed(() => Boolean(props.order.is_store_pickup))
+const actionLabel = computed(() => (isStorePickup.value ? __('Mark as picked up') : __('Mark as delivered')))
+
 const collected = ref('no')
 const amount = ref('')
 let requestKey = ''
@@ -49,36 +52,54 @@ function submit() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="__('Mark as delivered')" size="md">
+  <Dialog v-model:open="open" :title="actionLabel" size="md">
     <div class="space-y-3">
-      <p class="-mt-3 text-p-sm text-ink-gray-6">
+      <p v-if="!isStorePickup || pkg?.tracking" class="-mt-3 text-p-sm text-ink-gray-6">
         {{
           pkg?.tracking
             ? `${pkg.tracking.courier} ${pkg.tracking.number}`
             : __('No tracking on this package')
         }}
       </p>
-      <p class="text-base text-ink-gray-8">
-        {{ __('Did {0} pay the {1} cash on delivery?', [first, money(due)]) }}
-      </p>
-      <p v-if="cod.split" class="text-p-sm text-ink-gray-6">{{ __('Split COD order · suggested amount for this package') }}</p>
-      <TabButtons v-model="collected" :options="options" />
-      <template v-if="collected !== 'no'">
-        <TextInput
-          v-model="amount"
-          type="number"
-          :label="__('Amount collected')"
-          :aria-invalid="Boolean(error)"
-          aria-describedby="collection-hint"
-          :disabled="loading"
-        />
-        <Button v-if="cod.split" :label="__('Collect full order balance')" @click="amount = String(orderDueAmount(order))" />
+      <template v-if="canCollect">
+        <p class="text-base text-ink-gray-8">
+          {{
+            isStorePickup
+              ? __('Did {0} pay {1} at pickup?', [first, money(due)])
+              : __('Did {0} pay {1} on delivery?', [first, money(due)])
+          }}
+        </p>
+        <p v-if="cod.split" class="text-p-sm text-ink-gray-6">{{
+          isStorePickup ? __('Suggested amount for this package') : __('Split COD order · suggested amount for this package')
+        }}</p>
+        <TabButtons v-model="collected" :options="options" />
+        <template v-if="collected !== 'no'">
+          <TextInput
+            v-model="amount"
+            type="number"
+            :label="__('Amount collected')"
+            :aria-invalid="Boolean(error)"
+            aria-describedby="collection-hint"
+            :disabled="loading"
+          />
+          <Button v-if="cod.split" :label="__('Use full order balance')" @click="amount = String(orderDueAmount(order))" />
+        </template>
+        <p id="collection-hint" class="text-p-sm tabular-nums" aria-live="polite" :class="error ? 'text-ink-red-4' : 'text-ink-gray-7'">
+          <template v-if="error">{{ error }}</template>
+          <template v-else-if="collected === 'no'">{{ __('It stays due. Record it later on the payment card.') }}</template>
+          <template v-else-if="balance - Number(amount) <= 0">{{ __('Records {0} · Paid in full', [money(Number(amount))]) }}</template>
+          <template v-else>{{ __('Records {0} · {1} left due', [money(Number(amount)), money(balance - Number(amount))]) }}</template>
+        </p>
       </template>
-      <p id="collection-hint" class="text-p-sm tabular-nums" aria-live="polite" :class="error ? 'text-ink-red-4' : 'text-ink-gray-7'">
-        <template v-if="error">{{ error }}</template>
-        <template v-else-if="balance <= 0">{{ __('Paid in full') }}</template>
-        <template v-else-if="collected === 'no'">{{ __('It stays due. Record it later on the payment card.') }}</template>
-        <template v-else>{{ __('Collect {0} now · {1} left', [money(Number(amount)), money(balance - Number(amount))]) }}</template>
+      <p v-else-if="balance > 0" class="text-base text-ink-gray-8">
+        {{
+          isStorePickup
+            ? __('{0} is still due. Someone with payment access can record it after pickup.', [money(balance)])
+            : __('{0} is still due on delivery. You do not have permission to record payments — someone with payment access can record it after delivery.', [money(balance)])
+        }}
+      </p>
+      <p v-else class="text-p-sm text-ink-gray-7">
+        {{ __('Paid in full') }}
       </p>
     </div>
     <template #actions>
@@ -88,7 +109,7 @@ function submit() {
           variant="solid"
           theme="gray"
           icon-left="lucide-circle-check"
-          :label="__('Mark as delivered')"
+          :label="actionLabel"
           :loading="loading"
           :disabled="Boolean(error)"
           @click="submit"

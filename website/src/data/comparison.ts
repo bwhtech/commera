@@ -99,6 +99,18 @@ export const featureGroups: FeatureGroup[] = [
 				{ value: 'Through a third-party gateway' },
 				'IN',
 			],
+			[
+				'Cash on delivery',
+				{
+					value: 'Confirmation, capped fee, and partial collection',
+					note: 'Plus COD-only and prepaid-only discounts',
+					tone: 'win',
+				},
+				{
+					value: 'Manual payment only',
+					note: 'Fees, confirmation, partial collection, and COD discounts need apps',
+				},
+			],
 		],
 	},
 	{
@@ -117,6 +129,21 @@ export const featureGroups: FeatureGroup[] = [
 				{ value: 'Up to 2,048' },
 			],
 			[
+				'Separate page per colour',
+				{
+					value: 'Included for every product',
+					note: 'Each colour gets its own URL, photos, and size picker',
+					tone: 'win',
+				},
+				{
+					tiers: [
+						{ label: 'Basic–Advanced', value: 'Not available', cost: 'range' },
+						{ label: 'Plus', value: 'Available', cost: 4 },
+					],
+					wideTiers: true,
+				},
+			],
+			[
 				'Checkout changes',
 				{ value: 'Custom templates & hooks', note: 'Server-side code included' },
 				{
@@ -128,9 +155,28 @@ export const featureGroups: FeatureGroup[] = [
 				},
 			],
 			[
+				'Reviews and wishlist',
+				{
+					value: 'Built in, no app needed',
+					note: 'Verified-purchase reviews and customer wishlists',
+					tone: 'win',
+				},
+				{
+					value: 'Third-party apps',
+					note: 'Storefront reviews and wishlists are not built in',
+				},
+			],
+			[
 				'Gift cards',
-				{ value: 'Not built-in', note: 'On the roadmap' },
-				{ value: 'Included' },
+				{
+					value: 'Included, with ledger accounting',
+					note: ['Liability and breakage post to the ledger. ', { text: 'See gift cards', href: LINKS.giftCards }],
+					tone: 'win',
+				},
+				{
+					value: 'Included',
+					note: 'Tracks balances; liability and breakage entries need accounting software',
+				},
 			],
 			[
 				'Abandoned checkout emails',
@@ -157,6 +203,18 @@ export const featureGroups: FeatureGroup[] = [
 					tone: 'win',
 				},
 				{ value: 'Inventory by location' },
+			],
+			[
+				'Live carrier rates',
+				{
+					value: 'Included at no extra cost',
+					note: 'With markups, handling fees, and backup rates',
+					tone: 'win',
+				},
+				{
+					value: ['Advanced ', { meter: 3 }, ' and up'],
+					note: ['Grow ', { meter: 2 }, ' needs annual billing or an add-on'],
+				},
 			],
 			[
 				'Local pickup',

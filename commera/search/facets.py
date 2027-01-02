@@ -3,12 +3,12 @@ from frappe.query_builder import DocType
 from frappe.query_builder.functions import Count, Max, Min
 from pypika.terms import Field
 
-from commera.card_prices import card_prices_query
+from commera.catalog.card_prices import card_prices_query
+from commera.catalog.grid import get_product_base_query
+from commera.catalog.option_rules import DEFAULT_OPTION_VALUE, sort_by_size_order
 from commera.localization.market_prices import MarketPrices
-from commera.product_options import DEFAULT_OPTION_VALUE, size_sort_key
 from commera.search import query as search_query
-from commera.shop_data import get_category_facets
-from commera.utils import get_product_base_query
+from commera.storefront.shop_data import get_category_facets
 
 
 def get_filter_brands(filters=None):
@@ -42,7 +42,7 @@ def get_filter_sizes(filters=None):
 	color_size_item = DocType("Color Size Item")
 
 	query = query.select(color_size_item.size).distinct()
-	return sorted(query.run(pluck=True), key=size_sort_key)
+	return sort_by_size_order(query.run(pluck=True))
 
 
 # The facet's filter key, and the doctype and field its values come from.
@@ -74,7 +74,7 @@ def get_facet_counts_qb(filters: dict, key: str) -> dict[str, int]:
 	).run(as_dict=True)
 	counts = {row.value: row.count for row in rows}
 	if key == "sizes":
-		return {size: counts[size] for size in sorted(counts, key=size_sort_key)}
+		return {size: counts[size] for size in sort_by_size_order(counts)}
 	return counts
 
 

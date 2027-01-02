@@ -173,7 +173,11 @@
 					</div>
 					{% endif %}
 					{{ market_offer("accept_market_switch()") }}
-					<button type="submit" :disabled="busy" :aria-busy="busy === 'address'" class="button-primary relative w-full">{{ _("Continue") }}{{ spinner("busy === 'address'", "size-5 text-on-brand") }}</button>
+					<button type="submit" :disabled="busy" :aria-busy="busy === 'address'" class="button-primary relative w-full">
+						<span x-show="!is_digital_only && delivery_method !== 'pickup'">{{ _("Continue to delivery options") }}</span>
+						<span x-cloak x-show="is_digital_only || delivery_method === 'pickup'">{{ _("Continue to payment") }}</span>
+						{{ spinner("busy === 'address'", "size-5 text-on-brand") }}
+					</button>
 				</div>
 				<p x-show="error && step === 'address'" x-text="error" role="alert" class="text-base text-ink-red-7"></p>
 			</form>
@@ -216,7 +220,7 @@
 							<span><bdi x-text="method.title"></bdi></span>
 						</label>
 					</template>
-					<p x-show="!payment_methods.length" class="text-md text-ink-gray-6">{{ _("No payment methods are available. Please contact the store.") }}</p>
+					<p x-show="!payment_methods.length" x-text="(!delivery_unavailable && state?.cod_refusal_reason) || {{ _("No payment methods are available. Please contact the store.") | tojson | forceescape }}" class="text-md text-ink-gray-6"></p>
 				</div>
 				<div x-cloak x-show="!needs_shipping_option && collects_phone" class="flex flex-col gap-2">
 					<label for="payment-phone" class="field-label">{{ _("M-Pesa phone number") }}</label>

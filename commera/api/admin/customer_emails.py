@@ -12,9 +12,8 @@ from commera.automation.reference_flows import (
 	get_abandoned_checkout_flow_config,
 	update_abandoned_checkout_flow_config,
 )
-from commera.core import OTP_EXPIRY_SECONDS
-from commera.localization import StorefrontLanguages
-from commera.notifications import (
+from commera.customers.one_time_codes import OTP_EXPIRY_SECONDS
+from commera.emails.notifications import (
 	ALWAYS_ON_EMAILS,
 	EMAIL_LABELS,
 	deliver_customer_email,
@@ -23,8 +22,10 @@ from commera.notifications import (
 	get_brand_context,
 	get_customer_email_setting,
 	get_order_context,
+	get_wholesale_approved_context,
 	render_customer_email,
 )
+from commera.localization import StorefrontLanguages
 from commera.sdk import STORE_ORDER_TYPE
 
 SETTINGS_DOCTYPE = "Commera Settings"
@@ -92,7 +93,9 @@ def send_test_email(email: str) -> dict:
 		frappe.throw(_("Place a test order on your store first. This email shows an order."))
 	language = sales_order.language if sales_order else None
 	with print_language(language):
-		deliver_customer_email(email, [recipient], get_preview_args(email, sales_order), language=language)
+		deliver_customer_email(
+			email, [recipient], get_preview_args(email, sales_order), language=language, now=True
+		)
 	return {"recipient": recipient}
 
 
@@ -212,6 +215,11 @@ def get_quote_ready_args() -> dict:
 	}
 
 
+def get_wholesale_approved_args() -> dict:
+	user = frappe.db.get_value("User", frappe.session.user, ["first_name", "email"], as_dict=True)
+	return get_wholesale_approved_context(user.first_name, user.email, StorefrontLanguages.load().default)
+
+
 def get_abandoned_checkout_args() -> dict:
 	existing = frappe.get_list(
 		"Commera Abandoned Checkout",
@@ -304,6 +312,7 @@ SAMPLE_EMAIL_ARGS = {
 	"sign_in_code": get_sign_in_code_args,
 	"back_in_stock": get_back_in_stock_args,
 	"quote_ready": get_quote_ready_args,
+	"wholesale_approved": get_wholesale_approved_args,
 	"abandoned_checkout": get_abandoned_checkout_args,
 	"gift_card_issued": get_gift_card_issued_args,
 	"gift_card_received": get_gift_card_received_args,

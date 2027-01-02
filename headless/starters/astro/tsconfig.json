@@ -1,0 +1,9 @@
+{
+	"extends": "astro/tsconfigs/strict",
+	"compilerOptions": {
+		"noUncheckedIndexedAccess": true,
+		"exactOptionalPropertyTypes": true
+	},
+	"include": [".astro/types.d.ts", "src/**/*", "test/**/*"],
+	"exclude": ["dist"]
+}

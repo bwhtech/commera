@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Alert, Button, Dialog, toast, useColorScheme } from 'frappe-ui'
 import AppPageHeader from '../components/AppPageHeader.vue'
@@ -10,13 +10,13 @@ import TaskHeading from '../components/home/TaskHeading.vue'
 import TaskList from '../components/home/TaskList.vue'
 import TaskListSkeleton from '../components/home/TaskListSkeleton.vue'
 import SkeletonText from '../components/SkeletonText.vue'
-import { canPublish } from '../data/boot'
+import { canPublish, isMcpSettingsAvailable } from '../data/boot'
 import { trySubmit, useAdminAction, useAdminRead } from '../data/api'
 import { areDomainsKnown, customDomain, loadDomains } from '../data/cloudDomains'
 import { onSettingsClose } from '../ia/settings'
 import { importsLanded } from '../data/importFlow'
 import { openAddProduct } from '../data/addProduct'
-import { buildHomeTasks, describeStoreStatus, listBlockers, storeSlug } from '../data/home'
+import { buildHomeTasks, describePublishWarning, describeStoreStatus, storeSlug } from '../data/home'
 import { isStorefrontPublished } from '../data/storefront'
 import { __ } from '../data/translation'
 import { dismissTask, dismissedTasks, homeArrival, lastTaskLayout, restoreTasks } from '../ia/homeTasks'
@@ -41,8 +41,9 @@ const previewImage = computed(() =>
 
 onMounted(loadDomains)
 
-const arrival = homeArrival.entrance
-homeArrival.entrance = null
+const ConnectAgentDialog = defineAsyncComponent(() => import('../components/onboarding/ConnectAgentDialog.vue'))
+const arrival = homeArrival.value
+homeArrival.value = null
 // Each beat starts closer to the last and travels less, so the three land as one wave.
 const ENTRANCES = {
   load: { duration: 'duration-300', delays: ['delay-0', 'delay-[40ms]', 'delay-[70ms]'] },
@@ -116,6 +117,7 @@ const status = computed(() => {
 const publishOpen = ref(false)
 const unpublishOpen = ref(false)
 const storeName = computed(() => home.value?.store_name || __('your store'))
+const publishWarning = computed(() => describePublishWarning(blockers.value))
 
 async function setPublished(published, close) {
   if (!(await trySubmit(publishAction, { published: published ? 1 : 0 }))) return
@@ -227,7 +229,7 @@ async function copyLink() {
                 :aria-hidden="isLive || undefined"
               >
                 <span class="lucide-lock size-3.5 shrink-0" aria-hidden="true" />
-                {{ canPublish ? __('Visitors see a coming-soon page.') : __('Ask a system manager to publish this store.') }}
+                {{ canPublish ? __('Visitors see a coming-soon page.') : __('Ask a site admin to publish this store.') }}
               </p>
             </div>
           </Transition>
@@ -275,14 +277,16 @@ async function copyLink() {
     </Transition>
   </PageBody>
 
+  <ConnectAgentDialog v-if="arrival === 'onboarding' && isMcpSettingsAvailable" />
+
   <Dialog
     v-model:open="publishOpen"
-    :title="blockers.length ? __('Publish before you can sell?') : __('Publish {0}?', [storeName])"
+    :title="publishWarning ? publishWarning.title : __('Publish {0}?', [storeName])"
     icon="lucide-rocket"
-    :theme="blockers.length ? 'amber' : 'green'"
+    :theme="publishWarning ? 'amber' : 'green'"
     :message="
-      blockers.length
-        ? __('You have not set up {0} yet. Visitors can browse, but checkout will not work.', [listBlockers(blockers)])
+      publishWarning
+        ? publishWarning.message
         : __('Anyone with the link to {0} can browse and buy. You can make it private again any time.', [host])
     "
     :actions="publishActions"

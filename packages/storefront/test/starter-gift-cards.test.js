@@ -62,7 +62,7 @@ function make_page(commera = {}) {
 				this.detail = init.detail;
 			}
 		},
-		document: { addEventListener() {} },
+		document: { addEventListener() {}, documentElement: { lang: 'en' } },
 		sessionStorage: make_storage(),
 		history: { replaceState() {} },
 		location: {
@@ -195,7 +195,7 @@ test('format_recipient_summary delegates to commera.gift_cards with localized me
 			recipient_email: 'maya@example.com',
 			send_on: '2026-12-30',
 		}),
-		'Recipient: Maya Ali (maya@example.com) · Sends on Dec 30, 2026',
+		'For Maya Ali (maya@example.com)\nSends on Dec 30, 2026',
 	);
 });
 
@@ -278,6 +278,65 @@ function make_checkout_instance(page, overrides = {}) {
 		...overrides,
 	});
 }
+
+test('gift cards cover the estimated tax before an address and give way to the saved amounts after', () => {
+	const page = make_page();
+	const form = make_checkout_instance(page);
+	// Alpine reads the nested summary first and the checkout form after it, with one shared `this`.
+	const summary = Object.create(
+		form,
+		Object.getOwnPropertyDescriptors(page.order_summary()),
+	);
+	const card = (gift_card, amount, balance) => ({
+		gift_card,
+		amount,
+		balance,
+		remaining_balance: balance - amount,
+	});
+	const cart = {
+		total: 200,
+		estimated_tax: { label: 'GST', total: 10 },
+		applied_gift_cards: [card('GC-1', 200, 1660)],
+		gift_card_total: 200,
+	};
+	form.$store = { cart: { cart } };
+
+	assert.equal(form.total, 210);
+	assert.equal(form.applied_gift_cards[0].amount, 210);
+	assert.equal(form.applied_gift_cards[0].remaining_balance, 1450);
+	assert.equal(form.gift_card_total, 210);
+	assert.equal(form.amount_due, 0);
+	assert.equal(summary.applied_gift_cards[0].amount, 210);
+	assert.equal(summary.gift_card_total, 210);
+	assert.equal(summary.amount_due, 0);
+
+	cart.applied_gift_cards = [card('GC-1', 150, 150), card('GC-2', 50, 55)];
+	assert.deepEqual(
+		form.applied_gift_cards.map((row) => row.amount),
+		[150, 55],
+	);
+	assert.equal(form.amount_due, 5);
+
+	form.state = {
+		shipping_address: { name: 'ADDR-1' },
+		summary: {
+			total: 260,
+			shipping: 50,
+			amount_due: 0,
+			applied_gift_cards: [card('GC-1', 260, 1660)],
+			gift_card_total: 260,
+		},
+	};
+	form.editing_address = true;
+	assert.equal(form.total, 210);
+	assert.equal(summary.gift_card_total, 210);
+	assert.equal(form.gift_card_total, 210);
+	form.editing_address = false;
+	assert.equal(form.gift_card_total, 260);
+	assert.equal(summary.gift_card_total, 260);
+	assert.equal(form.applied_gift_cards[0].remaining_balance, 1400);
+	assert.equal(form.amount_due, 0);
+});
 
 test('digital-only checkout skips shipping options, submits billing address only, and proceeds to payment', async () => {
 	const saved_addresses_payloads = [];
@@ -592,7 +651,8 @@ test('gift_card_recipient_form sets error_field, focuses offending field, and fe
 			select_variant: (product) => product.variants[0],
 		},
 		format: {
-			money: (amount) => `₹${Number(amount).toFixed(2)}`,
+			money: (amount, currency, precision = 2) =>
+				`₹${Number(amount).toFixed(precision)}`,
 		},
 	});
 	const product = page.product_form({
@@ -613,12 +673,14 @@ test('gift_card_recipient_form sets error_field, focuses offending field, and fe
 	};
 	product.register_recipient_form(form);
 
-	assert.equal(product.gift_preview_recipient, '');
+	assert.equal(product.is_gifting, false);
+	assert.equal(product.gift_note.name, '');
 	assert.equal(product.format_denomination(product.variants[0]), '₹500');
 
 	form.send_to_recipient = true;
 	form.recipient_name = 'Aanya Patel';
-	assert.equal(product.gift_preview_recipient, 'Aanya Patel');
+	assert.equal(product.is_gifting, true);
+	assert.equal(product.gift_note.name, 'Aanya Patel');
 
 	assert.equal(form.validate(), false);
 	assert.equal(form.error_field, 'recipient_email');
@@ -631,10 +693,34 @@ test('gift_card_recipient_form sets error_field, focuses offending field, and fe
 	assert.equal(form.error, '');
 
 	form.recipient_email = 'aanya@example.com';
+	form.schedule(true);
+	assert.equal(form.send_on, sdk.gift_cards.local_iso_date(1));
+	form.send_on = '';
+	assert.equal(form.validate(), false);
+	assert.equal(form.error_field, 'send_on');
+	form.schedule(false);
+	assert.equal(form.send_on, '');
+	assert.equal(form.validate(), true);
+	focused.length = 1;
+
+	form.recipient_email = 'aanya@example.com';
 	form.send_on = '2000-01-01';
 	assert.equal(form.validate(), false);
 	assert.equal(form.error_field, 'send_on');
 	assert.deepEqual(focused, ['recipient_email', 'send_on']);
+});
+
+test('a gift card amount in a number format without decimals keeps its thousands', () => {
+	const page = make_page({ format: { money: () => '¥10,000' } });
+	const variant = { id: 'GC', title: '10000', price: 10000, available: true };
+	const product = page.product_form({
+		is_gift_card: true,
+		currency: 'JPY',
+		options: [],
+		variants: [variant],
+		variant_id: 'GC',
+	});
+	assert.equal(product.format_denomination(variant), '¥10,000');
 });
 
 test('checkout.open_code_input expands mobile summary and focuses #discount-code', () => {
@@ -699,4 +785,41 @@ test('gift_card_view skips copy when code is omitted for non-redeemable cards', 
 	assert.equal(copied, false);
 	assert.equal(view.copied, false);
 	assert.equal(view.copy_error, '');
+});
+
+test('the send date calendar stays inside the allowed dates and closes on a pick', () => {
+	const page = make_page();
+	const form = page.gift_card_recipient_form();
+	form.$nextTick = () => {};
+	form.$refs = { send_on: { focus() {} } };
+	form.min_date = '2026-12-29';
+	form.max_date = '2027-02-10';
+	form.schedule(true);
+	assert.equal(form.calendar_open, true);
+
+	form.focus_date = '2026-12-31';
+	assert.equal(form.has_previous_month, false);
+	assert.equal(form.days.length, 31);
+	assert.equal(form.days[0].column, 3);
+	assert.deepEqual(
+		Array.from(
+			form.days.filter((day) => !day.disabled),
+			(day) => day.number,
+		),
+		[29, 30, 31],
+	);
+
+	const press = (key) => form.move_day({ key, preventDefault() {} });
+	press('ArrowRight');
+	assert.equal(form.focus_date, '2027-01-01');
+	press('PageUp');
+	assert.equal(form.focus_date, '2026-12-29');
+	form.focus_date = '2027-01-31';
+	press('PageDown');
+	assert.equal(form.focus_date, '2027-02-10');
+	assert.equal(form.has_next_month, false);
+
+	form.pick_day('2027-02-03');
+	assert.equal(form.send_on, '2027-02-03');
+	assert.equal(form.calendar_open, false);
 });

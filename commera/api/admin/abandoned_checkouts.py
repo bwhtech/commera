@@ -11,7 +11,7 @@ from commera.automation.reference_flows import (
 	get_abandoned_checkout_flow_config,
 	update_abandoned_checkout_flow_config,
 )
-from commera.notifications import seed_customer_emails, send_abandoned_checkout_email
+from commera.emails.notifications import seed_customer_emails, send_abandoned_checkout_email
 
 SETTINGS_DOCTYPE = "Commera Settings"
 

@@ -3,13 +3,15 @@ from frappe import _
 from frappe.utils import create_batch
 from frappe.utils.data import cint, cstr, flt
 
-from commera.cart_charges import get_charge_lines, read_order_taxes
+from commera.checkout.charges import get_charge_lines, read_order_taxes
 from commera.commera_payment_gateways.shopper_payment import get_order_gateway_details
 from commera.discounts.allocations import get_allocations
-from commera.gift_cards.redemption import get_gift_card_allocations
+from commera.gift_cards.allocations import get_gift_card_allocations
 from commera.orders.lifecycle import MAX_PAGE_LENGTH, describe_state, read_orders
 from commera.orders.payments import describe_payment_state, read_paid_orders
-from commera.plugin_events import read_shipping_addresses, validate_plugin_fieldnames
+from commera.orders.pickup import is_store_pickup
+from commera.orders.snapshot import read_shipping_addresses
+from commera.plugins.fields import validate_plugin_fieldnames
 from commera.sdk.lines import LineProducts
 from commera.sdk.types import Order
 from commera.shipping.fulfilment import get_provider_pickup_address, new_shipment
@@ -109,6 +111,7 @@ def get_order_result(
 		"payment_receipt_label": gateway.get("receipt_label"),
 		"is_paid": cstr(order.name) in paid_orders,
 		"is_cancelled": cint(order.docstatus) == 2,
+		"is_store_pickup": is_store_pickup(order),
 		"status": order.custom_ecommerce_status,
 		"stage": describe_state(order, order.lifecycle),
 		"shipping": charge_lines["shipping"],
@@ -120,13 +123,16 @@ def get_order_result(
 			{
 				"line_id": line.name,
 				"item_code": line.item_code,
-				"title": products.get_order_title(line.item_code, line.item_name),
+				"title": products.get_order_title(
+					line.item_code, line.item_name, with_options=not line.commera_is_gift_card
+				),
 				"size": line.size,
 				"qty": flt(line.qty),
 				"delivered_qty": flt(line.delivered_qty),
 				"rate": flt(line.rate),
 				"amount": flt(line.amount),
 				"image": line.image,
+				"is_gift_card": bool(line.commera_is_gift_card),
 				"discount": flt(line.custom_code_discount) * flt(line.qty),
 				"attributes": frappe.parse_json(line.custom_line_attributes or "{}"),
 			}

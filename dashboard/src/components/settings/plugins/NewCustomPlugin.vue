@@ -82,7 +82,7 @@ async function createInStudio(title) {
 </script>
 
 <template>
-  <PluginHeader :title="__('New plugin')" @back="emit('back')" />
+  <PluginHeader :title="__('New custom plugin')" @back="emit('back')" />
 
   <SettingsBody v-scroll-fade class="text-balance">
     <TabButtons v-model="mode" :options="MODES" :aria-label="__('How to add the plugin')" />

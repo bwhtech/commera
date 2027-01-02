@@ -51,7 +51,7 @@
 						<span class="whitespace-nowrap">{{ _("Requested {0}").format(commera.format.date(quote.date)) }}</span>
 						{% if quote.valid_till and quote.status in ("Quoted", "Expired") %}
 						<span class="hidden text-ink-gray-4 sm:inline" aria-hidden="true">·</span>
-						<span class="whitespace-nowrap">{{ _("Valid until {0}").format(commera.format.date(quote.valid_till)) }}</span>
+						<span class="whitespace-nowrap">{{ (_("Expired {0}") if quote.status == "Expired" else _("Valid until {0}")).format(commera.format.date(quote.valid_till)) }}</span>
 						{% elif quote.needed_by and quote.status == "Requested" %}
 						<span class="hidden text-ink-gray-4 sm:inline" aria-hidden="true">·</span>
 						<span class="whitespace-nowrap">{{ _("Needed by {0}").format(commera.format.date(quote.needed_by)) }}</span>
@@ -64,8 +64,8 @@
 				</div>
 				{% if quote.can_pay %}
 				<a href="#review-and-pay" class="button-secondary button-small shrink-0">
-					<span x-show="is_cod">{{ _("Continue to order") }}</span>
-					<span x-show="!is_cod">{{ _("Continue to pay") }}</span>
+					<span x-show="no_payment_due || is_cod">{{ _("Review and place order") }}</span>
+					<span x-show="!no_payment_due && !is_cod">{{ _("Review and pay") }}</span>
 				</a>
 				{% elif quote.order_link and not (quote.status == "Accepted" and quote.sales_order) %}
 				<a href="{{ quote.order_link | e }}" class="button-primary button-small">{{ _("View order") }}</a>
@@ -151,7 +151,7 @@
 							:aria-busy="busy === 'decline'"
 							class="relative inline-flex h-10 items-center justify-center rounded-lg border border-outline-red-4 bg-surface-base px-4 text-sm font-medium text-ink-red-7 transition-colors hover:bg-surface-red-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-red-4"
 						>
-							{{ _("Confirm withdrawal") }}
+							{{ _("Withdraw request") }}
 							{{ spinner("busy === 'decline'", "size-4 text-ink-red-7") }}
 						</button>
 						<button type="button" @click="close_decline()" :disabled="Boolean(busy)" class="button-secondary button-small">{{ _("Keep request") }}</button>
@@ -252,12 +252,17 @@
 							<dd class="tabular" x-html="money(payable_total)">{{ commera.format.money_html(quote.grand_total, quote.currency) }}</dd>
 						</div>
 					</dl>
+					{% if summary.cod_fee and quote.sales_order %}
+					<p class="ms-auto mt-1.5 max-w-sm text-end text-sm text-ink-gray-6">{{ _("The order includes a cash on delivery fee of {0}. Order total: {1}.").format(commera.format.money(summary.cod_fee.amount, quote.currency), commera.format.money(summary.cod_fee.total, quote.currency)) }}</p>
+					{% elif summary.cod_fee and payment_methods %}
+					<p x-cloak x-show="!is_cod" class="ms-auto mt-1.5 max-w-sm text-end text-sm text-ink-gray-6">{{ _("For cash on delivery, an additional {0} will be included.").format(commera.format.money(summary.cod_fee.amount, quote.currency)) }}</p>
+					{% endif %}
 					{% if quote.savings > 0 %}
 					<p class="ms-auto mt-1.5 max-w-sm text-end text-xs font-medium {{ 'text-ink-gray-6' if quote.status == 'Superseded' else 'text-ink-green-7' }}">
 						{% if quote.status == "Superseded" %}
 						{{ _("Savings in this revision: {0}").format(commera.format.money(quote.savings, quote.currency)) }}
 						{% else %}
-						{{ _("You save {0} vs. list").format(commera.format.money(quote.savings, quote.currency)) }}
+						{{ _("You save {0} off regular price").format(commera.format.money(quote.savings, quote.currency)) }}
 						{% endif %}
 					</p>
 					{% endif %}
@@ -446,6 +451,7 @@
 					x-transition:leave-end="motion-safe:opacity-0 motion-safe:-translate-y-1"
 					class="space-y-3 border-t border-outline-gray-2 pt-4"
 				>
+					<p class="text-sm text-ink-gray-7">{{ _("Declining closes this quote permanently. You'll need to request a new quote to order at custom pricing.") }}</p>
 					<label class="flex flex-col gap-1.5">
 						<span class="field-label">{{ _("Reason") }} <span class="font-normal text-ink-gray-6">({{ _("optional") }})</span></span>
 						<textarea x-ref="declineReason" x-model="decline_reason" rows="2" placeholder="{{ _('Note for the seller') }}" class="field min-h-16 py-2 max-sm:resize-none max-sm:text-[16px]"></textarea>
@@ -458,7 +464,7 @@
 							:aria-busy="busy === 'decline'"
 							class="relative inline-flex h-10 items-center justify-center rounded-lg border border-outline-red-4 bg-surface-base px-4 text-sm font-medium text-ink-red-7 transition-colors hover:bg-surface-red-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-red-4"
 						>
-							{{ _("Confirm decline") }}
+							{{ _("Decline quote") }}
 							{{ spinner("busy === 'decline'", "size-4 text-ink-red-7") }}
 						</button>
 						<button type="button" @click="close_decline()" :disabled="Boolean(busy)" class="button-secondary button-small">{{ _("Keep quote") }}</button>
@@ -478,11 +484,11 @@
 					{% else %}
 					<div>
 						<p class="text-sm font-medium text-ink-gray-6">{{ _("Delivery address") }}</p>
-						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.shipping_address.lines | join(', ') | e if quote.shipping_address else _("Not set yet") }}</p>
+						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.shipping_address.lines | join(', ') | e if quote.shipping_address else _("Not set") }}</p>
 					</div>
 					<div>
 						<p class="text-sm font-medium text-ink-gray-6">{{ _("Billing address") }}</p>
-						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.billing_address.lines | join(', ') | e if quote.billing_address else _("Not set yet") }}</p>
+						<p class="mt-1 text-sm text-ink-gray-8">{{ quote.billing_address.lines | join(', ') | e if quote.billing_address else _("Not set") }}</p>
 					</div>
 					{% endif %}
 				{% endif %}

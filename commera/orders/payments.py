@@ -11,13 +11,14 @@ from frappe.utils.data import cint, cstr, flt, getdate
 from pypika import Table
 from pypika.terms import Criterion, ExistsCriterion, Function, Term
 
+from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.commera_payment_gateways.doctype.gateway_payment_request.gateway_payment_request import (
 	read_gateway_refunds,
 )
-from commera.core import COD_PAYMENT_MODE
-from commera.doc_events.payment_entry import is_manual_refund_gateway, read_gateway_requests
+from commera.commera_payment_gateways.payment_entry import is_manual_refund_gateway, read_gateway_requests
 from commera.orders.packages import locking_reads, payable_total
-from commera.roles import is_commera_admin
+from commera.orders.pickup import is_store_pickup
+from commera.platform.roles import is_commera_admin
 
 PAYMENT_REMARK_PREFIX = "Commera payment · "
 REFUND_ORDER_REMARK_PREFIX = "Refund for Sales Order "
@@ -411,7 +412,75 @@ def read_paid_orders(
 				totals.refunds.append({"name": entry.name, "amount": amount, "date": date})
 		totals.refunded = flt(totals.refunded, allocated.precision)
 		paid_orders[key] = totals
-	return paid_orders
+	missing = [cstr(name) for name in order_names if cstr(name) not in paid_orders]
+	return paid_orders | read_cancelled_order_refunds(
+		missing, orders=orders, permitted_payments=permitted_payments
+	)
+
+
+def read_cancelled_order_refunds(
+	order_names: list[str], *, orders: dict | list | None = None, permitted_payments=None
+) -> dict:
+	rows = orders.values() if isinstance(orders, dict) else orders or ()
+	docstatus_by_order = {cstr(row.name): row.get("docstatus") for row in rows}
+	cancelled = [name for name in order_names if docstatus_by_order.get(name) == 2]
+	unknown = [name for name in order_names if docstatus_by_order.get(name) is None]
+	if unknown:
+		cancelled += frappe.get_all("Sales Order", {"name": ["in", unknown], "docstatus": 2}, pluck="name")
+	if not cancelled:
+		return {}
+	order = frappe.qb.DocType("Sales Order")
+	payout = frappe.qb.DocType("Payment Entry")
+	query = (
+		frappe.qb.from_(order)
+		.join(payout)
+		.on((payout.party_type == "Customer") & refund_order_match(order, payout))
+		.select(
+			order.name.as_("order_name"),
+			order.currency,
+			order.conversion_rate,
+			payout.name,
+			payout.posting_date,
+			payout.paid_amount,
+			payout.base_paid_amount,
+			payout.paid_from_account_currency,
+			Case().when(is_settled_refund(payout), 1).else_(0).as_("settled"),
+		)
+		.where(order.name.isin(cancelled))
+		.where(payout.payment_type == "Pay")
+		.where(payout.docstatus == 1)
+	)
+	if permitted_payments is not None:
+		query = query.where(payout.name.isin(permitted_payments))
+	refunded_orders = defaultdict(
+		lambda: frappe._dict(
+			received=0.0, base_received=0.0, refunded=0.0, base_refunded=0.0, refunded_on=None, refunds=[]
+		)
+	)
+	for row in query.run(as_dict=True):
+		totals = refunded_orders[cstr(row.order_name)]
+		amount = flt(
+			payment_amount_in(row, row.currency, flt(row.conversion_rate) or 1),
+			frappe.get_precision("Sales Order", "grand_total", row.currency),
+		)
+		totals.received += amount
+		totals.base_received += flt(row.base_paid_amount)
+		if row.settled:
+			date = getdate(row.posting_date)
+			totals.refunded += amount
+			totals.base_refunded += flt(row.base_paid_amount)
+			totals.refunded_on = max(date, totals.refunded_on or date)
+			totals.refunds.append({"name": row.name, "amount": amount, "date": date})
+	for request in read_gateway_requests(cancelled):
+		if flt(request.refund_amount) > 0 and cstr(request.ref_docname) not in refunded_orders:
+			rate = flt(request.order_conversion_rate) or 1
+			refunded_orders[cstr(request.ref_docname)].update(
+				received=flt(request.amount),
+				base_received=flt(request.amount) * rate,
+				refunded=flt(request.refund_amount),
+				base_refunded=flt(request.refund_amount) * rate,
+			)
+	return dict(refunded_orders)
 
 
 def describe_payment_state(order, paid_orders: dict) -> dict:
@@ -423,7 +492,10 @@ def describe_payment_state(order, paid_orders: dict) -> dict:
 	if totals and totals.get("zero_due"):
 		return {"key": "paid", "label": _("Paid")}
 	if not (totals and totals.received) and order.custom_ecommerce_payment_mode == "COD":
-		return {"key": "cod", "label": _("Cash on delivery")}
+		return {
+			"key": "cod",
+			"label": _("Pay at pickup") if is_store_pickup(order) else _("Cash on delivery"),
+		}
 	if not (totals and totals.received):
 		return {"key": "pending", "label": _("Payment pending")}
 	if totals.refunded >= totals.received:
@@ -573,14 +645,14 @@ class OriginalPaymentEntry(Term):
 			.where(payment.amended_from > "")
 		)
 		root = (
-			frappe.qb.with_(seed.union_all(parents), chain.get_table_name(), recursive=True)
+			frappe.qb.with_(seed.union_all(parents), chain.get_table_name())
 			.from_(chain)
 			.select(chain.name)
 			.join(payment)
 			.on(chain.name == payment.name)
 			.where(NullIf(payment.amended_from, "").isnull())
 		)
-		query = root.get_sql()
+		query = root.get_sql().replace("WITH ", "WITH RECURSIVE ", 1)
 		if frappe.db.db_type == "mariadb":
 			# Visit parents by primary key, starting from the small set produced by each iteration.
 			query = query.replace("FROM `refund_amendments` JOIN ", "FROM `refund_amendments` STRAIGHT_JOIN ")
