@@ -3,10 +3,11 @@
 
 import frappe
 from bwh_payments_core.connectors.telr.gateway import TelrGateway
-from frappe.model.document import Document
+
+from commera.commera_payment_gateways.gateway_settings import GatewaySettings
 
 
-class TelrGatewaySettings(Document, TelrGateway):
+class TelrGatewaySettings(GatewaySettings, TelrGateway):
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -27,6 +28,7 @@ class TelrGatewaySettings(Document, TelrGateway):
 		treat_authorised_as_paid: DF.Check
 	# end: auto-generated types
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def get_account_information(self):
+		self.check_permission("write")
 		return super().get_account_information()

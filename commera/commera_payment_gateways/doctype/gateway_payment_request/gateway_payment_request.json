@@ -287,7 +287,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-16 00:00:00.000000",
+ "modified": "2027-01-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Commera Payment Gateways",
  "name": "Gateway Payment Request",
@@ -308,8 +308,7 @@
   },
   {
    "read": 1,
-   "role": "Accounts User",
-   "write": 1
+   "role": "Accounts User"
   },
   {
    "permlevel": 1,

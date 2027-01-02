@@ -6,11 +6,12 @@ from urllib.parse import parse_qs, urlsplit
 import frappe
 from bwh_payments_core.connectors.mpesa.gateway import MpesaGateway
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils.data import cstr
 
+from commera.commera_payment_gateways.gateway_settings import GatewaySettings
 
-class MpesaGatewaySettings(Document, MpesaGateway):
+
+class MpesaGatewaySettings(GatewaySettings, MpesaGateway):
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -35,6 +36,7 @@ class MpesaGatewaySettings(Document, MpesaGateway):
 	def validate(self):
 		if self.enabled and not self.has_webhook_secret():
 			self.webhook_secret = frappe.generate_hash(length=32)
+		super().validate()
 		self.validate_mpesa_settings()
 		self.validate_callback_url()
 
@@ -48,14 +50,6 @@ class MpesaGatewaySettings(Document, MpesaGateway):
 		else:
 			message = _("Connected to the Daraja sandbox.")
 		return {**result, "message": message}
-
-	def has_webhook_secret(self) -> bool:
-		raw = cstr(self.webhook_secret).strip()
-		if not raw:
-			return False
-		if set(raw) == {"*"}:
-			return bool(self.get_password("webhook_secret", raise_exception=False))
-		return True
 
 	def validate_callback_url(self):
 		callback_url = cstr(self.callback_url).strip()

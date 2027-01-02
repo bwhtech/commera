@@ -4,6 +4,8 @@ from frappe.contacts.doctype.address.address import get_company_address
 from frappe.utils.data import cint, cstr, flt, today
 
 from commera.platform.compat import is_linked_to_party
+from commera.platform.db import latest_committed_reads
+from commera.platform.request_keys import lock_claim, save_claim_result
 from commera.shipping.item_specs import get_parcel_dimensions, get_shipping_specs
 from commera.shipping.providers import get_available_shipping_providers, get_provider, is_offline_provider
 
@@ -13,12 +15,13 @@ ORDER_CHOICE_FIELDS = ("custom_shipping_provider", "custom_shipping_service_code
 DESCRIPTION_LENGTH = 140
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_shipment(delivery_note: str) -> str:
 	source = frappe.get_doc("Delivery Note", delivery_note)
 	source.check_permission("read")
 
-	if existing := get_open_shipment(delivery_note):
+	claim = lock_claim(["create_shipment", source.name])
+	if existing := get_open_shipment(source.name, latest_shipment=claim.result):
 		frappe.throw(
 			_("Shipment {0} already covers Delivery Note {1}").format(
 				frappe.bold(existing), frappe.bold(delivery_note)
@@ -47,6 +50,7 @@ def create_shipment(delivery_note: str) -> str:
 	)
 	shipment.append("shipment_delivery_note", {"delivery_note": delivery_note})
 	shipment.insert()
+	save_claim_result(claim, shipment.name)
 	return shipment.name
 
 
@@ -100,7 +104,9 @@ def validate_carrier_booking(choice: dict):
 		)
 
 
-def get_open_shipment(delivery_note: str) -> str | None:
+def get_open_shipment(delivery_note: str, latest_shipment: str | None) -> str | None:
+	if latest_shipment and is_shipment_open(latest_shipment, delivery_note):
+		return latest_shipment
 	shipments = frappe.get_all(
 		"Shipment",
 		filters=[["docstatus", "<", 2], ["Shipment Delivery Note", "delivery_note", "=", delivery_note]],
@@ -108,6 +114,22 @@ def get_open_shipment(delivery_note: str) -> str | None:
 		limit=1,
 	)
 	return shipments[0] if shipments else None
+
+
+def is_shipment_open(shipment: str, delivery_note: str) -> bool:
+	# Locking reads: a plain one misses a shipment committed while this request waited for its claim.
+	with latest_committed_reads():
+		return bool(
+			frappe.db.get_value(
+				"Shipment", {"name": shipment, "docstatus": ["<", 2]}, "name", for_update=True
+			)
+			and frappe.db.get_value(
+				"Shipment Delivery Note",
+				{"parent": shipment, "delivery_note": delivery_note},
+				"name",
+				for_update=True,
+			)
+		)
 
 
 def get_sales_order(delivery_note) -> str | None:

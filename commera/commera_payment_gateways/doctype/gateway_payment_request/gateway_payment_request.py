@@ -57,11 +57,16 @@ class GatewayPaymentRequest(Document, GatewayPaymentRequestMixin):
 
 	@frappe.whitelist()
 	def sync_status(self):
+		# run_doc_method can build this document from values the browser sent, so read the saved ones.
+		self.reload()
 		return super().sync_status()
 
 	@frappe.whitelist()
 	def sync_refunds(self):
-		return super().sync_refunds()
+		"""Read access is enough: it only records what the gateway answers, as sync_status does."""
+		self.reload()
+		frappe.has_permission(self.doctype, "read", self, throw=True)
+		self.update_pending_refunds()
 
 	def refund(self, amount: float | None = None, payment_entry: str | None = None) -> dict:
 		# The Payment Entry hook supplies the amount in account currency.

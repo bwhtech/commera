@@ -2,10 +2,11 @@
 # For license information, please see license.txt
 
 from bwh_payments_core.connectors.razorpay.gateway import RazorpayGateway
-from frappe.model.document import Document
+
+from commera.commera_payment_gateways.gateway_settings import GatewaySettings
 
 
-class RazorpayGatewaySettings(Document, RazorpayGateway):
+class RazorpayGatewaySettings(GatewaySettings, RazorpayGateway):
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
