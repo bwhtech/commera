@@ -8,6 +8,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qsl
 
 import frappe
+import html5lib
 from frappe.permissions import add_permission
 from frappe.utils import set_request
 
@@ -163,6 +164,45 @@ class TestBuilderThemes(ProductDetailPriceTestCase):
 		for value in (listing["title"], listing["query"], listing["active_filters"][0]["label"]):
 			self.assertNotIn("<img", value)
 			self.assertIn("&lt;img", value)
+
+	def test_the_page_head_shows_a_product_name_as_it_was_typed(self):
+		frappe.db.set_value(
+			"Style Attribute Variant", {"route": self.handle}, "display_name", 'Ben & Jerry\'s <M> "Tee"'
+		)
+		frappe.clear_cache()
+		self.publish(PRODUCT_DETAIL)
+		self.activate(THEME)
+
+		renderer = BuilderThemePageRenderer(f"en/products/{self.handle}")
+		self.assertTrue(renderer.can_render())
+		html = renderer.render().get_data(as_text=True)
+
+		[og_title] = [
+			meta.get("content")
+			for meta in html5lib.parse(html, namespaceHTMLElements=False).iter("meta")
+			if meta.get("property") == "og:title"
+		]
+		self.assertIn('Ben & Jerry\'s <M> "Tee"', og_title)
+
+	def test_the_listing_head_escapes_the_search_query_in_metatags(self):
+		self.publish(PRODUCT_LISTING)
+		self.activate(THEME)
+		query = 'Ben & Jerry\'s "Tee" <M>'
+		self.addCleanup(setattr, frappe.local, "form_dict", frappe.local.form_dict)
+		frappe.local.form_dict = frappe._dict(search=query)
+
+		renderer = BuilderThemePageRenderer("en/products")
+		self.assertTrue(renderer.can_render())
+		html = renderer.render().get_data(as_text=True)
+
+		[og_title] = [
+			meta.get("content")
+			for meta in html5lib.parse(html, namespaceHTMLElements=False).iter("meta")
+			if meta.get("property") == "og:title"
+		]
+		self.assertIn(query, og_title)
+		self.assertIn("&lt;M&gt;", html)
+		self.assertNotIn("<M>", html)
 
 	def test_renderer_serves_only_published_pages_of_the_live_builder_theme(self):
 		self.activate(THEME)
