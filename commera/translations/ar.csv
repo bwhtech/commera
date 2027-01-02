@@ -7235,3 +7235,17 @@ Select the URL and copy it manually.,حدّد الرابط وانسخه يدوي
 Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
+Qty {0} eligible,الكمية المؤهلة {0}
+Decrease return quantity for {0},تقليل كمية الإرجاع لـ {0}
+Increase return quantity for {0},زيادة كمية الإرجاع لـ {0}
+Reason for returning {0},سبب إرجاع {0}
+Note for returning {0},ملاحظة لإرجاع {0}
+Could not copy automatically,تعذّر النسخ تلقائيًا
+Could not submit your return request. Please try again.,تعذّر إرسال طلب الإرجاع. يُرجى المحاولة مرة أخرى.
+Could not cancel this order. Please try again.,تعذّر إلغاء هذا الطلب. يُرجى المحاولة مرة أخرى.
+Return quantity,كمية الإرجاع
+Select items to return,اختر العناصر المراد إرجاعها
+Estimated refund,المبلغ المسترد التقديري
+Refunds follow store approval and receipt of your return.,يُصرف الاسترداد بعد موافقة المتجر على الإرجاع واستلامه.
+Return request under review,طلب الإرجاع قيد المراجعة
+We'll email you once the store reviews it.,سنرسل لك بريدًا إلكترونيًا فور مراجعة المتجر للطلب.

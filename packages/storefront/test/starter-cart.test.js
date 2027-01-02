@@ -328,6 +328,55 @@ test('requesting a return includes per-item comments trimmed', async () => {
 			],
 		},
 	]);
+	assert.equal(detail.just_submitted_return, true);
+});
+
+test('order_detail tracks unit counts, inline error fallbacks, escape guards, and package returnability', async () => {
+	const { context, components } = load_starter();
+	context.commera = {
+		orders: {
+			request_return: async () => {
+				throw new Error('');
+			},
+		},
+	};
+	const detail = components.order_detail({
+		name: 'SO-002',
+		currency: 'INR',
+		returnable_items: [
+			{ item_code: 'SKU-1', max_qty: 2, rate: 500, refund_per_unit: 450 },
+			{ item_code: 'SKU-2', max_qty: 1, rate: 300, refund_per_unit: 300 },
+		],
+		labels: {
+			one_unit: '1 unit',
+			many_units: '{0} units',
+			return_error_fallback: 'Try again later.',
+		},
+	});
+	detail.$nextTick = (fn) => fn();
+	detail.$refs = {};
+	detail.init();
+	detail.show_return = true;
+	detail.selected = ['SKU-1'];
+
+	assert.equal(detail.selected_unit_count, 2);
+	assert.equal(detail.selected_count_label, '2 units');
+	assert.equal(detail.item_refund_amount(detail.returnable_items[0]), 900);
+	assert.equal(detail.is_package_fully_returnable(['SKU-1', 'SKU-2']), true);
+	assert.equal(detail.is_package_fully_returnable(['SKU-1', 'SKU-3']), false);
+
+	detail.handle_escape({ target: { tagName: 'INPUT', type: 'text' } });
+	assert.equal(detail.show_return, true);
+	detail.handle_escape({ target: { tagName: 'SELECT' } });
+	assert.equal(detail.show_return, true);
+	detail.handle_escape({ target: { tagName: 'INPUT', type: 'checkbox' } });
+	assert.equal(detail.show_return, false);
+
+	detail.show_return = true;
+	await detail.request_return();
+	assert.equal(detail.return_error, 'Try again later.');
+	assert.equal(detail.error, '');
+	assert.equal(detail.busy, false);
 });
 
 test('the option picker falls through to an available variant and names it in the URL', () => {
