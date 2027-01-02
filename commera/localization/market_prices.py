@@ -1,6 +1,7 @@
 """The prices of the request's market, from its own price lists. Commera converts no currency, so a
 secondary market sells only items with a price in its sale or compare-at price list."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 import frappe
@@ -27,6 +28,8 @@ class MarketPrices:
 	@classmethod
 	def current(cls) -> "MarketPrices":
 		base = cls.of(get_localization().market)
+		if getattr(frappe.local, "commera_public_market_prices", False):
+			return base
 		price_list = get_wholesale_list(base.currency, get_wholesale_customer())
 		if price_list:
 			# Public compare-at prices would silently make missing wholesale items purchasable at retail.
@@ -83,3 +86,14 @@ class MarketPrices:
 			if row.price_list == self.compare_at_price_list:
 				compare_at[row.item_code] = flt(row.rate)
 		return sale, compare_at
+
+
+@contextmanager
+def public_market_prices():
+	"""Resolve MarketPrices.current() using public market lists only."""
+	previous = getattr(frappe.local, "commera_public_market_prices", False)
+	frappe.local.commera_public_market_prices = True
+	try:
+		yield
+	finally:
+		frappe.local.commera_public_market_prices = previous

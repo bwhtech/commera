@@ -13,6 +13,7 @@ from commera.discovery.seo import default_store_description, truncate_descriptio
 from commera.discovery.sitemap import SEGMENT_CONFIG, get_segment_filters
 from commera.localization.formatter import get_fraction_precision
 from commera.localization.languages import Language
+from commera.localization.market_prices import public_market_prices
 from commera.localization.markets import Market, StorefrontMarkets
 from commera.localization.urls import url as localized_url
 from commera.platform.store_config import get_store_currency
@@ -210,8 +211,8 @@ def get_indexable_products(limit: int) -> tuple[list[dict], bool]:
 	)
 	if not names[:limit]:
 		return [], len(names) > limit
-	# The list and the cards read the same rates.
-	with memoize_public_rates():
+	# The list and the cards read the same public market rates.
+	with public_market_prices(), memoize_public_rates():
 		cards = get_product_list(product_list=names[:limit], page_length=limit)
 		return catalog.get_product_cards(cards), len(names) > limit
 

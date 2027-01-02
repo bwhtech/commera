@@ -13,6 +13,7 @@ from frappe.utils import cstr, flt, get_files_path, get_url
 from commera.discovery import seo
 from commera.discovery.og.chromium import get_preview_from_html
 from commera.localization import get_localization
+from commera.localization.market_prices import public_market_prices
 from commera.shop_themes.render import render_themed_template
 from commera.storefront.branding import get_brand_assets
 
@@ -73,7 +74,8 @@ def build_variant_card_context(variant_doc, with_price=True):
 	"""`with_price` False drops the price: a secondary market's card would show the store price."""
 	from commera.catalog.product_page import get_product_detail
 
-	detail = get_product_detail(variant_doc.route)
+	with public_market_prices():
+		detail = get_product_detail(variant_doc.route)
 	brand = ""
 	price = ""
 	photo_url = None
@@ -116,7 +118,8 @@ def get_variant_card_version(variant_doc) -> str:
 	localization = get_localization()
 	market = localization.market.handle if localization.market else ""
 	text = [localization.language.code, market, seo.get_store_name(), get_card_title(variant_doc)]
-	detail = get_product_detail(variant_doc.route) or {}
+	with public_market_prices():
+		detail = get_product_detail(variant_doc.route) or {}
 	price = [cstr(detail.get("selected_price")), cstr(detail.get("currency"))]
 	return frappe.as_json([str(variant_doc.modified), *text, *price])
 
