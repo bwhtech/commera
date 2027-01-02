@@ -26,7 +26,13 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 
 	from commera.platform.validation import parse_json_arg
 
-	items = parse_json_arg(items, list, _("Items to return"), default=[])
+	items = parse_json_arg(
+		items,
+		list,
+		_("Items to return"),
+		default=[],
+		type_error=_("Items to return must be a list of objects."),
+	)
 	if not all(isinstance(item, dict) and isinstance(item.get("item_code"), str) for item in items):
 		frappe.throw(_("Items to return must be a list of objects."))
 
@@ -48,14 +54,14 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 		lines = available.get(code)
 		if not lines:
 			if any(row.item_code == code and row.qty < 0 for row in rows):
-				problems.append(_("{0}: already returned or has a pending return.").format(label))
+				problems.append(_("{0}: has already been returned or has a pending return.").format(label))
 				continue
 			deadlines = [
 				row.last_return_date for row in rows if row.item_code == code and row.last_return_date
 			]
 			if deadlines and not is_window_open(max(deadlines)):
 				problems.append(
-					_("{0}: return window closed on {1}.").format(
+					_("{0}: the return period for this item has expired (ended {1}).").format(
 						label, frappe.utils.formatdate(max(deadlines))
 					)
 				)

@@ -158,6 +158,15 @@ def markup_matches(source: str, translation: str) -> bool:
 	return get_markup_mismatch(source, translation) is None
 
 
+def format_markup_token(token) -> str:
+	if isinstance(token, tuple):
+		field, spec, conversion = token
+		suffix = f"!{conversion}" if conversion else ""
+		fmt = f":{spec}" if spec else ""
+		return f"{{{field}{suffix}{fmt}}}"
+	return str(token)
+
+
 def get_markup_mismatch(source: str, translation: str) -> str | None:
 	try:
 		expected = get_markup(source)
@@ -169,13 +178,13 @@ def get_markup_mismatch(source: str, translation: str) -> str | None:
 		return f"translation {err}"
 	if expected == actual:
 		return None
-	missing = list((expected - actual).elements())
-	extra = list((actual - expected).elements())
+	missing = [format_markup_token(token) for token in (expected - actual).elements()]
+	extra = [format_markup_token(token) for token in (actual - expected).elements()]
 	parts = []
 	if missing:
-		parts.append(f"missing {missing!r}")
+		parts.append(f"missing {', '.join(missing)}")
 	if extra:
-		parts.append(f"extra {extra!r}")
+		parts.append(f"extra {', '.join(extra)}")
 	return ", ".join(parts)
 
 

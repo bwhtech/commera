@@ -63,10 +63,9 @@ def verify_otp(email: str, otp: str, purpose: str | None = None):
 				)
 			break
 	frappe.throw(
-		_("This code is invalid or has expired. Check the code or request a new one.")
+		_("Invalid code. Check the code or request a new one.")
 		if purpose
-		else _("This OTP is invalid or has expired. Check the code or request a new one."),
-		frappe.AuthenticationError,
+		else _("Invalid OTP. Check the code or request a new one.")
 	)
 
 

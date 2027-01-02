@@ -298,7 +298,7 @@ def resolve_app_function(
 	# Keeps an app from pointing a condition or method at frappe internals or another app.
 	path = cstr(path)
 	if not path.startswith(f"{app}."):
-		return None, f"'{path}' must start with '{app}.' (cannot point outside {app})."
+		return None, f"'{path}' must be inside {app} (start with '{app}.')."
 	try:
 		obj = frappe.get_attr(path)
 	except (ImportError, ModuleNotFoundError) as err:

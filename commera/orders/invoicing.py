@@ -30,24 +30,6 @@ def gateway_mode_of_payment(gateway: str) -> str:
 	return mode_of_payment
 
 
-def get_gateway_accounting_error(company: str, gateway: str) -> str | None:
-	"""Check that ERPNext can post a Payment Entry for `gateway` in `company` before capturing money."""
-	mode_of_payment = frappe.db.get_value("Mode of Payment", (gateway or "").strip(), "name")
-	if not mode_of_payment:
-		return f"No Mode of Payment exists matching gateway '{gateway}'."
-	try:
-		bank = get_default_bank_cash_account(
-			company, "Cash", mode_of_payment=mode_of_payment, fetch_balance=False
-		)
-	except Exception as err:
-		return f"Mode of Payment '{mode_of_payment}' has no usable account for Company '{company}': {err}"
-	if not (bank and bank.get("account")):
-		return (
-			f"Mode of Payment '{mode_of_payment}' has no default account configured for Company '{company}'."
-		)
-	return None
-
-
 def create_sales_invoice(
 	sales_order,
 	payment_mode: str,

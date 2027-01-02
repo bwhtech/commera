@@ -101,7 +101,7 @@ class TestUpdateReview(ReviewsTestCase):
 		name = self.make_review()
 
 		frappe.set_user("Guest")
-		with self.assertRaises(frappe.ValidationError):
+		with self.assertRaises(frappe.PermissionError):
 			update_review(name, 1, "Guest edit", "Guest comment")
 
 	def test_unknown_review_is_rejected(self):

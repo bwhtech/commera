@@ -7288,14 +7288,14 @@ Order {0} has already been delivered and can't be cancelled. You can request a r
 You do not have permission to cancel order {0}.,ليس لديك صلاحية لإلغاء الطلب {0}.
 {0}: no longer available to pack.,{0}: لم يعد متاحًا للتغليف.
 "{0}: requested {1}, only {2} remaining to ship.","{0}: المطلوب {1}، المتبقي للشحن {2} فقط."
-{0}: already returned or has a pending return.,{0}: تم إرجاعه بالفعل أو لديه طلب إرجاع قيد الانتظار.
-{0}: return window closed on {1}.,{0}: انتهت فترة الإرجاع في {1}.
+{0}: has already been returned or has a pending return.,{0}: تم إرجاعه بالفعل أو لديه طلب إرجاع قيد الانتظار.
+{0}: the return period for this item has expired (ended {1}).,{0}: انتهت فترة الإرجاع لهذا المنتج (انتهت في {1}).
 {0}: cannot be returned online. Contact the store.,{0}: لا يمكن إرجاعه عبر الإنترنت. تواصل مع المتجر.
 Gift card {0} currency {1} does not match {2}.,عملة بطاقة الهدايا {0} ({1}) لا تطابق {2}.
 Gift card {0} has no remaining balance.,لا يوجد رصيد متبقٍ في بطاقة الهدايا {0}.
 Too many wrong codes. Please request a new one.,رموز خاطئة كثيرة جدًا. يرجى طلب رمز جديد.
-This code is invalid or has expired. Check the code or request a new one.,هذا الرمز غير صالح أو منتهي الصلاحية. تحقّق من الرمز أو اطلب رمزًا جديدًا.
-This OTP is invalid or has expired. Check the code or request a new one.,رمز التحقق هذا غير صالح أو منتهي الصلاحية. تحقّق من الرمز أو اطلب رمزًا جديدًا.
+Invalid code. Check the code or request a new one.,الرمز غير صالح. تحقّق من الرمز أو اطلب رمزًا جديدًا.
+Invalid OTP. Check the code or request a new one.,رمز التحقق غير صالح. تحقّق من الرمز أو اطلب رمزًا جديدًا.
 Could not load this plugin. Check your connection and reload the page.,تعذّر تحميل هذه الإضافة. تحقّق من اتصالك وأعد تحميل الصفحة.
 This plugin ran into an unexpected error. Reload the page or check its settings.,واجهت هذه الإضافة خطأ غير متوقع. أعد تحميل الصفحة أو راجع إعداداتها.
 Enter a whole number from 0 to {0}.,أدخل عددًا صحيحًا من 0 إلى {0}.

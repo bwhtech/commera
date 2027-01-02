@@ -183,7 +183,10 @@ class AppScaffold:
 			label = "Settings"
 		else:
 			if not name:
-				raise click.ClickException(f"Missing name for {kind}: run `bench commera add {kind} <name>`.")
+				raise click.ClickException(
+					f"Missing name for {kind}: use 1-40 lowercase letters, digits, and hyphens "
+					f"(`bench commera add {kind} <name>`)."
+				)
 			if not NAME_PATTERN.fullmatch(name):
 				suggested = re.sub(r"[^a-z0-9-]+", "-", name.lower()).strip("-")[:40]
 				hint = f" Try '{suggested}'." if suggested and NAME_PATTERN.fullmatch(suggested) else ""

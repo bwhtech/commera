@@ -205,7 +205,7 @@ class TestOrdersCancellationAndReturnsSeam(IntegrationTestCase):
 		# Another user cannot cancel.
 		frappe.set_user(self.other)
 		self.assertFalse(can_cancel_order(self.order))
-		self.assertRaises(frappe.ValidationError, validate_can_cancel, self.order)
+		self.assertRaises(frappe.PermissionError, validate_can_cancel, self.order)
 
 		# A carrier Shipment in Ready To Ship (with no Delivery Note) must block both view and server.
 		frappe.set_user("Administrator")

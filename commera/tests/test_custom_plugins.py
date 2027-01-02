@@ -142,7 +142,7 @@ class TestCustomPluginRecord(CustomPluginTestCase):
 	def test_a_frappe_without_studio_islands_says_so(self):
 		self.make_studio_app()
 		with patch("commera.plugins.custom.has_studio_islands", return_value=False):
-			with self.assertRaisesRegex(frappe.PermissionError, "newer version of Frappe"):
+			with self.assertRaisesRegex(frappe.ValidationError, "newer version of Frappe"):
 				self.make_plugin()
 
 

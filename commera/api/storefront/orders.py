@@ -28,7 +28,13 @@ def get_return_options(name: str) -> ReturnOptions:
 def request_return(name: str, items: list | str) -> ReturnOptions:
 	from commera.platform.validation import parse_json_arg
 
-	items = parse_json_arg(items, list, _("Items to return"), default=[])
+	items = parse_json_arg(
+		items,
+		list,
+		_("Items to return"),
+		default=[],
+		type_error=_("Items to return must be a list of objects."),
+	)
 	if not all(isinstance(item, dict) for item in items):
 		frappe.throw(_("Items to return must be a list of objects."))
 	return account.request_return(cstr(name), items)

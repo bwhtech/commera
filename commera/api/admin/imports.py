@@ -345,10 +345,13 @@ def row_messages(rows, message):
 	return [{"row": row["row"], "title": row["title"], "message": message} for row in rows]
 
 
+USER_FACING_IMPORT_ERRORS = (frappe.ValidationError, frappe.PermissionError, frappe.DoesNotExistError)
+
+
 def get_error_message(error, *, message_start: int, fallback: str) -> str:
 	logged = frappe.local.message_log[message_start:]
 	del frappe.local.message_log[message_start:]
-	if isinstance(error, frappe.ValidationError):
+	if isinstance(error, USER_FACING_IMPORT_ERRORS):
 		if message := strip_html(str(error)):
 			return message
 		printed = logged[-1] if logged else {}
@@ -369,7 +372,7 @@ def import_group(group, file_urls_by_key, outcome):
 		item_template = create_group_product(group)
 	except Exception as creation_error:
 		frappe.db.rollback(save_point=savepoint)
-		if not isinstance(creation_error, frappe.ValidationError):
+		if not isinstance(creation_error, USER_FACING_IMPORT_ERRORS):
 			frappe.log_error(title=f"CSV product import failed: {group['title']}"[:140])
 		message = get_error_message(
 			creation_error,
@@ -390,7 +393,7 @@ def import_group(group, file_urls_by_key, outcome):
 		outcome["images_attached"] += attach_group_images(item_template, group, file_urls_by_key)
 	except Exception as image_error:
 		frappe.db.rollback(save_point=image_savepoint)
-		if not isinstance(image_error, frappe.ValidationError):
+		if not isinstance(image_error, USER_FACING_IMPORT_ERRORS):
 			frappe.log_error(title=f"CSV image import failed: {group['title']}"[:140])
 		message = get_error_message(
 			image_error,

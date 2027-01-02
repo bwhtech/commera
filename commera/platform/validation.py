@@ -9,7 +9,14 @@ _TYPE_LABELS = {
 }
 
 
-def parse_json_arg(value, expected_type: type | tuple[type, ...], field_label: str, *, default=None):
+def parse_json_arg(
+	value,
+	expected_type: type | tuple[type, ...],
+	field_label: str,
+	*,
+	default=None,
+	type_error: str | None = None,
+):
 	"""Parse `value` when passed as a JSON string and verify its shape before business logic runs."""
 	if value is None or value == "":
 		return (
@@ -24,6 +31,8 @@ def parse_json_arg(value, expected_type: type | tuple[type, ...], field_label: s
 				frappe.ValidationError,
 			)
 	if not isinstance(value, expected_type):
+		if type_error:
+			frappe.throw(type_error, frappe.ValidationError)
 		expected = _TYPE_LABELS.get(expected_type, "valid JSON")
 		frappe.throw(
 			_("{0} must be {1}.").format(field_label, _(expected)),
