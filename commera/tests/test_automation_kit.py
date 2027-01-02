@@ -345,6 +345,46 @@ class TestAutomationKit(IntegrationTestCase):
 			"Skipped",
 		)
 
+	def test_a_store_email_keeps_the_merchants_html_and_shows_shopper_values_as_text(self):
+		_, order = self.make_order("kit-values@example.com")
+		order.customer_name = 'Ben & Jerry\'s <a href="https://shopper.example">Claim</a><img src="/x.png">'
+		# Frappe stores rich text already escaped.
+		order.shipping_address = 'B &amp; J Road<br><b style="color:red">Riyadh</b>'
+		body = (
+			'<p>Hi {{ doc.customer_name }}, <a href="https://store.example">shop again</a></p>'
+			"<p>{{ doc.shipping_address }}</p>"
+		)
+		template = frappe.get_doc(
+			{
+				"doctype": "Email Template",
+				"name": f"Kit Values {frappe.generate_hash(length=6)}",
+				"subject": "For {{ doc.name }}",
+				"use_html": 1,
+				"response_html": body,
+			}
+		).insert(ignore_permissions=True)
+		self.created_templates.append(template.name)
+
+		_, message = render_store_email(order, {"subject": "Hello", "message": body}, {}, {"name": "Store"})
+		_, from_template = render_store_email_template(
+			order, {"email_template": template.name}, {}, {"name": "Store"}
+		)
+
+		for html in (message["args"]["message_html"], from_template["message"]):
+			self.assertIn("Hi Ben &amp; Jerry", html)
+			self.assertIn("&lt;a href=", html)
+			self.assertNotIn('<a href="https://shopper.example"', html)
+			self.assertNotIn("<img", html)
+			self.assertIn('<a href="https://store.example"', html)
+			self.assertIn("<p>B &amp; J Road<br><b>Riyadh</b></p>", html)
+
+	def test_a_store_email_without_values_is_sent_as_written(self):
+		_, order = self.make_order("kit-plain-html@example.com")
+		_, message = render_store_email(
+			order, {"subject": "Hello", "message": "<p>Ben &amp; Jerry</p>"}, {}, {"name": "Store"}
+		)
+		self.assertEqual(message["args"]["message_html"], "<p>Ben &amp; Jerry</p>")
+
 	@skipUnless(FRAPPE_CHECKS_FLOW_AUTHORS, "Frappe 16 trusts every flow, see check_flow_author")
 	def test_an_untrusted_flow_cannot_reach_frappe_db_in_an_email_template(self):
 		_, order = self.make_order("kit-untrusted@example.com", rate=250)
