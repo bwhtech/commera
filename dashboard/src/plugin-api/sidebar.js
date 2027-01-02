@@ -1,4 +1,5 @@
 import { toast } from 'frappe-ui'
+import { errorMessage } from '../data/errors'
 import { appLocation, openPluginSettings } from '../ia/plugins'
 import { __ } from '../data/translation'
 
@@ -21,6 +22,6 @@ export async function runSidebarAction(entry) {
     })
   } catch (error) {
     console.error(`[commera plugin ${entry.key}]`, error)
-    toast.error(__("{0} couldn't run", [label]))
+    toast.error(__("{0} couldn't run", [label]), { description: errorMessage(error) })
   }
 }

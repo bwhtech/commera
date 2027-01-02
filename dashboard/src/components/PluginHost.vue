@@ -3,6 +3,7 @@ import { computed, onErrorCaptured, provide, ref, shallowRef, toRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { __, PLUGIN_CONTEXT } from '../plugin-api/context'
+import { errorMessage } from '../data/errors'
 import EmptyState from './EmptyState.vue'
 import { appLocation, openPluginSettings } from '../ia/plugins'
 
@@ -23,7 +24,15 @@ const failedTitle = computed(() => __("{0} couldn't load", [label.value]))
 const failure = ref(null)
 
 function fail(error) {
-  failure.value = error?.message || String(error)
+  if (typeof error === 'string') {
+    failure.value = error
+  } else if (/Failed to fetch dynamically imported module|Importing a module script failed/i.test(error?.message ?? '')) {
+    failure.value = __('Could not load this plugin. Check your connection and reload the page.')
+  } else if (error instanceof TypeError || error instanceof ReferenceError || error instanceof SyntaxError) {
+    failure.value = __('This plugin ran into an unexpected error. Reload the page or check its settings.')
+  } else {
+    failure.value = errorMessage(error, __('This plugin ran into an unexpected error. Reload the page or check its settings.'))
+  }
   emit('failed')
   console.error(`[commera plugin ${props.entry.key}]`, error)
 }

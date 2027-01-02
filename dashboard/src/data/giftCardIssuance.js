@@ -291,9 +291,16 @@ export function validateIssueDraft(draft) {
   }
   if (draft.sendToRecipient) {
     const email = String(draft.recipientEmail ?? '').trim()
-    if (!email || !email.includes('@')) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       errors.recipientEmail = __('Enter a valid recipient email address.')
     }
+    if (draft.sendOn && draft.expiresOn && String(draft.sendOn) > String(draft.expiresOn)) {
+      errors.sendOn = __('Send date cannot be after the expiry date.')
+    }
+  }
+  const purchaserEmail = String(draft.purchaserEmail ?? '').trim()
+  if (purchaserEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(purchaserEmail)) {
+    errors.purchaserEmail = __('Enter a valid purchaser email address.')
   }
   return errors
 }

@@ -7268,3 +7268,63 @@ Reload order status,إعادة تحميل حالة الطلب
 Check this value. This change is unsaved.,تحقّق من هذه القيمة. هذا التغيير غير محفوظ.
 Enter a valid amount of 0 or more.,أدخل مبلغًا صالحًا يساوي 0 أو أكثر.
 Enter a valid charge of 0 or more.,أدخل رسومًا صالحة تساوي 0 أو أكثر.
+Set quantity to {0},تعيين الكمية إلى {0}
+Couldn't save your latest changes. Check your connection.,تعذّر حفظ أحدث تغييراتك. تحقّق من اتصالك.
+No products match your search or filters.,لا توجد منتجات تطابق بحثك أو عوامل التصفية.
+Invalid code. Check the code or request a new one.,الرمز غير صالح. تحقّق من الرمز أو اطلب رمزًا جديدًا.
+Could not send a verification code. Please try again.,تعذّر إرسال رمز التحقق. يرجى المحاولة مرة أخرى.
+Enter the verification code sent to,أدخل رمز التحقق المرسل إلى
+Enter your name,أدخل اسمك
+Delete this saved address?,هل تريد حذف هذا العنوان المحفوظ؟
+Could not update your profile. Please try again.,تعذّر تحديث ملفك الشخصي. يرجى المحاولة مرة أخرى.
+Cart items,عناصر السلة
+Items to return,عناصر الإرجاع
+Wishlist items,عناصر المفضلة
+Review must be {0} characters or fewer (currently {1}).,يجب ألا يتجاوز التقييم {0} حرف (حاليًا {1}).
+Quote lines,بنود عرض السعر
+Order {0} is already cancelled.,الطلب {0} ملغى بالفعل.
+Order {0} has already shipped and can't be cancelled. You can request a return once it is delivered.,تم شحن الطلب {0} بالفعل ولا يمكن إلغاؤه. يمكنك طلب إرجاع بعد تسليمه.
+Order {0} has already been delivered and can't be cancelled. You can request a return instead.,تم تسليم الطلب {0} بالفعل ولا يمكن إلغاؤه. يمكنك طلب إرجاع بدلًا من ذلك.
+You do not have permission to cancel order {0}.,ليس لديك صلاحية لإلغاء الطلب {0}.
+{0}: no longer available to pack.,{0}: لم يعد متاحًا للتغليف.
+"{0}: requested {1}, only {2} remaining to ship.","{0}: المطلوب {1}، المتبقي للشحن {2} فقط."
+{0}: already returned or has a pending return.,{0}: تم إرجاعه بالفعل أو لديه طلب إرجاع قيد الانتظار.
+{0}: return window closed on {1}.,{0}: انتهت فترة الإرجاع في {1}.
+{0}: cannot be returned online. Contact the store.,{0}: لا يمكن إرجاعه عبر الإنترنت. تواصل مع المتجر.
+Gift card {0} currency {1} does not match {2}.,عملة بطاقة الهدايا {0} ({1}) لا تطابق {2}.
+Gift card {0} has no remaining balance.,لا يوجد رصيد متبقٍ في بطاقة الهدايا {0}.
+Too many wrong codes. Please request a new one.,رموز خاطئة كثيرة جدًا. يرجى طلب رمز جديد.
+This code is invalid or has expired. Check the code or request a new one.,هذا الرمز غير صالح أو منتهي الصلاحية. تحقّق من الرمز أو اطلب رمزًا جديدًا.
+This OTP is invalid or has expired. Check the code or request a new one.,رمز التحقق هذا غير صالح أو منتهي الصلاحية. تحقّق من الرمز أو اطلب رمزًا جديدًا.
+Could not load this plugin. Check your connection and reload the page.,تعذّر تحميل هذه الإضافة. تحقّق من اتصالك وأعد تحميل الصفحة.
+This plugin ran into an unexpected error. Reload the page or check its settings.,واجهت هذه الإضافة خطأ غير متوقع. أعد تحميل الصفحة أو راجع إعداداتها.
+Enter a whole number from 0 to {0}.,أدخل عددًا صحيحًا من 0 إلى {0}.
+Choose at least 1 item to return.,اختر عنصرًا واحدًا على الأقل للإرجاع.
+Pick a charge account to collect COD fees,اختر حساب الرسوم لتحصيل رسوم الدفع عند الاستلام
+"A COD charge is set, but no charge account is selected. Pick one below so checkout can apply the fee.","تم تعيين رسوم الدفع عند الاستلام، لكن لم يتم اختيار حساب رسوم. اختر حسابًا أدناه لتطبيق الرسوم عند الدفع."
+Review workflow,مراجعة سير العمل
+Enter an endpoint URL.,أدخل رابط نقطة النهاية.
+Endpoint URL must start with https://.,يجب أن يبدأ رابط نقطة النهاية بـ https://.
+Enter a valid URL starting with https://.,أدخل رابطًا صالحًا يبدأ بـ https://.
+Pick at least one event.,اختر حدثًا واحدًا على الأقل.
+Enter a minimum amount above zero.,أدخل حدًا أدنى أكبر من الصفر.
+Your session expired. Sign in again to continue.,انتهت صلاحية جلستك. سجّل الدخول مرة أخرى للمتابعة.
+This file is too large to upload. Choose a smaller file and try again.,هذا الملف كبير جدًا للرفع. اختر ملفًا أصغر وحاول مرة أخرى.
+Too many requests. Wait a moment and try again.,طلبات كثيرة جدًا. انتظر لحظة وحاول مرة أخرى.
+The store server is temporarily busy. Try again in a moment.,خادم المتجر مشغول مؤقتًا. حاول مرة أخرى بعد لحظة.
+This record was changed elsewhere. Reload to get the latest version before saving.,تم تعديل هذا السجل في مكان آخر. أعد التحميل للحصول على أحدث نسخة قبل الحفظ.
+You do not have permission to do this. Ask a site admin for access.,ليس لديك صلاحية للقيام بذلك. اطلب الوصول من مدير الموقع.
+"Check the file size and format, then try again.","تحقّق من حجم الملف وصيغته، ثم حاول مرة أخرى."
+Send date cannot be after the expiry date.,لا يمكن أن يكون تاريخ الإرسال بعد تاريخ الانتهاء.
+Enter a valid purchaser email address.,أدخل بريدًا إلكترونيًا صالحًا للمشتري.
+Mark 1 order as ready for pickup?,تحديد طلب واحد كجاهز للاستلام؟
+Mark 1 order as shipped?,تحديد طلب واحد كمُشحون؟
+Update {0} orders?,تحديث {0} طلبات؟
+Mark {0} orders as shipped?,تحديد {0} طلبات كمُشحونة؟
+"Submits Delivery Notes, deducts stock in ERPNext, and sends customer notifications where shipping emails are on.","يعتمد إشعارات التسليم، ويخصم المخزون في ERPNext، ويرسل إشعارات للعملاء عند تفعيل رسائل الشحن."
+Enter a percentage greater than -100%.,أدخل نسبة مئوية أكبر من -100%.
+{0} must be valid JSON.,يجب أن يكون {0} بصيغة JSON صالحة.
+{0} must be {1}.,يجب أن يكون {0} {1}.
+Quantity for {0} must be at least 1.,يجب أن تكون الكمية لـ {0} على الأقل 1.
+You can add at most {0} of {1} (requested {2}).,يمكنك إضافة {0} كحد أقصى من {1} (المطلوب {2}).
+{0} is not a recognized country. Choose a country from the list.,{0} ليست دولة معترفًا بها. اختر دولة من القائمة.

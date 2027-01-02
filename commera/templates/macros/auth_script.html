@@ -13,6 +13,7 @@
         x_data.auth_step = 'email';
         x_data.otp_for = null;
         x_data.otp = ['', '', '', '', '', ''];
+        x_data.auth_error = '';
         stop_resend_timer(x_data);
     }
 
@@ -79,9 +80,10 @@
     }
 
     async function verify_otp(x_data, ref) {
+        x_data.auth_error = '';
         const otpValue = x_data.otp.join('');
         if (otpValue.length !== 6) {
-            toast({{ _("Please enter a valid 6-digit OTP") | tojson }}, { type: "warning" });
+            x_data.auth_error = {{ _("Please enter a valid 6-digit OTP") | tojson }};
             return;
         }
         if (x_data.auth_step !== 'code') return;
@@ -114,9 +116,10 @@
         x_data.auth_step = 'verifying';
         const attempt = next_auth_attempt(x_data);
         try {
-            await frappe_call(url, args);
+            await frappe_call(url, args, "POST", { silent: true });
         } catch (error) {
             if (x_data.auth_attempt !== attempt) return;
+            x_data.auth_error = error?.message || {{ _("Invalid code. Check the code or request a new one.") | tojson }};
             x_data.auth_step = 'code';
             ref.verify_otp_btn?.focus();
             return;
@@ -182,11 +185,13 @@
     // Sends the first code from 'email', or a new one from 'code'. The cooldown starts only once a code is sent,
     // so a failed send can be tried again at once.
     async function request_otp(x_data, ref, purpose, url, args = null) {
-        const email = x_data.email;
-        if (!email) {
-            toast({{ _("Please enter a valid email") | tojson }}, { type: "warning" });
+        x_data.auth_error = '';
+        const email = String(x_data.email || '').trim();
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            x_data.auth_error = {{ _("Please enter a valid email") | tojson }};
             return;
         }
+        x_data.email = email;
         const is_resend = x_data.auth_step === 'code';
         if (!is_resend && x_data.auth_step !== 'email') return;
         x_data.auth_step = is_resend ? 'resending' : 'sending';
@@ -194,9 +199,10 @@
         const otp_for = is_resend && x_data.otp_for ? x_data.otp_for : purpose;
         const attempt = next_auth_attempt(x_data);
         try {
-            await frappe_call(url, args || { 'email': email });
+            await frappe_call(url, args ? { ...args, email } : { email }, "POST", { silent: true });
         } catch (error) {
             if (x_data.auth_attempt !== attempt) return;
+            x_data.auth_error = error?.message || {{ _("Could not send a verification code. Please try again.") | tojson }};
             x_data.auth_step = is_resend ? 'code' : 'email';
             return;
         }

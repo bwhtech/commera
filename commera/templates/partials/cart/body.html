@@ -137,7 +137,20 @@
 											<img src="/assets/commera/icons/add.svg" alt="">
 										</button>
 									</div>
-									<p x-cloak x-show="cart_item.available !== false && cart_item.stock_qty != null && cart_item.qty > Math.floor(cart_item.stock_qty)" aria-live="polite" data-template="{{ _('Only {0} left') }}" data-sold-out="{{ _('Out of stock') }}" x-text="cart_item.stock_qty < 1 ? $el.dataset.soldOut : $el.dataset.template.replace('{0}', Math.floor(cart_item.stock_qty))" class="text-accent text-xs font-medium mt-2"></p>
+									<div x-cloak x-show="cart_item.available === false" class="mt-2 flex items-center gap-3 text-xs">
+										<span class="font-medium text-accent">{{ _("Unavailable") }}</span>
+										<button type="button" class="underline cursor-pointer text-gray-700"
+											@click="$store.cart.removeItem(cart_item.item.name, cart_item.variant)">{{ _("Remove") }}</button>
+									</div>
+									<div x-cloak x-show="cart_item.available !== false && cart_item.stock_qty != null && cart_item.qty > Math.floor(cart_item.stock_qty)" class="mt-2 flex flex-wrap items-center gap-3 text-xs">
+										<p aria-live="polite" data-template="{{ _('Only {0} left') }}" data-sold-out="{{ _('Out of stock') }}" x-text="cart_item.stock_qty < 1 ? $el.dataset.soldOut : $el.dataset.template.replace('{0}', Math.floor(cart_item.stock_qty))" class="text-accent font-medium"></p>
+										<button type="button" x-show="Math.floor(cart_item.stock_qty) >= 1" class="underline cursor-pointer text-gray-700"
+											data-adjust="{{ _('Set quantity to {0}') }}"
+											x-text="$el.dataset.adjust.replace('{0}', Math.floor(cart_item.stock_qty))"
+											@click="$store.cart.set_qty(cart_item.item.name, cart_item.variant, Math.floor(cart_item.stock_qty))"></button>
+										<button type="button" x-show="Math.floor(cart_item.stock_qty) < 1" class="underline cursor-pointer text-gray-700"
+											@click="$store.cart.removeItem(cart_item.item.name, cart_item.variant)">{{ _("Remove") }}</button>
+									</div>
 								</div>
 							</div>
 							<div class="mt-6 hidden md:flex items-start " 
@@ -274,9 +287,13 @@
 						</span>
 					</button>
 					{% endif %}
-					<p class="mt-3 text-sm text-center text-red-700" role="status" x-show="$store.cart.sync_status === 'offline'" x-cloak>
-						{{ _("Your latest changes are not saved yet. We'll keep trying.") }}
-					</p>
+					<div class="mt-3 text-sm text-center text-red-700 space-y-1" role="status" x-show="$store.cart.sync_status === 'offline'" x-cloak>
+						<p x-show="!$store.cart.sync_retries_exhausted">{{ _("Your latest changes are not saved yet. We'll keep trying.") }}</p>
+						<p x-show="$store.cart.sync_retries_exhausted">
+							{{ _("Couldn't save your latest changes. Check your connection.") }}
+							<button type="button" class="underline font-medium ms-1 cursor-pointer" @click="$store.cart.retry_now(true)">{{ _("Retry now") }}</button>
+						</p>
+					</div>
 					<button type="button" x-on:click="$store.cart.copy_link()"
 						class="mt-3 w-full h-12 py-3 border border-accent rounded-lg text-accent text-base font-semibold uppercase cursor-pointer">
 						{{ _("Copy cart link") }}

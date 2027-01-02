@@ -17,7 +17,8 @@ def event_card(event):
 	# broken credentials must degrade to 0, not error-spam the Desk dashboard
 	try:
 		totals = facebook.get_summary()["totals"]
-	except Exception:
+	except Exception as error:
+		frappe.logger("commera").warning("Facebook analytics card %s failed: %s", event, error)
 		totals = {}
 	return {"value": cint(totals.get(event)), "fieldtype": "Int"}
 
@@ -57,7 +58,8 @@ def ga4_event_card(metric):
 	frappe.only_for("System Manager")
 	try:
 		totals = ga4.get_summary()["totals"]
-	except Exception:
+	except Exception as error:
+		frappe.logger("commera").warning("GA4 analytics card %s failed: %s", metric, error)
 		totals = {}
 	return {"value": cint(totals.get(metric)), "fieldtype": "Int"}
 

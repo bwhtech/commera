@@ -51,10 +51,15 @@ class CommeraCart(Document):
 			frappe.throw(_("A cart holds at most {0} lines.").format(MAX_CART_LINES))
 		max_line_quantity = get_max_line_quantity()
 		for line in self.lines:
+			label = frappe.get_cached_value("Item", line.item_code, "item_name") or line.item_code
 			if cint(line.qty) < 1:
-				frappe.throw(_("Row {0}: the quantity must be at least 1.").format(line.idx))
+				frappe.throw(_("Quantity for {0} must be at least 1.").format(label))
 			if cint(line.qty) > max_line_quantity:
-				frappe.throw(_("You can add at most {0} of an item.").format(max_line_quantity))
+				frappe.throw(
+					_("You can add at most {0} of {1} (requested {2}).").format(
+						max_line_quantity, label, cint(line.qty)
+					)
+				)
 			attributes = parse_attributes(line.attributes)
 			line.attributes = frappe.as_json(attributes, indent=None) if attributes else None
 		self.validate_gift_card_recipients()

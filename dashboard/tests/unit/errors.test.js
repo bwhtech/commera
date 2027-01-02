@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { errorMessage, isStaleWrite } from '../../src/data/errors.js'
+import { errorMessage, isStaleWrite, uploadErrorMessage } from '../../src/data/errors.js'
 
 test('a save refused over a page that changed elsewhere reads as stale', () => {
   const refusal = new Error('TimestampMismatchError: This page changed elsewhere. Reload to continue.')
@@ -26,4 +26,13 @@ test('a request that got no answer reads as a lost connection, in any browser', 
   for (const message of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.']) {
     assert.match(errorMessage(new TypeError(message)), /^Could not reach the store\./)
   }
+})
+
+test('non-Error prefixes, HTML entities, auth expiry, proxy errors, and upload errors are repackaged cleanly', () => {
+  assert.equal(errorMessage(new Error('SecurityException: Tom &amp; Jerry&#39;s key is invalid')), "Tom & Jerry's key is invalid")
+  assert.equal(errorMessage(Object.assign(new Error('Expired'), { type: 'CSRFTokenError' })), 'Your session expired. Sign in again to continue.')
+  assert.equal(errorMessage(Object.assign(new Error('Bad Gateway'), { status: 502 })), 'The store server is temporarily busy. Try again in a moment.')
+  assert.equal(errorMessage(Object.assign(new Error('Not permitted'), { type: 'PermissionError' })), 'You do not have permission to do this. Ask a site admin for access.')
+  assert.equal(uploadErrorMessage({ kind: 'file-size', messages: ['File exceeds 5 MB limit'] }), 'File exceeds 5 MB limit')
+  assert.equal(uploadErrorMessage({ kind: 'abort' }), '')
 })

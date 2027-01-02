@@ -4,6 +4,7 @@ import { Badge, Button, Progress, Select, Spinner, TabButtons, toast, useFileUpl
 import { beginPhase, canChangeStep, endPhase, imp, importParams, isCurrentImport } from '../../../data/importFlow'
 import { manyPhotoGroupsTip, photoCount, photoGroupKind, photoGroupsHavePhoto, photoGroupsNeedPhoto } from '../../../data/importCounts'
 import { useAdminAction, trySubmit } from '../../../data/api'
+import { uploadErrorMessage } from '../../../data/errors'
 import { storeExamples } from '../../../data/categoryExamples'
 import CoachTip from '../CoachTip.vue'
 import ToneBadge from '../ToneBadge.vue'
@@ -106,9 +107,10 @@ async function addFiles(files, groupKey = '') {
       if (groupKey) imp.imageChoices[result.file_url] = groupKey
       // Counted inside the try: a file that failed is not one of "8 of 8 uploaded".
       doneCount.value += 1
-    } catch {
+    } catch (error) {
       if (!isCurrentImport(ticket)) return
-      toast.error(__('Could not upload {0}', [file.name]))
+      const description = uploadErrorMessage(error)
+      if (description) toast.error(__('Could not upload {0}', [file.name]), { description })
     }
   }
 

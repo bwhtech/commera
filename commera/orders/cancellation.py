@@ -18,13 +18,17 @@ def get_cancel_block_reason(
 ) -> str | None:
 	"""Return the user-facing reason an order cannot be cancelled, or None if cancellation is allowed."""
 	if cint(order_doc.docstatus) > 1:
-		return _("Order already cancelled!")
+		return _("Order {0} is already cancelled.").format(order_doc.name)
 
 	if order_doc.status == "To Bill":
-		return _("Order already shipped!")
+		return _("Order {0} has already shipped and can't be cancelled. You can request a return once it is delivered.").format(
+			order_doc.name
+		)
 
 	if order_doc.status == "Completed":
-		return _("Order already delivered!")
+		return _("Order {0} has already been delivered and can't be cancelled. You can request a return instead.").format(
+			order_doc.name
+		)
 
 	if order_doc.status == "Closed":
 		return _("Order cannot be cancelled while it is {0}.").format(_("Closed"))
@@ -89,7 +93,9 @@ def validate_shoppers_order(order_id: str) -> None:
 
 
 def validate_can_cancel(order_doc, *, check_owner: bool = True) -> None:
-	"""Raise ValidationError if the order cannot be cancelled, using locking reads."""
-	reason = get_cancel_block_reason(order_doc, for_update=True, check_owner=check_owner)
+	"""Raise PermissionError or ValidationError if the order cannot be cancelled, using locking reads."""
+	if check_owner and not is_shoppers_order(order_doc):
+		frappe.throw(_("You do not have permission to cancel order {0}.").format(order_doc.name), frappe.PermissionError)
+	reason = get_cancel_block_reason(order_doc, for_update=True, check_owner=False)
 	if reason:
 		frappe.throw(reason)

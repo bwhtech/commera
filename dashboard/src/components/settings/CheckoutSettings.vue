@@ -158,6 +158,7 @@ function openWorkflowEditor() {
             variant="subtle"
             :title="__('Recovery automation paused')"
             :description="recovery.disabled_reason"
+            :primary-action="recovery.flow_name ? { label: __('Review workflow'), onClick: openWorkflowEditor } : undefined"
           />
         </div>
 

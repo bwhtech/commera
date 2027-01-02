@@ -365,7 +365,10 @@ function offerProblems(discount) {
 
 function minimumProblem(discount) {
   if (discount.discount_type === 'Buy X Get Y') return null
-  if (discount.minimum_requirement === 'Subtotal' && !Number(discount.minimum_subtotal)) return __('Enter a minimum amount.')
+  if (discount.minimum_requirement === 'Subtotal') {
+    const subtotal = Number(discount.minimum_subtotal)
+    if (!Number.isFinite(subtotal) || subtotal <= 0) return __('Enter a minimum amount above zero.')
+  }
   if (discount.minimum_requirement === 'Quantity' ) return quantityProblem(discount.minimum_quantity)
   return null
 }

@@ -42,14 +42,15 @@ function retryAlertAction(failure) {
 
 function description(failure) {
   const count = failure.rows.length
-  if (canRetry(failure)) {
-    return count === 1
+  const latestReason = failure.rows.map((row) => row.error?.trim()).find(Boolean)
+  const base = canRetry(failure)
+    ? count === 1
       ? __('1 order update failed to deliver.')
       : __('{0} order updates failed to deliver.', [count])
-  }
-  return count === 1
-    ? __('1 order update failed to deliver. Ask a site admin to resend it.')
-    : __('{0} order updates failed to deliver. Ask a site admin to resend them.', [count])
+    : count === 1
+      ? __('1 order update failed to deliver. Ask a site admin to resend it.')
+      : __('{0} order updates failed to deliver. Ask a site admin to resend them.', [count])
+  return latestReason ? `${base} ${latestReason}` : base
 }
 </script>
 

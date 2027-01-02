@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref, useId, watch } from 'vue'
 import { Badge, Button, FormControl, Switch, TextInput, toast, useFileUpload } from 'frappe-ui'
 import FormSection from '../FormSection.vue'
 import { defaultSeoTitleSuffix, shareImageFilename } from '../../data/pages'
+import { uploadErrorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
 
 const props = defineProps({
@@ -117,8 +118,9 @@ async function handleImageFile(file) {
     ogImage.value = uploaded.file_url
     showUrlInput.value = false
     brokenImage.value = false
-  } catch {
-    if (active) toast.error(__('Could not upload {0}', [file.name]))
+  } catch (error) {
+    const description = uploadErrorMessage(error)
+    if (active && description) toast.error(__('Could not upload {0}', [file.name]), { description })
   }
 }
 

@@ -40,8 +40,9 @@
                     ) }}
                 </a>
             {% else %}
-            <div class="text-center md:col-start-2">
-            <h2 class="text-md font-medium">No product found..</h2>
+            <div class="col-span-full py-12 text-center space-y-3">
+                <h2 class="text-base font-medium text-gray-800">{{ _("No products match your search or filters.") }}</h2>
+                <a href="{{ url('/products') | e }}" class="inline-block text-sm underline text-accent">{{ _("Browse all products") }}</a>
             </div>
             {% endfor %}
         </div>

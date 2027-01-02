@@ -34,6 +34,7 @@ function mountOrders(selected) {
     moneyIn: String,
     shortDate: String,
     __,
+    askConfirm: async () => true,
     useBulkAction: () => ({ running: Vue.ref(null), run: () => {} }),
     ia: {},
     orderRoute: () => '',

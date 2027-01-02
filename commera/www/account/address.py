@@ -10,7 +10,8 @@ no_cache = True
 
 def get_context(context):
 	if frappe.session.user == "Guest":
-		raise frappe.PermissionError
+		frappe.flags.redirect_location = f"{url('/account/login')}?redirect-to={url('/account/address')}"
+		raise frappe.Redirect(302)
 	context.billing_addresses = get_addresses()
 	context.shipping_addresses = get_addresses(address_type="Shipping")
 	countries = AddressCountries.current()

@@ -78,7 +78,19 @@ def sign_in_at_checkout(email: str, code: str) -> CustomerProfile:
 def sign_in_with_code(email: str, code: str, purpose: str) -> CustomerProfile:
 	email = get_clean_email(email)
 	verify_otp(email, code, purpose)
-	account = get_account(email) or frappe._dict(name=create_shopper_user_from_contact(email), enabled=1)
+	account = get_account(email)
+	if not account:
+		savepoint = "create_checkout_shopper_user"
+		frappe.db.savepoint(savepoint)
+		try:
+			account = frappe._dict(name=create_shopper_user_from_contact(email), enabled=1)
+		except frappe.DuplicateEntryError:
+			frappe.db.rollback(save_point=savepoint)
+			account = get_account(email)
+			if not account:
+				raise
+		else:
+			frappe.db.release_savepoint(savepoint)
 	return start_session(account)
 
 

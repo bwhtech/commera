@@ -2,7 +2,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { Button, Dialog, FormControl, FrappeResponseError, toast, useFileUpload } from 'frappe-ui'
 import { trySubmit, useAdminAction, useAdminRead } from '../../data/api'
-import { errorMessage } from '../../data/errors'
+import { errorMessage, uploadErrorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
 
 const props = defineProps({
@@ -64,8 +64,9 @@ async function importFile(event) {
     } else {
       finish(importAction.data)
     }
-  } catch {
-    toast.error(__('Could not upload {0}', [file.name]))
+  } catch (error) {
+    const description = uploadErrorMessage(error)
+    if (description) toast.error(__('Could not upload {0}', [file.name]), { description })
     isImporting.value = false
   }
 }

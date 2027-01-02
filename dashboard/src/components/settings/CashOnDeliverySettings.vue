@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import {
+  Alert,
   Button,
   SettingsBody,
   SettingsRow,
@@ -11,6 +12,7 @@ import SettingsPanelHeader from './SettingsPanelHeader.vue'
 import EmptyState from '../EmptyState.vue'
 import SettingsLinkControl from './SettingsLinkControl.vue'
 import SettingsSkeleton from './SettingsSkeleton.vue'
+import { errorMessage } from '../../data/errors'
 import { useSettingsTab } from '../../data/useSettingsTab'
 
 const props = defineProps({
@@ -23,6 +25,9 @@ const ACCOUNT_FIELD = { fieldname: 'charge_account_head', options: 'Account' }
 const { settings, save, values, commit } = useSettingsTab('payments', () => props.active)
 
 const enabled = computed(() => Boolean(values.value.cod_enabled))
+const missingChargeAccount = computed(
+  () => enabled.value && Number(values.value.cod_charge) > 0 && !values.value.charge_account_head,
+)
 
 function commitNumber(fieldname, event, label) {
   commit(fieldname, event.target.value, label)
@@ -39,7 +44,7 @@ function commitNumber(fieldname, event, label) {
       compact
       icon="lucide-triangle-alert"
       :title="__('This could not be loaded')"
-      :description="__('Cash on delivery may still be on.')"
+      :description="errorMessage(settings.error, __('Cash on delivery may still be on.'))"
     >
       <Button :label="__('Try again')" variant="subtle" theme="gray" @click="settings.reload()" />
     </EmptyState>
@@ -47,6 +52,14 @@ function commitNumber(fieldname, event, label) {
     <SettingsSkeleton v-else-if="settings.loading && !settings.data" :rows="4" />
 
     <div v-else class="divide-y divide-outline-gray-1">
+      <div v-if="missingChargeAccount" class="pb-3">
+        <Alert
+          theme="amber"
+          variant="subtle"
+          :title="__('Pick a charge account to collect COD fees')"
+          :description="__('A COD charge is set, but no charge account is selected. Pick one below so checkout can apply the fee.')"
+        />
+      </div>
       <SettingsRow :title="__('Offer cash on delivery')">
         <Switch
           size="sm"

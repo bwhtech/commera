@@ -57,9 +57,17 @@ def verify_otp(email: str, otp: str, purpose: str | None = None):
 			if matches:
 				return
 			if exhausted and purpose != LOGIN:
-				frappe.throw(_("Too many wrong codes. Please ask for a new one."))
+				frappe.throw(
+					_("Too many wrong codes. Please request a new one."),
+					frappe.TooManyRequestsError,
+				)
 			break
-	frappe.throw(_("Invalid code") if purpose else _("Invalid OTP"))
+	frappe.throw(
+		_("This code is invalid or has expired. Check the code or request a new one.")
+		if purpose
+		else _("This OTP is invalid or has expired. Check the code or request a new one."),
+		frappe.AuthenticationError,
+	)
 
 
 def is_shopper_account(user: str) -> bool:

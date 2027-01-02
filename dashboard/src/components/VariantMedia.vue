@@ -8,6 +8,7 @@ import Draggable from 'vuedraggable'
 import { Badge, Button, Dropdown, toast, useFileUpload } from 'frappe-ui'
 import ImageFilePickerDialog from './ImageFilePickerDialog.vue'
 import { useAdminAction, trySubmit } from '../data/api'
+import { uploadErrorMessage } from '../data/errors'
 import { isRtl } from '../data/boot'
 import { PLACEHOLDER_OPTION } from '../data/product'
 import { useAddVariantPhotos } from '../data/variantPhotos'
@@ -55,8 +56,9 @@ async function addFiles(files) {
       // Public: these are storefront product photos, not access-controlled files.
       const result = await upload(file, { private: false })
       uploaded.push(result.file_url)
-    } catch {
-      toast.error(__('Could not upload {0}', [file.name]))
+    } catch (error) {
+      const description = uploadErrorMessage(error)
+      if (description) toast.error(__('Could not upload {0}', [file.name]), { description })
     }
   }
   if (!uploaded.length) return

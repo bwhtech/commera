@@ -9,6 +9,7 @@ import WebhookHealthBadge from './WebhookHealthBadge.vue'
 import WebhookLogs from './WebhookLogs.vue'
 import WebhookSecret from './WebhookSecret.vue'
 import { useAdminAction, useAdminRead } from '../../../data/api'
+import { errorMessage } from '../../../data/errors'
 import { __ } from '../../../data/translation'
 import { useSettingsAutosave } from '../../../data/useSettingsAutosave'
 import { hostOf, webhookActions, webhookStore } from '../../../data/webhooks'
@@ -26,7 +27,7 @@ const TABS = [
   { label: __('Logs'), value: 'logs' },
 ]
 
-const webhookRequest = useAdminRead('webhooks.get_webhook', { params: () => ({ name: props.name }) })
+const webhookRequest = useAdminRead('webhooks.get_webhook', { params: () => ({ name: props.name }), quiet: true })
 const webhook = ref(null)
 
 const updateAction = useAdminAction('webhooks.update_webhook')
@@ -206,9 +207,10 @@ const menu = [
       compact
       icon="lucide-webhook"
       :title="__('This webhook could not be opened')"
-      :description="__('It may have been deleted.')"
+      :description="errorMessage(webhookRequest.error, __('It may have been deleted.'))"
     >
-      <Button class="mt-2" :label="__('Back to webhooks')" @click="emit('back')" />
+      <Button class="mt-2" :label="__('Try again')" :loading="webhookRequest.loading" @click="webhookRequest.reload()" />
+      <Button class="mt-2" variant="subtle" :label="__('Back to webhooks')" @click="emit('back')" />
     </EmptyState>
 
     <SettingsSkeleton v-else-if="!webhook" class="mt-2" :rows="4" />

@@ -53,11 +53,20 @@ class AddressCountries:
 
 	def validate(self, country: str | None):
 		"""Refuse an address in `country`, a Country name, when this market does not ship there."""
-		code = frappe.get_cached_value("Country", country, "code") if country else None
+		country = (country or "").strip()
+		if not country:
+			frappe.throw(_("Please select a country."), AddressCountryError, title=_("Country Required"))
+		code = frappe.get_cached_value("Country", country, "code")
+		if not code:
+			frappe.throw(
+				_("{0} is not a recognized country. Choose a country from the list.").format(country),
+				AddressCountryError,
+				title=_("Invalid Country"),
+			)
 		if self.allows(code):
 			return
 		frappe.throw(
-			self.refusal(_(country or ""), self.markets.for_country(code)),
+			self.refusal(_(country), self.markets.for_country(code)),
 			AddressCountryError,
 			title=_("Country Not Available"),
 		)

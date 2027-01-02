@@ -1,8 +1,5 @@
-// A bulk action with no bulk endpoint: one write per item, one at a time, so the server sees them
-// in order and a shared request is never aborted by its own next call. A refusal does not stop the
-// run, because the items before it have already landed and stopping would leave the merchant not
-// knowing which half did; the caller reloads and reports `failed` instead.
-// `write` resolves to anything but `false` for a success, and rejects or resolves `false` for a refusal.
+// Sequential writes keep one shared request from aborting the next; refusals are collected instead of
+// stopping half way. `write` resolves to anything but `false` on success and rejects/returns `false` on refusal.
 export async function runEach(items, write) {
   const done = []
   const failed = []
@@ -25,4 +22,28 @@ export function bulkSummary({ done, failed }, sentences, reasonFor = (error) => 
   const reason = failed.map(({ error }) => error && reasonFor(error)).find(Boolean)
   const head = sentences.some(done.length, total, failed.length)
   return reason ? `${head}: ${reason}` : head
+}
+
+// Group failed items by distinct reason so a bulk error names which items failed and why.
+export function bulkFailureDetail(
+  failed,
+  reasonFor = (error) => error?.message,
+  labelFor = (item) => (typeof item === 'string' || typeof item === 'number' ? String(item) : ''),
+) {
+  if (!failed?.length) return ''
+  const byReason = new Map()
+  for (const { item, error } of failed) {
+    const reason = (error && reasonFor(error)) || ''
+    const label = labelFor(item)
+    if (!byReason.has(reason)) byReason.set(reason, [])
+    if (label) byReason.get(reason).push(label)
+  }
+  const parts = []
+  for (const [reason, labels] of byReason) {
+    const shown = labels.length > 3 ? `${labels.slice(0, 3).join(', ')} +${labels.length - 3}` : labels.join(', ')
+    if (shown && reason) parts.push(`${shown}: ${reason}`)
+    else if (reason) parts.push(reason)
+    else if (shown) parts.push(shown)
+  }
+  return parts.join(' · ')
 }

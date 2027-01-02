@@ -10,6 +10,7 @@
     last_name:'',
     otp: ['', '', '', '', '', ''],
     email:'',
+    auth_error: '',
     resend_timer: 0,
     resend_interval: null,
     close() {
@@ -51,54 +52,57 @@
                 </div>
                 <div class="px-2 py-4 mt-6 max-w-sm w-full">
                     <div x-show="otp_sent" id="tabpanelOTP" role="tabpanel" aria-label="OTP Verification">
-                        <h3 class="text-center mb-4 font-medium">Enter the verification code sent to your email</h3>
+                        <h3 class="text-center mb-4 font-medium text-gray-800">
+                            {{ _('Enter the verification code sent to') }} <bdi dir="ltr" class="font-semibold" x-text="email"></bdi>
+                        </h3>
+                        <p x-show="auth_error" x-cloak role="alert" class="mb-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-center text-sm text-red-800" x-text="auth_error"></p>
                         <form @submit.prevent="verify_otp($data,$refs)">
                             <div dir="ltr" class="flex justify-between mb-6">
-                                <input type="text" x-model="otp[0]" x-ref="otp0"
-                                    @input="handle_digit_input($data,$refs,$event, 0)"
+                                <input type="text" inputmode="numeric" autocomplete="one-time-code" x-model="otp[0]" x-ref="otp0"
+                                    @input="auth_error = ''; handle_digit_input($data,$refs,$event, 0)"
                                     @keydown.backspace="handle_backspace($refs,$event, 0)"
                                     @keydown.left="if(0 > 0) $refs.otp0.focus()" @keydown.right="$refs.otp1.focus()"
-                                    @paste="handle_paste($data,$refs,$event, 0)" maxlength="1"
+                                    @paste="auth_error = ''; handle_paste($data,$refs,$event, 0)" maxlength="1"
                                     class="w-12 h-12 text-center border border-gray-300 rounded-lg focus:outline-none focus:border-accent text-lg"
                                     required>
 
-                                <input type="text" x-model="otp[1]" x-ref="otp1"
-                                    @input="handle_digit_input($data,$refs,$event, 1)"
+                                <input type="text" inputmode="numeric" x-model="otp[1]" x-ref="otp1"
+                                    @input="auth_error = ''; handle_digit_input($data,$refs,$event, 1)"
                                     @keydown.backspace="handle_backspace($refs,$event, 1)"
                                     @keydown.left="$refs.otp0.focus()" @keydown.right="$refs.otp2.focus()"
-                                    @paste="handle_paste($data,$refs,$event, 1)" maxlength="1"
+                                    @paste="auth_error = ''; handle_paste($data,$refs,$event, 1)" maxlength="1"
                                     class="w-12 h-12 text-center border border-gray-300 rounded-lg focus:outline-none focus:border-accent text-lg"
                                     required>
 
-                                <input type="text" x-model="otp[2]" x-ref="otp2"
-                                    @input="handle_digit_input($data,$refs,$event, 2)"
+                                <input type="text" inputmode="numeric" x-model="otp[2]" x-ref="otp2"
+                                    @input="auth_error = ''; handle_digit_input($data,$refs,$event, 2)"
                                     @keydown.backspace="handle_backspace($refs,$event, 2)"
                                     @keydown.left="$refs.otp1.focus()" @keydown.right="$refs.otp3.focus()"
-                                    @paste="handle_paste($data,$refs,$event, 2)" maxlength="1"
+                                    @paste="auth_error = ''; handle_paste($data,$refs,$event, 2)" maxlength="1"
                                     class="w-12 h-12 text-center border border-gray-300 rounded-lg focus:outline-none focus:border-accent text-lg"
                                     required>
 
-                                <input type="text" x-model="otp[3]" x-ref="otp3"
-                                    @input="handle_digit_input($data,$refs,$event, 3)"
+                                <input type="text" inputmode="numeric" x-model="otp[3]" x-ref="otp3"
+                                    @input="auth_error = ''; handle_digit_input($data,$refs,$event, 3)"
                                     @keydown.backspace="handle_backspace($refs,$event, 3)"
                                     @keydown.left="$refs.otp2.focus()" @keydown.right="$refs.otp4.focus()"
-                                    @paste="handle_paste($data,$refs,$event, 3)" maxlength="1"
+                                    @paste="auth_error = ''; handle_paste($data,$refs,$event, 3)" maxlength="1"
                                     class="w-12 h-12 text-center border border-gray-300 rounded-lg focus:outline-none focus:border-accent text-lg"
                                     required>
 
-                                <input type="text" x-model="otp[4]" x-ref="otp4"
-                                    @input="handle_digit_input($data,$refs,$event, 4)"
+                                <input type="text" inputmode="numeric" x-model="otp[4]" x-ref="otp4"
+                                    @input="auth_error = ''; handle_digit_input($data,$refs,$event, 4)"
                                     @keydown.backspace="handle_backspace($refs,$event, 4)"
                                     @keydown.left="$refs.otp3.focus()" @keydown.right="$refs.otp5.focus()"
-                                    @paste="handle_paste($data,$refs,$event, 4)" maxlength="1"
+                                    @paste="auth_error = ''; handle_paste($data,$refs,$event, 4)" maxlength="1"
                                     class="w-12 h-12 text-center border border-gray-300 rounded-lg focus:outline-none focus:border-accent text-lg"
                                     required>
 
-                                <input type="text" x-model="otp[5]" x-ref="otp5"
-                                    @input="handle_digit_input($data,$refs,$event, 5)"
+                                <input type="text" inputmode="numeric" x-model="otp[5]" x-ref="otp5"
+                                    @input="auth_error = ''; handle_digit_input($data,$refs,$event, 5)"
                                     @keydown.backspace="handle_backspace($refs,$event, 5)"
                                     @keydown.left="$refs.otp4.focus()" @keydown.right="if(5 < 5) $refs.otp5.focus()"
-                                    @paste="handle_paste($data,$refs,$event, 5)" maxlength="1"
+                                    @paste="auth_error = ''; handle_paste($data,$refs,$event, 5)" maxlength="1"
                                     class="w-12 h-12 text-center border border-gray-300 rounded-lg focus:outline-none focus:border-accent text-lg"
                                     required>
                             </div>
@@ -132,31 +136,33 @@
 
                     <div x-cloak x-show="selected_tab === 'sign_in' && !otp_sent" id="tabpanelsign_in" role="tabpanel"
                         aria-label="sign_in">
+                        <p x-show="auth_error" x-cloak role="alert" class="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="auth_error"></p>
                         <form @submit.prevent="sign_up_user($data,$refs)">
                             <div class="mb-3">
                                 <label class="block text-xs font-normal text-gray-400 mb-1">
                                     {{ _('Email') }}*
                                 </label>
-                                <input x-ref="sign_up_email" x-model="email" type="email"
+                                <input x-ref="sign_up_email" x-model="email" type="email" autocomplete="email"
+                                    @input="auth_error = ''"
                                     class="w-full border focus:outline-none px-2 py-1 border-gray-300 text-gray-700 rounded-lg"
-                                    placeholder="Enter your email" required>
+                                    placeholder="{{ _('Enter your email') }}" required>
 
                             </div>
                             <div class="mb-3">
                                 <label class="block text-xs font-normal text-gray-400 mb-1">
                                     {{ _('First Name') }}*
                                 </label>
-                                <input x-model="first_name" type="text"
+                                <input x-model="first_name" type="text" autocomplete="given-name"
                                     class="w-full border focus:outline-none px-2 py-1 border-gray-300 text-gray-700 rounded-lg"
-                                    placeholder="Enter your name" required>
+                                    placeholder="{{ _('Enter your name') }}" required>
                             </div>
                             <div class="mb-3">
                                 <label class="block text-xs font-normal text-gray-400 mb-1">
                                     {{ _('Last Name') }}*
                                 </label>
-                                <input x-model="last_name" type="text"
+                                <input x-model="last_name" type="text" autocomplete="family-name"
                                     class="w-full border focus:outline-none px-2 py-1 border-gray-300 text-gray-700 rounded-lg"
-                                    placeholder="Enter your name" required>
+                                    placeholder="{{ _('Enter your name') }}" required>
                             </div>
                             <button
                                 class="bg-gray-300 py-2 px-3 rounded-lg mt-6 w-full text-black cursor-pointer disabled:opacity-75 flex items-center justify-center"
@@ -169,12 +175,14 @@
                     </div>
 
                     <div x-cloak x-show="selected_tab === 'checkout' && !otp_sent" role="tabpanel" aria-label="checkout">
+                        <p x-show="auth_error" x-cloak role="alert" class="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="auth_error"></p>
                         <form @submit.prevent="send_checkout_otp($data,$refs)">
                             <p class="text-sm text-gray-700 mb-3">
                                 {{ _("Enter your email and we'll send you a code to continue.") }}
                             </p>
                             <label class="text-xs text-gray-400 mb-1">{{ _('Email') }}*</label>
                             <input type="email" autocomplete="email"
+                                @input="auth_error = ''"
                                 class="w-full border focus:outline-none px-2 py-1 border-gray-300 text-gray-700 rounded-lg"
                                 placeholder="{{ _('Enter your email') }}" required x-model="email">
                             <button
@@ -190,14 +198,16 @@
 
                     <div x-cloak x-show="selected_tab === 'login' && !otp_sent" id="tabpanellogin" role="tabpanel"
                         aria-label="login">
+                        <p x-show="auth_error" x-cloak role="alert" class="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="auth_error"></p>
                         <form @submit.prevent="login_user($data,$refs)">
                             <div class="mb-3">
                                 <label class=" text-xs  text-gray-400 mb-1">
                                     {{ _('Email') }}*
                                 </label>
-                                <input type="email"
+                                <input type="email" autocomplete="email"
+                                    @input="auth_error = ''"
                                     class="w-full border focus:outline-none px-2 py-1 border-gray-300 text-gray-700 rounded-lg"
-                                    placeholder="Enter your email" required x-model="email">
+                                    placeholder="{{ _('Enter your email') }}" required x-model="email">
                                 <button
                                     class="bg-gray-300 py-2 px-3 rounded-lg mt-6 flex items-center justify-center w-full text-black disabled:opacity-75 cursor-pointer"
                                     type="submit" x-ref="login_otp_btn" :disabled="auth_step !== 'email'">{{_('Sign In')}} <div

@@ -26,8 +26,10 @@ def get_return_options(name: str) -> ReturnOptions:
 @rate_limit(limit=30, seconds=60 * 60, user_based=True)
 @retry_on_deadlock
 def request_return(name: str, items: list | str) -> ReturnOptions:
-	items = frappe.parse_json(items)
-	if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+	from commera.platform.validation import parse_json_arg
+
+	items = parse_json_arg(items, list, _("Items to return"), default=[])
+	if not all(isinstance(item, dict) for item in items):
 		frappe.throw(_("Items to return must be a list of objects."))
 	return account.request_return(cstr(name), items)
 

@@ -162,6 +162,7 @@ function bulkAdjustPrice() {
     onConfirm: async ({ values }) => {
       const pct = Number(values.value)
       if (!Number.isFinite(pct) || pct === 0) throw new Error(__('Enter a percentage other than zero.'))
+      if (pct <= -100) throw new Error(__('Enter a percentage greater than -100%.'))
       const inputsFor = (row) => ({
         price: adjust(row.price ?? 0, pct),
         originalPrice: row.originalPrice ? adjust(row.originalPrice, pct) : null,
