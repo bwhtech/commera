@@ -45,6 +45,7 @@ from commera.checkout.session import (
 	release_cart_payment_requests,
 	save_cart_quotation,
 )
+from commera.checkout.stock_holds import hold_quotation_stock, start_stock_held_payment
 from commera.checkout.totals import get_payable_total
 from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.commera_payment_gateways.shopper_payment import get_checkout_payment
@@ -165,13 +166,18 @@ def start_payment(
 
 	save_replacement_checkout(quotation, pending_requests, payment_mode)
 	withdraw_cod_approval(quotation)
+	ttl_minutes = get_hold_ttl_minutes(gateway)
 	payment_request = start_held_payment(
 		hold_discounts(quotation),
-		get_hold_ttl_minutes(gateway),
-		lambda: reserve_for_gateway(
-			quotation,
-			gateway,
-			lambda: create_payment_request(quotation, gateway, charge_amount, customer),
+		ttl_minutes,
+		lambda: start_stock_held_payment(
+			hold_quotation_stock(quotation),
+			ttl_minutes,
+			lambda: reserve_for_gateway(
+				quotation,
+				gateway,
+				lambda: create_payment_request(quotation, gateway, charge_amount, customer),
+			),
 		),
 	)
 

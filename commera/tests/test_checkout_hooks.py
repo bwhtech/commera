@@ -165,6 +165,7 @@ class TestCheckoutHooks(IntegrationTestCase):
 
 	def setUp(self):
 		self.addCleanup(frappe.set_user, "Administrator")
+		self.enterContext(patch.object(frappe.db, "commit"))
 		StubStripeClient.reset()
 		frappe.cache.delete_value(f"{queue_prefix}Error Log")
 		self.addCleanup(frappe.cache.delete_value, f"{queue_prefix}Error Log")

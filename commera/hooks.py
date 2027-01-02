@@ -744,6 +744,7 @@ ignore_links_on_delete = [
 	# A use is never given back, so its row outlives a deleted order.
 	"Commera Discount Use",
 	"Commera Discount Hold",
+	"Commera Stock Hold",
 	# Lets a record go even when its app does not hook delete_translations on on_trash.
 	"Content Translation",
 ]

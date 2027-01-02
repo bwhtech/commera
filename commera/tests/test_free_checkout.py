@@ -162,7 +162,8 @@ class TestFreeCheckout(ShippingRuleTestCase):
 		state = self.fill_discounted_cart(50)
 		self.assertGreater(state["summary"]["total"], 0)
 
-		session = checkout.start_payment(GATEWAY, state["summary"]["total"])
+		with patch.object(frappe.db, "commit"):
+			session = checkout.start_payment(GATEWAY, state["summary"]["total"])
 
 		self.assertEqual(len(self.gateway_requests(session["reference_id"])), 1)
 		self.assertFalse(frappe.db.get_value("Quotation", session["reference_id"], "docstatus"))

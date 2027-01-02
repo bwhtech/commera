@@ -136,6 +136,7 @@ def validate_cart(quotation):
 	validate_stock_available(
 		[{"variant": {"item_code": row.item_code}, "qty": row.qty} for row in quotation.items],
 		from_quotation=True,
+		exclude_quotation=None if quotation.is_new() else quotation.name,
 	)
 	validate_cart_market(quotation)
 	validate_gift_card_line_attributes(

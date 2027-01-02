@@ -41,6 +41,7 @@ from commera.checkout.review import (
 )
 from commera.checkout.session import recheck_cart_checkout
 from commera.checkout.stock import hold_order_stock
+from commera.checkout.stock_holds import release_stock_holds
 from commera.checkout.totals import reprice_shipping_discount
 from commera.commera.doctype.commera_cart.commera_cart import clear_ordered_cart
 from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE
@@ -172,6 +173,7 @@ def place_paid_order(
 			sales_order.insert()
 			set_order_access_key(sales_order)
 			sales_order.submit()
+			release_stock_holds({"quotation": quotation.name})
 			note_withdrawn_lines(sales_order, quotation)
 			note_checkout_changes(sales_order, changes)
 

@@ -78,6 +78,11 @@ from commera.checkout.stock import (
 	validate_items_listed,
 	validate_stock_available,
 )
+from commera.checkout.stock_holds import (
+	hold_quotation_stock,
+	release_stock_holds,
+	start_stock_held_payment,
+)
 from commera.checkout.taxes import apply_market_taxes
 from commera.checkout.totals import get_checkout_summary, get_payable_total
 from commera.commera.doctype.commera_cart.commera_cart import (
@@ -91,6 +96,7 @@ from commera.commera_payment_gateways.connectors import (
 )
 from commera.customers.addresses import get_country_list
 from commera.customers.party import get_user_email
+from commera.gift_cards.redemption import get_hold_ttl_minutes
 from commera.localization.address_countries import AddressCountries
 from commera.localization.market_prices import MarketPrices
 from commera.orders.access import get_order_link, set_order_access_key
@@ -1225,6 +1231,7 @@ def start_buyer_quote_payment(
 	validate_stock_available(
 		[{"variant": {"item_code": row.item_code}, "qty": row.qty} for row in quotation.items],
 		from_quotation=True,
+		exclude_quotation=quotation.name,
 	)
 
 	payable_total = get_payable_total(quotation, payment_mode)
@@ -1266,7 +1273,11 @@ def start_buyer_quote_payment(
 	release_cart_payment_requests(pending_requests, keep_synced_payment=True)
 	save_quote_fields(quotation, updates)
 	withdraw_cod_approval(quotation)
-	payment_request = create_payment_request(quotation, gateway, charge_amount, gateway_customer)
+	payment_request = start_stock_held_payment(
+		hold_quotation_stock(quotation),
+		get_hold_ttl_minutes(gateway),
+		lambda: create_payment_request(quotation, gateway, charge_amount, gateway_customer),
+	)
 	return {"order_url": payment_request.order_url, "reference_id": payment_request.name}
 
 
@@ -1309,6 +1320,7 @@ def place_quote_paid_order(
 		sales_order.insert()
 		set_order_access_key(sales_order)
 		sales_order.submit()
+		release_stock_holds({"quotation": quotation.name})
 		note_checkout_changes(sales_order, changes)
 
 		quotation.db_set(

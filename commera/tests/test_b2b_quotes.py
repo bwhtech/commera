@@ -481,9 +481,10 @@ class TestB2BQuotes(IntegrationTestCase):
 
 		frappe.set_user(buyer)
 		b2b_api.start_quote_payment(sent["name"], COD_PAYMENT_MODE, expected_total=sent["grand_total"])
-		first_try = b2b_api.start_quote_payment(
-			sent["name"], gateway, po_no="PO-500", expected_total=sent["grand_total"]
-		)
+		with patch.object(frappe.db, "commit"):
+			first_try = b2b_api.start_quote_payment(
+				sent["name"], gateway, po_no="PO-500", expected_total=sent["grand_total"]
+			)
 		with self.assertRaisesRegex(frappe.ValidationError, "already in progress"):
 			resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
 		self.assertFalse(frappe.db.exists("Sales Order", {"commera_b2b_quote": sent["name"]}))
@@ -494,9 +495,10 @@ class TestB2BQuotes(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Please review"):
 			resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
 
-		second_try = b2b_api.start_quote_payment(
-			sent["name"], gateway, po_no="PO-501", expected_total=sent["grand_total"]
-		)
+		with patch.object(frappe.db, "commit"):
+			second_try = b2b_api.start_quote_payment(
+				sent["name"], gateway, po_no="PO-501", expected_total=sent["grand_total"]
+			)
 
 		frappe.set_user("Administrator")
 		pr_ok = frappe.get_doc("Gateway Payment Request", second_try["reference_id"])
@@ -752,6 +754,49 @@ class TestB2BQuotes(IntegrationTestCase):
 		self.assertEqual(payment_request.ref_doctype, "Quotation")
 		self.assertEqual(payment_request.status_reason_code, "quote_not_payable")
 		self.assertFalse(frappe.db.get_value("Quotation", sent["name"], "commera_b2b_sales_order"))
+
+	def test_quote_gateway_payment_holds_stock_until_paid_or_cancelled(self):
+		from commera.catalog.stock import get_available_stock
+
+		frappe.db.set_value("Bin", {"item_code": self.item, "warehouse": self.warehouse}, "actual_qty", 1)
+		buyer, customer = self.make_approved_buyer()
+		address = self.make_address(customer, "Dock", "2 Dock Road", billing=True, shipping=True)
+		configure_stripe_gateway()
+		frappe.set_user(buyer)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		first = b2b_api.request_quote()
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		second = b2b_api.request_quote()
+		frappe.set_user("Administrator")
+		sent_first = admin_b2b.send_quote(first["name"])
+		sent_second = admin_b2b.send_quote(second["name"])
+
+		with patch(
+			"bwh_payments_core.connectors.stripe.gateway.StripeGateway.get_client",
+			return_value=StubStripeClient(),
+		):
+			frappe.set_user(buyer)
+			with patch.object(frappe.db, "commit"):
+				session = b2b_api.start_quote_payment(
+					sent_first["name"], GATEWAY, billing_address=address, shipping_address=address
+				)
+			frappe.set_user("Administrator")
+			self.assertEqual(get_available_stock(self.item, self.warehouse)["stock_qty"], 0)
+
+			frappe.set_user(buyer)
+			with (
+				patch.object(frappe.db, "commit"),
+				self.assertRaisesRegex(frappe.ValidationError, "out of stock"),
+			):
+				b2b_api.start_quote_payment(
+					sent_second["name"], GATEWAY, billing_address=address, shipping_address=address
+				)
+
+			frappe.set_user("Administrator")
+			payment_request = frappe.get_doc("Gateway Payment Request", session["reference_id"])
+			payment_request.status = "Cancelled"
+			payment_request.save(ignore_permissions=True)
+			self.assertEqual(get_available_stock(self.item, self.warehouse)["stock_qty"], 1)
 
 
 class TestQuoteDirectParity(test_market_taxes.MarketTaxTestCase):

@@ -189,8 +189,16 @@ def recheck_cart_checkout(quotation, allowed_pending: set[str], *, allow_submitt
 		refuse_paid_cart()
 	for request in requests:
 		# This can include uncommitted cancellations or rows already locked for payment start.
-		if request.name not in allowed_pending:
-			frappe.throw(get_payment_in_progress_message(request), title=_("Checkout In Progress"))
+		if request.name in allowed_pending:
+			continue
+		if request.get("source_doctype") in (
+			"Commera Discount Hold",
+			"Commera Stock Hold",
+		) and not frappe.db.exists(
+			request.source_doctype, {"name": request.name, "gateway_payment_request": ("is", "not set")}
+		):
+			continue
+		frappe.throw(get_payment_in_progress_message(request), title=_("Checkout In Progress"))
 
 
 def get_current_cart_payment_requests(quotation_name: str):
@@ -205,14 +213,21 @@ def get_current_cart_payment_requests(quotation_name: str):
 	)
 	try:
 		# Plain SQL: on Frappe 16, get_values() of any connection reads through frappe.db and its old snapshot.
-		# A discount hold without a request is a payment whose gateway has not answered yet.
+		# A discount or stock hold without a request is a payment whose gateway has not answered yet.
+		now = now_datetime()
 		return connection.sql(
-			"""select name, status, gateway, customer_phone from `tabGateway Payment Request`
+			"""select name, status, gateway, customer_phone, 'Gateway Payment Request' as source_doctype
+			from `tabGateway Payment Request`
 			where ref_doctype = 'Quotation' and ref_docname = %s and status in ('Paid', 'Pending')
 			union all
-			select name, 'Pending', null, null from `tabCommera Discount Hold`
+			select name, 'Pending', null, null, 'Commera Discount Hold' as source_doctype
+			from `tabCommera Discount Hold`
+			where quotation = %s and gateway_payment_request is null and expires_at > %s
+			union all
+			select name, 'Pending', null, null, 'Commera Stock Hold' as source_doctype
+			from `tabCommera Stock Hold`
 			where quotation = %s and gateway_payment_request is null and expires_at > %s""",
-			(quotation_name, quotation_name, now_datetime()),
+			(quotation_name, quotation_name, now, quotation_name, now),
 			as_dict=True,
 		)
 	finally:

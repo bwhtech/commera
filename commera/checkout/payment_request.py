@@ -7,6 +7,7 @@ from frappe.utils.data import cint, flt, fmt_money
 from commera.b2b.quotes import place_quote_paid_order
 from commera.b2b.revocation import get_wholesale_settlement_refusal
 from commera.checkout.placement import place_order
+from commera.checkout.stock_holds import release_stock_holds
 from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE
 from commera.discounts.holds import release_holds
 from commera.emails.notifications import send_payment_failed_email
@@ -32,6 +33,7 @@ def on_payment_request_update(doc, method=None):
 	if doc.status in CLOSED_STATUSES:
 		release_holds_for_payment_request(doc.name)
 		release_holds({"gateway_payment_request": doc.name})
+		release_stock_holds({"gateway_payment_request": doc.name})
 		return
 
 	if doc.status != "Paid" or doc.ref_doctype != "Quotation":
@@ -74,6 +76,7 @@ def on_payment_request_update(doc, method=None):
 		with lock_for_placement(quotation, payment_request=doc) as settlement:
 			if not settlement.is_ready:
 				release_holds({"gateway_payment_request": doc.name})
+				release_stock_holds({"gateway_payment_request": doc.name})
 				return
 			sales_order = place_order(
 				quotation,
@@ -92,6 +95,7 @@ def record_settlement_refusal(quotation, payment_request, reason_code: str, reas
 	"""Keep the paid request for refund or reconciliation instead of placing an unapproved order."""
 	release_holds_for_payment_request(payment_request.name)
 	release_holds({"gateway_payment_request": payment_request.name})
+	release_stock_holds({"gateway_payment_request": payment_request.name})
 	payment_request.db_set(
 		{"status_reason_code": reason_code, "status_reason": reason},
 		update_modified=False,
