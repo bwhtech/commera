@@ -268,6 +268,44 @@ class TestWebshopMigration(ProductOnboardingTestCase):
 		webshop_migration.add_category_redirects()
 		resolve_redirect(f"hidden-{self.suffix}")
 
+	def test_reserved_and_storefront_website_item_routes_do_not_create_redirects(self):
+		reserved_routes = (
+			"account",
+			"cart",
+			"login",
+			"api/method/ping",
+			"account/orders",
+			"cart/checkout",
+			"products/other-product",
+		)
+		items = []
+		for route in reserved_routes:
+			code = self.make_plain_item()
+			self.add_website_item(code, route)
+			items.append(code)
+		self.run_import(items)
+
+		for route in reserved_routes:
+			with self.subTest(route=route):
+				resolve_redirect(route)
+
+	def test_nested_reserved_and_storefront_category_routes_do_not_create_redirects(self):
+		item_group = frappe.db.get_value("Item", self.item_code, "item_group")
+		self.run_import([self.item_code])
+		for route in ("account/orders", "cart/checkout", "api/method/ping", "products/sale"):
+			with self.subTest(route=route):
+				self.set_category_route(item_group, route)
+				webshop_migration.add_category_redirects()
+				resolve_redirect(route)
+
+	def test_invalid_website_item_route_does_not_overwrite_product_route(self):
+		for bad_route in ("../escape", "products/bad?query=1", "products/bad space"):
+			with self.subTest(bad_route=bad_route):
+				code = self.make_plain_item()
+				self.add_website_item(code, bad_route)
+				self.run_import([code])
+				self.assertNotEqual(self.get_product(code).route, bad_route.removeprefix("products/"))
+
 	def test_reviews_and_wishlists_move_and_offers_are_counted(self):
 		website_item = self.add_website_item(self.item_code, "products/loved")
 		review = {"item": self.item_code, "user": SHOPPER}

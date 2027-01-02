@@ -199,6 +199,36 @@ class TestCartPermalinkPage(ProductDetailPriceTestCase):
 		):
 			self.assertEqual(self.render(f"{self.medium}:1", return_to=target).next_url, default)
 
+	def test_return_to_rejects_api_method_logout_and_non_storefront_paths(self):
+		default = self.render(f"{self.medium}:1").next_url
+		for target in (
+			"/api/method/frappe.handler.logout",
+			"/api/v2/method/commera.api.admin.theme.activate_theme",
+			"/method/frappe.handler.logout",
+			"/logout",
+			"/ar/logout",
+			"/en/logout",
+			"/app/item",
+			"/desk",
+			"/commera/orders",
+			"/private/files/secret.pdf",
+			"/products?cmd=frappe.handler.logout",
+			"/?cmd=frappe.handler.logout",
+			"/products/../api/method/frappe.handler.logout",
+			"/ar/../api/method/frappe.handler.logout",
+			"/some-other-app-page",
+		):
+			with self.subTest(target=target):
+				self.assertEqual(self.render(f"{self.medium}:1", return_to=target).next_url, default)
+
+	def test_theme_layout_publish_requires_post(self):
+		from commera.shop_themes.doctype.theme_layout.theme_layout import ThemeLayout
+
+		self.assertEqual(
+			list(frappe.allowed_http_methods_for_whitelisted_func.get(ThemeLayout.publish) or []),
+			["POST"],
+		)
+
 	def test_add_mode_keeps_the_shoppers_cart(self):
 		self.assertTrue(self.render(f"{self.medium}:1", mode="add").is_merge)
 		self.assertFalse(self.render(f"{self.medium}:1").is_merge)

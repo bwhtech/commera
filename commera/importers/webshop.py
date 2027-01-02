@@ -14,9 +14,11 @@ from commera.commera.doctype.product_review.product_review import (
 	get_review_name,
 	write_variant_rating,
 )
+from commera.localization.routing import is_page_path
 from commera.platform.db import get_rows
 from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
-from commera.storefront.access import is_storefront_path
+from commera.shop_themes.route_patterns import RESERVED_PATH_SEGMENTS
+from commera.storefront.access import STOREFRONT_SEGMENTS, is_storefront_path
 
 PRODUCT_DOCTYPE = "Style Attribute Variant"
 WEBSHOP_DOCTYPES = ("Website Item", "Item Review", "Wishlist")
@@ -25,6 +27,8 @@ PRODUCT_ROUTE_PREFIX = "products/"
 LISTING_ROUTES = ("all-products", "shop-by-category")
 REDIRECT_DOCTYPE = "Website Route Redirect"
 MAX_ROUTE_LENGTH = 140
+SAFE_ROUTE_SEGMENT = r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*"
+PRODUCT_ROUTE_PATTERN = re.compile(rf"^{SAFE_ROUTE_SEGMENT}(?:/{SAFE_ROUTE_SEGMENT})*$")
 DOCUMENT_FIELDS = ["name", "creation", "modified", "owner", "modified_by"]
 WEBSITE_ITEM_FIELDS = [
 	"name",
@@ -299,7 +303,23 @@ def get_products_without_own_photo(products_by_template: dict) -> dict[str, str]
 
 
 def get_product_route(website_item_route: str | None) -> str:
-	return (website_item_route or "").strip("/").removeprefix(PRODUCT_ROUTE_PREFIX)
+	route = (website_item_route or "").strip("/").removeprefix(PRODUCT_ROUTE_PREFIX)
+	if not route or len(route) > MAX_ROUTE_LENGTH or not PRODUCT_ROUTE_PATTERN.fullmatch(route):
+		return ""
+	return route
+
+
+def can_redirect_path(old_path: str) -> bool:
+	if not old_path or not PRODUCT_ROUTE_PATTERN.fullmatch(old_path):
+		return False
+	first_segment = old_path.split("/", 1)[0].lower()
+	if (
+		first_segment in RESERVED_PATH_SEGMENTS
+		or first_segment in STOREFRONT_SEGMENTS
+		or first_segment.startswith("sitemap")
+	):
+		return False
+	return is_page_path(f"/{old_path}") and not is_storefront_path(old_path)
 
 
 def set_product_routes(website_items: list[dict], products_by_item: dict[str, str]):
@@ -307,7 +327,7 @@ def set_product_routes(website_items: list[dict], products_by_item: dict[str, st
 	for website_item in website_items:
 		product = products_by_item.get(website_item.item_code)
 		route = get_product_route(website_item.route)
-		if product and route and len(route) <= MAX_ROUTE_LENGTH and product not in products_by_route.values():
+		if product and route and product not in products_by_route.values():
 			products_by_route.setdefault(route, product)
 
 	taken_routes = get_rows(PRODUCT_DOCTYPE, "route", products_by_route, ["name"])
@@ -323,7 +343,7 @@ def add_route_redirects(website_items: list[dict], products_by_item: dict[str, s
 	for website_item in website_items:
 		product = products_by_item.get(website_item.item_code)
 		old_path = (website_item.route or "").strip("/ ")
-		if not product or not old_path:
+		if not product or not can_redirect_path(old_path):
 			continue
 		new_path = PRODUCT_ROUTE_PREFIX + product_rows[product][0].route
 		if old_path != new_path:
@@ -348,7 +368,7 @@ def add_category_redirects():
 		)
 		for name, (collection, *_others) in collections.items():
 			old_path = routes[name].strip("/ ")
-			if "/" in old_path or not is_storefront_path(old_path):
+			if can_redirect_path(old_path):
 				redirects[old_path] = f"/products?category={quote(collection.route_slug, safe='')}"
 	add_redirects(redirects)
 

@@ -21,7 +21,7 @@ class ThemeLayout(Document):
 				validate_layout(theme_context, layout, self.page)
 		prepare_theme_layout(self, theme_context)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def publish(self):
 		frappe.only_for(EDITOR_ROLES)
 		if not self.draft_layout:
