@@ -105,14 +105,14 @@
 	{% endfor %}
 	<tr class="grand"><td>{{ _("Total") }}</td><td class="num">{{ money(totals.total) }}</td></tr>
 	{% for tax in totals.included_taxes %}
-	<tr class="tax-note"><td colspan="2" class="num">{{ _("Includes {0} {1}").format(money(tax.amount), tax.label) }}</td></tr>
+	<tr class="tax-note"><td colspan="2" class="num">{{ _("Includes {0} {1}").format(money(tax.amount), tax.label | e) }}</td></tr>
 	{% endfor %}
 	{% if totals.payment_breakdown and totals.payment_breakdown.has_gift_cards %}
 	{% for gc in totals.payment_breakdown.gift_cards %}
-	<tr><td>{{ gc.label }}</td><td class="num">{{ money(gc.amount) }}</td></tr>
+	<tr><td>{{ gc.label | e }}</td><td class="num">{{ money(gc.amount) }}</td></tr>
 	{% endfor %}
 	{% for gw in totals.payment_breakdown.gateway_payments %}
-	<tr><td>{{ gw.label }}</td><td class="num">{{ money(gw.amount) }}</td></tr>
+	<tr><td>{{ gw.label | e }}</td><td class="num">{{ money(gw.amount) }}</td></tr>
 	{% endfor %}
 	{% if totals.payment_breakdown.remaining_due > 0 %}
 	<tr><td>{{ _("Balance due") }}</td><td class="num">{{ money(totals.payment_breakdown.remaining_due) }}</td></tr>
@@ -150,7 +150,7 @@
 	{% for row in items %}
 		<tr>
 			<td>{{ product_cell(row, with_thumb=False) }}</td>
-			{% if show_hsn %}<td class="num">{{ row.gst_hsn_code or "" }}</td>{% endif %}
+			{% if show_hsn %}<td class="num">{{ (row.gst_hsn_code or "") | e }}</td>{% endif %}
 			<td class="r num">{{ "%g" | format(row.qty) }}</td>
 			<td class="r num">{{ money(row.rate) }}</td>
 			<td class="r num">{{ money(row.amount) }}</td>
@@ -212,7 +212,7 @@
 	{% endif %}
 	{% if doc.place_of_supply %}<p class="tax-hint">{{ _("Place of supply {0}").format(doc.place_of_supply | e) }}</p>{% endif %}
 	{% if doc.is_reverse_charge %}<p class="tax-hint">{{ _("Tax payable on reverse charge basis.") }}</p>{% endif %}
-	{% if doc.in_words %}<p class="tax-hint">{{ _("Amount in words: {0}").format(doc.in_words) }}</p>{% endif %}
+	{% if doc.in_words %}<p class="tax-hint">{{ _("Amount in words: {0}").format(doc.in_words | e) }}</p>{% endif %}
 </div>
 {%- endmacro %}
 
@@ -234,14 +234,14 @@
 	{% endif %}
 	<tr class="grand"><td>{{ total_label }}</td><td class="num">{{ money(doc.grand_total) }}</td></tr>
 	{% if doc.taxes_included %}
-	<tr class="tax-note"><td colspan="2" class="num">{{ _("Includes {0} {1}").format(money(doc.total_taxes), tax_line_label) }}</td></tr>
+	<tr class="tax-note"><td colspan="2" class="num">{{ _("Includes {0} {1}").format(money(doc.total_taxes), tax_line_label | e) }}</td></tr>
 	{% endif %}
 	{% if doc.payment_breakdown and doc.payment_breakdown.has_gift_cards %}
 	{% for gc in doc.payment_breakdown.gift_cards %}
-	<tr><td>{{ gc.label }}</td><td class="num">{{ money(gc.amount) }}</td></tr>
+	<tr><td>{{ gc.label | e }}</td><td class="num">{{ money(gc.amount) }}</td></tr>
 	{% endfor %}
 	{% for gw in doc.payment_breakdown.gateway_payments %}
-	<tr><td>{{ gw.label }}</td><td class="num">{{ money(gw.amount) }}</td></tr>
+	<tr><td>{{ gw.label | e }}</td><td class="num">{{ money(gw.amount) }}</td></tr>
 	{% endfor %}
 	{% if doc.payment_breakdown.remaining_due > 0 %}
 	<tr><td>{{ _("Balance due") }}</td><td class="num">{{ money(doc.payment_breakdown.remaining_due) }}</td></tr>

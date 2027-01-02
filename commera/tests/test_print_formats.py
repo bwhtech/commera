@@ -106,6 +106,21 @@ class TestPrintFormats(IntegrationTestCase):
 		self.assertIn(self.sales_order.items[0].item_name, html)
 		self.assertIn(email_money(self.sales_order.rounded_total, self.sales_order.currency), html)
 
+	def test_the_invoice_escapes_tax_names_and_the_currency_symbol(self):
+		invoice = invoice_against_order(self.sales_order)
+		frappe.db.set_value(
+			"Sales Taxes and Charges", invoice.taxes[-1].name, "description", "A & B <b>tax</b>"
+		)
+		frappe.db.set_value("Currency", invoice.currency, "symbol", "<b>$</b>")
+		frappe.clear_document_cache("Currency", invoice.currency)
+
+		html = render("Sales Invoice", invoice.name, INVOICE_PRINT_FORMAT)
+
+		self.assertIn("A &amp; B &lt;b&gt;tax&lt;/b&gt;", html)
+		self.assertIn("&lt;b&gt;$&lt;/b&gt;", html)
+		self.assertNotIn("<b>$</b>", html)
+		self.assertNotIn("<b>tax</b>", html)
+
 	def test_the_order_confirmation_escapes_the_shoppers_address(self):
 		payload = '<img src=x onerror=alert("xss")//'
 		address = frappe.get_doc(
