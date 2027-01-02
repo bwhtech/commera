@@ -45,6 +45,7 @@ from commera.checkout.totals import reprice_shipping_discount
 from commera.commera.doctype.commera_cart.commera_cart import clear_ordered_cart
 from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE
 from commera.customers.party import get_user_by_email
+from commera.events.order_events import fire_order_paid
 from commera.events.outbox import fire_event
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.checkout import has_gift_card_items
@@ -223,7 +224,7 @@ def record_checkout_purchase(sales_order, shopper, payment_mode, paid):
 	log_purchase(sales_order, visitor_user=shopper)
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	if paid:
-		fire_event("order_paid", "Sales Order", sales_order.name)
+		fire_order_paid(sales_order.name)
 		if has_gift_card_items(sales_order):
 			fulfill_paid_order_gift_cards(sales_order.name)
 	provider = "free"

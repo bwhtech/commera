@@ -5,7 +5,8 @@ from collections import defaultdict
 import frappe
 from bwh_payments_core.engine.payment_request import get_original_payment_entry
 from frappe.query_builder import DocType
-from frappe.utils import add_days, cstr, flt, now_datetime
+from frappe.query_builder.functions import Coalesce
+from frappe.utils import add_days, cint, cstr, flt, now_datetime
 from pypika.terms import ExistsCriterion
 
 from commera.events.channels import CANCELLATION_REFUND_KEY, MANUAL_REFUND_EMAIL_FLAG
@@ -64,7 +65,15 @@ def on_payment_entry_submit(doc, method=None):
 	)
 	paid_orders = get_settled_cod_orders_query().where(sales_order.name.isin(invoiced_orders)).run(pluck=True)
 	for order_name in paid_orders:
-		fire_event("order_paid", "Sales Order", order_name)
+		fire_order_paid(order_name)
+
+
+def fire_order_paid(order_name: str):
+	"""Emit order_paid at most once per order, independent of Commera Event log retention."""
+	if cint(frappe.db.get_value("Sales Order", order_name, "commera_order_paid_recorded", for_update=True)):
+		return
+	fire_event("order_paid", "Sales Order", order_name)
+	frappe.db.set_value("Sales Order", order_name, "commera_order_paid_recorded", 1, update_modified=False)
 
 
 def on_refund_update(order, method, refund):
@@ -239,11 +248,12 @@ def sweep_missed_cod_payments():
 	missed_orders = (
 		get_settled_cod_orders_query()
 		.where(sales_order.modified >= add_days(now_datetime(), -COD_SWEEP_LOOKBACK_DAYS))
+		.where(Coalesce(sales_order.commera_order_paid_recorded, 0) == 0)
 		.where(ExistsCriterion(paid_event).negate())
 		.run(pluck=True)
 	)
 	for order_name in missed_orders:
-		fire_event("order_paid", "Sales Order", order_name)
+		fire_order_paid(order_name)
 
 
 def on_sales_order_cancel(doc, method=None):

@@ -785,6 +785,19 @@ CUSTOM_FIELDS = {
 			"read_only": 1,
 			"report_hide": 1,
 		},
+		{
+			"fieldname": "commera_order_paid_recorded",
+			"fieldtype": "Check",
+			"label": "Order Paid Recorded",
+			"insert_after": "custom_order_access_key_issued_on",
+			"description": "Whether the order_paid event has already been recorded for this order.",
+			"allow_on_submit": 1,
+			"hidden": 1,
+			"no_copy": 1,
+			"print_hide": 1,
+			"read_only": 1,
+			"report_hide": 1,
+		},
 	],
 	("Quotation", "Sales Order", "Sales Invoice"): [
 		{
