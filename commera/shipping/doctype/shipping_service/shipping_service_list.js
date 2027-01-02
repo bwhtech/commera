@@ -48,13 +48,16 @@ function get_dialog_fields(accounts) {
 	];
 
 	for (const [index, account] of accounts.entries()) {
-		fields.push({ fieldtype: 'Section Break', label: account.description });
+		fields.push({
+			fieldtype: 'Section Break',
+			label: frappe.utils.escape_html(account.description),
+		});
 		fields.push({
 			fieldtype: 'MultiCheck',
 			fieldname: `services_${index}`,
 			columns: 2,
 			options: account.services.map((service) => ({
-				label: service.service_name,
+				label: frappe.utils.escape_html(service.service_name),
 				value: service.service_code,
 			})),
 		});
