@@ -294,8 +294,9 @@ def validate_reference_owner(doctype: str, docname: str):
 		return
 
 	# Scoped to the shopper's own cart or store order, or an approved wholesale buyer on the same customer.
-	filters = {"name": docname, "contact_email": get_user_email(), "order_type": "Shopping Cart"}
+	filters = {"name": docname, "contact_email": get_user_email()}
 	if doctype == "Quotation":
+		filters["order_type"] = "Shopping Cart"
 		filters["custom_guest_cart_key"] = ("is", "not set")
 	if frappe.db.exists(doctype, filters):
 		return

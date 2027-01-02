@@ -420,6 +420,12 @@ class TestStockHold(IntegrationTestCase):
 			frappe.db.delete("Commera Abandoned Checkout", {"user": shopper})
 			frappe.db.delete("Storefront Analytics Event", {"visitor_user": shopper})
 			frappe.delete_doc("User", shopper, force=True)
+		variant_parents = frappe.get_all("Color Size Item", {"item_code": self.item}, pluck="parent")
+		frappe.db.delete("Color Size Item", {"item_code": self.item})
+		if variant_parents:
+			frappe.db.delete("Style Attribute Variant", {"name": ["in", variant_parents]})
+		frappe.db.delete("Style Attribute Variant", {"item_style": self.item})
+		frappe.db.delete("Commera Stock Hold", {"item_code": self.item})
 		frappe.db.delete("Bin", {"item_code": self.item})
 		frappe.db.delete("Item Price", {"item_code": self.item})
 		frappe.delete_doc("Item", self.item, force=True)
