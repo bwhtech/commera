@@ -15,7 +15,7 @@
 {% set footer_sections = get_storefront_footer(localization if localization is defined else none) %}
 <div class="flex justify-center md:hidden my-9">
   <a href="{{ url('/') | e }}">
-    <img src="{{ footer_logo }}" alt="{{ store_name | e }} Logo" class="h-12 w-32 object-contain" />
+    <img src="{{ footer_logo | e }}" alt="{{ store_name | e }} Logo" class="h-12 w-32 object-contain" />
   </a>
 </div>
 {% block storefront_footer %}
@@ -23,7 +23,7 @@
   <div class="max-w-7xl mx-auto px-6 md:px-10 mt-14 py-12">
     <div class="hidden items-start justify-start md:flex mb-12">
       <a href="{{ url('/') | e }}">
-        <img src="{{ footer_logo }}" alt="{{ store_name | e }} Logo" class="h-16 w-40 object-contain" />
+        <img src="{{ footer_logo | e }}" alt="{{ store_name | e }} Logo" class="h-16 w-40 object-contain" />
       </a>
     </div>
   
@@ -67,7 +67,7 @@
           </div>
           <div class="flex flex-col">
             <p class="mb-1 text-xs uppercase">{{_('phone')}}</p>
-            <p class="text-xs text-gray-400">{{ contact_phone }}</p>
+            <p class="text-xs text-gray-400">{{ contact_phone | e }}</p>
           </div>
         </div>
         {% endif %}
@@ -79,7 +79,7 @@
           </div>
           <div class="flex flex-col">
             <p class="mb-1 text-xs uppercase">{{_('email')}}</p>
-            <p class="text-xs text-gray-400">{{ contact_email }}</p>
+            <p class="text-xs text-gray-400">{{ contact_email | e }}</p>
           </div>
         </div>
         {% endif %}
@@ -91,7 +91,7 @@
           </div>
           <div class="flex flex-col">
             <p class="mb-1 text-xs uppercase">{{_('working days/hours')}}</p>
-            <p class="text-xs text-gray-400">{{ working_hours }}</p>
+            <p class="text-xs text-gray-400">{{ working_hours | e }}</p>
           </div>
         </div>
         {% endif %}
@@ -102,7 +102,7 @@
         class="order-1 mt-12 mb-4 border-b border-gray-700 pb-6 decoration-1 md:order-{{ footer_sections|length + 2 }} md:mt-0 md:w-1/5 md:border-0 md:pb-0">
         <h3 class="py-3 text-sm"><bdi>{{ newsletter_title | e }}</bdi></h3>
         <p dir="auto" class="me-8 mb-4 pt-4 text-xs text-gray-400">
-          {{ newsletter_desc }}.
+          {{ newsletter_desc | e }}.
         </p>
         <form class="w-full">
           <div class="me-8 flex max-w-full">
@@ -120,11 +120,11 @@
   
     <div class="mt-8 flex flex-col-reverse items-center justify-between border-t border-gray-700 pt-10 pb-15 md:flex-row">
       <div class="mb-12 flex space-x-4 md:mb-0">
-        <img src="{{ payment_image }}" alt="Payment Icons" class="h-6" />
+        <img src="{{ payment_image | e }}" alt="Payment Icons" class="h-6" />
       </div>
       <div class="mb-12 flex flex-col text-center text-[10px] text-gray-400 md:mb-0 md:flex-row">
         {% if vat_image %}
-        <img src="{{ vat_image }}" alt="VAT Certificate" class="me-4 mb-4 h-9 w-auto object-contain md:mb-0" />
+        <img src="{{ vat_image | e }}" alt="VAT Certificate" class="me-4 mb-4 h-9 w-auto object-contain md:mb-0" />
         {% endif %}
         <div class="flex flex-col items-start">
           <p>&copy; {{ frappe.utils.getdate().year }} <bdi>{{ _(copyright_text) | e }}</bdi></p>

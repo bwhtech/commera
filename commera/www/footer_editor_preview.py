@@ -7,6 +7,7 @@ import re
 
 import frappe
 from frappe.utils import cstr, escape_html, validate_url
+from markupsafe import escape
 
 from commera.commera.doctype.commera_menu.commera_menu import FOOTER, set_preview_menu
 from commera.commera.doctype.commera_settings.editor_input import SAFE_URL_SCHEMES
@@ -85,7 +86,8 @@ def get_context(context):
 			if fieldname in URL_FIELDS and not validate_url(value, valid_schemes=SAFE_URL_SCHEMES):
 				continue
 			if fieldname not in ESCAPED_IN_TEMPLATE:
-				value = escape_html(value)
+				# Markup, which the `e` filter leaves alone.
+				value = escape(value)
 
 		setattr(settings, fieldname, value)
 

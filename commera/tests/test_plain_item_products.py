@@ -1,12 +1,17 @@
 import frappe
 from erpnext.controllers.item_variant import create_variant
+from frappe.contacts.doctype.address.address import get_address_display
 from frappe.utils import getdate
+from frappe.website.serve import get_response_content
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
 
 from commera.api.admin.catalog import (
 	get_product,
 	get_products,
 	save_product_options,
 )
+from commera.api.admin.theme import activate_theme
 from commera.api.admin.variant_pricing import set_variant_prices
 from commera.catalog.collection_products import add_category_collection
 from commera.catalog.option_rules import (
@@ -16,6 +21,7 @@ from commera.catalog.option_rules import (
 	ensure_attribute_exists,
 )
 from commera.catalog.pricing import get_size_item_codes
+from commera.localization.routing import localize_request
 from commera.sdk.catalog import get_product_cards_for
 from commera.tests.test_admin_orders import COMPANY, CURRENCY, ensure_fiscal_year
 from commera.tests.test_product_onboarding import ProductOnboardingTestCase
@@ -241,3 +247,46 @@ class TestPlainItemProducts(ProductOnboardingTestCase):
 		item_group.custom_displayname = name
 		item_group.insert()
 		return item_group.name
+
+	def test_order_pages_show_the_shipping_address_as_text(self):
+		activate_theme("Shop Base Theme")
+		name = self.make_sales_order(self.plain_item)
+		sales_order = frappe.get_doc("Sales Order", name)
+		address = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": f"Home {self.suffix}",
+				"address_type": "Shipping",
+				"address_line1": "B & J's",
+				"city": "Pune",
+				"country": "India",
+				"links": [{"link_doctype": "Customer", "link_name": sales_order.customer}],
+			}
+		)
+		address.flags.ignore_validate = True
+		address.insert(ignore_permissions=True, ignore_mandatory=True)
+		# The shopper's own text reaches the address after the first save, past the name rules.
+		address.db_set("address_line1", "B & J's <i>Way</i>")
+		sales_order.shipping_address_name = address.name
+		sales_order.shipping_address = get_address_display(address.name)
+		sales_order.save(ignore_permissions=True)
+		frappe.db.set_value("Style Attribute Variant", self.plain_variant.name, "display_name", "S & P")
+
+		detail = self.render_account_page("/account/orders/detail", order_id=name)
+		listing = self.render_account_page("/account/orders")
+
+		self.assertIn("B &amp; J&#39;s Way, Pune", detail)
+		self.assertIn("B &amp; J&#39;s Way, Pune", listing)
+		self.assertIn("<bdi>S &amp; P</bdi>", detail)
+		for html in (detail, listing):
+			self.assertNotIn("<i>Way", html)
+			self.assertNotIn("&amp;amp;", html)
+
+	def render_account_page(self, path, **query):
+		self.addCleanup(setattr, frappe.local, "form_dict", frappe.local.form_dict)
+		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+		self.addCleanup(frappe.clear_cache)
+		frappe.local.request = Request(EnvironBuilder(path=path, query_string=query).get_environ())
+		frappe.local.form_dict = frappe._dict(query)
+		localize_request()
+		return get_response_content(frappe.local.request.path)

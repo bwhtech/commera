@@ -1,7 +1,7 @@
 <div class="flex">
     <div class="me-5 hidden ipad-pro:flex ipad:flex-col">
         {% for image in images %}
-        <img src="{{ image }}" class="mb-5 max-w-21 min-w-21 cursor-pointer rounded-lg object-cover shadow-sm h-30"
+        <img src="{{ image | e }}" class="mb-5 max-w-21 min-w-21 cursor-pointer rounded-lg object-cover shadow-sm h-30"
             @click="embla.scrollTo({{ loop.index0 }});
                 current_index = {{ loop.index0 }}"
             :class="current_index === {{ loop.index0 }} ? 'opacity-100 ' : 'opacity-45'" />
@@ -54,7 +54,7 @@
                     {% for image in images %}
                     <div
                         class="embla__slide flex-shrink-0  w-fit zoom-container overflow-hidden relative cursor-crosshair">
-                        <img src="{{image}}"
+                        <img src="{{ image | e }}"
                             class=" zoom-image transition-transform  duration-400 ease-in-out scale-100 opacity-100 will-change-transform w-[340px]  h-110 md:h-190 md:w-150 flex-shrink-0 rounded-2xl shadow-sm object-cover" />
                     </div>
                     {% endfor %}

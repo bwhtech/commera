@@ -13,7 +13,7 @@
 	{% if status_view.banner %}
 	<p role="status" class="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">{{ status_view.banner }}</p>
 	{% endif %}
-	<p class="mt-4 text-4xl font-semibold text-gray-900"><bdi>{{ card.formatted_balance }}</bdi></p>
+	<p class="mt-4 text-4xl font-semibold text-gray-900"><bdi>{{ card.formatted_balance | e }}</bdi></p>
 	{% if card.code and is_redeemable %}
 	<p class="mt-4 font-mono text-xl font-semibold text-gray-900"><bdi dir="ltr">{{ card.code | e }}</bdi></p>
 	{% else %}

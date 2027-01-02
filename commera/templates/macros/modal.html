@@ -2,7 +2,7 @@
 
 <div {% if not external_control %} x-data="{is_open: false}" {% endif %}>
     <button x-on:click="is_open = true" type="button" class="{{button_classes}} cursor-pointer">
-        {{_(button_text)}} 
+        {{ _(button_text) | e }} 
     </button>
     <div x-cloak x-show="is_open" x-transition.opacity.duration.200ms x-trap.inert.noscroll="is_open"
         x-on:keydown.esc.window="is_open = false" x-on:click.self="is_open = false"
@@ -13,7 +13,7 @@
             x-transition:enter-start="opacity-0 scale-50" x-transition:enter-end="opacity-100 scale-100"
             class="flex  flex-col overflow-hidden border border-gray-300 bg-white text-gray-600   rounded-lg {{modal_classes}}">
             <div class="flex items-center  border-b border-gray-300 bg-gray-50/60 p-4  {% if header_alignment == 'left' %} justify-between {% else %} justify-center {% endif %}">
-                <h3 id="defaultModalTitle" class="font-medium tracking-wide text-lg text-gray-900 ">{{_(modal_header)}}
+                <h3 id="defaultModalTitle" class="font-medium tracking-wide text-lg text-gray-900 ">{{ _(modal_header) | e }}
                 </h3>
                 <button x-on:click="is_open = false" aria-label="close modal" x-show="'{{header_alignment}}' === 'left'">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="currentColor"

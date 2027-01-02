@@ -98,7 +98,7 @@
                 <div class="mb-5">
                     <div class="mb-1 flex items-end justify-between md:mb-3">
                         <h3 class="text-base font-semibold md:text-xl">
-                            <bdi>{{ size_label }}</bdi>
+                            <bdi>{{ size_label | e }}</bdi>
                         </h3>
                         <template x-if="size_chart.length > 0">
                             <div class="flex items-end">
@@ -127,7 +127,7 @@
                             <button
                                 class="cursor-pointer text-md rounded-md bg-gray-100 px-4 py-2 font-medium text-gray-700 hover:bg-gray-200 disabled:hover:bg-gray-100 disabled:pointer-events-none"
                                 :class="{
-                                    'outline outline-accent bg-white text-accent hover:bg-white': selected_btn === {{ size.size | tojson | forceescape }} && '{{size.stock_detail.in_stock}}' === '1' && '{{size_selected}}' !== 'None',
+                                    'outline outline-accent bg-white text-accent hover:bg-white': selected_btn === {{ size.size | tojson | forceescape }} && '{{size.stock_detail.in_stock}}' === '1' && {{ (size_selected is not none) | tojson }},
                                     'opacity-50 out-of-stock': '{{size.stock_detail.in_stock}}' !== '1'
                                 }"  @click="update_size({{ size.size | tojson | forceescape }})">
                                 <bdi>{{ size.size | e }}</bdi>
@@ -185,7 +185,7 @@
                     {% call modal(button_classes='hidden',modal_header="Item added to your bag",external_control=True,modal_classes='w-fit') %}
                     <div class="p-6 text-center space-y-4">
                         <div class="flex items-center justify-center">
-                            <img src="{{ images[0]}}" alt="{{ product_title | e }}"
+                            <img src="{{ images[0] | e }}" alt="{{ product_title | e }}"
                                 class="w-34 h-45 object-cover rounded-lg">
                         </div>
                         <p class="text-accent">
@@ -296,7 +296,7 @@
                 </div>
                 <p class="mt-1 text-sm text-gray-500">
                     <span x-text="review_count"></span>
-                    <span x-text="review_count === 1 ? '{{ _('review') }}' : '{{ _('reviews') }}'"></span>
+                    <span x-text="review_count === 1 ? {{ _('review') | tojson | forceescape }} : {{ _('reviews') | tojson | forceescape }}"></span>
                 </p>
             </div>
 
@@ -367,7 +367,7 @@
             </div>
             <form x-show="editing || (can_review && !submitted)" x-cloak
                 @submit.prevent="editing ? save_review() : submit_review()" class="mt-4 max-w-md space-y-4">
-                <h3 class="text-base font-semibold" x-text="editing ? '{{ _('Edit your review') }}' : '{{ _('Write a review') }}'"></h3>
+                <h3 class="text-base font-semibold" x-text="editing ? {{ _('Edit your review') | tojson | forceescape }} : {{ _('Write a review') | tojson | forceescape }}"></h3>
                 <div class="flex items-center gap-1" role="radiogroup" aria-label="{{ _('Rating') }}">
                     <template x-for="star in 5" :key="star">
                         <button type="button" @click="form_rating = star" :aria-pressed="form_rating === star"

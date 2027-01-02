@@ -1,5 +1,6 @@
 import re
 from functools import lru_cache
+from html import unescape
 
 import frappe
 from frappe import _
@@ -25,7 +26,7 @@ def get_address_lines(address_display):
 		return None
 
 	lines = [
-		strip_html(part).strip()
+		unescape(strip_html(part)).strip()
 		for part in re.split(r"<br\s*/?>", cstr(address_display), flags=re.IGNORECASE)
 	]
 	return "\n".join(line for line in lines if line) or None

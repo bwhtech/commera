@@ -1,5 +1,5 @@
 <div x-data="{
-    all_options:{{country_list}},
+    all_options:{{ country_list | tojson | forceescape }},
     options: [],
     is_open: false,
     opened_with_keyboard: false,

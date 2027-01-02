@@ -1,16 +1,16 @@
 {% macro dashboard_product(img,brand,name,price,delivery_date = '',view_order=False,img_size="w-34 h-45",size="",info_class="md:mt-5",currency=None) %}
 
 <div class="flex">
-    <img src="{% if img %} {{img}} {% else %} /assets/commera/images/1.jpg {% endif %}"
-        class="{{img_size}} object-cover rounded-lg me-3 md:me-7" alt="">
-    <div class="{{info_class}}">
+    <img src="{% if img %} {{ img | e }} {% else %} /assets/commera/images/1.jpg {% endif %}"
+        class="{{ img_size | e }} object-cover rounded-lg me-3 md:me-7" alt="">
+    <div class="{{ info_class | e }}">
         {% if delivery_date %}
-        <h1 class="text-base md:text-lg  font-medium mb-3"> {{_('Arriving')}} {{_(delivery_date)}}</h1>
+        <h1 class="text-base md:text-lg  font-medium mb-3"> {{_('Arriving')}} {{ _(delivery_date) | e }}</h1>
         {% endif %}
         <div class="text-sm gap-2 flex flex-col">
-            <p class="text-gray-800 capitalize"><bdi>{{_(brand)}}</bdi></p>
+            <p class="text-gray-800 capitalize"><bdi>{{ _(brand) | e }}</bdi></p>
             <p class="capitalize"><bdi>{{ _(name)|e }}</bdi></p>
-            <p class="font-medium"><span class="capitalize">{{_("size")}}:</span> <bdi>{{_(size)}}</bdi></p>
+            <p class="font-medium"><span class="capitalize">{{_("size")}}:</span> <bdi>{{ _(size) | e }}</bdi></p>
 
             <p class="flex">{% if get_cart_currency({"currency": currency}).is_sign %}<bdi dir="ltr">{% endif %}{{get_cart_currency({"currency": currency}).symbol}}{% if not get_cart_currency({"currency": currency}).is_sign %} {% endif %}{{ get_cart_currency({"currency": currency}).amount(price) }}{{ get_cart_currency({"currency": currency}).symbol_after }}{% if get_cart_currency({"currency": currency}).is_sign %}</bdi>{% endif %} </p>
         </div>

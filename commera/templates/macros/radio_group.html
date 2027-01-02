@@ -2,16 +2,16 @@
 
 <div x-data="{
     radio_group_selected_value: null,
-    radioGroupOptions: {{options}}
+    radioGroupOptions: {{ options | tojson | forceescape }}
 }" class="space-y-3">
     {% for option in options %}
-    <label @click="radio_group_selected_value={{option.value}}"
+    <label @click="radio_group_selected_value={{ option.value | tojson | forceescape }}"
         class="flex items-start p-5 space-x-3 bg-white border rounded-md shadow-sm hover:bg-gray-50 border-neutral-200/70">
-        <input type="radio" name="radio-group" :value="{{option.name}}"
+        <input type="radio" name="radio-group" :value="{{ option.name | tojson | forceescape }}"
             class="text-gray-900 translate-y-px focus:ring-gray-700" />
         <span class="relative flex flex-col text-left space-y-1.5 leading-none">
             <span class="text-sm opacity-50">
-                {{ option.display}}
+                {{ option.display | e }}
             </span>
         </span>
     </label>

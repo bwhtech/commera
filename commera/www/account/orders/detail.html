@@ -25,19 +25,19 @@
         <div class="flex flex-col md:flex-row md:w-2/3 md:justify-between md:items-center">
             <h1 class=" text-base mb-2 md:mb-0 md:text-lg font-normal">{{_('Order placed')}} {{
                 frappe.utils.pretty_date(frappe.utils.get_datetime(order.creation)) }}</h1>
-            <h1 class="text-base mb-2 md:mb-0 md:text-lg">{{_('Order Id')}}: {{order.name}}</h1>
+            <h1 class="text-base mb-2 md:mb-0 md:text-lg">{{_('Order Id')}}: {{ order.name | e }}</h1>
         </div>
        {% set print_format  =  frappe.db.get_value("Commera Settings","Commera Settings","print_format") or 'Standard' %}
 
         {% with sales_invoice = frappe.get_all("Sales Invoice",filters={'sales_order':order.name},limit=1) %}
         {% if sales_invoice and shows_private_details %}
-        <a href="/api/method/frappe.utils.print_format.download_pdf?doctype=Sales Invoice&name={{sales_invoice[0].name}}&format={{print_format}}" target="_blank" class="text-base flex items-center mb-2 md:mb-0 "       x-show="!partially_returned">
+        <a href="/api/method/frappe.utils.print_format.download_pdf?doctype=Sales Invoice&name={{ sales_invoice[0].name | urlencode }}&format={{ print_format | urlencode }}" target="_blank" class="text-base flex items-center mb-2 md:mb-0 "       x-show="!partially_returned">
             {% if order.custom_ecommerce_status in ("Partially Shipped", "Delivered") %}
                     {{icon("invoice",classes = 'size-4 me-1')}}
                     {{_('Invoice')}}
                 {% endif %}
         </a>
-        <a href="/api/method/frappe.utils.print_format.download_pdf?doctype=Sales Invoice&name={{sales_invoice[0].name}}&format={{print_format}}" target="_blank" class="text-base flex items-center mb-2 md:mb-0 "    x-show="partially_returned && !is_fully_returned" x-cloak>
+        <a href="/api/method/frappe.utils.print_format.download_pdf?doctype=Sales Invoice&name={{ sales_invoice[0].name | urlencode }}&format={{ print_format | urlencode }}" target="_blank" class="text-base flex items-center mb-2 md:mb-0 "    x-show="partially_returned && !is_fully_returned" x-cloak>
             {{icon("invoice",classes = 'size-4 me-1')}}
             {{_('Invoice')}}
         </a>
@@ -66,10 +66,10 @@
                         "Phone: " ~ order.pickup_phone if order.pickup_phone else ""
                     ] %}
                     {% set pickup_display = ", ".join(pickup_parts | select) %}
-                    {{ _(pickup_display) }}
+                    {{ _(pickup_display) | e }}
                 {% else %}
-                    {% if order.shipping_address %}
-                        {{ _(order.shipping_address.replace('<br>', ', '))}}
+                    {% if order.shipping_address_line %}
+                        {{ order.shipping_address_line | e }}
                     {% endif %}
                 {% endif %}
             </h3>

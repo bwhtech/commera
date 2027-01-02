@@ -12,14 +12,14 @@
         </div>
         <div class="p-3">
             <p class="text-base flex items-center mt-2">{{_('First name')}}: <span
-                    class="ms-2">{{_(user_details.first_name)}}</span></p>
+                    class="ms-2">{{ _(user_details.first_name) | e }}</span></p>
             <p class="text-base flex items-center mt-2">{{_('Last name')}}: <span
-                    class="ms-2">{{_(user_details.last_name)}}</span></p>
-            <p class="text-base flex items-center mt-2">{{_('Email')}}: <span class="ms-2">{{_(user_details.email)}}</span>
+                    class="ms-2">{{ _(user_details.last_name) | e }}</span></p>
+            <p class="text-base flex items-center mt-2">{{_('Email')}}: <span class="ms-2">{{ _(user_details.email) | e }}</span>
             </p>
             {% if user_details.mobile_no %}
             <p class="text-base flex items-center mt-2">{{_('Phone number')}}: <span
-                    class="ms-2">{{_(user_details.mobile_no)}}</span></p>
+                    class="ms-2">{{ _(user_details.mobile_no) | e }}</span></p>
             {% endif %}
         </div>
     </div>

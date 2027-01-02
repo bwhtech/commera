@@ -22,7 +22,7 @@
         </div>
     </div>
     <div class="w-full ipad:w-3/4">
-        <h1 class="text-3xl font-medium mb-6">{{_(current_page)}}</h1>
+        <h1 class="text-3xl font-medium mb-6">{{ _(current_page) | e }}</h1>
         <div class="ipad:hidden">
             {% include 'templates/components/user_dashboard_sidebar.html' %}
         </div>

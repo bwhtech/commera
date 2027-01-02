@@ -1,6 +1,6 @@
 {% macro combo_box(options=[],id='',show_title = False) %}
 <div x-data="{
-    allOptions: {{options}},
+    allOptions: {{ options | tojson | forceescape }},
     options: [],
     isOpen: false,
     openedWithKeyboard: false,
@@ -44,8 +44,8 @@
                     clip-rule="evenodd" />
             </svg>
         </button>
-        <input id="{{id}}_combo" name="{{id}}_combo" x-ref="hiddenTextField" hidden="" />
-        <div x-show="isOpen || openedWithKeyboard" id="{{id}}_combosList"
+        <input id="{{ id | e }}_combo" name="{{ id | e }}_combo" x-ref="hiddenTextField" hidden="" />
+        <div x-show="isOpen || openedWithKeyboard" id="{{ id | e }}_combosList"
             class="absolute left-0 top-11 z-10 w-full overflow-hidden rounded-lg border border-gray-300 bg-white  "
             role="listbox" aria-label="industries list" x-on:click.outside="isOpen = false, openedWithKeyboard = false"
             x-on:keydown.down.prevent="$focus.wrap().next()" x-on:keydown.up.prevent="$focus.wrap().previous()"
@@ -70,7 +70,7 @@
                 <template x-for="(item, index) in options" x-bind:key="item.name">
                     <li class="combobox-option inline-flex justify-between gap-6 bg-white px-4 py-3 text-sm text-gray-600 hover:bg-neutral-900/5 hover:text-gray-600 focus-visible:bg-neutral-900/5 focus-visible:text-gray-600 focus-visible:outline-hidden  "
                         role="option" x-on:click="setSelectedOption(item)" x-on:keydown.enter="setSelectedOption(item)"
-                        x-bind:id="'{{id}}_option-' + index" tabindex="0">
+                        x-bind:id="{{ (id ~ '_option-') | tojson | forceescape }} + index" tabindex="0">
                         <div>
                             <div x-show="'{{show_title}}'==='True'" x-bind:class="selectedOption == item ? 'font-semibold' : 'font-medium'"
                                 class="flex mb-1 text-base  items-center">

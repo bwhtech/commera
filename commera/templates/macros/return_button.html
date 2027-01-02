@@ -69,15 +69,16 @@ modal_classes='w-full md:max-w-1/2'
 <div class="p-6 md:p-10">
 
     {% for item in items %}
+    {% set item_code = item.item_code | tojson | forceescape %}
 
     <div class="flex items-center justify-between {% if not loop.last %}border-b border-gray-300 mb-4 pb-4 {% endif %}"
-        :class="!returned_items.includes('{{item.item_code}}') && ! returned_items_in_draft.includes('{{item.item_code}}') ? 'flex-col md:flex-row':''">
+        :class="!returned_items.includes({{ item_code }}) && ! returned_items_in_draft.includes({{ item_code }}) ? 'flex-col md:flex-row':''">
         <div class="flex items-center">
-            <input type="checkbox" class="h-5 w-5 rounded border-gray-300 me-10" :value="'{{ item.item_code }}'"
+            <input type="checkbox" class="h-5 w-5 rounded border-gray-300 me-10" :value="{{ item_code }}"
                 x-model="selected_items"
-                :disabled="returned_items.includes('{{ item.item_code }}') || returned_items_in_draft.includes('{{ item.item_code }}')">
+                :disabled="returned_items.includes({{ item_code }}) || returned_items_in_draft.includes({{ item_code }})">
             <div
-                :class="(returned_items.includes('{{ item.item_code }}') || returned_items_in_draft.includes('{{ item.item_code }}')) ? 'opacity-75' : ''">
+                :class="(returned_items.includes({{ item_code }}) || returned_items_in_draft.includes({{ item_code }})) ? 'opacity-75' : ''">
                 {% set display_name = item.title or item.item_name %}
                 {{ dashboard_product(item['image'],
                 item['brand'],
@@ -91,20 +92,20 @@ modal_classes='w-full md:max-w-1/2'
             </div>
         </div>
 
-        <template x-if="returned_items.includes('{{ item.item_code }}')">
+        <template x-if="returned_items.includes({{ item_code }})">
             <span
                 class="text-xs font-semibold bg-red-50 text-red-600 border border-red-600  px-2 py-0.5 rounded-lg ms-4 md:me-20">
                 {{_('Returned')}}
             </span>
         </template>
-        <template x-if="returned_items_in_draft.includes('{{ item.item_code }}')">
+        <template x-if="returned_items_in_draft.includes({{ item_code }})">
             <span
                 class="text-xs font-semibold border bg-yellow-50 text-yellow-600 border-yellow-600  px-2 py-0.5 rounded-lg ms-4 md:me-20">
                 {{ _('Return requested') }}
             </span>
         </template>
         <template
-            x-if="!returned_items.includes('{{item.item_code}}') && ! returned_items_in_draft.includes('{{item.item_code}}') && ('{{item.is_free_item}}'=== '0') ">
+            x-if="!returned_items.includes({{ item_code }}) && ! returned_items_in_draft.includes({{ item_code }}) && {{ item.is_free_item | int }} === 0 ">
             <div class="w-full md:max-w-65  mt-3 md:mt-0">
                 <label class="block text-xs font-normal text-gray-600  mb-1">
                     {{ _('Reason for Return') }}*
@@ -113,10 +114,10 @@ modal_classes='w-full md:max-w-1/2'
                 <label class="block text-xs font-normal text-gray-600 mt-3 mb-1">
                     {{ _('Comment') }}
                 </label>
-                <textarea type="text" x-ref="{{item.item_code}}_return_comment" name="{{id}}_return_comment"
+                <textarea type="text" x-ref="{{ item.item_code | e }}_return_comment" name="{{id}}_return_comment"
                     class="w-full border-gray-300 rounded-md border p-1 text-sm text-gray-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
                     placeholder="{{ _('Add a note (optional)') }}"></textarea>
-                <span class="text-secondary-accent text-xs" x-ref="{{item.item_code}}_error" x-transition></span>
+                <span class="text-secondary-accent text-xs" x-ref="{{ item.item_code | e }}_error" x-transition></span>
             </div>
         </template>
     </div>
@@ -124,7 +125,7 @@ modal_classes='w-full md:max-w-1/2'
 
     <div x-data="{ return_status: 'idle' }"
         class="flex flex-col-reverse justify-between gap-2 border-t border-gray-300 bg-white/60 mt-4 pt-4 sm:flex-row sm:items-center md:justify-end">
-        <button type="button" x-on:click="return_items('{{ order_id }}', selected_items, $data, $refs)"
+        <button type="button" x-on:click="return_items({{ order_id | tojson | forceescape }}, selected_items, $data, $refs)"
             :disabled="return_status !== 'idle'"
             class="whitespace-nowrap rounded-lg bg-primary px-4 py-2 text-center text-sm font-medium tracking-wide text-white transition hover:opacity-75 active:opacity-100 disabled:opacity-75 flex items-center justify-center">
             {{ _('Request return') }} <div x-show="return_status !== 'idle'" x-cloak
