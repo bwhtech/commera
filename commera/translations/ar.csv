@@ -7235,3 +7235,5 @@ Select the URL and copy it manually.,حدّد الرابط وانسخه يدوي
 Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
+From Date cannot be after To Date.,لا يمكن أن يكون تاريخ البدء بعد تاريخ الانتهاء.
+Date range cannot exceed {0} days.,لا يمكن أن يتجاوز النطاق الزمني {0} يومًا.

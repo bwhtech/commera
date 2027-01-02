@@ -30,11 +30,18 @@ TRAFFIC_SOURCES_LIMIT = 50
 ENGAGEMENT_CANDIDATE_LIMIT = 100
 ITEM_SOURCES_LIMIT = 10
 RECENT_ORDERS_LIMIT = 5
+MAX_WINDOW_DAYS = 1096
 
 
 def get_window(from_date, to_date):
+	start = getdate(from_date)
+	end_inclusive = getdate(to_date)
+	if start > end_inclusive:
+		frappe.throw(frappe._("From Date cannot be after To Date."))
+	if date_diff(end_inclusive, start) + 1 > MAX_WINDOW_DAYS:
+		frappe.throw(frappe._("Date range cannot exceed {0} days.").format(MAX_WINDOW_DAYS))
 	# to_date is inclusive: creation < to_date + 1 day
-	return getdate(from_date), add_days(getdate(to_date), 1)
+	return start, add_days(end_inclusive, 1)
 
 
 def get_previous_window(from_date, to_date):
@@ -48,6 +55,8 @@ def get_rate(numerator, denominator):
 
 
 def get_days(start, end):
+	if date_diff(end, start) > MAX_WINDOW_DAYS:
+		frappe.throw(frappe._("Date range cannot exceed {0} days.").format(MAX_WINDOW_DAYS))
 	days = []
 	day = start
 	while day < end:
@@ -564,8 +573,9 @@ def get_stock_movement(from_date: str, to_date: str):
 
 	on_hand = []
 	for index in reversed(range(len(days))):
-		on_hand.insert(0, closing)
+		on_hand.append(closing)
 		closing -= units_in[index] - units_out[index]
+	on_hand.reverse()
 
 	return {
 		"warehouse": warehouse,
