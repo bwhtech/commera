@@ -47,7 +47,7 @@ class ShippingService(Document):
 		bump_shop()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_shipping_services(provider: str, selections: list | str, default_rate: float = 0) -> list[str]:
 	frappe.only_for("System Manager")
 	selections = frappe.parse_json(selections)

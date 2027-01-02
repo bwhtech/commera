@@ -12,8 +12,16 @@ from frappe.utils import set_request
 from commera.api.admin import refunds
 from commera.api.admin import reviews as admin_reviews
 from commera.api.storefront import account, orders, products, reviews
+from commera.commera.doctype.og_image_template.og_image_template import OGImageTemplate
+from commera.commera.doctype.style_attribute_configurator.style_attribute_configurator import (
+	StyleAttributeConfigurator,
+)
 from commera.orders.refunds import cancel_shopper_order
 from commera.platform.roles import COMMERA_ADMIN
+from commera.search.build import rebuild_index
+from commera.shipping.doctype.shipping_service.shipping_service import create_shipping_services
+from commera.shipping.fulfilment import create_shipment
+from commera.shop_themes.doctype.theme_layout.theme_layout import ThemeLayout
 from commera.storefront.access import block_private_storefront_api
 from commera.tests.test_admin_orders import make_test_sales_order
 from commera.tests.test_order_access import make_website_user
@@ -41,6 +49,12 @@ class TestWritesArePostOnly(IntegrationTestCase):
 		reviews.update_review,
 		admin_reviews.set_published,
 		admin_reviews.save_reply,
+		rebuild_index,
+		create_shipment,
+		create_shipping_services,
+		ThemeLayout.publish,
+		OGImageTemplate.generate_preview,
+		StyleAttributeConfigurator.generate_variants,
 	)
 
 	def test_a_get_request_is_refused_and_a_post_is_allowed(self):

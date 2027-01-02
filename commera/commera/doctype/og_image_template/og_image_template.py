@@ -27,7 +27,7 @@ class OGImageTemplate(Document):
 			with open(card_path) as card_file:
 				self.template_html = card_file.read()
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def generate_preview(self):
 		from frappe.utils.file_manager import save_file
 
