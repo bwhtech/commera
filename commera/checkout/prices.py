@@ -75,9 +75,18 @@ def price_regular_lines(quotation, prices: MarketPrices, *, set_all_prices: bool
 	batched = fetch_batched_line_prices(quotation, unpriced_items, prices)
 	for item in unpriced_items:
 		price_list, rate = get_line_price(quotation, item, prices, batched=batched)
-		if price_list and (set_all_prices or price_list != prices.sale_price_list):
+		if price_list and (
+			set_all_prices or quotation.get("custom_guest_cart_key") or price_list != prices.sale_price_list
+		):
 			item.price_list_rate = rate
 			item.rate = 0
+
+
+def get_pricing_customer(quotation) -> str | None:
+	# Guest checkouts price as public shoppers, never using customer-specific Item Price rows.
+	if quotation.get("custom_guest_cart_key") or quotation.quotation_to != "Customer":
+		return None
+	return quotation.party_name
 
 
 def fetch_batched_line_prices(quotation, items: list, prices: MarketPrices) -> dict[tuple[str, str], list]:
@@ -90,7 +99,7 @@ def fetch_batched_line_prices(quotation, items: list, prices: MarketPrices) -> d
 	if not all_codes:
 		return {}
 
-	customer = quotation.party_name if quotation.quotation_to == "Customer" else None
+	customer = get_pricing_customer(quotation)
 	tx_date = quotation.transaction_date or nowdate()
 	price = frappe.qb.DocType("Item Price")
 	rows = (
@@ -195,7 +204,7 @@ def get_price_context(quotation, item, price_list: str) -> dict:
 	uom = item.uom or sales_uom or stock_uom
 	return {
 		"price_list": price_list,
-		"customer": quotation.party_name if quotation.quotation_to == "Customer" else None,
+		"customer": get_pricing_customer(quotation),
 		"uom": uom,
 		"stock_uom": stock_uom,
 		"conversion_factor": item.conversion_factor

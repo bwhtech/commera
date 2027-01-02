@@ -10,8 +10,10 @@ from commera.checkout.guest import (
 	clear_guest_cart_cookie,
 	get_guest_cart_key,
 	get_guest_cart_name,
+	get_unused_cart_key,
 	is_guest,
 	set_guest_cart_cookie,
+	set_guest_checkout_key,
 )
 from commera.checkout.prices import get_document_market
 from commera.checkout.quotation import get_open_cart_quotation_meta
@@ -591,13 +593,7 @@ def keep_guest_cart(login_manager=None):
 
 
 def set_guest_cart_key(cart_key: str, new_cart_key: str):
-	frappe.db.set_value(
-		"Quotation",
-		{"custom_guest_cart_key": cart_key, "order_type": "Shopping Cart", "docstatus": 0},
-		"custom_guest_cart_key",
-		new_cart_key,
-		update_modified=False,
-	)
+	set_guest_checkout_key(cart_key, new_cart_key)
 	frappe.db.set_value(
 		"Commera Cart", {"cart_key": cart_key}, "cart_key", new_cart_key, update_modified=False
 	)
@@ -605,14 +601,18 @@ def set_guest_cart_key(cart_key: str, new_cart_key: str):
 
 def adopt_guest_cart(cart_key: str | None, *, raise_on_deadlock: bool = False):
 	"""Move a guest cart into the signed-in shopper's cart. Sign-in logs errors instead of raising."""
-	guest_cart_name = cart_key and frappe.db.get_value("Commera Cart", {"cart_key": cart_key}, "name")
-	if not guest_cart_name or is_guest():
+	if not cart_key or is_guest():
 		return
+	guest_cart_name = frappe.db.get_value("Commera Cart", {"cart_key": cart_key}, "name")
 	frappe.db.savepoint("keep_guest_cart")
 	try:
 		with latest_committed_reads():
+			# Checkouts before the cart: every cart edit locks in that order.
+			set_guest_checkout_key(cart_key, get_unused_cart_key())
 			try:
-				guest_cart = frappe.get_doc("Commera Cart", guest_cart_name, for_update=True)
+				guest_cart = guest_cart_name and frappe.get_doc(
+					"Commera Cart", guest_cart_name, for_update=True
+				)
 			except frappe.DoesNotExistError:
 				guest_cart = None
 			# Revalidate ownership after locking: another shopper may have adopted the token first.
