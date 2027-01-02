@@ -1,3 +1,4 @@
+import difflib
 import hashlib
 import json
 import os
@@ -90,7 +91,13 @@ def passes_condition(entry: dict, *arguments) -> bool:
 	try:
 		return bool(frappe.get_attr(entry["condition"])(*arguments))
 	except Exception:
-		frappe.log_error(title=f"Commera plugin {entry['key']} condition failed")
+		reference_doctype, reference_name = arguments[:2] if len(arguments) == 2 else (None, None)
+		frappe.log_error(
+			title=f"Commera plugin {entry['key']} condition failed"[:140],
+			message=f"condition={entry['condition']!r} args={arguments!r}\n\n{frappe.get_traceback()}",
+			reference_doctype=reference_doctype,
+			reference_name=reference_name,
+		)
 		return False
 
 
@@ -121,16 +128,33 @@ def add_plugin_entries(registry: dict, app: str, owner: str | None = None):
 	asset_dir = get_asset_dir(app, owner)
 	path = get_asset_path(asset_dir, "manifest.json")
 	if not os.path.isfile(path):
+		if owner == app and has_plugin_source_dir(app):
+			add_problem(
+				registry,
+				app,
+				"manifest.json",
+				f"is not built yet (expected {path}). Run bench build --app {owner}.",
+			)
 		return
 
 	try:
 		# nosemgrep: frappe-security-file-traversal  # path is inside the app's built assets
 		with open(path) as manifest_file:
 			manifest = json.load(manifest_file)
-	except ValueError:
-		manifest = None
+	except json.JSONDecodeError as err:
+		add_problem(
+			registry,
+			app,
+			"manifest.json",
+			f"contains invalid JSON at {path} (line {err.lineno}, column {err.colno}: {err.msg}). "
+			f"Run bench build --app {owner}.",
+		)
+		return
+	except ValueError as err:
+		add_problem(registry, app, "manifest.json", f"could not be read ({err}). Run bench build --app {owner}.")
+		return
 	if not isinstance(manifest, dict) or not isinstance(manifest.get("entries"), list):
-		add_problem(registry, app, "manifest.json", f"isn't valid. Run bench build --app {app}.")
+		add_problem(registry, app, "manifest.json", f"isn't valid. Run bench build --app {owner}.")
 		return
 
 	registry["apps"][app] = {"title": get_app_title(app)}
@@ -247,27 +271,64 @@ def get_apps_screen_logo(app: str) -> str | None:
 	return next((screen.get("logo") for screen in frappe.get_hooks("add_to_apps_screen", app_name=app)), None)
 
 
+def has_plugin_source_dir(app: str) -> bool:
+	try:
+		app_root = os.path.dirname(frappe.get_app_path(app))
+	except Exception:
+		return False
+	return os.path.isdir(os.path.join(app_root, "commera"))
+
+
+def resolve_app_function(app: str, path: str, *, require_whitelist: bool = False) -> tuple[object | None, str | None]:
+	# Keeps an app from pointing a condition or method at frappe internals or another app.
+	path = cstr(path)
+	if not path.startswith(f"{app}."):
+		return None, f"'{path}' must start with '{app}.' (cannot point outside {app})."
+	try:
+		obj = frappe.get_attr(path)
+	except (ImportError, ModuleNotFoundError) as err:
+		return None, f"could not import '{path}': {type(err).__name__}: {err}"
+	except AttributeError:
+		module_path, _, attr = path.rpartition(".")
+		hint = ""
+		try:
+			module = frappe.get_module(module_path)
+			matches = difflib.get_close_matches(attr, [name for name in dir(module) if not name.startswith("_")], n=1)
+			if matches:
+				hint = f" Did you mean '{module_path}.{matches[0]}'?"
+		except Exception:
+			pass
+		return None, f"'{attr}' was not found in module '{module_path}'.{hint}"
+	except Exception as err:
+		return None, f"failed to load '{path}': {type(err).__name__}: {err}"
+	if not callable(obj):
+		return None, f"'{path}' resolved to {type(obj).__name__}, expected a callable function."
+	if require_whitelist and obj not in frappe.whitelisted:
+		return None, f"'{path}' exists, but is not decorated with @frappe.whitelist()."
+	return obj, None
+
+
 def get_function_reason(entry: dict) -> str | None:
 	app = entry["owner"]
-	if entry["condition"] and not get_app_function(app, entry["condition"]):
-		return f"condition {entry['condition']} must name a function inside {app}."
-	if entry["method"] and not get_whitelisted_method(app, entry["method"]):
-		return f"method {entry['method']} must name a whitelisted function inside {app}."
+	if entry["condition"]:
+		_fn, reason = resolve_app_function(app, entry["condition"], require_whitelist=False)
+		if reason:
+			return f"condition {reason}"
+	if entry["method"]:
+		_fn, reason = resolve_app_function(app, entry["method"], require_whitelist=True)
+		if reason:
+			return f"method {reason}"
+	return None
 
 
 def get_whitelisted_method(app: str, path: str):
-	method = get_app_function(app, path)
-	return method if method in frappe.whitelisted else None
+	method, _reason = resolve_app_function(app, path, require_whitelist=True)
+	return method
 
 
 def get_app_function(app: str, path: str):
-	# Keeps an app from pointing a condition or method at frappe internals or another app.
-	if not cstr(path).startswith(f"{app}."):
-		return None
-	try:
-		return frappe.get_attr(path)
-	except Exception:
-		return None
+	fn, _reason = resolve_app_function(app, path, require_whitelist=False)
+	return fn
 
 
 def add_module_url(entry: dict, version_error: str | None) -> dict:
@@ -277,10 +338,11 @@ def add_module_url(entry: dict, version_error: str | None) -> dict:
 		return entry
 
 	app, module = entry["app"], entry["module"]
-	asset_dir = get_asset_dir(app, entry["owner"])
+	owner = entry["owner"]
+	asset_dir = get_asset_dir(app, owner)
 	path = get_asset_path(asset_dir, module)
 	if not os.path.isfile(path):
-		return entry | {"error": f"{module} isn't built. Run bench build --app {app}."}
+		return entry | {"error": f"{module} isn't built. Run bench build --app {owner}."}
 
 	# nosemgrep: frappe-security-file-traversal  # path is inside the app's built assets
 	with open(path) as module_file:
@@ -299,5 +361,6 @@ def get_asset_path(asset_dir: str, relative_path: str) -> str:
 
 
 def print_plugin_problems():
-	for problem in get_registry()["problems"]:
+	clear_registry_cache()
+	for problem in get_plugin_entries()["problems"]:
 		print(f"{problem['app']} plugin skipped: {problem['message']}")

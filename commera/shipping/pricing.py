@@ -242,6 +242,10 @@ def convert_to_cart_currency(amount: float, currency: str | None, cart: dict) ->
 	return amount * conversion
 
 
+class UnpriceableDeliveryOptionError(frappe.ValidationError):
+	"""Raised when a delivery option has neither a live quote nor a matching backup/band charge."""
+
+
 def get_charge_amount(
 	title: str,
 	cart: dict,
@@ -255,7 +259,8 @@ def get_charge_amount(
 	service = find_service(title)
 	if service is None:
 		frappe.throw(
-			_("Delivery option {0} no longer exists, and no quoted amount was stored for it.").format(title)
+			_("Delivery option {0} no longer exists, and no quoted amount was stored for it.").format(title),
+			exc=UnpriceableDeliveryOptionError,
 		)
 
 	rule = get_shipping_rule(shipping_rule, country)
@@ -266,7 +271,8 @@ def get_charge_amount(
 			_(
 				"Delivery option {0} cannot be priced for this order. Set a Backup Charge on it, or a"
 				" band on the store's Shipping Rule that covers this cart."
-			).format(title)
+			).format(title),
+			exc=UnpriceableDeliveryOptionError,
 		)
 	amount, _is_live_rate = priced
 	return flt(amount, 2)

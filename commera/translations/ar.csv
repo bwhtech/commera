@@ -7235,3 +7235,36 @@ Select the URL and copy it manually.,حدّد الرابط وانسخه يدوي
 Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
+Code {0} could not be applied: {1},تعذّر تطبيق الرمز {0}: {1}
+Please check the code and try again.,يرجى التحقق من الرمز والمحاولة مرة أخرى.
+This payment method is not available. Choose another payment method to continue.,طريقة الدفع هذه غير متاحة. اختر طريقة دفع أخرى للمتابعة.
+Could not start payment. Please try again.,تعذّر بدء الدفع. يرجى المحاولة مرة أخرى.
+Could not save pickup location. Please try again.,تعذّر حفظ موقع الاستلام. يرجى المحاولة مرة أخرى.
+Could not save address. Please check your details and try again.,تعذّر حفظ العنوان. يرجى التحقق من التفاصيل والمحاولة مرة أخرى.
+Dismiss,إغلاق
+Refresh order totals,تحديث إجماليات الطلب
+Review cart,مراجعة السلة
+Your session expired. Please sign in again.,انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى.
+This changed elsewhere. Refresh and try again.,تم تغيير هذا في مكان آخر. حدّث الصفحة وحاول مرة أخرى.
+Too many attempts. Please wait a moment and try again.,محاولات كثيرة جدًا. يرجى الانتظار لحظة والمحاولة مرة أخرى.
+The store is temporarily unavailable. Please try again in a moment.,المتجر غير متاح مؤقتًا. يرجى المحاولة مرة أخرى بعد لحظة.
+Something went wrong. Please try again.,حدث خطأ ما. يرجى المحاولة مرة أخرى.
+This product could not be created. Check the Error Log for details.,تعذّر إنشاء هذا المنتج. راجع سجل الأخطاء للتفاصيل.
+Photos for this product could not be attached. Check the Error Log for details.,تعذّر إرفاق صور هذا المنتج. راجع سجل الأخطاء للتفاصيل.
+We couldn't cancel order {0} right now. Your order hasn't been changed — please try again or contact the store.,تعذّر إلغاء الطلب {0} الآن. لم يتغيّر طلبك — يرجى المحاولة مرة أخرى أو التواصل مع المتجر.
+Address {0} not found.,العنوان {0} غير موجود.
+Address {0} is linked to an existing order and can't be deleted.,العنوان {0} مرتبط بطلب حالي ولا يمكن حذفه.
+Delivery option {0} is no longer available for your address. Please choose another delivery option.,خيار التوصيل {0} لم يعد متاحًا لعنوانك. يرجى اختيار خيار توصيل آخر.
+{0} is temporarily unavailable. Please try again in a moment or choose another payment method.,{0} غير متاح مؤقتًا. يرجى المحاولة مرة أخرى بعد لحظة أو اختيار طريقة دفع أخرى.
+Payments with {0} are temporarily unavailable. Please choose another payment method or contact the store.,الدفع عبر {0} غير متاح مؤقتًا. يرجى اختيار طريقة دفع أخرى أو التواصل مع المتجر.
+Please check the details you entered and try again.,يرجى التحقق من التفاصيل التي أدخلتها والمحاولة مرة أخرى.
+The store took too long to respond. Please try again in a moment.,استغرق المتجر وقتًا طويلًا للاستجابة. يرجى المحاولة مرة أخرى بعد لحظة.
+The store took too long to respond. Please try again.,استغرق المتجر وقتًا طويلًا للاستجابة. يرجى المحاولة مرة أخرى.
+You appear to be offline. Check your connection and try again.,يبدو أنك غير متصل بالإنترنت. تحقّق من اتصالك وحاول مرة أخرى.
+Too many attempts. Please wait {0} seconds and try again.,محاولات كثيرة جدًا. يرجى الانتظار {0} ثانية والمحاولة مرة أخرى.
+Could not complete this refund. Try again.,تعذّر إتمام هذا الاسترداد. حاول مرة أخرى.
+Refund could not be completed,تعذّر إتمام الاسترداد
+Reload order status,إعادة تحميل حالة الطلب
+Check this value. This change is unsaved.,تحقّق من هذه القيمة. هذا التغيير غير محفوظ.
+Enter a valid amount of 0 or more.,أدخل مبلغًا صالحًا يساوي 0 أو أكثر.
+Enter a valid charge of 0 or more.,أدخل رسومًا صالحة تساوي 0 أو أكثر.

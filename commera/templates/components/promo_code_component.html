@@ -7,19 +7,23 @@
     md:text-base',
     modal_header=_('Discount code or gift card'), header_alignment='center',modal_classes='w-fit') %}
         <div class="p-10 w-full">
-            <div class="relative w-full" x-data="{ coupon_code: '', status: 'idle' }">
-                <input type="text"
-                    class="w-full border-outline bg-white border border-gray-300 rounded-xl px-2 py-2 ps-5 pe-30 text-sm text-gray-800 focus:outline-none disabled:cursor-not-allowed disabled:opacity-75"
-                    name="prompt" placeholder="{{ _('Discount code or gift card') }}" x-model="coupon_code" />
-                <button type="button"
-                    class="absolute end-0 top-1/2 -translate-y-1/2 cursor-pointer bg-red-800 rounded-xl p-2 px-5 text-base tracking-wide text-white transition hover:opacity-75 active:outline-offset-0 flex items-center disabled:cursor-not-allowed disabled:opacity-75"
-                    :disabled="status !== 'idle' || $store.cart.saving_code"
-                    @click="apply_coupon(coupon_code, $data)">{{ _("Apply") }}
-                    <span x-show="status !== 'idle'" x-cloak
-                        class="animate-spin size-5 border-3 border-current border-t-transparent rounded-full ms-2"
-                        role="status" aria-label="loading">
-                    </span>
-                </button>
+            <div class="w-full space-y-2" x-data="{ coupon_code: '', status: 'idle', error: '' }">
+                <div class="relative w-full">
+                    <input type="text"
+                        class="w-full border-outline bg-white border border-gray-300 rounded-xl px-2 py-2 ps-5 pe-30 text-sm text-gray-800 focus:outline-none disabled:cursor-not-allowed disabled:opacity-75"
+                        name="prompt" placeholder="{{ _('Discount code or gift card') }}" x-model="coupon_code"
+                        @input="error = ''" @keydown.enter.prevent="apply_coupon(coupon_code, $data)" />
+                    <button type="button"
+                        class="absolute end-0 top-1/2 -translate-y-1/2 cursor-pointer bg-red-800 rounded-xl p-2 px-5 text-base tracking-wide text-white transition hover:opacity-75 active:outline-offset-0 flex items-center disabled:cursor-not-allowed disabled:opacity-75"
+                        :disabled="status !== 'idle' || $store.cart.saving_code"
+                        @click="apply_coupon(coupon_code, $data)">{{ _("Apply") }}
+                        <span x-show="status !== 'idle'" x-cloak
+                            class="animate-spin size-5 border-3 border-current border-t-transparent rounded-full ms-2"
+                            role="status" aria-label="loading">
+                        </span>
+                    </button>
+                </div>
+                <p x-show="error" x-cloak role="alert" class="text-sm text-red-700" x-text="error"></p>
             </div>
         </div>
     {% endcall %}
@@ -29,9 +33,10 @@
     // state.status: "idle", "saving", then "leaving" while the page reloads to show the code's totals.
     async function apply_coupon(coupon_code, state) {
         if (state.status !== "idle") return;
+        state.error = "";
         const clean_code = (coupon_code || "").trim();
         if (!clean_code) {
-            toast({{ _("Please enter a discount code or gift card code") | tojson }}, { type: "warning" })
+            state.error = {{ _("Please enter a discount code or gift card code") | tojson }};
             return;
         }
         state.status = "saving";
@@ -41,7 +46,7 @@
                 await window.commera.cart.apply_code(clean_code);
                 applied = true;
             } catch (error) {
-                toast(error.message, { type: "danger" });
+                state.error = error.message || {{ _("Could not apply this code. Check it and try again.") | tojson }};
                 applied = false;
             }
         } else {

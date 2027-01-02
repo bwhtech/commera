@@ -22,9 +22,9 @@ const STORE_FIELDS = ['store_name', 'contact_email', 'contact_phone', 'working_h
 
 const COMPANY_FIELD = { options: 'Company' }
 
-const store = useAdminRead('settings.get_store_settings', { immediate: false })
-const company = useAdminRead('settings.get_company_profile', { immediate: false })
-const save = useAdminAction('settings.save_store_settings')
+const store = useAdminRead('settings.get_store_settings', { immediate: false, quiet: true })
+const company = useAdminRead('settings.get_company_profile', { immediate: false, quiet: true })
+const save = useAdminAction('settings.save_store_settings', { quiet: true })
 
 const { values, stored, adopt, commit, set } = useSettingsAutosave(save, { preserveEdits: true })
 const feedback = ref({})
@@ -63,16 +63,23 @@ watch(
 
 // The save answers with the branding fields too; only the ones this screen owns are adopted.
 function commitStoreField(fieldname, event, label) {
-  const { value, validity } = event.target
+  const { value, validity, validationMessage } = event.target
   if (!validity.valid) {
     set(fieldname, value)
-    feedback.value[fieldname] = { error: __('Enter a valid email address. This change is unsaved.') }
+    feedback.value[fieldname] = {
+      error:
+        fieldname === 'contact_email'
+          ? __('Enter a valid email address. This change is unsaved.')
+          : validationMessage || __('Check this value. This change is unsaved.'),
+    }
     return
   }
   feedback.value[fieldname] = { status: __('Saving…') }
   const saving = feedback.value[fieldname]
   commit(fieldname, value, label, null, (error) => {
-    feedback.value[fieldname] = error ? { error: __('Could not save. Adjust the value or revert.') } : { status: __('Saved') }
+    feedback.value[fieldname] = error
+      ? { error: errorMessage(error, __('Could not save. Adjust the value or revert.')) }
+      : { status: __('Saved') }
   }).then(() => {
     if (feedback.value[fieldname] === saving) delete feedback.value[fieldname]
   })

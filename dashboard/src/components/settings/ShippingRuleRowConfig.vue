@@ -28,6 +28,29 @@ const values = reactive({
   from_value: String(Number(source.from_value) || 0),
   shipping_amount: source.free_shipping ? '0' : String(Number(source.shipping_amount) || 0),
 })
+const errors = reactive({
+  shipping_service: '',
+  from_value: '',
+  shipping_amount: '',
+})
+
+function parseNonNegativeAmount(raw) {
+  const cleaned = String(raw ?? '').trim().replaceAll(',', '')
+  if (!cleaned) return null
+  const amount = Number(cleaned)
+  if (!Number.isFinite(amount) || amount < 0) return null
+  return amount
+}
+
+function validate() {
+  errors.shipping_service = values.shipping_service ? '' : __('Pick the service this row prices.')
+  const fromValue = parseNonNegativeAmount(values.from_value)
+  errors.from_value = fromValue === null ? __('Enter a valid amount of 0 or more.') : ''
+  const shippingAmount = parseNonNegativeAmount(values.shipping_amount)
+  errors.shipping_amount = shippingAmount === null ? __('Enter a valid charge of 0 or more.') : ''
+  if (errors.shipping_service || errors.from_value || errors.shipping_amount) return null
+  return { fromValue, shippingAmount }
+}
 
 const serviceOptions = computed(() => {
   const groups = new Map()
@@ -56,16 +79,14 @@ const serviceOptions = computed(() => {
 })
 
 async function save() {
-  if (!values.shipping_service) {
-    toast.error(__('Pick the service this row prices.'))
-    return
-  }
+  const parsed = validate()
+  if (!parsed) return
   saving.value = true
   try {
     const saved = await props.submit({
       shipping_service: values.shipping_service,
-      from_value: Number(values.from_value) || 0,
-      shipping_amount: Number(values.shipping_amount) || 0,
+      from_value: parsed.fromValue,
+      shipping_amount: parsed.shippingAmount,
     })
     if (!saved) return
 
@@ -123,7 +144,9 @@ function confirmDelete() {
           required
           :options="serviceOptions"
           :placeholder="__('Pick a service')"
+          @update:model-value="errors.shipping_service = ''"
         />
+        <p v-if="errors.shipping_service" class="mt-1 text-xs text-ink-red-7">{{ errors.shipping_service }}</p>
       </div>
 
       <div class="grid grid-cols-1 gap-x-3 gap-y-4 py-3.5 sm:grid-cols-2">
@@ -133,6 +156,8 @@ function confirmDelete() {
           inputmode="decimal"
           :label="__('Order total from')"
           :description="__('Includes this amount.')"
+          :error="errors.from_value"
+          @update:model-value="errors.from_value = ''"
         >
           <template #prefix><span class="text-sm text-ink-gray-5">{{ moneyUnit }}</span></template>
         </FormControl>
@@ -142,6 +167,8 @@ function confirmDelete() {
           inputmode="decimal"
           :label="__('Charge')"
           :description="__('0 makes it free.')"
+          :error="errors.shipping_amount"
+          @update:model-value="errors.shipping_amount = ''"
         >
           <template #prefix><span class="text-sm text-ink-gray-5">{{ moneyUnit }}</span></template>
         </FormControl>

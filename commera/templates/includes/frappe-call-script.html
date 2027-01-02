@@ -18,57 +18,92 @@
         return [target.pathname + target.search, args];
     }
 
-    async function frappe_call(url, args, method = "POST") {
+    async function frappe_call(url, args, method = "POST", options = {}) {
         [url, args] = with_page_localization(url, args, method);
+        const silent = Boolean(options && options.silent);
         let response;
-        let headers = {
-            'Content-Type': 'application/json; charset=utf-8',
+        const headers = {
+            "Content-Type": "application/json; charset=utf-8",
             "X-Frappe-CSRF-Token": '{{ frappe.session.csrf_token }}',
             Accept: "application/json",
-        }
+        };
         try {
             if (method === "POST" || method === "PUT") {
-                response = await fetch(url, { body: JSON.stringify(args), method, headers })
-            }
-            else {
-                response = await fetch(url)
+                response = await fetch(url, { body: JSON.stringify(args), method, headers, credentials: "same-origin" });
+            } else {
+                response = await fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" });
             }
         } catch (error) {
-            if (error.name !== "AbortError") {
-                toast({{ _("Could not reach the store. Check your connection and try again.") | tojson }}, { type: "danger" })
+            if (error.name !== "AbortError" && !silent) {
+                toast({{ _("Could not reach the store. Check your connection and try again.") | tojson }}, { type: "danger" });
             }
-            throw error
+            throw error;
         }
 
-        const fallback_message = {{ _("Something went wrong") | tojson }}
-        let data
+        const retry_after = Number(response.headers?.get?.("Retry-After")) || null;
+        const fallback_message = status_error_message(response.status, retry_after);
+        let data;
         try {
-            data = await response.json()
+            data = await response.json();
         } catch (error) {
-            toast(fallback_message, { type: "danger" })
-            throw error
+            if (!silent) toast(fallback_message, { type: "danger" });
+            const parse_error = new Error(fallback_message);
+            parse_error.status = response.status;
+            throw parse_error;
         }
 
         if (data.errors) {
-            const error = data.errors[0]
+            const error = data.errors[0] || {};
+            const clean_message = clean_storefront_error(error.message || data.messages?.[0]?.message) || fallback_message;
+            if (!silent) toast(clean_message, { type: "danger" });
 
-            if (error.message) {
-                toast(error.message, { type: "danger" })
-            } else {
-                toast({{ _("Internal Server Error") | tojson }}, { type: "danger" })
-            }
-
-            const server_error = Error(error.exception)
-            server_error.type = error.type
-            throw server_error
+            const server_error = new Error(clean_message);
+            server_error.type = error.type;
+            server_error.status = response.status;
+            server_error.raw_exception = error.exception;
+            throw server_error;
         }
 
         if (!response.ok) {
-            toast(fallback_message, { type: "danger" })
-            throw Error(`${response.status} ${response.statusText}`)
+            if (!silent) toast(fallback_message, { type: "danger" });
+            const http_error = new Error(fallback_message);
+            http_error.status = response.status;
+            throw http_error;
         }
 
-        return data
+        return data;
+    }
+
+    const FRAPPE_CALL_ENTITIES = {
+        "&amp;": "&",
+        "&lt;": "<",
+        "&gt;": ">",
+        "&quot;": '"',
+        "&#39;": "'",
+        "&apos;": "'",
+        "&nbsp;": " ",
+    };
+
+    function clean_storefront_error(text) {
+        return String(text || "")
+            .replace(/<br\s*\/?>/gi, "\n")
+            .replace(/<[^>]*>/g, "")
+            .replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (entity) => FRAPPE_CALL_ENTITIES[entity] || entity)
+            .trim();
+    }
+
+    function status_error_message(status, retry_after) {
+        if (status === 401) return {{ _("Your session expired. Please sign in again.") | tojson }};
+        if (status === 403) return {{ _("Not permitted.") | tojson }};
+        if (status === 404) return {{ _("Not found.") | tojson }};
+        if (status === 409) return {{ _("This changed elsewhere. Refresh and try again.") | tojson }};
+        if (status === 429) {
+            return retry_after
+                ? {{ _("Too many attempts. Please wait a moment and try again.") | tojson }}
+                : {{ _("Too many attempts. Please wait a moment and try again.") | tojson }};
+        }
+        if (status >= 500) return {{ _("The store is temporarily unavailable. Please try again in a moment.") | tojson }};
+        return {{ _("Something went wrong. Please try again.") | tojson }};
     }
 
     async function logout(redirect_url) {

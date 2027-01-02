@@ -192,6 +192,23 @@ test('returning from Languages refreshes a mounted editor while retaining pendin
   assert.ok(marketUrls(editor.values.value, { defaultLanguage: 'en' }).some(({ url }) => url === '/ar/'))
 })
 
+test('a failed save with preserveEdits keeps the merchant draft and records field error until edited or reverted', async () => {
+  const { form, requests } = delayedForm()
+  const saving = form.commit('market_name', 'Bad * Name', 'Name')
+  await tick()
+  const failure = new Error('Invalid characters')
+  requests[0].reject(failure)
+  const result = await saving
+  assert.equal(result, null)
+  assert.equal(form.values.value.market_name, 'Bad * Name')
+  assert.equal(form.stored.value.market_name, 'Gulf')
+  assert.equal(form.fieldErrors.value.market_name, failure)
+  assert.equal(form.fieldStatus.value.market_name, 'error')
+  form.revert('market_name')
+  assert.equal(form.values.value.market_name, 'Gulf')
+  assert.equal(form.fieldErrors.value.market_name, undefined)
+})
+
 test('a store reload retains an in-flight field and refreshes clean fields', async () => {
   const { form, requests } = delayedForm()
   const saving = form.commit('countries', ['UAE', 'Oman'], 'Countries')

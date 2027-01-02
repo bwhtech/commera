@@ -1,5 +1,6 @@
 {# `default_country`: the {name, code} row the country picker starts on. #}
 {% macro address_form(id='',country_list=[],phone_country_list=[],default_country={"name": "Saudi Arabia", "code": "sa"}) %}
+{% set is_visible_expr = "delivery_option === 'home_delivery' && " ~ id ~ "_use_address === 'new_address' && show_billing_state === true" ~ (" && !same_as_billing" if id == "shipping" else "") %}
 <div class="mt-5">
     <h3 class="text-base font-medium capitalize">{{ _('personal information') }}</h3>
     <div class="grid md:grid-cols-2 gap-4 mt-4">
@@ -9,7 +10,7 @@
             </label>
             <input type="text" id="{{id}}_first_name" name="{{id}}_first_name"
                 class="w-full border-gray-300 rounded-md border p-2 text-sm text-gray-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-                x-bind:required="{{id}}_use_address === 'new_address' && show_billing_state === true">
+                x-bind:required="{{ is_visible_expr }}">
         </div>
         <div>
             <label for="{{id}}_last_name" class="block text-xs font-normal text-gray-600 mb-3">
@@ -17,7 +18,7 @@
             </label>
             <input type="text" id="{{id}}_last_name" name="{{id}}_last_name"
                 class="w-full border-gray-300 rounded-md border p-2 text-sm text-gray-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-                x-bind:required="{{id}}_use_address === 'new_address' && show_billing_state === true">
+                x-bind:required="{{ is_visible_expr }}">
         </div>
         <div>
             <label for="{{id}}_email" class="block text-xs font-normal text-gray-600 mb-3">
@@ -25,7 +26,7 @@
             </label>
             <input type="email" id="{{id}}_email" name="{{id}}_email"
                 class="w-full border-gray-300 rounded-md border p-2 text-sm text-gray-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-                x-bind:required="{{id}}_use_address === 'new_address' && show_billing_state === true">
+                x-bind:required="{{ is_visible_expr }}">
         </div>
         <div>
             {% include 'templates/components/core/phone_number_input.html' %}
@@ -40,15 +41,14 @@
             </label>
             <input type="text" id="{{id}}_full_address" name="{{id}}_full_address"
                 class="w-full border-gray-300 rounded-md border p-2 text-sm text-gray-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-                x-bind:required="{{id}}_use_address === 'new_address' && show_billing_state === true">
+                x-bind:required="{{ is_visible_expr }}">
         </div>
         <div class="col-span-2 md:col-span-1">
             <label for="{{id}}_landmark" class="block text-xs font-normal text-gray-600 mb-3">
-                {{ _('Address line 2') }}*
+                {{ _('Address line 2') }}
             </label>
             <input type="text" id="{{id}}_landmark" name="{{id}}_landmark"
-                class="w-full border-gray-300 rounded-md border p-2 text-sm text-gray-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-                x-bind:required="{{id}}_use_address === 'new_address' && show_billing_state === true">
+                class="w-full border-gray-300 rounded-md border p-2 text-sm text-gray-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
         </div>
         <div class="col-span-2 md:col-span-1">
             {% include 'templates/components/core/country_selector.html' %}
@@ -59,15 +59,14 @@
             </label>
             <input type="text" id="{{id}}_city" name="{{id}}_city"
                 class="w-full border-gray-300 rounded-md border p-2 text-sm text-gray-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-                x-bind:required="{{id}}_use_address === 'new_address' && show_billing_state === true">
+                x-bind:required="{{ is_visible_expr }}">
         </div>
         <div class="col-span-2 md:col-span-1">
             <label for="{{id}}_po_box" class="block text-xs font-normal text-gray-600 mb-3">
-                {{ _('PO box')}}*
+                {{ _('Postal code') }}
             </label>
-            <input type="number" minlength="6" id="{{id}}_po_box" name="{{id}}_po_box"
-                class="w-full border-gray-300 rounded-md border p-2 text-sm text-gray-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-                x-bind:required="{{id}}_use_address === 'new_address' && show_billing_state === true">
+            <input type="text" inputmode="text" autocomplete="postal-code" id="{{id}}_po_box" name="{{id}}_po_box"
+                class="w-full border-gray-300 rounded-md border p-2 text-sm text-gray-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
         </div>
     </div>
 </div>

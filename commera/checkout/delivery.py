@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils.data import cstr, flt
 
 from commera.checkout.plugin_hooks import apply_delivery_option_hooks
+from commera.checkout.refusals import CheckoutPriceChangedError
 from commera.discounts.shipping import apply_shipping_discounts
 from commera.gift_cards.checkout import (
 	get_shippable_base_net_total,
@@ -15,8 +16,8 @@ from commera.gift_cards.checkout import (
 from commera.shipping.base_class import RateItem
 from commera.shipping.coverage import get_store_shipping_rule, ships_to_address
 from commera.shipping.item_specs import get_parcel_dimensions, get_shipping_specs
+from commera.shipping.pricing import UnpriceableDeliveryOptionError, has_delivery_options, quote_services
 from commera.shipping.pricing import get_charge_amount as get_option_charge_amount
-from commera.shipping.pricing import has_delivery_options, quote_services
 from commera.shipping.utils import get_address_payload
 
 DEFAULT_ITEM_WEIGHT_KG = 0.5
@@ -39,7 +40,11 @@ def get_cart_shipping_options(quotation) -> dict:
 	try:
 		options = get_delivery_options(quotation)
 	except Exception:
-		frappe.log_error(title="Shipping options could not be quoted")
+		frappe.log_error(
+			title="Shipping options could not be quoted",
+			reference_doctype="Quotation",
+			reference_name=quotation.name,
+		)
 		return {"options": [], "unavailable": True}
 
 	if not options and is_delivery_unavailable(quotation):
@@ -69,13 +74,28 @@ def get_repriced_option(quotation) -> dict | None:
 	options = get_quoted_options(quotation)
 	if not any(option["title"] == quotation.custom_delivery_option for option in options):
 		# No longer quotable for this address, so fall back to its stored price rather than lose the charge.
-		amount = get_option_charge_amount(
-			quotation.custom_delivery_option,
-			get_cart_context(quotation),
-			# Before its shipping discount, which the hooks below take off again.
-			quoted_amount=flt(quotation.custom_delivery_charge) + flt(quotation.custom_shipping_discount),
-			shipping_rule=get_store_shipping_rule(),
-		)
+		try:
+			amount = get_option_charge_amount(
+				quotation.custom_delivery_option,
+				get_cart_context(quotation),
+				# Before its shipping discount, which the hooks below take off again.
+				quoted_amount=flt(quotation.custom_delivery_charge) + flt(quotation.custom_shipping_discount),
+				shipping_rule=get_store_shipping_rule(),
+			)
+		except UnpriceableDeliveryOptionError as error:
+			frappe.log_error(
+				title=f"Unpriceable delivery option: {quotation.custom_delivery_option}"[:140],
+				message=str(error),
+				reference_doctype="Quotation",
+				reference_name=quotation.name,
+			)
+			frappe.throw(
+				_("Delivery option {0} is no longer available for your address. Please choose another delivery option.").format(
+					quotation.custom_delivery_option
+				),
+				title=_("Delivery Option Changed"),
+				exc=CheckoutPriceChangedError,
+			)
 		options = [
 			*options,
 			{

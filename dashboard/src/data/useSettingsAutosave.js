@@ -14,6 +14,8 @@ export function normalize(value) {
 export function useSettingsAutosave(save, { params = {}, preserveEdits = false } = {}) {
   const values = ref({})
   const stored = ref({})
+  const fieldErrors = ref({})
+  const fieldStatus = ref({})
   const revisions = {}
   const pending = {}
 
@@ -43,16 +45,27 @@ export function useSettingsAutosave(save, { params = {}, preserveEdits = false }
   function set(fieldname, value) {
     values.value[fieldname] = value
     revisions[fieldname] = (revisions[fieldname] ?? 0) + 1
+    if (fieldname in fieldErrors.value) {
+      const next = { ...fieldErrors.value }
+      delete next[fieldname]
+      fieldErrors.value = next
+    }
+  }
+
+  function revert(fieldname) {
+    set(fieldname, stored.value[fieldname])
+    fieldStatus.value = { ...fieldStatus.value, [fieldname]: 'idle' }
   }
 
   // `afterSave` is for panels whose stored truth is wider than the save's answer — an analytics
   // secret that only stops reading as missing once the settings are re-read.
   async function commit(fieldname, value, label, afterSave, feedback) {
-    if (!pending[fieldname] && normalize(value) === normalize(stored.value[fieldname])) return
+    if (!pending[fieldname] && normalize(value) === normalize(stored.value[fieldname])) return null
 
     set(fieldname, value)
     const revision = revisions[fieldname]
     pending[fieldname] = (pending[fieldname] ?? 0) + 1
+    fieldStatus.value = { ...fieldStatus.value, [fieldname]: 'saving' }
 
     return enqueue(async () => {
       let saved
@@ -60,11 +73,15 @@ export function useSettingsAutosave(save, { params = {}, preserveEdits = false }
         saved = await save.submit({ ...params, [fieldname]: value })
       } catch (error) {
         pending[fieldname] -= 1
+        if (revisions[fieldname] === revision) {
+          fieldErrors.value = { ...fieldErrors.value, [fieldname]: error }
+          fieldStatus.value = { ...fieldStatus.value, [fieldname]: 'error' }
+        }
         if (feedback && revisions[fieldname] === revision) feedback(error || true)
-        else if (!preserveEdits || revisions[fieldname] === revision) {
+        else if (!preserveEdits) {
           values.value[fieldname] = stored.value[fieldname]
         }
-        return
+        return null
       }
 
       pending[fieldname] -= 1
@@ -81,10 +98,14 @@ export function useSettingsAutosave(save, { params = {}, preserveEdits = false }
       if (afterSave) await afterSave(saved)
       else if (!preserveEdits) adopt(saved)
 
+      if (revisions[fieldname] === revision) {
+        fieldStatus.value = { ...fieldStatus.value, [fieldname]: 'saved' }
+      }
       if (!feedback) toast.success(__('{0} saved', [label]))
       else if (revisions[fieldname] === revision) feedback(null)
+      return saved
     })
   }
 
-  return { values, stored, adopt, set, commit }
+  return { values, stored, fieldErrors, fieldStatus, adopt, set, revert, commit }
 }

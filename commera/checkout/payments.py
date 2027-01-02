@@ -56,6 +56,7 @@ from commera.gift_cards.redemption import (
 	reserve_for_gateway,
 )
 from commera.orders.access import get_order_link
+from commera.orders.invoicing import get_gateway_accounting_error
 from commera.platform.session import system_user_session
 
 MPESA_QUERY_INTERVAL_SECONDS = 10
@@ -152,6 +153,7 @@ def start_payment(
 
 	gateway = choose_gateway(quotation, payment_mode, payment_methods)
 	validate_invoice_currency(quotation)
+	validate_gateway_accounting(quotation, gateway)
 	validate_checkout_addresses(quotation)
 	# Only placement may lock discount counters. A gateway call can take several seconds.
 	check_discount_capacity(quotation, for_update=False)
@@ -160,11 +162,34 @@ def start_payment(
 	validate_mpesa_checkout(quotation, gateway, charge_amount, customer, payment_phone)
 
 	save_replacement_checkout(quotation, pending_requests, payment_mode)
-	payment_request = reserve_for_gateway(
-		quotation,
-		gateway,
-		lambda: create_payment_request(quotation, gateway, charge_amount, customer),
-	)
+	try:
+		payment_request = reserve_for_gateway(
+			quotation,
+			gateway,
+			lambda: create_payment_request(quotation, gateway, charge_amount, customer),
+		)
+	except (frappe.ValidationError, frappe.PermissionError, frappe.DoesNotExistError):
+		raise
+	except GatewayUnavailableError as error:
+		refuse_payment(
+			_("{0} is temporarily unavailable. Please try again in a moment or choose another payment method.").format(
+				gateway
+			),
+			quotation.name,
+			gateway=gateway,
+			reason=str(error) or type(error).__name__,
+		)
+	except Exception as error:
+		frappe.log_error(
+			title=f"Payment request failed for {gateway}"[:140],
+			reference_doctype="Quotation",
+			reference_name=quotation.name,
+		)
+		frappe.throw(
+			_("{0} is temporarily unavailable. Please try again in a moment or choose another payment method.").format(
+				gateway
+			)
+		) from error
 
 	if is_reviewed and is_phone_collected(gateway):
 		frappe.cache.set_value(
@@ -173,6 +198,18 @@ def start_payment(
 			expires_in_sec=24 * 60 * 60,
 		)
 	return {"order_url": payment_request.order_url}
+
+
+def validate_gateway_accounting(quotation, gateway: str):
+	if reason := get_gateway_accounting_error(quotation.company, gateway):
+		refuse_payment(
+			_(
+				"Payments with {0} are temporarily unavailable. Please choose another payment method or contact the store."
+			).format(gateway),
+			quotation.name,
+			gateway=gateway,
+			reason=reason,
+		)
 
 
 def save_replacement_checkout(quotation, pending_requests, payment_mode: str):

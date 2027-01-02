@@ -345,11 +345,16 @@ def row_messages(rows, message):
 	return [{"row": row["row"], "title": row["title"], "message": message} for row in rows]
 
 
-def get_error_message(error) -> str:
-	if message := str(error):
-		return message
-	printed = frappe.local.message_log[-1] if frappe.local.message_log else {}
-	return strip_html(printed.get("message") or "") or _("This product could not be created.")
+def get_error_message(error, *, message_start: int, fallback: str) -> str:
+	logged = frappe.local.message_log[message_start:]
+	del frappe.local.message_log[message_start:]
+	if isinstance(error, frappe.ValidationError):
+		if message := strip_html(str(error)):
+			return message
+		printed = logged[-1] if logged else {}
+		if isinstance(printed, dict) and (text := strip_html(printed.get("message") or "")):
+			return text
+	return fallback
 
 
 def import_group(group, file_urls_by_key, outcome):
@@ -358,12 +363,20 @@ def import_group(group, file_urls_by_key, outcome):
 	# MariaDB refuses "rollback to savepoint 6e2e6705d9": a savepoint is an identifier, and a
 	# generated hash starts with a digit often enough, so every name here is given a letter first.
 	savepoint = f"product_{frappe.generate_hash(length=10)}"
+	message_start = len(frappe.local.message_log)
 	try:
 		frappe.db.savepoint(savepoint)
 		item_template = create_group_product(group)
 	except Exception as creation_error:
 		frappe.db.rollback(save_point=savepoint)
-		outcome["row_errors"] += row_messages(group["rows"], get_error_message(creation_error))
+		if not isinstance(creation_error, frappe.ValidationError):
+			frappe.log_error(title=f"CSV product import failed: {group['title']}"[:140])
+		message = get_error_message(
+			creation_error,
+			message_start=message_start,
+			fallback=_("This product could not be created. Check the Error Log for details."),
+		)
+		outcome["row_errors"] += row_messages(group["rows"], message)
 		return
 
 	outcome["created"].append({"item_template": item_template, "title": group["title"]})
@@ -371,12 +384,20 @@ def import_group(group, file_urls_by_key, outcome):
 		get_image_group_key(group["title"], row["color"]) for row in group["rows"]
 	)
 	image_savepoint = f"images_{frappe.generate_hash(length=10)}"
+	image_message_start = len(frappe.local.message_log)
 	try:
 		frappe.db.savepoint(image_savepoint)
 		outcome["images_attached"] += attach_group_images(item_template, group, file_urls_by_key)
 	except Exception as image_error:
 		frappe.db.rollback(save_point=image_savepoint)
-		outcome["image_errors"] += row_messages(group["rows"], str(image_error))
+		if not isinstance(image_error, frappe.ValidationError):
+			frappe.log_error(title=f"CSV image import failed: {group['title']}"[:140])
+		message = get_error_message(
+			image_error,
+			message_start=image_message_start,
+			fallback=_("Photos for this product could not be attached. Check the Error Log for details."),
+		)
+		outcome["image_errors"] += row_messages(group["rows"], message)
 
 
 def get_orphan_image_errors(parsed_rows, file_urls_by_key, used_image_keys):

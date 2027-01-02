@@ -32,8 +32,13 @@
             </div>
         </template>
         <p x-show="!payment?.message">{{ _('We could not confirm a payment for this order. Your cart is still saved.') }}</p>
-        <a class="underline" x-show="collects_phone" href="{{ url('/cart/checkout') | e }}">{{ _('Choose another payment method') }}</a>
-        <a class="underline" x-show="!collects_phone" href="{{ url('/cart') | e }}">{{ _('Back to your bag') }}</a>
+        <div class="mt-4 flex flex-wrap gap-4">
+            <a class="underline font-medium" href="{{ url('/cart/checkout') | e }}">
+                <span x-show="collects_phone">{{ _('Choose another payment method') }}</span>
+                <span x-show="!collects_phone">{{ _('Try payment again') }}</span>
+            </a>
+            <a class="underline" href="{{ url('/cart') | e }}">{{ _('Back to your bag') }}</a>
+        </div>
     </div>
     <div x-show="state === 'error'" x-cloak>
         <h1 class="text-xl font-semibold text-gray-800">{{ _('We could not check your payment') }}</h1>
