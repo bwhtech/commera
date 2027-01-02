@@ -244,6 +244,126 @@ class IntegrationTestShopTheme(IntegrationTestCase):
 		settings.append("routes", {"url_pattern": "(unterminated", "template_path": "pages/x.html"})
 		self.assertRaises(frappe.ValidationError, settings.save)
 
+	def test_reserved_route_patterns_and_invalid_templates_are_rejected_on_save(self):
+		bad_routes = [
+			{"url_pattern": r"^login$", "template_path": "pages/index.html", "requires_auth": 0},
+			{"url_pattern": r"^app/.*$", "template_path": "pages/index.html", "requires_auth": 0},
+			{"url_pattern": r"^private/catalogue$", "template_path": "pages/index.html", "requires_auth": 0},
+			{"url_pattern": r"^api/method/ping$", "template_path": "pages/index.html", "requires_auth": 0},
+			{"url_pattern": r"^(?:api|blog)/post$", "template_path": "pages/index.html", "requires_auth": 0},
+			{"url_pattern": r"^.*$", "template_path": "pages/index.html", "requires_auth": 0},
+			{"url_pattern": r"^promo$", "template_path": "components/base.html", "requires_auth": 0},
+			{"url_pattern": r"^promo$", "template_path": "pages/../components/base.html", "requires_auth": 0},
+			{"url_pattern": r"^promo$", "template_path": "pages/index.py", "requires_auth": 0},
+			{"url_pattern": r"^promo$", "template_path": "pages/account/dashboard.html", "requires_auth": 0},
+			{"url_pattern": r"^promo$", "template_path": "pages/b2b/apply.html", "requires_auth": 0},
+		]
+		for row in bad_routes:
+			with self.subTest(row=row):
+				settings = frappe.get_single("Shop Theme Settings")
+				settings.append("routes", row)
+				self.assertRaises(frappe.ValidationError, settings.save)
+				settings.reload()
+
+	def test_match_route_never_matches_reserved_first_segments(self):
+		routes = [
+			{"pattern": re.compile(r"^login$"), "template_path": "pages/index.html", "requires_auth": False}
+		]
+		matched, _match = match_route(routes, "login")
+		self.assertIsNone(matched)
+
+	def test_complex_or_overlong_route_patterns_are_rejected_on_save(self):
+		bad_patterns = [
+			r"^(a+)+$",
+			r"^(a*)*$",
+			r"^([a-z]+)+$",
+			r"^(a|aa)+$",
+			r"^(\w+)/\1$",
+			r"^.+.*$",
+			r"^a{1000}$",
+			"^" + "a" * 201 + "$",
+		]
+		for pattern in bad_patterns:
+			with self.subTest(pattern=pattern):
+				settings = frappe.get_single("Shop Theme Settings")
+				settings.append("routes", {"url_pattern": pattern, "template_path": "pages/index.html"})
+				self.assertRaises(frappe.ValidationError, settings.save)
+				settings.reload()
+
+	def test_renaming_a_theme_moves_app_folders_only_for_non_standard_themes_in_developer_mode(self):
+		app_path = tempfile.mkdtemp(prefix="shop_theme_rename_")
+		self.addCleanup(shutil.rmtree, app_path)
+		self.addCleanup(frappe.db.rollback)
+
+		def make_folders(slug):
+			theme_dir = os.path.join(app_path, "themes", slug)
+			public_dir = os.path.join(app_path, "public", "themes", slug)
+			os.makedirs(theme_dir, exist_ok=True)
+			os.makedirs(public_dir, exist_ok=True)
+			return theme_dir, public_dir
+
+		get_app_path = frappe.get_app_path
+		patch_app_path = patch(
+			"commera.shop_themes.doctype.shop_theme.shop_theme.frappe.get_app_path",
+			side_effect=lambda app, *parts: app_path if not parts else get_app_path(app, *parts),
+		)
+
+		with self.subTest("production mode keeps app folders in place"):
+			theme_dir, public_dir = make_folders("zz_prod_rename")
+			doc = frappe.get_doc(
+				doctype="Shop Theme",
+				name="ZZ Prod Rename",
+				theme_name="ZZ Prod Rename",
+				theme_type="Classic",
+				parent_theme=BASE_THEME,
+				is_standard=0,
+			)
+			doc.db_insert()
+			with patch.dict(frappe.conf, {"developer_mode": 0}), patch_app_path:
+				frappe.rename_doc("Shop Theme", "ZZ Prod Rename", "ZZ Prod Renamed", force=True)
+			self.assertTrue(os.path.isdir(theme_dir))
+			self.assertTrue(os.path.isdir(public_dir))
+			self.assertFalse(os.path.exists(os.path.join(app_path, "themes", "zz_prod_renamed")))
+
+		with self.subTest("standard theme keeps shipped folders in developer mode"):
+			theme_dir, public_dir = make_folders("zz_std_rename")
+			doc = frappe.get_doc(
+				doctype="Shop Theme",
+				name="ZZ Std Rename",
+				theme_name="ZZ Std Rename",
+				theme_type="Classic",
+				parent_theme=BASE_THEME,
+				is_standard=1,
+			)
+			doc.db_insert()
+			with (
+				patch.dict(frappe.conf, {"developer_mode": 1}),
+				patch_app_path,
+				patch("commera.shop_themes.doctype.shop_theme.shop_theme.export_module_json"),
+			):
+				frappe.rename_doc("Shop Theme", "ZZ Std Rename", "ZZ Std Renamed", force=True)
+			self.assertTrue(os.path.isdir(theme_dir))
+			self.assertTrue(os.path.isdir(public_dir))
+			self.assertFalse(os.path.exists(os.path.join(app_path, "themes", "zz_std_renamed")))
+
+		with self.subTest("non-standard theme moves folders in developer mode"):
+			theme_dir, public_dir = make_folders("zz_dev_rename")
+			doc = frappe.get_doc(
+				doctype="Shop Theme",
+				name="ZZ Dev Rename",
+				theme_name="ZZ Dev Rename",
+				theme_type="Classic",
+				parent_theme=BASE_THEME,
+				is_standard=0,
+			)
+			doc.db_insert()
+			with patch.dict(frappe.conf, {"developer_mode": 1}), patch_app_path:
+				frappe.rename_doc("Shop Theme", "ZZ Dev Rename", "ZZ Dev Renamed", force=True)
+			self.assertFalse(os.path.exists(theme_dir))
+			self.assertFalse(os.path.exists(public_dir))
+			self.assertTrue(os.path.isdir(os.path.join(app_path, "themes", "zz_dev_renamed")))
+			self.assertTrue(os.path.isdir(os.path.join(app_path, "public", "themes", "zz_dev_renamed")))
+
 	def test_seed_default_routes_is_idempotent_on_url_pattern(self):
 		# Scoped to the settings' own rows, and compared as a list so a duplicated pattern shows up.
 		seed_default_routes()

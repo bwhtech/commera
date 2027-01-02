@@ -7235,3 +7235,11 @@ Select the URL and copy it manually.,حدّد الرابط وانسخه يدوي
 Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
+The Commera Cloud server changed since this site linked.,تغيّر خادم Commera Cloud منذ ربط هذا الموقع.
+This site's Frappe Cloud team changed since it linked to Commera Cloud.,تغيّر فريق Frappe Cloud لهذا الموقع منذ ربطه بـ Commera Cloud.
+Route URL pattern is required.,نمط رابط المسار مطلوب.
+Route pattern {0} exceeds the maximum length of {1} characters.,نمط المسار {0} يتجاوز الحد الأقصى البالغ {1} حرفًا.
+Route pattern {0} is not allowed: {1},نمط المسار {0} غير مسموح به: {1}
+Route pattern {0} cannot match a reserved path.,لا يمكن لنمط المسار {0} مطابقة مسار محجوز.
+Invalid theme template path: {0},مسار قالب السمة غير صالح: {0}
+Template {0} requires authentication.,يتطلب القالب {0} تسجيل الدخول.

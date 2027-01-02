@@ -242,7 +242,7 @@ class ShopTheme(Document):
 		old_slug = frappe.scrub(old_name)
 		new_slug = frappe.scrub(new_name)
 
-		if old_slug != new_slug:
+		if old_slug != new_slug and frappe.conf.developer_mode and not self.is_standard:
 			app_path = frappe.get_app_path(get_app_for_module(self.module))
 			for base_dir in (
 				os.path.join(app_path, "themes"),
@@ -253,11 +253,12 @@ class ShopTheme(Document):
 				if os.path.isdir(old_path) and not os.path.exists(new_path):
 					os.rename(old_path, new_path)
 
-			if self.module and frappe.conf.developer_mode:
+			if self.module:
 				rename_theme_export_dir(self.module, old_slug, new_slug)
 
 		self.db_set("theme_name", new_name)
 		clear_records_cache()
+		clear_theme_cache()
 
 		if frappe.conf.developer_mode and self.is_standard and self.module:
 			self.theme_name = new_name

@@ -21,34 +21,15 @@ from commera.shop_themes.doctype.shop_theme.shop_theme import (
 )
 from commera.shop_themes.doctype.shop_theme_settings.shop_theme_settings import get_compiled_routes
 from commera.shop_themes.jinja_helpers import get_shop_theme_settings
-from commera.shop_themes.route_patterns import has_language_group
+from commera.shop_themes.route_patterns import (
+	MAX_ROUTE_PATH_LENGTH,
+	RESERVED_PATH_SEGMENTS,
+	has_language_group,
+	template_requires_auth,
+)
 from commera.shop_themes.storefront_header import render_storefront_header
 from commera.shop_themes.theme_records import find_record, get_record, is_record_path
 from commera.storefront.frame import get_shop_details
-
-# page_renderer runs before every built-in renderer: a segment missing here is a route hijack, not a 404.
-RESERVED_PATH_SEGMENTS = frozenset(
-	{
-		"api",
-		"app",
-		"assets",
-		"backups",
-		"desk",
-		"files",
-		"login",
-		"method",
-		"og-image",
-		"private",
-		"robots.txt",
-		"sitemap.xml",
-		"llms.txt",
-		"llms-full.txt",
-		"feeds",
-		"socket.io",
-		"update-password",
-		"website_script.js",
-	}
-)
 
 # Bare template names resolve from a theme only under this prefix: otherwise a theme could shadow
 # templates/includes/header.html and silently disconnect the menu manager and footer editor.
@@ -311,7 +292,8 @@ def find_theme_page(request_path, language_code=None):
 	if matched_route:
 		template_path, requires_auth = matched_route["template_path"], matched_route["requires_auth"]
 	elif is_dynamic_page(settings, request_path):
-		template_path, requires_auth = f"pages/{request_path}.html", False
+		template_path = f"pages/{request_path}.html"
+		requires_auth = template_requires_auth(template_path)
 	else:
 		return None
 
@@ -334,7 +316,12 @@ def find_account_not_found_page(path):
 
 def match_route(routes, request_path, legacy_path=None):
 	"""`legacy_path` is the path as it was under /<lang>/. A route that the language patch kept
-	with its (?P<lang>…) group matches it, so it still wins in its old place."""
+	with its (?P<lang>...) group matches it, so it still wins in its old place."""
+	if len(request_path) > MAX_ROUTE_PATH_LENGTH:
+		return None, None
+	segments = request_path.split("/")
+	if ".." in segments or segments[0] in RESERVED_PATH_SEGMENTS:
+		return None, None
 	for route in routes:
 		is_legacy = legacy_path is not None and has_language_group(route["pattern"].pattern)
 		match = route["pattern"].match(legacy_path if is_legacy else request_path)
