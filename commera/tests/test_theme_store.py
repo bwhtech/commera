@@ -243,3 +243,116 @@ class TestThemeStore(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, install_store_theme, "zz-store")
 		self.assertRaises(frappe.PermissionError, delete_theme, "Commera Standard")
 		self.get.assert_not_called()
+
+	def test_an_oversized_bundle_is_rejected(self):
+		with patch("commera.cloud.theme_store.MAX_BUNDLE_BYTES", 32):
+			self.assertRaises(frappe.ValidationError, install_store_theme, "zz-store")
+		self.assertFalse(frappe.db.exists("Shop Theme", THEME))
+
+	def test_too_many_bundle_files_or_assets_are_rejected(self):
+		with patch("commera.cloud.theme_store.MAX_BUNDLE_FILES", 2):
+			self.assertRaises(frappe.ValidationError, install_store_theme, "zz-store")
+		self.assertFalse(frappe.db.exists("Shop Theme", THEME))
+
+		with patch("commera.cloud.theme_store.MAX_ASSET_FILES", 2):
+			self.assertRaises(frappe.ValidationError, install_store_theme, "zz-store")
+		self.assertFalse(frappe.db.exists("Shop Theme", THEME))
+
+	def test_an_oversized_asset_or_total_download_is_rejected(self):
+		with patch("commera.cloud.theme_store.MAX_ASSET_BYTES", 4):
+			self.assertRaises(frappe.ValidationError, install_store_theme, "zz-store")
+		self.assertFalse(frappe.db.exists("Shop Theme", THEME))
+
+		bundle_size = len(self.responses[f"{STORE_URL}/v1/themes/zz-store"].content)
+		with patch("commera.cloud.theme_store.MAX_TOTAL_BYTES", bundle_size + 20):
+			self.assertRaises(frappe.ValidationError, install_store_theme, "zz-store")
+		self.assertFalse(frappe.db.exists("Shop Theme", THEME))
+
+		oversized = make_response(b"small")
+		oversized.headers["Content-Length"] = "999999999"
+		self.responses[IMAGE_URL] = oversized
+		self.assertRaises(frappe.ValidationError, install_store_theme, "zz-store")
+		self.assertFalse(frappe.db.exists("Shop Theme", THEME))
+
+	def test_a_download_past_the_install_deadline_is_rejected(self):
+		clock = [0.0]
+
+		def advance():
+			clock[0] += 15.0
+			return clock[0]
+
+		with (
+			patch("commera.cloud.theme_store.MAX_INSTALL_SECONDS", 10),
+			patch("commera.cloud.theme_store.time.monotonic", side_effect=advance),
+		):
+			self.assertRaises(frappe.ValidationError, install_store_theme, "zz-store")
+		self.assertFalse(frappe.db.exists("Shop Theme", THEME))
+
+	def test_disallowed_asset_or_thumbnail_extensions_are_rejected(self):
+		bad_cases = [
+			{
+				**BUNDLE,
+				"files": [{"path": "images/hero.webp", "url": f"{STORE_URL}/assets/page.html"}],
+			},
+			{
+				**BUNDLE,
+				"files": [{"path": "images/hero.webp", "url": f"{STORE_URL}/assets/page.html?.webp"}],
+			},
+			{
+				**BUNDLE,
+				"files": [{"path": "images/script.js", "url": f"{STORE_URL}/assets/script.js"}],
+			},
+			{
+				**BUNDLE,
+				"thumbnail": f"{STORE_URL}/assets/thumb.html",
+			},
+			{
+				**BUNDLE,
+				"thumbnail": f"{STORE_URL}/assets/thumb.css",
+			},
+		]
+		for bad_bundle in bad_cases:
+			with self.subTest(bad_bundle=bad_bundle):
+				self.responses[f"{STORE_URL}/v1/themes/zz-store"] = make_response(bad_bundle)
+				for entry in bad_bundle["files"]:
+					if entry.get("url"):
+						self.responses[entry["url"]] = make_response(b"<html></html>")
+				if bad_bundle.get("thumbnail"):
+					self.responses[bad_bundle["thumbnail"]] = make_response(b"<html></html>")
+				self.assertRaises(frappe.ValidationError, install_store_theme, "zz-store")
+				self.assertFalse(frappe.db.exists("Shop Theme", THEME))
+
+	def test_disallowed_asset_content_type_is_rejected(self):
+		bad_response = make_response(b"<html></html>")
+		bad_response.headers["Content-Type"] = "text/html; charset=utf-8"
+		self.responses[IMAGE_URL] = bad_response
+
+		self.assertRaises(frappe.ValidationError, install_store_theme, "zz-store")
+		self.assertFalse(frappe.db.exists("Shop Theme", THEME))
+
+	def test_svg_assets_are_sanitized_and_saved_with_declared_filename(self):
+		svg_url = f"{STORE_URL}/assets/raw-name.svg?v=1"
+		raw_svg = (
+			b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="alert(1)">'
+			b'<script>alert(1)</script><path d="M0 0h24v24H0z"/></svg>'
+		)
+		svg_response = make_response(raw_svg)
+		svg_response.headers["Content-Type"] = "image/svg+xml"
+		self.responses[svg_url] = svg_response
+		bundle = {
+			**BUNDLE,
+			"files": [*BUNDLE["files"], {"path": "images/brand-logo.svg", "url": svg_url}],
+		}
+		self.responses[f"{STORE_URL}/v1/themes/zz-store"] = make_response(bundle)
+
+		install_store_theme("zz-store")
+
+		file_url = get_records(THEME)["images/brand-logo.svg"].file
+		file_doc = frappe.get_doc("File", {"file_url": file_url})
+		self.assertEqual(file_doc.file_name, "brand-logo.svg")
+		content = file_doc.get_content()
+		text = content.decode() if isinstance(content, bytes) else content
+		self.assertIn("<svg", text)
+		self.assertIn("<path", text)
+		self.assertNotIn("<script", text.lower())
+		self.assertNotIn("onload", text.lower())
