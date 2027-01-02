@@ -2994,14 +2994,19 @@ document.addEventListener('alpine:init', () => {
 			reasons = [],
 			pending_items = [],
 			returned_items = [],
+			labels = {},
 		}) => ({
 			...form_state(),
 			returnable_items,
 			reasons_list: reasons,
 			pending_items,
 			returned_items,
+			labels,
 			confirm_cancel: false,
 			show_return: false,
+			just_submitted_return: false,
+			return_error: '',
+			cancel_error: '',
 			selected: [],
 			reasons: {},
 			comments: {},
@@ -3023,30 +3028,155 @@ document.addEventListener('alpine:init', () => {
 				});
 			},
 
+			label_for(key, fallback, ...args) {
+				let template = this.labels?.[key] || fallback;
+				for (let idx = 0; idx < args.length; idx += 1) {
+					template = template.replaceAll(`{${idx}}`, String(args[idx] ?? ''));
+				}
+				return template;
+			},
+
+			format_title(title) {
+				return String(title ?? '')
+					.replaceAll(' — ', '\u00a0— ')
+					.replaceAll(' - ', '\u00a0- ');
+			},
+
+			get has_varying_return_dates() {
+				const dates = new Set(
+					this.returnable_items
+						.map((item) => item.return_by_label)
+						.filter(Boolean),
+				);
+				return dates.size > 1;
+			},
+
+			get all_selected() {
+				return (
+					this.returnable_items.length > 0 &&
+					this.selected.length === this.returnable_items.length
+				);
+			},
+
+			get selected_unit_count() {
+				return this.returnable_items.reduce((sum, item) => {
+					if (!this.selected.includes(item.item_code)) return sum;
+					return sum + Number(this.return_qtys[item.item_code] || item.max_qty);
+				}, 0);
+			},
+
+			get selected_count_label() {
+				const count = this.selected_unit_count;
+				if (count === 1) return this.label_for('one_unit', '1 unit');
+				return this.label_for('many_units', '{0} units', count);
+			},
+
+			scroll_into_view(el) {
+				if (!el || typeof el.scrollIntoView !== 'function') return;
+				const reduced = globalThis.matchMedia?.(
+					'(prefers-reduced-motion: reduce)',
+				)?.matches;
+				el.scrollIntoView({
+					behavior: reduced ? 'instant' : 'smooth',
+					block: 'nearest',
+				});
+			},
+
+			toggle_select_all() {
+				if (this.busy) return;
+				this.return_error = '';
+				this.selected = this.all_selected
+					? []
+					: this.returnable_items.map((item) => item.item_code);
+			},
+
 			toggle_return() {
+				if (this.busy) return;
+				this.return_error = '';
+				this.cancel_error = '';
 				this.show_return = !this.show_return;
 				this.confirm_cancel = false;
+				if (this.show_return) {
+					if (
+						this.returnable_items.length === 1 &&
+						this.selected.length === 0
+					) {
+						this.selected = [this.returnable_items[0].item_code];
+					}
+					this.$nextTick(() => {
+						this.$refs.returnHeading?.focus({ preventScroll: true });
+						this.scroll_into_view(this.$refs.returnPanel);
+					});
+				}
 			},
 
 			close_return() {
+				if (this.busy) return;
+				this.return_error = '';
 				this.show_return = false;
 				this.$nextTick(() => this.$refs.returnTrigger?.focus());
 			},
 
 			toggle_cancel() {
+				if (this.busy) return;
+				this.cancel_error = '';
+				this.return_error = '';
 				this.confirm_cancel = !this.confirm_cancel;
 				this.show_return = false;
+				if (this.confirm_cancel) {
+					this.$nextTick(() => {
+						this.$refs.cancelHeading?.focus({ preventScroll: true });
+						this.scroll_into_view(this.$refs.cancelPanel);
+					});
+				}
 			},
 
 			close_cancel() {
+				if (this.busy) return;
+				this.cancel_error = '';
 				this.confirm_cancel = false;
 				this.$nextTick(() => this.$refs.cancelTrigger?.focus());
 			},
 
+			handle_escape(event) {
+				if (this.busy) return;
+				const tag = event?.target?.tagName;
+				if (
+					tag === 'SELECT' ||
+					tag === 'TEXTAREA' ||
+					(tag === 'INPUT' &&
+						event.target.type !== 'checkbox' &&
+						event.target.type !== 'radio')
+				) {
+					return;
+				}
+				if (this.show_return) this.close_return();
+				else if (this.confirm_cancel) this.close_cancel();
+			},
+
+			is_package_fully_returnable(codes) {
+				if (!Array.isArray(codes) || !codes.length) return false;
+				const available = new Set(
+					this.returnable_items.map((item) => item.item_code),
+				);
+				return codes.every((code) => available.has(code));
+			},
+
 			step_return_qty(code, delta, max_qty) {
+				if (this.busy) return;
+				this.return_error = '';
 				const current = Number(this.return_qtys[code] || max_qty);
 				const next = Math.min(Math.max(current + delta, 1), max_qty);
 				this.return_qtys[code] = next;
+			},
+
+			item_unit_refund(item) {
+				return Number(item.refund_per_unit ?? item.rate ?? 0);
+			},
+
+			item_refund_amount(item) {
+				const qty = Number(this.return_qtys[item.item_code] || item.max_qty);
+				return qty * this.item_unit_refund(item);
 			},
 
 			format_money(amount) {
@@ -3058,14 +3188,12 @@ document.addEventListener('alpine:init', () => {
 			get estimated_refund_html() {
 				const amount = this.returnable_items.reduce((sum, item) => {
 					if (!this.selected.includes(item.item_code)) return sum;
-					const qty = Number(this.return_qtys[item.item_code] || item.max_qty);
-					const unit = Number(item.refund_per_unit ?? item.rate ?? 0);
-					return sum + qty * unit;
+					return sum + this.item_refund_amount(item);
 				}, 0);
 				return this.format_money(amount);
 			},
 
-			async copy_text(key, value, label = 'Copied') {
+			async copy_text(key, value, label = '') {
 				const text = String(value ?? '');
 				let copied = false;
 				if (navigator.clipboard?.writeText) {
@@ -3092,11 +3220,13 @@ document.addEventListener('alpine:init', () => {
 					input.remove();
 				}
 				if (!copied) {
-					this.announce('Could not copy automatically');
+					this.announce(
+						this.label_for('copy_failed', 'Could not copy automatically'),
+					);
 					return;
 				}
 				this.copied_key = key;
-				this.announce(label);
+				this.announce(label || this.label_for('copied', 'Copied'));
 				clearTimeout(this._copy_timer);
 				this._copy_timer = setTimeout(() => {
 					if (this.copied_key === key) this.copied_key = null;
@@ -3104,14 +3234,28 @@ document.addEventListener('alpine:init', () => {
 			},
 
 			async cancel() {
-				await save_change_and_leave(this, async () => {
+				this.cancel_error = '';
+				this.busy = true;
+				leaving_states.add(this);
+				try {
 					await commera.orders.cancel(name);
 					location.reload();
-				});
+				} catch (error) {
+					this.cancel_error =
+						error?.message ||
+						this.label_for(
+							'cancel_error_fallback',
+							'Could not cancel this order. Please try again.',
+						);
+					this.busy = false;
+					leaving_states.delete(this);
+				}
 			},
 
 			async request_return() {
-				await this.submit(async () => {
+				this.return_error = '';
+				this.busy = true;
+				try {
 					const result = await commera.orders.request_return(
 						name,
 						this.selected.map((item_code) => ({
@@ -3132,8 +3276,21 @@ document.addEventListener('alpine:init', () => {
 					);
 					this.selected = [];
 					this.show_return = false;
-					this.announce('Return request submitted');
-				});
+					this.just_submitted_return = true;
+					this.announce(
+						this.label_for('return_submitted', 'Return request submitted'),
+					);
+					this.$nextTick(() => this.$refs.returnSubmitted?.focus());
+				} catch (error) {
+					this.return_error =
+						error?.message ||
+						this.label_for(
+							'return_error_fallback',
+							'Could not submit your return request. Please try again.',
+						);
+				} finally {
+					this.busy = false;
+				}
 			},
 		}),
 	);
