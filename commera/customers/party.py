@@ -1,11 +1,14 @@
 """The Customer and Contact behind a shopper's sign-in."""
 
+from contextlib import contextmanager
+
 import frappe
 import frappe.defaults
-from frappe.contacts.doctype.contact.contact import get_contact_name
 from frappe.query_builder import DocType
+from frappe.query_builder.functions import Lower
 from frappe.utils import cstr, get_fullname
 from frappe.utils.nestedset import get_root_of
+from pypika import Order
 
 from commera.platform.db import latest_committed_reads
 from commera.platform.session import system_user_session
@@ -46,7 +49,7 @@ def get_user_by_email(email: str | None) -> str | None:
 
 def _create_party_for_user(user: str):
 	email = get_user_email(user)
-	customer, contact = create_party(email, get_fullname(user) or email, portal_user=user)
+	customer, _contact = create_party(email, get_fullname(user) or email, portal_user=user)
 	return customer
 
 
@@ -69,7 +72,9 @@ def create_party(
 		}
 	)
 	customer.flags.ignore_mandatory = True
-	customer.insert(ignore_permissions=True, set_name=get_unreserved_customer_name(customer_name))
+	# ERPNext tells the session when a customer already has this name. A shopper must not learn that.
+	with muted_messages():
+		customer.insert(ignore_permissions=True, set_name=get_unreserved_customer_name(customer_name))
 	if portal_user:
 		add_portal_user_after_linking_contacts(customer, portal_user)
 
@@ -86,6 +91,16 @@ def create_party(
 	contact.insert(ignore_permissions=True, set_name=get_long_contact_name(contact))
 
 	return customer, contact
+
+
+@contextmanager
+def muted_messages():
+	muted = frappe.flags.mute_messages
+	frappe.flags.mute_messages = True
+	try:
+		yield
+	finally:
+		frappe.flags.mute_messages = muted
 
 
 def get_unreserved_name(doctype: str, name: str) -> str:
@@ -135,21 +150,21 @@ def add_portal_user_after_linking_contacts(customer, user: str):
 	customer.save(ignore_permissions=True)
 
 
-def get_customer_contact(email: str) -> tuple[str, str] | None:
-	"""The Customer an email already belongs to, and the Contact that links them."""
-	contact_names = frappe.get_all(
-		"Contact Email", filters={"email_id": email, "parenttype": "Contact"}, pluck="parent"
+def is_unclaimed_party(customer_name: str, contact_name: str | None) -> bool:
+	"""No account has taken over this customer or contact, so they still belong to the guest who made them."""
+	return not frappe.db.exists("Portal User", {"parent": customer_name, "parenttype": "Customer"}) and not (
+		contact_name and frappe.db.get_value("Contact", contact_name, "user")
 	)
-	if not contact_names:
-		return None
 
-	links = frappe.get_all(
-		"Dynamic Link",
-		filters={"parenttype": "Contact", "parent": ("in", contact_names), "link_doctype": "Customer"},
-		fields=["link_name", "parent"],
-		limit=1,
-	)
-	return (links[0].link_name, links[0].parent) if links else None
+
+def close_email_enrolment(customer, method=None):
+	"""Once staff remove a portal user, only staff add portal users to this customer."""
+	previous = customer.get_doc_before_save()
+	if not previous:
+		return
+	users = {row.user for row in customer.portal_users}
+	if any(row.user not in users for row in previous.portal_users):
+		customer.commera_staff_manage_portal_users = 1
 
 
 def clear_user_party_cache(*_args, **_kwargs):
@@ -222,25 +237,82 @@ def _ensure_portal_user(party_doc, user: str) -> None:
 
 def _resolve_existing_party_ref(user: str) -> list:
 	"""Pure read-only lookup returning `[doctype, name, needs_portal_link]` or `[]`."""
-	contact_name = get_contact_name(get_user_email(user))
-	if contact_name:
-		contact = frappe.get_cached_doc("Contact", contact_name)
-		link = next(
-			(l for l in contact.links if l.link_doctype in {"Customer", "Supplier"}),
-			None,
-		)
-		if link and frappe.db.exists(link.link_doctype, link.link_name):
-			needs_portal_link = not frappe.db.exists("Portal User", {"parent": link.link_name, "user": user})
-			# A Contact may outlive a buyer's membership. Never re-enrol them in a wholesale account by email.
-			if not (
-				needs_portal_link
-				and link.link_doctype == "Customer"
-				and frappe.get_cached_value("Customer", link.link_name, "commera_b2b_status")
-			):
-				return [link.link_doctype, link.link_name, needs_portal_link]
+	email = get_user_email(user)
+	links = get_parties_of_email(email)
+	memberships = frappe.get_all(
+		"Portal User", filters={"user": user}, fields=["parenttype", "parent"], order_by="creation desc"
+	)
+	joined = {(row.parenttype, row.parent) for row in memberships}
+	parties = [(link.link_doctype, link.link_name) for link in links]
+	parties = [party for party in parties if party in joined]
+	parties += [(row.parenttype, row.parent) for row in memberships if row.parenttype == "Customer"]
+	for doctype, name in parties:
+		if frappe.db.exists(doctype, name):
+			return [doctype, name, False]
 
-	if portal_party := frappe.db.get_value("Portal User", {"user": user}, "parent"):
-		if frappe.db.exists("Customer", portal_party):
-			return ["Customer", portal_party, False]
-
+	# The oldest contact first: anyone can add a newer one by typing this email at guest checkout.
+	for link in sorted(links, key=lambda link: link.creation):
+		if (
+			link.link_doctype == "Customer"
+			and link.user in (None, "", user)
+			and can_join_by_email(link.link_name, email, user)
+		):
+			return ["Customer", link.link_name, True]
 	return []
+
+
+def get_parties_of_email(email: str) -> list:
+	"""The Customers and Suppliers of every Contact with this email, the newest contact first."""
+	link, contact, contact_email = DocType("Dynamic Link"), DocType("Contact"), DocType("Contact Email")
+	return (
+		frappe.qb.from_(contact_email)
+		.join(contact)
+		.on((contact.name == contact_email.parent) & (contact_email.parenttype == "Contact"))
+		.join(link)
+		.on((link.parent == contact.name) & (link.parenttype == "Contact"))
+		.select(link.link_doctype, link.link_name, contact.user, contact.creation)
+		.where((contact_email.email_id == email) & link.link_doctype.isin(["Customer", "Supplier"]))
+		.orderby(contact.creation, order=Order.desc)
+		.orderby(contact.name, link.idx)
+		.run(as_dict=True)
+	)
+
+
+def can_join_by_email(customer_name: str, email: str, user: str) -> bool:
+	"""Only a person's own customer, which no account uses yet. Staff add everyone else as a portal user."""
+	customer = frappe.db.get_value(
+		"Customer",
+		customer_name,
+		["customer_type", "commera_b2b_status", "commera_staff_manage_portal_users"],
+		as_dict=True,
+	)
+	return bool(
+		customer
+		and customer.customer_type == "Individual"
+		and not customer.commera_b2b_status
+		and not customer.commera_staff_manage_portal_users
+		and not frappe.db.exists("Portal User", {"parent": customer_name, "parenttype": "Customer"})
+		and not has_contact_of_another_person(customer_name, email, user)
+	)
+
+
+def has_contact_of_another_person(customer_name: str, email: str, user: str) -> bool:
+	link, contact, contact_email = DocType("Dynamic Link"), DocType("Contact"), DocType("Contact Email")
+	rows = (
+		frappe.qb.from_(link)
+		.join(contact)
+		.on(contact.name == link.parent)
+		.left_join(contact_email)
+		.on((contact_email.parent == contact.name) & (contact_email.parenttype == "Contact"))
+		.select(contact.name, contact.user, Lower(contact_email.email_id))
+		.where(
+			(link.parenttype == "Contact")
+			& (link.link_doctype == "Customer")
+			& (link.link_name == customer_name)
+		)
+		.run()
+	)
+	if any(contact_user not in (None, "", user) for _name, contact_user, _address in rows):
+		return True
+	own_contacts = {name for name, _contact_user, address in rows if address == email.lower()}
+	return any(address and name not in own_contacts for name, _contact_user, address in rows)

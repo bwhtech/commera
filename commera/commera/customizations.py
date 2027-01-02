@@ -43,6 +43,15 @@ CUSTOM_FIELDS = {
 			"no_copy": 1,
 			"read_only": 1,
 		},
+		{
+			"fieldname": "commera_staff_manage_portal_users",
+			"fieldtype": "Check",
+			"label": "Only Staff Add Portal Users",
+			"insert_after": "portal_users",
+			"description": "Set when a portal user is removed. A shopper whose email is on a contact of this "
+			"customer then no longer joins it by signing in.",
+			"no_copy": 1,
+		},
 	],
 	"Delivery Note": [
 		{

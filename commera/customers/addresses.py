@@ -102,20 +102,28 @@ def is_shoppers_address(address_name: str) -> bool:
 
 
 def validate_address_links(doc, method=None):
-	"""Website users may add or change links only to their own party."""
+	"""Website users may change only their own party's addresses, and link them only to that party.
+	Checkout files a guest's address with `ignore_permissions`, so a guest never saves one directly."""
+	if doc.flags.ignore_permissions:
+		return
+	if is_guest():
+		frappe.throw(_("You can change only your own addresses."), frappe.PermissionError)
 	user = frappe.session.user
-	if (
-		doc.flags.ignore_permissions
-		or user == "Guest"
-		or frappe.get_cached_value("User", user, "user_type") != "Website User"
-	):
+	if frappe.get_cached_value("User", user, "user_type") != "Website User":
 		return
 	party = get_party(user, create=False)
 	own_link = (party.doctype, party.name) if party else None
 	previous = doc.get_doc_before_save()
-	existing_links = (
-		{(link.name, link.link_doctype, link.link_name) for link in previous.links} if previous else set()
-	)
+	previous_links = previous.links if previous else []
+	if previous:
+		owns_previous = (
+			bool(own_link and own_link in {(link.link_doctype, link.link_name) for link in previous_links})
+			if previous_links
+			else previous.owner == user
+		)
+		if not owns_previous:
+			frappe.throw(_("You can change only your own addresses."), frappe.PermissionError)
+	existing_links = {(link.name, link.link_doctype, link.link_name) for link in previous_links}
 	if any(
 		(link.link_doctype, link.link_name) != own_link
 		and (link.name, link.link_doctype, link.link_name) not in existing_links

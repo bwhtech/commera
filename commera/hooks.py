@@ -344,7 +344,11 @@ doc_events = {
 		"on_update": "commera.discounts.preview.clear_item_tax_cache",
 		"on_trash": "commera.discounts.preview.clear_item_tax_cache",
 	},
+	"User": {
+		"validate": "commera.customers.sign_in.validate_email_change",
+	},
 	"Customer": {
+		"validate": "commera.customers.party.close_email_enrolment",
 		"on_update": "commera.customers.party.clear_user_party_cache",
 		"on_trash": "commera.customers.party.clear_user_party_cache",
 	},
