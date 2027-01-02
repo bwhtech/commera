@@ -334,6 +334,30 @@ class TestTheRequestKeepsItsPrefix(RoutingTestCase):
 					self.assertEqual(frappe.local.lang, "fr")
 					self.assertIsInstance(renderer, NotFoundPage)
 
+	def test_dot_segments_cannot_bypass_non_page_prefix_checks(self):
+		urls = (
+			"/ar/../private/files/secret.pdf",
+			"/ar/../api/method/ping",
+			"/ar/products/../../api/method/ping",
+			"/ar/%2e%2e/private/files/secret.pdf",
+			"/ar/./private/files/secret.pdf",
+			"/ar/./api/method/ping",
+		)
+		for url in urls:
+			with self.subTest(url=url):
+				self.set_request(url, lang="fr")
+				self.assertIsNone(get_localized_request())
+				self.assertEqual(frappe.local.lang, "fr")
+				self.assertNotIn(
+					frappe.local.request.path,
+					(
+						"/../private/files/secret.pdf",
+						"/../api/method/ping",
+						"/private/files/secret.pdf",
+						"/api/method/ping",
+					),
+				)
+
 
 class TestLangParameter(RoutingTestCase):
 	def test_lang_does_not_override_the_url_on_a_storefront_page(self):
@@ -633,11 +657,13 @@ class TestExcludedPathsUnderAPrefix(ThemeTestCase):
 
 	def setUp(self):
 		super().setUp()
-		store_routes(self, [(r"^private/catalogue$", "pages/catalogue.html", 0)])
+		store_routes(self, [(r"^catalogue$", "pages/catalogue.html", 0)])
 		self.write_theme_files("pages/catalogue.html")
 
 	def test_the_private_store_gate_covers_the_theme_route(self):
-		self.assertEqual(self.respond("/private/catalogue").status_code, 503)
+		self.assertEqual(self.respond("/catalogue").status_code, 503)
+		with self.assertRaises(frappe.ValidationError):
+			store_routes(self, [(r"^private/catalogue$", "pages/catalogue.html", 0)])
 
 	def test_the_theme_does_not_render_the_route_under_a_prefix(self):
 		_endpoint, renderer = self.open("/ar/private/catalogue")

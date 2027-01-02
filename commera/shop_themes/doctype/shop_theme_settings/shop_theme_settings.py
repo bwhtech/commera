@@ -5,6 +5,12 @@ from frappe.model.document import Document
 
 from commera.commera.doctype.commera_menu.commera_menu import SLOT_FIELDS, validate_menu_slot
 from commera.shop_themes.doctype.shop_theme.shop_theme import clear_render_theme_context
+from commera.shop_themes.route_patterns import (
+	TEMPLATE_PATH_PATTERN,
+	template_requires_auth,
+	validate_route_pattern,
+	validate_template_path,
+)
 
 DEFAULT_THEME = "Commera Standard"
 # Bundled theme routes, matched on the path without its language prefix. Also seeded on install and
@@ -145,10 +151,8 @@ class ShopThemeSettings(Document):
 
 	def validate_routes(self):
 		for row in self.get("routes") or []:
-			try:
-				re.compile(row.url_pattern)
-			except re.error as error:
-				frappe.throw(frappe._("Invalid regex in route {0}: {1}").format(row.url_pattern, error))
+			validate_route_pattern(row.url_pattern)
+			validate_template_path(row.template_path, row.requires_auth)
 
 	def validate_menu_slots(self):
 		# Only a changed slot, so an old wrong pick does not block saving the routes.
@@ -187,15 +191,17 @@ def build_compiled_routes():
 	settings = frappe.get_cached_doc("Shop Theme Settings")
 	compiled = []
 	for row in settings.get("routes") or []:
+		if not TEMPLATE_PATH_PATTERN.fullmatch((row.template_path or "").strip()):
+			continue
 		try:
-			pattern = re.compile(row.url_pattern)
-		except re.error:
+			pattern = validate_route_pattern(row.url_pattern)
+		except (re.error, frappe.ValidationError):
 			continue
 		compiled.append(
 			{
 				"pattern": pattern,
 				"template_path": row.template_path,
-				"requires_auth": bool(row.requires_auth),
+				"requires_auth": bool(row.requires_auth) or template_requires_auth(row.template_path),
 			}
 		)
 	return {"routes": compiled, "dynamic_pages_enabled": bool(settings.dynamic_pages_enabled)}

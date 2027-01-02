@@ -99,9 +99,22 @@ class TestThemeRecords(IntegrationTestCase):
 			("tailwind.extra.css", '@import /* ; */ "/etc/passwd";'),
 			("tailwind.extra.css", '@import "tailwindcss" source("../../");'),
 			("tailwind.extra.css", "@import url(/etc/passwd);"),
+			("tailwind.extra.css", '.a{content:"/*"} @plugin "./x.js"; .b{content:"*/"}'),
+			("tailwind.extra.css", ".a{content:'/*'} @config './x.js'; .b{content:'*/'}"),
+			("tailwind.extra.css", '.a{content:"\\"/*"} @import "/etc/passwd"; .b{content:"*/"}'),
+			("tailwind.extra.css", '@\\70 lugin "./x.js";'),
+			("tailwind.extra.css", '@import "\\2f etc/passwd";'),
+			("tailwind.extra.css", '@import "\\2e\\2e/\\2e\\2e/secret.css";'),
 		):
 			with self.subTest(path=path, content=content), self.assertRaises(frappe.ValidationError):
 				self.add_file(path, content)
+
+	def test_css_comments_and_single_parent_imports_remain_allowed(self):
+		entry = self.add_file(
+			"tailwind.extra.css",
+			'/* note: never use @plugin here */\n@import "../commera_standard/tailwind.input.css";\n.a{content:"@plugin";}',
+		)
+		self.assertEqual(entry.path, "tailwind.extra.css")
 
 	def test_a_theme_in_an_app_folder_takes_no_entries(self):
 		with self.assertRaises(frappe.ValidationError):

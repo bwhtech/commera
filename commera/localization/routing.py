@@ -1,5 +1,6 @@
+import posixpath
 import re
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import frappe
 from frappe.website.path_resolver import resolve_redirect
@@ -123,9 +124,13 @@ class StorefrontRedirect(RequestRedirect):
 
 def localize_path(requested_path: str) -> LocalizedRequest | None:
 	"""The localization of a storefront page path, or None for a page outside the storefront."""
-	path = clean_path(requested_path)
+	if has_parent_segment(requested_path):
+		return None
+	path = clean_path(normalize_dot_segments(requested_path))
 	localization, rest = resolve(path, include_unpublished=is_commera_admin())
-	rest = clean_path(rest)
+	if has_parent_segment(rest):
+		return None
+	rest = clean_path(normalize_dot_segments(rest))
 	if not is_page_path(rest):
 		return None
 
@@ -280,12 +285,31 @@ def set_request_path(request, path: str):
 	request.path = path
 
 
+def has_parent_segment(path: str) -> bool:
+	decoded = unquote(path or "").replace("\\", "/")
+	return ".." in decoded.split("/")
+
+
+def normalize_dot_segments(path: str) -> str:
+	decoded = unquote(path or "").replace("\\", "/")
+	if "." not in decoded.split("/"):
+		return path
+	trailing_slash = path.endswith("/") and len(path) > 1
+	normalized = posixpath.normpath("/" + decoded.lstrip("/"))
+	if trailing_slash and normalized != "/":
+		normalized += "/"
+	return normalized
+
+
 def is_page_request(request) -> bool:
 	return request.method in PAGE_METHODS and not frappe.form_dict.cmd and is_page_path(request.path)
 
 
 def is_page_path(path: str) -> bool:
-	return not (path.rstrip("/") + "/").startswith(NON_PAGE_PATH_PREFIXES)
+	if has_parent_segment(path):
+		return False
+	normalized = normalize_dot_segments(path)
+	return not (normalized.rstrip("/") + "/").startswith(NON_PAGE_PATH_PREFIXES)
 
 
 def is_storefront_path(path: str) -> bool:

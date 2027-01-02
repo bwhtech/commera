@@ -12,7 +12,10 @@
   "server_url",
   "linked_on",
   "linked_hostname",
-  "site_key"
+  "linked_fc_team",
+  "site_key",
+  "pending_revocation_server_url",
+  "pending_revocation_key"
  ],
  "fields": [
   {
@@ -62,10 +65,33 @@
    "description": "This site's own hostname when it linked. Commera Cloud may register the site under another one."
   },
   {
+   "description": "The Frappe Cloud team config value when this site linked.",
+   "fieldname": "linked_fc_team",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Linked Frappe Cloud Team",
+   "read_only": 1
+  },
+  {
    "fieldname": "site_key",
    "fieldtype": "Password",
    "hidden": 1,
    "label": "Site Key",
+   "length": 200,
+   "read_only": 1
+  },
+  {
+   "fieldname": "pending_revocation_server_url",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Pending Revocation Server URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pending_revocation_key",
+   "fieldtype": "Password",
+   "hidden": 1,
+   "label": "Pending Revocation Key",
    "length": 200,
    "read_only": 1
   }
@@ -73,7 +99,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-13 12:00:00.000000",
+ "modified": "2027-01-02 10:10:00.000000",
  "modified_by": "Administrator",
  "module": "Commera",
  "name": "Commera Cloud Settings",

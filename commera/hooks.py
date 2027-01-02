@@ -124,6 +124,7 @@ extend_bootinfo = "commera.cloud.link.queue_link_on_boot"
 
 after_migrate = "commera.setup.migrate.after_migrate"
 before_uninstall = [
+	"commera.cloud.link.revoke_on_uninstall",
 	"commera.setup.customizations.delete_customizations",
 	"commera.platform.roles.remove_commera_permissions",
 ]
@@ -989,6 +990,7 @@ scheduler_events = {
 	# Per-site hash offset avoids every site on a shared Frappe Cloud server hitting the exchange at :00.
 	"hourly_maintenance": [
 		"commera.cloud.link.queue_link_if_pending",
+		"commera.cloud.link.retry_pending_revocation",
 	],
 	# Long queue, not the short one: sync_status() is a gateway round-trip per pending request, so a
 	# slow gateway would otherwise sit on a worker the whole storefront shares.
