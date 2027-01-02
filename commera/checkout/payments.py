@@ -172,24 +172,24 @@ def start_payment(
 		raise
 	except GatewayUnavailableError as error:
 		refuse_payment(
-			_("{0} is temporarily unavailable. Please try again in a moment or choose another payment method.").format(
-				gateway
-			),
+			_(
+				"{0} is temporarily unavailable. Please try again in a moment or choose another payment method."
+			).format(gateway),
 			quotation.name,
 			gateway=gateway,
 			reason=str(error) or type(error).__name__,
 		)
-	except Exception as error:
+	except Exception:
 		frappe.log_error(
 			title=f"Payment request failed for {gateway}"[:140],
 			reference_doctype="Quotation",
 			reference_name=quotation.name,
 		)
 		frappe.throw(
-			_("{0} is temporarily unavailable. Please try again in a moment or choose another payment method.").format(
-				gateway
-			)
-		) from error
+			_(
+				"{0} is temporarily unavailable. Please try again in a moment or choose another payment method."
+			).format(gateway)
+		)
 
 	if is_reviewed and is_phone_collected(gateway):
 		frappe.cache.set_value(

@@ -1,3 +1,5 @@
+import difflib
+
 import frappe
 from frappe.query_builder import DocType
 
@@ -21,8 +23,12 @@ def validate_plugins():
 
 		for hook, keys in HANDLER_HOOKS.items():
 			if unknown_keys := set(frappe.get_hooks(hook, {}, app_name=app)) - set(keys):
+				formatted = []
+				for key in sorted(unknown_keys):
+					matches = difflib.get_close_matches(key, keys, n=1)
+					formatted.append(f"'{key}' (did you mean '{matches[0]}'?)" if matches else f"'{key}'")
 				message = (
-					f"{app} declares {hook} for {', '.join(sorted(unknown_keys))}, which Commera never runs. "
+					f"{app} declares {hook} for {', '.join(formatted)}, which Commera never runs. "
 					f"Known names: {', '.join(keys)}."
 				)
 				print(message)

@@ -42,7 +42,9 @@ def get_gateway_accounting_error(company: str, gateway: str) -> str | None:
 	except Exception as err:
 		return f"Mode of Payment '{mode_of_payment}' has no usable account for Company '{company}': {err}"
 	if not (bank and bank.get("account")):
-		return f"Mode of Payment '{mode_of_payment}' has no default account configured for Company '{company}'."
+		return (
+			f"Mode of Payment '{mode_of_payment}' has no default account configured for Company '{company}'."
+		)
 	return None
 
 

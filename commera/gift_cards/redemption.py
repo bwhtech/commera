@@ -470,12 +470,12 @@ def _create_holds_for_quotation(quotation, positive: list[dict], *, ttl_minutes:
 	deltas = {cstr(row["gift_card"]): flt(row["amount"], precision) for row in positive}
 	try:
 		states = ledger.adjust_reservations(deltas, precision=precision, currency=quotation.currency)
-	except frappe.ValidationError as exc:
+	except frappe.ValidationError:
 		frappe.throw(
 			_("Your gift card balance changed. Please review your checkout and try again."),
 			title=_("Gift Card Updated"),
 			exc=CheckoutPriceChangedError,
-		) from exc
+		)
 
 	expires_at = add_to_date(now_datetime(), minutes=max(cint(ttl_minutes), 1))
 	hold_names: list[str] = []

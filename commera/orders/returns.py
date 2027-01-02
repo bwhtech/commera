@@ -55,7 +55,9 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 			]
 			if deadlines and not is_window_open(max(deadlines)):
 				problems.append(
-					_("{0}: return window closed on {1}.").format(label, frappe.utils.formatdate(max(deadlines)))
+					_("{0}: return window closed on {1}.").format(
+						label, frappe.utils.formatdate(max(deadlines))
+					)
 				)
 				continue
 			problems.append(_("{0}: cannot be returned online. Contact the store.").format(label))

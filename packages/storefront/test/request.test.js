@@ -141,7 +141,8 @@ test('a failed call with no JSON body repackages 502 instead of leaking Bad Gate
 		},
 	});
 	await assert.rejects(get('cart.get_cart'), {
-		message: 'The store is temporarily unavailable. Please try again in a moment.',
+		message:
+			'The store is temporarily unavailable. Please try again in a moment.',
 		status: 502,
 	});
 });
@@ -157,7 +158,10 @@ test('a 429 rate limit includes Retry-After seconds when present', async () => {
 	const error = await post('auth.send_code', {}).catch((err) => err);
 	assert.equal(error.status, 429);
 	assert.equal(error.retry_after, 45);
-	assert.equal(error.message, 'Too many attempts. Please wait 45 seconds and try again.');
+	assert.equal(
+		error.message,
+		'Too many attempts. Please wait 45 seconds and try again.',
+	);
 });
 
 test('strip_html converts <br> to newlines and decodes HTML entities', async () => {
@@ -187,7 +191,10 @@ test('a timed-out call throws a StorefrontError marked is_timeout', async () => 
 	const error = await get('cart.get_cart').catch((err) => err);
 	assert.equal(error.status, 0);
 	assert.equal(error.is_timeout, true);
-	assert.equal(error.message, 'The store took too long to respond. Please try again.');
+	assert.equal(
+		error.message,
+		'The store took too long to respond. Please try again.',
+	);
 });
 
 test('a call that never reaches the store throws a StorefrontError with status 0', async () => {

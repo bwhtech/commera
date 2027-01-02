@@ -343,7 +343,8 @@ def check_python_rules(root: Path) -> list[str]:
 		source = path.read_text(errors="ignore")
 		try:
 			tree = ast.parse(source, filename=rel)
-		except SyntaxError:
+		except SyntaxError as err:
+			errors.append(f"[python-syntax-error] {rel}:{err.lineno}: {err.msg}")
 			continue
 
 		# Collect local function signatures for frappe.enqueue reserved-kwarg checking
@@ -599,8 +600,13 @@ def check_custom_field_fixtures(root: Path) -> list[str]:
 		rel = rel_path(root, path)
 		try:
 			data = json.loads(path.read_text())
-		except ValueError:
-			errors.append(f"[custom-field-commera-prefix] {rel}: Invalid fixture JSON.")
+		except json.JSONDecodeError as err:
+			errors.append(
+				f"[custom-field-commera-prefix] {rel}: Invalid fixture JSON ({err.msg} at line {err.lineno}, column {err.colno})."
+			)
+			continue
+		except ValueError as err:
+			errors.append(f"[custom-field-commera-prefix] {rel}: Invalid fixture JSON ({err}).")
 			continue
 		if path.parent.name == "custom":
 			records = data.get("custom_fields", []) if isinstance(data, dict) else []
@@ -917,12 +923,13 @@ def check_dashboard_lockfiles(root: Path) -> list[str]:
 	for dep in sorted(deps - pl_deps):
 		errors.append(
 			f"[dashboard-lockfile-sync] dashboard/package-lock.json is missing '{dep}' from dashboard/package.json "
-			"(CI runs npm ci)."
+			"(CI runs npm ci; fix with `npm --prefix dashboard install --package-lock-only`)."
 		)
 	for dep in sorted(deps):
 		if f'"{dep}@' not in yl_text and f"{dep}@" not in yl_text:
 			errors.append(
-				f"[dashboard-lockfile-sync] dashboard/yarn.lock is missing '{dep}' from dashboard/package.json."
+				f"[dashboard-lockfile-sync] dashboard/yarn.lock is missing '{dep}' from dashboard/package.json "
+				"(fix with `yarn --cwd dashboard install`)."
 			)
 	return errors
 
@@ -977,6 +984,9 @@ def run_all_checks(root: Path) -> list[str]:
 
 def main(argv: list[str]) -> int:
 	root = Path(argv[0]).resolve() if argv else Path.cwd().resolve()
+	if not (root / "commera").is_dir():
+		print(f"Error: '{root}' does not look like a Commera repository (missing commera/ directory).")
+		return 2
 	errors = run_all_checks(root)
 	if errors:
 		print(f"Repo policy check failed with {len(errors)} issue(s):\n")

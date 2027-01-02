@@ -195,9 +195,7 @@ def book(shipment: str) -> dict:
 	except PartialBookingError as partial:
 		record_partial_booking(shipment_doc, partial.booking)
 		# Committed past the re-raise so the Integration Request audit row records the failure.
-		request_log.db_set(
-			{"status": "Failed", "error": cstr(partial)}, update_modified=False, commit=True
-		)
+		request_log.db_set({"status": "Failed", "error": cstr(partial)}, update_modified=False, commit=True)
 		raise
 	except Exception as error:
 		request_log.db_set(

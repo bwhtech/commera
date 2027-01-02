@@ -151,7 +151,9 @@ def add_plugin_entries(registry: dict, app: str, owner: str | None = None):
 		)
 		return
 	except ValueError as err:
-		add_problem(registry, app, "manifest.json", f"could not be read ({err}). Run bench build --app {owner}.")
+		add_problem(
+			registry, app, "manifest.json", f"could not be read ({err}). Run bench build --app {owner}."
+		)
 		return
 	if not isinstance(manifest, dict) or not isinstance(manifest.get("entries"), list):
 		add_problem(registry, app, "manifest.json", f"isn't valid. Run bench build --app {owner}.")
@@ -218,19 +220,30 @@ def get_uniqueness_key(entry: dict) -> str:
 def get_invalid_reason(entry: dict, taken: set) -> str | None:
 	spec = PLACES.get(entry["place"])
 	if not spec:
-		return f"Place {entry['place']} isn't supported by this Commera."
+		matches = difflib.get_close_matches(entry["place"], PLACES, n=1)
+		hint = f" Did you mean '{matches[0]}'?" if matches else ""
+		return f"Place '{entry['place']}' isn't supported by this Commera.{hint} Valid places: {', '.join(sorted(PLACES))}."
 	if not NAME_PATTERN.fullmatch(entry["name"]):
-		return "The name must be 1-40 characters of a-z, 0-9 and -, starting with a letter or digit."
+		return (
+			f"Name {entry['name']!r} must be 1-40 characters of a-z, 0-9, and -, "
+			"starting with a letter or digit."
+		)
 	if get_uniqueness_key(entry) in taken:
 		return f"{entry['app']} already has an entry here."
 	if missing := [field for field in spec["required"] if entry[field] in (None, "")]:
 		return f"{', '.join(missing)} is required."
 	if entry["icon"] and entry["icon"] not in ICONS:
-		return f"Icon {entry['icon']} isn't in Commera's icon set."
+		matches = difflib.get_close_matches(entry["icon"], ICONS, n=1)
+		hint = f" Did you mean '{matches[0]}'?" if matches else ""
+		return f"Icon '{entry['icon']}' isn't in Commera's icon set.{hint}"
 	if entry["requires"] and not frappe.db.exists("DocType", entry["requires"]):
-		return f"requires names DocType {entry['requires']}, which doesn't exist."
-	if entry["doctype"] and not frappe.db.get_value("DocType", entry["doctype"], "issingle"):
-		return f"doctype {entry['doctype']} isn't a Single DocType."
+		return f"requires names DocType '{entry['requires']}', which doesn't exist."
+	if entry["doctype"]:
+		issingle = frappe.db.get_value("DocType", entry["doctype"], "issingle")
+		if issingle is None:
+			return f"doctype '{entry['doctype']}' does not exist (run bench migrate or check the spelling)."
+		if not issingle:
+			return f"doctype '{entry['doctype']}' isn't a Single DocType."
 	return get_module_reason(entry, spec) or get_function_reason(entry)
 
 
@@ -279,7 +292,9 @@ def has_plugin_source_dir(app: str) -> bool:
 	return os.path.isdir(os.path.join(app_root, "commera"))
 
 
-def resolve_app_function(app: str, path: str, *, require_whitelist: bool = False) -> tuple[object | None, str | None]:
+def resolve_app_function(
+	app: str, path: str, *, require_whitelist: bool = False
+) -> tuple[object | None, str | None]:
 	# Keeps an app from pointing a condition or method at frappe internals or another app.
 	path = cstr(path)
 	if not path.startswith(f"{app}."):
@@ -293,7 +308,9 @@ def resolve_app_function(app: str, path: str, *, require_whitelist: bool = False
 		hint = ""
 		try:
 			module = frappe.get_module(module_path)
-			matches = difflib.get_close_matches(attr, [name for name in dir(module) if not name.startswith("_")], n=1)
+			matches = difflib.get_close_matches(
+				attr, [name for name in dir(module) if not name.startswith("_")], n=1
+			)
 			if matches:
 				hint = f" Did you mean '{module_path}.{matches[0]}'?"
 		except Exception:

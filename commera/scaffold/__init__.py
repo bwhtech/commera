@@ -1,6 +1,8 @@
 import ast
+import difflib
 import json
 import random
+import re
 import subprocess
 from pathlib import Path
 from string import Template
@@ -40,8 +42,13 @@ class AppScaffold:
 		self.app_root = Path(apps_path) / app
 		self.hooks_path = self.app_root / app / "hooks.py"
 		if not self.hooks_path.is_file():
+			existing = (
+				[p.name for p in Path(apps_path).iterdir() if p.is_dir()] if Path(apps_path).is_dir() else []
+			)
+			matches = difflib.get_close_matches(app, existing, n=1)
+			hint = f" Did you mean '{matches[0]}'?" if matches else ""
 			raise click.ClickException(
-				f"{app} is not a Frappe app in {apps_path}; create it with bench new-app"
+				f"'{app}' is not a Frappe app in {apps_path}.{hint} Create it with `bench new-app {app}`."
 			)
 		self.source_dir = self.app_root / "commera"
 		self.changes: list[tuple[str, str]] = []
@@ -71,12 +78,25 @@ class AppScaffold:
 		try:
 			# nosemgrep: frappe-subprocess-exec
 			subprocess.run(list(command), cwd=self.app_root, check=True)
-		except (FileNotFoundError, subprocess.CalledProcessError) as error:
-			raise click.ClickException(f"{' '.join(command)} failed in {self.app_root}: {error}")
+		except FileNotFoundError as error:
+			raise click.ClickException(
+				f"'{command[0]}' was not found on PATH. Install {command[0]} or re-run with --skip-install."
+			) from error
+		except subprocess.CalledProcessError as error:
+			raise click.ClickException(
+				f"`{' '.join(command)}` exited with status {error.returncode} in {self.app_root}."
+			) from error
 
 	def get_module(self) -> str:
-		modules = (self.app_root / self.app / "modules.txt").read_text().split("\n")
-		return next(module.strip() for module in modules if module.strip())
+		modules_path = self.app_root / self.app / "modules.txt"
+		if not modules_path.is_file():
+			raise click.ClickException(
+				f"Missing {modules_path}; cannot determine the module for '{self.app}'."
+			)
+		modules = [module.strip() for module in modules_path.read_text().splitlines() if module.strip()]
+		if not modules:
+			raise click.ClickException(f"{modules_path} is empty; add a module name for '{self.app}'.")
+		return modules[0]
 
 	def add_provider_hooks(self, doctype: str, kind: str):
 		text = self.hooks_path.read_text()
@@ -144,19 +164,31 @@ class AppScaffold:
 
 	def add_place(self, kind: str, name: str | None, detail: bool = False) -> list[tuple[str, str]]:
 		if kind not in PLACE_KINDS:
-			raise click.ClickException(f"Add one of: {', '.join(PLACE_KINDS)}")
+			matches = difflib.get_close_matches(kind, PLACE_KINDS, n=1)
+			hint = f" Did you mean '{matches[0]}'?" if matches else ""
+			raise click.ClickException(
+				f"Unknown placement kind '{kind}'.{hint} Add one of: {', '.join(PLACE_KINDS)}."
+			)
 		place, starter = PLACE_KINDS[kind]
 		if detail and kind != "page":
 			raise click.ClickException(
 				"--detail only goes with a page: bench commera add page <name> --detail"
 			)
 		if place == "settings":
+			if name:
+				raise click.ClickException(
+					f"'settings' takes no name (got '{name}'): run `bench commera add settings`."
+				)
 			folder = Path("settings")
 			label = "Settings"
 		else:
-			if not name or not NAME_PATTERN.fullmatch(name):
+			if not name:
+				raise click.ClickException(f"Missing name for {kind}: run `bench commera add {kind} <name>`.")
+			if not NAME_PATTERN.fullmatch(name):
+				suggested = re.sub(r"[^a-z0-9-]+", "-", name.lower()).strip("-")[:40]
+				hint = f" Try '{suggested}'." if suggested and NAME_PATTERN.fullmatch(suggested) else ""
 				raise click.ClickException(
-					f"Give the {kind} a name of lowercase letters, digits and hyphens: bench commera add {kind} <name>"
+					f"Invalid {kind} name '{name}': use 1-40 lowercase letters, digits, and hyphens.{hint}"
 				)
 			folder = Path(place) / name
 			label = name.replace("-", " ").capitalize()
@@ -248,7 +280,10 @@ def get_app_from_folder(folder: Path, apps_path: Path) -> str:
 	try:
 		app = Path(folder).resolve().relative_to(Path(apps_path).resolve()).parts[0]
 	except (ValueError, IndexError):
-		raise click.ClickException("Run bench commera inside your app's folder: cd apps/<your_app>")
+		raise click.ClickException(
+			f"'{Path(folder).resolve()}' is not inside {Path(apps_path).resolve()}. "
+			"Run bench commera inside your app's folder (`cd apps/<your_app>`) or pass `--app <your_app>`."
+		)
 	return app
 
 

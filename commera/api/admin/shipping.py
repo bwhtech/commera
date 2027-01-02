@@ -2,8 +2,10 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe.rate_limiter import rate_limit
 
-from commera.api.admin.integrations import describe_integration, save_integration
+from commera.api.admin.integrations import describe_integration, save_integration, test_integration
+from commera.platform.validation import parse_json_arg
 from commera.shipping.providers import OFFLINE_SETTINGS_DOCTYPE, get_provider_class, get_provider_doctypes
 
 PROFILE_DOCTYPE = "Shipping Provider Profile"
@@ -33,6 +35,7 @@ def get_shipping_entry(settings_doctype: str) -> dict:
 		"profile_doctype": PROFILE_DOCTYPE,
 		"profile_settings_fieldname": PROFILE_SETTINGS_FIELDNAME,
 		"webhook_path": WEBHOOK_PATH,
+		"offers_connection_test": True,
 	}
 
 
@@ -59,5 +62,19 @@ def save_shipping_integration(slug: str, enabled: int | str, values: dict | str 
 	frappe.only_for("System Manager")
 
 	return save_integration(
-		get_shipping_integration(slug), enabled, frappe.parse_json(values) if values else {}
+		get_shipping_integration(slug),
+		enabled,
+		parse_json_arg(values, dict, frappe._("Shipping settings"), default={}),
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=5, seconds=60)
+def test_shipping_integration(slug: str, values: dict | str | None = None):
+	"""Test the typed carrier credentials without saving them."""
+	frappe.only_for("System Manager")
+
+	return test_integration(
+		get_shipping_integration(slug),
+		parse_json_arg(values, dict, frappe._("Shipping settings"), default={}),
 	)

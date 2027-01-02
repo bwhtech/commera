@@ -37,13 +37,16 @@ def handle_hook_error(key: str, handler: str, quotation, strict: bool):
 	try:
 		yield
 	except Exception:
+		dropped_messages = frappe.local.message_log[message_count:]
+		# Whatever the app msgprinted is meant for its developer, never for the shopper.
+		del frappe.local.message_log[message_count:]
+		extra = f"\n\nDropped messages:\n{dropped_messages!r}" if dropped_messages else ""
 		frappe.log_error(
 			title=f'commera_hooks["{key}"] hook failed: {handler}'[:140],
+			message=f"{frappe.get_traceback()}{extra}",
 			reference_doctype="Quotation",
 			reference_name=quotation.name,
 			defer_insert=True,
 		)
-		# Whatever the app msgprinted is meant for its developer, never for the shopper.
-		del frappe.local.message_log[message_count:]
 		if strict:
 			frappe.throw(_("Something went wrong, please try again."))

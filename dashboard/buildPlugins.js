@@ -7,13 +7,17 @@ import { buildCommandOf, readPluginApps } from './pluginApps.js'
 const failed = []
 for (const app of readPluginApps()) {
   const { command, args, cwd } = buildCommandOf(app)
-  if (!existsSync(join(cwd, 'package.json'))) continue
+  if (!existsSync(join(cwd, 'package.json'))) {
+    console.warn(`Skipping Commera plugin ${app}: no package.json in ${cwd} (run \`bench commera init\` in apps/${app}).`)
+    continue
+  }
   console.log(`\nBuilding Commera plugin ${app}`)
   try {
     if (!existsSync(join(cwd, 'node_modules'))) execSync('yarn install --frozen-lockfile', { cwd, stdio: 'inherit' })
     execFileSync(command, args, { cwd, stdio: 'inherit' })
-  } catch {
-    failed.push(app)
+  } catch (error) {
+    const detail = error?.status != null ? `exit ${error.status}` : (error?.message || 'build failed')
+    failed.push(`${app} (${detail})`)
   }
 }
 

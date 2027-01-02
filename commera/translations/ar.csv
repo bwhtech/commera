@@ -7328,3 +7328,5 @@ Enter a percentage greater than -100%.,أدخل نسبة مئوية أكبر م�
 Quantity for {0} must be at least 1.,يجب أن تكون الكمية لـ {0} على الأقل 1.
 You can add at most {0} of {1} (requested {2}).,يمكنك إضافة {0} كحد أقصى من {1} (المطلوب {2}).
 {0} is not a recognized country. Choose a country from the list.,{0} ليست دولة معترفًا بها. اختر دولة من القائمة.
+Shipping settings,إعدادات الشحن
+Custom plugins require a newer version of Frappe with Studio App island support (publish_as_island).,تتطلب الإضافات المخصصة إصدارًا أحدث من Frappe يدعم Studio App islands (publish_as_island).

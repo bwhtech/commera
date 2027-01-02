@@ -77,12 +77,12 @@ def cancel_shopper_order(order_id: str):
 		cancel_order(order_id)
 	except (frappe.ValidationError, frappe.PermissionError, frappe.DoesNotExistError):
 		raise
-	except Exception as error:
+	except Exception:
 		frappe.throw(
 			_(
 				"We couldn't cancel order {0} right now. Your order hasn't been changed — please try again or contact the store."
 			).format(order_id)
-		) from error
+		)
 
 
 def cancel_order(order_id: str, *, by_staff: bool = False, expected_version: str | None = None):

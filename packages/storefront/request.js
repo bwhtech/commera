@@ -20,10 +20,14 @@ const STATUS_MESSAGES = {
 	409: () => t('This changed elsewhere. Refresh and try again.'),
 	422: () => t('Please check the details you entered and try again.'),
 	429: () => t('Too many attempts. Please wait a moment and try again.'),
-	500: () => t('The store is temporarily unavailable. Please try again in a moment.'),
-	502: () => t('The store is temporarily unavailable. Please try again in a moment.'),
-	503: () => t('The store is temporarily unavailable. Please try again in a moment.'),
-	504: () => t('The store took too long to respond. Please try again in a moment.'),
+	500: () =>
+		t('The store is temporarily unavailable. Please try again in a moment.'),
+	502: () =>
+		t('The store is temporarily unavailable. Please try again in a moment.'),
+	503: () =>
+		t('The store is temporarily unavailable. Please try again in a moment.'),
+	504: () =>
+		t('The store took too long to respond. Please try again in a moment.'),
 };
 
 export class StorefrontError extends Error {
@@ -100,12 +104,15 @@ async function request(url, { headers = {}, ...options }) {
 	const error = body?.errors?.[0];
 	if (!response.ok || error) {
 		const retry_after = parse_retry_after(response);
-		throw new StorefrontError(get_error_message(body ?? {}, response, retry_after), {
-			status: response.status,
-			exc_type: error?.type,
-			retry_after,
-			raw_exception: error?.exception?.trim() || null,
-		});
+		throw new StorefrontError(
+			get_error_message(body ?? {}, response, retry_after),
+			{
+				status: response.status,
+				exc_type: error?.type,
+				retry_after,
+				raw_exception: error?.exception?.trim() || null,
+			},
+		);
 	}
 	return body.data ?? null;
 }
@@ -113,7 +120,8 @@ async function request(url, { headers = {}, ...options }) {
 async function send(url, options) {
 	const signal =
 		options.signal ??
-		(typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+		(typeof AbortSignal !== 'undefined' &&
+		typeof AbortSignal.timeout === 'function'
 			? AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
 			: undefined);
 	try {
@@ -125,8 +133,8 @@ async function send(url, options) {
 		const message = is_timeout
 			? t('The store took too long to respond. Please try again.')
 			: is_offline
-				? t('You appear to be offline. Check your connection and try again.')
-				: t('Could not reach the store.');
+			  ? t('You appear to be offline. Check your connection and try again.')
+			  : t('Could not reach the store.');
 		throw new StorefrontError(message, {
 			status: 0,
 			cause: error,
@@ -174,15 +182,22 @@ function get_error_message(body, response, retry_after = null) {
 		read_server_messages(body._server_messages);
 	if (server_message) return strip_html(server_message);
 	if (response.status === 429 && retry_after) {
-		return t('Too many attempts. Please wait {0} seconds and try again.', [retry_after]);
+		return t('Too many attempts. Please wait {0} seconds and try again.', [
+			retry_after,
+		]);
 	}
-	return strip_html(STATUS_MESSAGES[response.status]?.() || t('Request failed'));
+	return strip_html(
+		STATUS_MESSAGES[response.status]?.() || t('Request failed'),
+	);
 }
 
 function strip_html(text) {
 	return String(text)
 		.replace(/<br\s*\/?>/gi, '\n')
 		.replace(/<[^>]*>/g, '')
-		.replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
+		.replace(
+			/&(amp|lt|gt|quot|#39|apos|nbsp);/g,
+			(entity) => HTML_ENTITIES[entity] ?? entity,
+		)
 		.trim();
 }

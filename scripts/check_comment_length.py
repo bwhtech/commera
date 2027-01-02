@@ -110,6 +110,8 @@ def check_markup(path: Path, source: str) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+	if not argv:
+		return 0
 	problems = []
 	for name in argv:
 		path = Path(name)

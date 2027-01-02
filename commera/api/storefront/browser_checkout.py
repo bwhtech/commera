@@ -49,7 +49,7 @@ def generate_quotation_for_cart(cart: dict):
 def update_quotation_address(address: dict, cart: dict | None = None):
 	from commera.platform.validation import parse_json_arg
 
-	address = parse_json_arg(address, dict, _("Address"))
+	address = parse_json_arg(address, dict, frappe._("Address"))
 	billing = address.get("billing_address")
 	email = billing.get("email") if isinstance(billing, dict) else None
 	quotation = save_checkout_address(address, email, browser_cart=cart, follow_cart=False)

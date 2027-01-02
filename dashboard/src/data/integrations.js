@@ -4,11 +4,8 @@ import { getIntegrationLogo, letterPlate } from '../components/integrations/logo
 import { wasAborted } from './api'
 import { singleFlight } from '../utils/sequence'
 
-// The vendor's own colour, and the one place in the app where non-semantic colour is
-// correct: it is the thing being recognised. Presentation only — everything else about
-// an integration (its fields, whether it is live, what it still needs) comes from the
-// server, so adding a provider to a registry in `commera/api/admin/` is enough to make
-// it appear here. A provider with no entry still renders, just without its colours.
+// Vendor brand colours (presentation only; provider config comes from the server).
+// Providers not listed here still render via UNBRANDED.
 const BRAND_MARKS = {
   razorpay: { mark: 'R', brand: '#0C2451' },
   stripe: { mark: 'S', brand: '#635BFF' },
@@ -28,9 +25,7 @@ export function brandFor(slug) {
   return { ...brand, plate: getIntegrationLogo(slug) ?? letterPlate(brand.mark, brand.brand) }
 }
 
-// One store per registry. Payments and shipping differ only in which two endpoints they
-// call: the card shape, the field groups and the save semantics are the same on both
-// sides, which is the whole point of the provider-agnostic engine behind them.
+// One store per registry: payments and shipping share the same card shape, fields, and save flow.
 export function createIntegrationsStore({ kind, module, listMethod, saveMethod, testMethod }) {
   const cards = ref([])
   // A refused read leaves `cards` empty, which reads as "this store has no providers"
@@ -55,9 +50,7 @@ export function createIntegrationsStore({ kind, module, listMethod, saveMethod, 
     if (data) loaded.value = true
   }
 
-  // Loads once per dialog open rather than on every tab switch, but always re-reads after
-  // a save, because the server owns `enabled`, `configured` and `missing`. The dialog and the
-  // panel both ask on open, so they share one read.
+  // Loads once per dialog open (shared via singleFlight) and re-reads after saves.
   const loadOnce = singleFlight(async () => {
     if (!loaded.value) await load()
   })
@@ -104,4 +97,5 @@ export const shippingIntegrations = createIntegrationsStore({
   module: 'shipping.',
   listMethod: 'get_shipping_integrations',
   saveMethod: 'save_shipping_integration',
+  testMethod: 'test_shipping_integration',
 })

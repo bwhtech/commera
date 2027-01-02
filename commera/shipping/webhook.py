@@ -42,7 +42,9 @@ def handle():
 	event_id = result.get("event_id")
 
 	if not (awb and status):
-		log_webhook(provider, event_id=event_id, status="Failed", error="Missing awb or status in webhook payload")
+		log_webhook(
+			provider, event_id=event_id, status="Failed", error="Missing awb or status in webhook payload"
+		)
 		return WEBHOOK_ACCEPTED
 
 	shipment_name = frappe.db.get_value("Shipment", {"awb_number": awb, "docstatus": 1}, "name")

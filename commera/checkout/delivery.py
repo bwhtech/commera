@@ -90,9 +90,9 @@ def get_repriced_option(quotation) -> dict | None:
 				reference_name=quotation.name,
 			)
 			frappe.throw(
-				_("Delivery option {0} is no longer available for your address. Please choose another delivery option.").format(
-					quotation.custom_delivery_option
-				),
+				_(
+					"Delivery option {0} is no longer available for your address. Please choose another delivery option."
+				).format(quotation.custom_delivery_option),
 				title=_("Delivery Option Changed"),
 				exc=CheckoutPriceChangedError,
 			)
