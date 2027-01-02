@@ -9,6 +9,7 @@ from frappe.utils.data import cint
 
 from commera.api.admin.docfields import build_field_groups, get_editable_docfields, get_missing_fields
 from commera.api.admin.integrations import write_settings
+from commera.platform.roles import ensure_dashboard_access
 from commera.plugins.hooks import get_plugin_apps
 from commera.plugins.places import PLACES, get_record_place_prefix
 from commera.plugins.registry import (
@@ -135,6 +136,7 @@ def get_failed_delivery_counts() -> dict:
 
 @frappe.whitelist()
 def get_record_plugins(doctype: str, name: str | int) -> dict:
+	ensure_dashboard_access()
 	place_prefix = get_record_place_prefix(doctype)
 	if not place_prefix:
 		frappe.throw(_("Plugins can't extend {0} records").format(doctype))
@@ -156,6 +158,7 @@ def run_command(key: str) -> dict:
 
 
 def get_runnable_method(key: str, places: frozenset, name: str | int | None = None):
+	ensure_dashboard_access()
 	entry = get_registry_entry(key)
 	if not entry or not entry["method"] or entry["place"] not in places:
 		frappe.throw(_("Plugin action {0} not found").format(key), frappe.DoesNotExistError)
@@ -225,6 +228,7 @@ def save_plugin_setting(app: str, **fields):
 
 
 def get_plugin_settings_doctype(app: str) -> str:
+	ensure_dashboard_access()
 	entry = next(
 		(
 			entry

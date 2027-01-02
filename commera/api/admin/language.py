@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 
 from commera.localization import Language
-from commera.platform.roles import has_app_permission
+from commera.platform.roles import ensure_dashboard_access
 
 
 def get_dashboard_language(user: str | None = None) -> str:
@@ -37,8 +37,3 @@ def set_language(language: str) -> str:
 	user.language = language
 	user.save(ignore_permissions=True)
 	return language
-
-
-def ensure_dashboard_access():
-	if not has_app_permission():
-		frappe.throw(_("You do not have access to the store dashboard."), frappe.PermissionError)

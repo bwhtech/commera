@@ -1,4 +1,5 @@
 import frappe
+from frappe import _
 from frappe.apps import DESK_APP_PATTERN
 from frappe.core.doctype.doctype.doctype import clear_permissions_cache, validate_permissions_for_doctype
 from frappe.permissions import reset_perms, setup_custom_perms
@@ -83,6 +84,11 @@ def has_app_permission(user: str | None = None) -> bool:
 	if frappe.get_cached_value("User", user, "user_type") != "System User":
 		return False
 	return bool({COMMERA_ADMIN, COMMERA_USER, "System Manager"} & set(frappe.get_roles(user)))
+
+
+def ensure_dashboard_access():
+	if not has_app_permission():
+		frappe.throw(_("You do not have access to the store dashboard."), frappe.PermissionError)
 
 
 def is_commera_admin(user: str | None = None) -> bool:

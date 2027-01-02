@@ -12,6 +12,7 @@ from unittest.mock import patch
 import frappe
 from frappe.core.doctype.sms_settings.sms_settings import SMSSettings
 from frappe.core.doctype.user_permission.test_user_permission import create_user
+from frappe.permissions import add_permission, reset_perms
 from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 from frappe.utils.password import get_decrypted_password
@@ -623,6 +624,15 @@ class TestCommands(PluginTestCase):
 		with self.set_user(SYSTEM_MANAGER):
 			self.assertEqual(run_command(f"{APP}:commands:quotes-only")["message"], "Synced 3 orders")
 
+	def test_only_dashboard_staff_run_a_command_or_see_record_plugins(self):
+		sales_order = make_test_sales_order(submit=False).name
+		for user in (OUTSIDER, SALES_USER):
+			with self.subTest(user=user), self.set_user(user):
+				with self.assertRaises(frappe.PermissionError):
+					run_command(f"{APP}:commands:sync")
+				with self.assertRaises(frappe.PermissionError):
+					get_record_plugins("Sales Order", sales_order)
+
 	def test_only_a_command_runs_as_a_command_and_only_an_action_runs_on_a_record(self):
 		for key in (f"{APP}:order/actions:resend", f"{APP}:pages:jobs", f"{APP}:commands:missing"):
 			with self.subTest(key=key), self.assertRaises(frappe.DoesNotExistError):
@@ -670,6 +680,15 @@ class TestPluginSettings(PluginTestCase):
 	def test_saving_needs_write_permission_on_the_single(self):
 		with self.set_user(STOCK_USER), self.assertRaises(frappe.PermissionError):
 			save_plugin_setting(APP, client_id="client-3")
+
+	def test_only_dashboard_staff_read_a_single_open_to_everyone(self):
+		self.addCleanup(reset_perms, SETTINGS_DOCTYPE)
+		add_permission(SETTINGS_DOCTYPE, "All")
+
+		with self.set_user(OUTSIDER):
+			self.assertTrue(frappe.has_permission(SETTINGS_DOCTYPE, "read"))
+			with self.assertRaises(frappe.PermissionError):
+				get_plugin_settings(APP)
 
 
 class TestPluginSettingsWithRequiredFields(PluginTestCase):
