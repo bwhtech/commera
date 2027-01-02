@@ -42,6 +42,56 @@ class TestBulkImageUpload(ProductOnboardingTestCase):
 
 		self.assertEqual(len(frappe.get_doc("Style Attribute Variant", self.variant.name).images), 1)
 
+	def make_archive_upload(self, entries, compression=zipfile.ZIP_STORED):
+		archive = io.BytesIO()
+		with zipfile.ZipFile(archive, "w", compression=compression) as zip_file:
+			for path, payload in entries:
+				zip_file.writestr(path, payload)
+		file_doc = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": f"{self.variant.name}-{frappe.generate_hash(length=6)}.zip",
+				"content": archive.getvalue(),
+				"is_private": 1,
+			}
+		).insert()
+		return frappe.get_doc({"doctype": "Bulk Image Upload", "folder_zip": file_doc.file_url}).insert()
+
+	def test_archive_exceeding_entry_count_is_rejected(self):
+		entries = [(f"unused/{index}.txt", b"") for index in range(2005)]
+		upload = self.make_archive_upload(entries)
+		with self.assertRaises(frappe.ValidationError):
+			upload.submit()
+
+	def test_highly_compressed_entry_is_rejected(self):
+		folder = f"{self.variant.item_style}/{self.variant.attribute_value}/"
+		upload = self.make_archive_upload(
+			[(f"{folder}padded.png", b"\x00" * (2 * 1024 * 1024))],
+			compression=zipfile.ZIP_DEFLATED,
+		)
+		with self.assertRaises(frappe.ValidationError):
+			upload.submit()
+		self.assertEqual(len(frappe.get_doc("Style Attribute Variant", self.variant.name).images), 0)
+
+	def test_archive_exceeding_per_entry_or_total_size_is_rejected(self):
+		from unittest.mock import patch
+
+		from commera.commera.doctype.bulk_image_upload import bulk_image_upload
+
+		folder = f"{self.variant.item_style}/{self.variant.attribute_value}/"
+		payload = bytes((index * 37) % 256 for index in range(1024))
+		single_upload = self.make_archive_upload([(f"{folder}one.png", payload)])
+		with patch.object(bulk_image_upload, "MAX_ENTRY_BYTES", 512):
+			with self.assertRaises(frappe.ValidationError):
+				single_upload.submit()
+
+		multi_upload = self.make_archive_upload(
+			[(f"{folder}a.png", payload), (f"{folder}b.png", payload), (f"{folder}c.png", payload)]
+		)
+		with patch.object(bulk_image_upload, "MAX_TOTAL_BYTES", 2048):
+			with self.assertRaises(frappe.ValidationError):
+				multi_upload.submit()
+
 
 class TestBulkImageUploadRollback(IntegrationTestCase):
 	def test_a_folder_that_fails_fails_the_upload(self):
