@@ -9,11 +9,16 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import get_sites, get_url, now_datetime
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from commera.cloud.urls import CLOUD_URL_CONFIG_KEY, LINK_PATH, get_cloud_url
-from commera.commera.doctype.commera_cloud_settings.commera_cloud_settings import LINK_FIELDS
+from commera.cloud.urls import CLOUD_URL_CONFIG_KEY, LINK_PATH, UNLINK_PATH, get_cloud_url
+from commera.commera.doctype.commera_cloud_settings.commera_cloud_settings import (
+	LINK_FIELDS,
+	PENDING_REVOCATION_FIELDS,
+)
 
 # Frappe Cloud writes the team to common_site_config.json on every server it creates.
 FRAPPE_CLOUD_TEAM_CONFIG_KEY = "fc_team"
+SITE_KEY_HEADER = "X-Commera-Site-Key"
+REVOKE_TIMEOUT_SECONDS = 10
 ATTEMPTED_CACHE_KEY = "commera_cloud_link_attempted"
 ATTEMPT_INTERVAL_SECONDS = 60 * 60
 VERIFICATION_CACHE_KEY = "commera_cloud_verification"
@@ -27,9 +32,17 @@ def get_server_url() -> str:
 	return get_cloud_url()
 
 
+def get_frappe_cloud_team() -> str:
+	return (frappe.conf.get(FRAPPE_CLOUD_TEAM_CONFIG_KEY) or "").strip()
+
+
+def matches_frappe_cloud_team(settings) -> bool:
+	return (settings.linked_fc_team or "") == get_frappe_cloud_team()
+
+
 def is_frappe_cloud_server() -> bool:
 	"""Self-hosted Pilot benches also give their sites Pilot credentials, so is_v2_site() is not enough."""
-	return bool(is_v2_site() and frappe.conf.get(FRAPPE_CLOUD_TEAM_CONFIG_KEY))
+	return bool(is_v2_site() and get_frappe_cloud_team())
 
 
 def is_on_frappe_cloud(settings=None) -> bool:
@@ -61,6 +74,7 @@ def is_link_pending(settings=None) -> bool:
 		not settings.site_key_value
 		or settings.server_url != get_server_url()
 		or (settings.linked_hostname or settings.site) != get_site_name()
+		or not matches_frappe_cloud_team(settings)
 	)
 
 
@@ -201,6 +215,7 @@ def save_link(server_url: str, link: dict, linked_hostname: str | None = None) -
 			"server_url": server_url,
 			"site": link["site"],
 			"linked_hostname": linked_hostname or link["site"],
+			"linked_fc_team": get_frappe_cloud_team() or None,
 			"team": link["team"],
 			"site_key": link["site_key"],
 			"linked_on": now_datetime(),
@@ -214,3 +229,59 @@ def clear_link() -> None:
 	settings = frappe.get_single("Commera Cloud Settings")
 	settings.update(dict.fromkeys(LINK_FIELDS))
 	settings.save()
+
+
+def revoke_site_key(server_url: str, site_key: str) -> bool:
+	"""Ask Commera Cloud to revoke `site_key`. 401 means the server already dropped it."""
+	try:
+		response = requests.post(
+			f"{server_url.rstrip('/')}{UNLINK_PATH}",
+			headers={SITE_KEY_HEADER: site_key},
+			timeout=REVOKE_TIMEOUT_SECONDS,
+			allow_redirects=False,
+		)
+	except requests.RequestException:
+		frappe.logger("commera").warning("Could not revoke Commera Cloud site key", exc_info=True)
+		return False
+	if response.ok or response.status_code == 401:
+		return True
+	frappe.logger("commera").warning(
+		"Commera Cloud refused site key revocation: %s %s", response.status_code, response.text
+	)
+	return False
+
+
+def queue_pending_revocation(after_commit: bool = False) -> None:
+	try:
+		frappe.enqueue(
+			"commera.cloud.link.retry_pending_revocation",
+			queue="short",
+			job_id="commera-cloud-revoke",
+			deduplicate=True,
+			enqueue_after_commit=after_commit,
+		)
+	except RedisConnectionError:
+		frappe.logger("commera").warning("Could not queue Commera Cloud site key revocation", exc_info=True)
+
+
+def retry_pending_revocation() -> None:
+	settings = frappe.get_single("Commera Cloud Settings")
+	server_url = settings.pending_revocation_server_url
+	site_key = settings.pending_revocation_key_value
+	if not server_url or not site_key:
+		return
+	if revoke_site_key(server_url, site_key):
+		settings.update(dict.fromkeys(PENDING_REVOCATION_FIELDS))
+		settings.save(ignore_permissions=True)
+
+
+def revoke_on_uninstall() -> None:
+	if not frappe.db.exists("DocType", "Commera Cloud Settings"):
+		return
+	settings = frappe.get_single("Commera Cloud Settings")
+	for server_url, site_key in (
+		(settings.server_url, settings.site_key_value),
+		(settings.pending_revocation_server_url, settings.pending_revocation_key_value),
+	):
+		if server_url and site_key:
+			revoke_site_key(server_url, site_key)

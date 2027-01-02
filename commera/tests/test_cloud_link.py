@@ -43,6 +43,9 @@ class CloudLinkTestCase(IntegrationTestCase):
 				"site_key": None,
 				"linked_on": None,
 				"linked_hostname": None,
+				"linked_fc_team": None,
+				"pending_revocation_server_url": None,
+				"pending_revocation_key": None,
 			}
 		)
 		settings.save()
@@ -184,6 +187,101 @@ class TestLinkSite(CloudLinkTestCase):
 
 		enqueue.assert_not_called()
 		self.assertEqual(self.exchange.call_count, 1)
+
+	def test_disabling_revokes_the_key_at_commera_cloud(self):
+		link.link_site()
+		response = requests.Response()
+		response.status_code = 200
+		response._content = b'{"status": "unlinked"}'
+
+		with patch("commera.cloud.link.requests.post", return_value=response) as post:
+			settings = frappe.get_single("Commera Cloud Settings")
+			settings.disabled = 1
+			settings.save()
+
+		post.assert_called_once_with(
+			f"{SERVER_URL}/v1/site/unlink",
+			headers={SITE_KEY_HEADER: "cck_one.secret"},
+			timeout=link.REVOKE_TIMEOUT_SECONDS,
+			allow_redirects=False,
+		)
+		reloaded = frappe.get_single("Commera Cloud Settings")
+		self.assertIsNone(reloaded.site_key_value)
+		self.assertFalse(reloaded.pending_revocation_server_url)
+		self.assertIsNone(reloaded.pending_revocation_key_value)
+
+	def test_a_failed_revocation_on_disable_is_retried_later(self):
+		link.link_site()
+
+		with (
+			patch("commera.cloud.link.requests.post", side_effect=requests.ConnectionError("Unavailable")),
+			patch("commera.cloud.link.frappe.enqueue") as enqueue,
+		):
+			settings = frappe.get_single("Commera Cloud Settings")
+			settings.disabled = 1
+			settings.save()
+
+		reloaded = frappe.get_single("Commera Cloud Settings")
+		self.assertIsNone(reloaded.site_key_value)
+		self.assertEqual(reloaded.pending_revocation_server_url, SERVER_URL)
+		self.assertEqual(reloaded.pending_revocation_key_value, "cck_one.secret")
+		enqueue.assert_called_once()
+
+		response = requests.Response()
+		response.status_code = 200
+		response._content = b'{"status": "unlinked"}'
+		with patch("commera.cloud.link.requests.post", return_value=response) as post:
+			link.retry_pending_revocation()
+
+		post.assert_called_once_with(
+			f"{SERVER_URL}/v1/site/unlink",
+			headers={SITE_KEY_HEADER: "cck_one.secret"},
+			timeout=link.REVOKE_TIMEOUT_SECONDS,
+			allow_redirects=False,
+		)
+		reloaded.reload()
+		self.assertFalse(reloaded.pending_revocation_server_url)
+		self.assertIsNone(reloaded.pending_revocation_key_value)
+
+	def test_uninstall_revokes_the_active_site_key(self):
+		link.link_site()
+		response = requests.Response()
+		response.status_code = 200
+		response._content = b'{"status": "unlinked"}'
+
+		with patch("commera.cloud.link.requests.post", return_value=response) as post:
+			link.revoke_on_uninstall()
+
+		post.assert_called_once_with(
+			f"{SERVER_URL}/v1/site/unlink",
+			headers={SITE_KEY_HEADER: "cck_one.secret"},
+			timeout=link.REVOKE_TIMEOUT_SECONDS,
+			allow_redirects=False,
+		)
+
+	def test_a_team_transfer_marks_the_link_pending_and_refuses_calls(self):
+		with patch.dict(frappe.conf, {link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00001"}):
+			link.link_site()
+			clear_attempts()
+			self.assertTrue(is_linked())
+			self.assertFalse(link.is_link_pending())
+
+		with (
+			patch.dict(frappe.conf, {link.FRAPPE_CLOUD_TEAM_CONFIG_KEY: "TEAM-00002"}),
+			patch("commera.cloud.link.frappe.enqueue") as enqueue,
+			patch("commera.cloud.client.requests.post") as post,
+		):
+			self.assertFalse(is_linked())
+			self.assertTrue(link.is_link_pending())
+			with self.assertRaises(frappe.ValidationError):
+				call_cloud("/v1/push/send")
+			post.assert_not_called()
+			enqueue.assert_called_once()
+
+			link.link_site()
+			clear_attempts()
+			self.assertTrue(is_linked())
+			self.assertFalse(link.is_link_pending())
 
 	def test_a_site_off_frappe_cloud_is_left_alone(self):
 		with (
@@ -408,6 +506,30 @@ class TestCallCloud(CloudLinkTestCase):
 
 		post.assert_not_called()
 		enqueue.assert_called_once()
+
+	def test_emptying_or_changing_the_cloud_url_stops_calls_to_the_old_server(self):
+		link.link_site()
+		clear_attempts()
+
+		with (
+			patch.dict(frappe.conf, {link.CLOUD_URL_CONFIG_KEY: ""}),
+			patch("commera.cloud.client.requests.post") as post,
+		):
+			self.assertFalse(is_linked())
+			with self.assertRaises(frappe.ValidationError):
+				call_cloud("/v1/push/send")
+			post.assert_not_called()
+
+		with (
+			patch.dict(frappe.conf, {link.CLOUD_URL_CONFIG_KEY: "https://other.example.test"}),
+			patch("commera.cloud.link.frappe.enqueue") as enqueue,
+			patch("commera.cloud.client.requests.post") as post,
+		):
+			self.assertFalse(is_linked())
+			with self.assertRaises(frappe.ValidationError):
+				call_cloud("/v1/push/send")
+			post.assert_not_called()
+			enqueue.assert_called_once()
 
 	def test_failed_cloud_calls_log_status_and_body(self):
 		link.link_site()

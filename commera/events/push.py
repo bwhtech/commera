@@ -4,7 +4,7 @@ from frappe import _
 from frappe.utils import cint, create_batch, fmt_money, get_url, nowdate
 from frappe.utils.data import sha256_hash
 
-from commera.cloud.client import call_cloud
+from commera.cloud.client import call_cloud, is_linked
 from commera.cloud.urls import PUSH_PATH
 from commera.events.catalog_events import fire_low_stock
 from commera.events.channels import PUSH
@@ -35,7 +35,7 @@ def has_devices() -> bool:
 
 
 def is_cloud_on() -> bool:
-	return bool(frappe.get_single("Commera Cloud Settings").site_key_value)
+	return is_linked()
 
 
 def send(event: CommeraEvent):

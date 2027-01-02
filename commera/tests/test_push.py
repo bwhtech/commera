@@ -316,3 +316,37 @@ class TestPush(IntegrationTestCase):
 		frappe.set_user(STAFF)
 		unregister_device_token("one")
 		self.assertFalse(frappe.db.exists(push.DEVICE_DOCTYPE, {"token": "one"}))
+
+
+class TestPushCloudGate(IntegrationTestCase):
+	def setUp(self):
+		super().setUp()
+		self.addCleanup(frappe.db.rollback)
+
+	def test_clearing_or_changing_cloud_url_turns_push_off(self):
+		settings = frappe.get_single("Commera Cloud Settings")
+		settings.update(
+			{
+				"disabled": 0,
+				"server_url": "https://cloud.example.test",
+				"site": SITE,
+				"linked_hostname": SITE,
+				"site_key": "cck_one.secret",
+			}
+		)
+		settings.save()
+		with (
+			patch("commera.cloud.link.get_site_name", return_value=SITE),
+			patch.dict(frappe.conf, {"commera_cloud_url": "https://cloud.example.test"}),
+		):
+			self.assertTrue(push.is_cloud_on())
+		with (
+			patch("commera.cloud.link.get_site_name", return_value=SITE),
+			patch.dict(frappe.conf, {"commera_cloud_url": ""}),
+		):
+			self.assertFalse(push.is_cloud_on())
+		with (
+			patch("commera.cloud.link.get_site_name", return_value=SITE),
+			patch.dict(frappe.conf, {"commera_cloud_url": "https://other.example.test"}),
+		):
+			self.assertFalse(push.is_cloud_on())
