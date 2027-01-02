@@ -1061,7 +1061,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		)
 
 	def test_a_paid_order_keeps_the_accepted_charge_when_the_rule_reprices(self):
-		quotation, address, rule = self.checkout_with_shipping()
+		quotation, _address, rule = self.checkout_with_shipping()
 		rule.conditions[0].shipping_amount = 40
 		rule.save()
 
@@ -1247,10 +1247,16 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		return frappe.flags.commera_plugin_event_calls
 
 	def place_cod_order_for_cart(self):
+		from commera.checkout.approval import approve_cod, get_cod_total_key
+		from commera.checkout.cod import COD_PAYMENT_MODE
+		from commera.checkout.totals import get_payable_total
+
 		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
 		# A delivery is placed only to the shopper's own billing and shipping addresses.
 		if not self.quotation.customer_address:
 			self.address_in_checkout(self.quotation)
+		approve_cod(self.quotation, get_payable_total(self.quotation, COD_PAYMENT_MODE))
+		self.addCleanup(frappe.cache.delete_value, get_cod_total_key(self.quotation.name))
 		return place_cod_order(self.quotation.name)
 
 	def test_only_saving_a_new_cart_quotation_reports_a_checkout(self):

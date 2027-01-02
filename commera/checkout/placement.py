@@ -6,8 +6,8 @@ from urllib.parse import urlencode
 import frappe
 from frappe import _
 from frappe.translate import print_language
-from frappe.utils import getdate
-from frappe.utils.data import flt
+from frappe.utils import getdate, nowdate
+from frappe.utils.data import cint, flt
 
 from commera.abandoned_checkout.tracker import mark_checkout_recovered
 from commera.analytics.events import log_purchase, set_attribution_fields
@@ -236,6 +236,14 @@ def record_checkout_purchase(sales_order, shopper, payment_mode, paid):
 
 def place_cod_order(quotation_name: str):
 	quotation = frappe.get_doc("Quotation", quotation_name, for_update=True)
+	if quotation.order_type != "Shopping Cart" or cint(quotation.get("commera_is_b2b_quote")):
+		raise frappe.PermissionError
+	if not is_guest() and quotation.custom_guest_cart_key:
+		raise frappe.PermissionError
+	if quotation.status in ("Lost", "Expired", "Cancelled") or (
+		quotation.valid_till and getdate(quotation.valid_till) < getdate(nowdate())
+	):
+		frappe.throw(_("This cart has expired. Please start a new checkout."))
 	recheck_cart_checkout(quotation, set())
 	validate_persisted_address_countries(quotation)
 	# A COD confirmation can be posted without opening checkout, after a market switch.

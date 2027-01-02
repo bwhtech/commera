@@ -1021,6 +1021,92 @@ class TestCartCheckout(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			update_delivery_charges(get_cart_quotation())
 
+	def test_cod_confirmation_requires_an_active_cod_approval(self):
+		ensure_fiscal_year()
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		frappe.set_user(self.shopper)
+		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
+		update_quotation_address(self.address_payload())
+		quotation_name = get_cart_quotation().name
+		frappe.cache.delete_value(get_cod_total_key(quotation_name))
+
+		with self.assertRaises(CheckoutPriceChangedError):
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+		self.assertEqual(frappe.db.get_value("Quotation", quotation_name, "docstatus"), 0)
+		self.assertFalse(frappe.db.exists("Sales Order Item", {"prevdoc_docname": quotation_name}))
+
+	def test_cod_confirmation_refuses_non_cart_and_guest_quotations_for_signed_in_shoppers(self):
+		ensure_fiscal_year()
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		frappe.set_user(self.shopper)
+		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
+		update_quotation_address(self.address_payload())
+		initiate_checkout_with_mode(COD_PAYMENT_MODE)
+		quotation_name = get_cart_quotation().name
+		self.addCleanup(frappe.cache.delete_value, get_cod_total_key(quotation_name))
+
+		frappe.db.set_value("Quotation", quotation_name, "order_type", "Sales", update_modified=False)
+		with self.assertRaises(frappe.PermissionError):
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+		frappe.db.set_value(
+			"Quotation",
+			quotation_name,
+			{"order_type": "Shopping Cart", "custom_guest_cart_key": "guest-cart-hash-value"},
+			update_modified=False,
+		)
+		with self.assertRaises(frappe.PermissionError):
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+		frappe.db.set_value(
+			"Quotation",
+			quotation_name,
+			{"custom_guest_cart_key": None, "valid_till": "2020-01-01"},
+			update_modified=False,
+		)
+		with self.assertRaises(frappe.ValidationError):
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+	def test_cod_confirmation_refuses_new_orders_when_storefront_is_unpublished(self):
+		from commera.storefront.cache import bump_shop
+
+		ensure_fiscal_year()
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0, "storefront_published": 1})
+		bump_shop()
+		self.addCleanup(bump_shop)
+		frappe.set_user(self.shopper)
+		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
+		update_quotation_address(self.address_payload())
+		initiate_checkout_with_mode(COD_PAYMENT_MODE)
+		quotation_name = get_cart_quotation().name
+		self.addCleanup(frappe.cache.delete_value, get_cod_total_key(quotation_name))
+
+		frappe.set_user("Administrator")
+		self.set_commera_settings({"storefront_published": 0})
+		bump_shop()
+
+		frappe.set_user(self.shopper)
+		with self.assertRaises(frappe.PermissionError):
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+		self.assertEqual(frappe.db.get_value("Quotation", quotation_name, "docstatus"), 0)
+
+		# An already-placed order still resolves while the store is private.
+		frappe.set_user("Administrator")
+		self.set_commera_settings({"storefront_published": 1})
+		bump_shop()
+		frappe.set_user(self.shopper)
+		placed = confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+		frappe.set_user("Administrator")
+		self.set_commera_settings({"storefront_published": 0})
+		bump_shop()
+		frappe.set_user(self.shopper)
+		self.assertEqual(
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)["order_name"],
+			placed["order_name"],
+		)
+
 
 class TestCartGuestAccess(IntegrationTestCase):
 	def test_a_guest_cart_can_price_check_and_resize_its_lines(self):

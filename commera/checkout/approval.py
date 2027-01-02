@@ -86,10 +86,11 @@ def approve_cod(quotation, total: float, version: str | None = None):
 
 
 def withdraw_cod_approval(quotation):
-	"""A failed gateway attempt must not revive an earlier cash on delivery approval."""
+	"""A cart edit or gateway start must not revive an earlier cash on delivery approval."""
+	if not quotation.is_new():
+		frappe.cache.delete_value(get_cod_total_key(quotation.name))
 	if quotation.get(REVIEWED_CHECKOUT_FIELD):
 		save_approved_version(quotation, None, 0)
-		frappe.cache.delete_value(get_cod_total_key(quotation.name))
 
 
 def save_approved_version(quotation, version: str | None, total: float):
@@ -124,17 +125,18 @@ def validate_reviewed_checkout(quotation):
 
 
 def validate_cod_total(quotation):
-	# Placement re-prices for cash on delivery; a discount that ran out since checkout must not raise it quietly.
+	# Placement re-prices for cash on delivery; require a live approval and keep its total.
 	approved_total = get_approved_cod_total(quotation)
-	if approved_total is not None:
-		validate_same_total(quotation, approved_total, get_charge_amount(quotation))
+	if approved_total is None:
+		refuse_changed_checkout()
+	validate_same_total(quotation, approved_total, get_charge_amount(quotation))
 
 
 def get_approved_cod_total(quotation) -> float | None:
 	"""A reviewed checkout keeps its total on the quotation, so a lost cache key cannot skip the check."""
 	if quotation.get(REVIEWED_CHECKOUT_FIELD):
 		return flt(quotation.get(REVIEWED_TOTAL_FIELD))
-	return frappe.cache.get_value(get_cod_total_key(quotation.name))
+	return frappe.cache.get_value(get_cod_total_key(quotation.name), expires=True)
 
 
 def validate_expected_total(quotation, payment_mode: str, expected_total: float | None):

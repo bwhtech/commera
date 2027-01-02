@@ -6,6 +6,7 @@ from frappe import _
 from frappe.utils.data import cint, flt, now_datetime
 
 from commera.analytics.events import set_attribution_fields
+from commera.checkout.approval import withdraw_cod_approval
 from commera.checkout.delivery import find_option, get_shipping_phone
 from commera.checkout.guest import is_guest
 from commera.checkout.item_price_guard import skip_auto_item_price
@@ -264,6 +265,7 @@ def open_from_cart():
 
 
 def fill_from_cart(quotation, browser_cart: dict | None = None):
+	withdraw_cod_approval(quotation)
 	return get_quotation_for_cart(get_checkout_cart(browser_cart or {}), quotation)
 
 
@@ -339,6 +341,7 @@ def get_quotation_for_cart(cart: dict, unsaved_quotation_doc, *, defer_save: boo
 def choose_delivery_option(quotation, delivery_option: str | None, *, follow_cart: bool = False):
 	"""Save the shopper's choice at a fresh quote, or clear it. `follow_cart` first takes the cart's new lines."""
 	quotation = lock_for_edit(quotation)
+	withdraw_cod_approval(quotation)
 	if follow_cart and cart_needs_refresh(quotation):
 		fill_from_cart(quotation)
 	if not delivery_option:
@@ -373,4 +376,5 @@ def reset_delivery_option(quotation) -> bool:
 	clear_delivery_option(quotation)
 	set_charges(quotation)
 	save_cart_quotation(quotation)
+	withdraw_cod_approval(quotation)
 	return True
