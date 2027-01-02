@@ -6,7 +6,6 @@ import pickle
 
 import frappe
 from frappe import _
-from frappe.contacts.doctype.contact.contact import get_contact_name
 from frappe.translate import print_language
 from frappe.utils import cint, cstr, validate_email_address
 from redis.exceptions import WatchError
@@ -130,6 +129,19 @@ def is_active_shopper(email: str) -> bool:
 	return bool(user and frappe.db.get_value("User", user, "enabled") and is_shopper_account(user))
 
 
+def validate_email_change(user, method=None):
+	"""Orders, gift cards, and the customer are matched by email, so a shopper cannot set an unproven one."""
+	previous = user.get_doc_before_save()
+	if (
+		previous
+		and cstr(user.email).strip().lower() != cstr(previous.email).strip().lower()
+		and is_shopper_account(frappe.session.user)
+	):
+		frappe.throw(
+			_("You cannot change your email here. Please contact the store."), frappe.PermissionError
+		)
+
+
 def create_shopper_user(email: str, first_name: str, last_name: str | None = None) -> str:
 	user = frappe.get_doc(
 		{
@@ -155,9 +167,16 @@ def can_receive_login_code(email: str) -> bool:
 
 
 def create_shopper_user_from_contact(email: str) -> str:
-	contact_name = get_contact_name(email)
-	contact = contact_name and frappe.db.get_value(
-		"Contact", contact_name, ["first_name", "last_name"], as_dict=True
+	# The oldest contact, as in get_party: a guest may have typed this email with any name since.
+	contact_emails = frappe.get_all(
+		"Contact Email",
+		filters={"email_id": email, "parenttype": "Contact"},
+		pluck="parent",
+		order_by="creation asc",
+		limit=1,
+	)
+	contact = contact_emails and frappe.db.get_value(
+		"Contact", contact_emails[0], ["first_name", "last_name"], as_dict=True
 	)
 	if contact and contact.first_name:
 		return create_shopper_user(email, contact.first_name, contact.last_name)

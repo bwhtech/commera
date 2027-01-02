@@ -225,18 +225,19 @@ def get_suppression_reason(
 
 
 def has_recent_recovery_send(checkout) -> bool:
-	cutoff = add_to_date(now_datetime(), hours=-DUPLICATE_SEND_WINDOW_HOURS)
-	return bool(
-		frappe.db.exists(
-			ABANDONED_CHECKOUT_DOCTYPE,
-			{
-				"email": checkout.email,
-				"name": ("!=", checkout.name),
-				"recovery_email_status": "Sent",
-				"recovery_email_sent_at": (">=", cutoff),
-			},
-		)
-	)
+	filters = {
+		"email": checkout.email,
+		"name": ("!=", checkout.name),
+		"recovery_email_status": "Sent",
+		"recovery_email_sent_at": (
+			">=",
+			add_to_date(now_datetime(), hours=-DUPLICATE_SEND_WINDOW_HOURS),
+		),
+	}
+	if checkout.user:
+		# A guest may have typed this shopper's email, which must not hold back the shopper's own email.
+		filters["user"] = checkout.user
+	return bool(frappe.db.exists(ABANDONED_CHECKOUT_DOCTYPE, filters))
 
 
 def restore_checkout_cart(token: str, forwarded_params: dict | None = None) -> str:

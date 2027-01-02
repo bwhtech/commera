@@ -13,13 +13,13 @@ from commera.customers.addresses import get_address_docs, get_recipient_name, is
 from commera.customers.party import get_party
 from commera.customers.sign_in import validate_user_names
 from commera.orders.access import (
-	FULL_ACCESS,
 	LIMITED_ACCESS,
 	OWNER_ACCESS,
 	email_order_link,
 	get_order_access,
 	get_shopper_order_condition,
 	validate_document_access,
+	validate_order_access,
 )
 from commera.orders.invoicing import read_order_invoices
 from commera.orders.pickup import get_pickup_store
@@ -181,8 +181,7 @@ def list_orders(page: int = 1, page_size: int = 10) -> ShopperOrderPage:
 
 
 def get_order(name: str, key: str | None = None) -> ShopperOrderDetail:
-	validate_document_access("Sales Order", name, key)
-	access = get_order_access(name, key) or FULL_ACCESS
+	access = validate_order_access(name, key)
 	order = without_staff_fields(read_order_results([name], (), include_tags=False)[cstr(name)])
 	order["pickup_store"] = None
 	if order["is_store_pickup"] and access != LIMITED_ACCESS:

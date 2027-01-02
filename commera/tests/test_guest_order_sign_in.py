@@ -5,9 +5,10 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, now_datetime
 
 from commera.api.storefront import account, auth
-from commera.checkout.addresses import get_guest_party
+from commera.checkout.addresses import create_guest_party
 from commera.customers.one_time_codes import get_otp_attempts_key, get_otp_key
 from commera.customers.party import create_party, get_party
 from commera.customers.sign_in import CHECKOUT, LOGIN, MAX_OTP_ATTEMPTS
@@ -35,7 +36,7 @@ class TestGuestOrderSignIn(IntegrationTestCase):
 		return email
 
 	def make_guest_order(self, email: str, party: tuple[str, str] | None = None) -> str:
-		customer, contact = party or get_guest_party(
+		customer, contact = party or create_guest_party(
 			email, billing_address={"first_name": "Asha", "last_name": "Menon"}
 		)
 		sales_order = make_test_sales_order()
@@ -87,7 +88,7 @@ class TestGuestOrderSignIn(IntegrationTestCase):
 		return {order["name"] for order in account.list_orders()["orders"]}
 
 	def test_a_guest_signs_in_with_the_order_email_and_sees_only_their_orders(self):
-		customer, contact = get_guest_party(
+		customer, contact = create_guest_party(
 			self.email, billing_address={"first_name": "Asha", "last_name": "Menon"}
 		)
 		orders = {self.make_guest_order(self.email), self.make_guest_order(self.email)}
@@ -110,7 +111,7 @@ class TestGuestOrderSignIn(IntegrationTestCase):
 		)
 
 	def test_an_email_without_an_order_gets_no_code(self):
-		get_guest_party(self.email)
+		create_guest_party(self.email)
 
 		self.assertIsNone(self.request_login_code(self.email))
 		self.assert_no_account(self.email)
@@ -202,7 +203,7 @@ class TestGuestOrderSignIn(IntegrationTestCase):
 		for email in (self.email, checkout_email):
 			self.assertTrue(frappe.db.exists("User", {"email": email, "enabled": 1}))
 
-	def test_an_email_on_two_customers_resolves_alike_from_login_and_checkout(self):
+	def test_an_email_on_two_customers_signs_in_to_the_older_one(self):
 		for purpose in (LOGIN, CHECKOUT):
 			with self.subTest(purpose=purpose):
 				frappe.set_user("Administrator")
@@ -211,8 +212,8 @@ class TestGuestOrderSignIn(IntegrationTestCase):
 				for name in ("Asha", "Ravi"):
 					customer, contact = create_party(email, f"{name} {frappe.generate_hash(length=8)}")
 					parties.append((customer.name, contact.name))
+				frappe.db.set_value("Contact", parties[0][1], "creation", add_days(now_datetime(), -1))
 				orders = {self.make_guest_order(email, party) for party in parties}
-				expected_customer = get_guest_party(email)[0]
 
 				if purpose == LOGIN:
 					auth.log_in(email, self.request_login_code(email))
@@ -221,4 +222,4 @@ class TestGuestOrderSignIn(IntegrationTestCase):
 					auth.sign_in_at_checkout(email, "123456")
 
 				self.assertEqual(self.list_order_names(), orders)
-				self.assertEqual(get_party().name, expected_customer)
+				self.assertEqual(get_party().name, parties[0][0])

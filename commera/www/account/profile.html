@@ -80,23 +80,20 @@ x-data=
             return
         }
         let payload = {
-            
             first_name: data.first_name,
             last_name: data.last_name,
-            email: data.email,
-            mobile_no: data.mobile_number,
+            phone: data.mobile_number,
         };
         update_profile(payload, refs.update_btn);
     }
 
     async function update_profile(payload, btn) {
-            const user_email = {{ frappe.session.user | tojson }};
-            const api_url = `/api/v2/document/User/${encodeURIComponent(user_email)}`;
+            const api_url = "/api/v2/method/commera.api.storefront.account.update_profile";
             btn.disabled = true;
             const spinner = btn.querySelector(".animate-spin");
             spinner.classList.remove("hidden");
             try {
-                const response = await frappe_call(api_url, payload, "PUT");
+                await frappe_call(api_url, payload, "POST");
                 const message= commera.t("Profile updated successfully")
                 toast(message, { type: "success" })
                 await new Promise(resolve => setTimeout(resolve, 400));

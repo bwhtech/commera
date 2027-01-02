@@ -68,7 +68,8 @@ def record_checkout_activity(
 			"email": normalized_email,
 			"customer_name": resolve_customer_name(customer_name, quotation, session_user, checkout),
 			"user": session_user or checkout.user,
-			"cart_key": session_cart_key or checkout.cart_key,
+			# An account takes over the record it finds, so the guest who started it must not reach it again.
+			"cart_key": session_cart_key or (None if session_user else checkout.cart_key),
 			"cart": session_cart.name if session_cart else checkout.cart,
 			"quotation": quotation.name if quotation else checkout.quotation,
 			"market": market or snapshot["market"] or get_localization().market.handle,
@@ -215,16 +216,12 @@ def cleanup_old_abandoned_checkouts():
 
 def find_recent_order_for_checkout(checkout) -> str | None:
 	sales_order = DocType("Sales Order")
-	conditions = []
-	if checkout.email:
-		conditions.append(Lower(sales_order.contact_email) == checkout.email.lower())
 	if checkout.user:
-		conditions.append(sales_order.owner == checkout.user)
-	if not conditions:
+		match_condition = sales_order.owner == checkout.user
+	elif checkout.email:
+		match_condition = Lower(sales_order.contact_email) == checkout.email.lower()
+	else:
 		return None
-	match_condition = conditions[0]
-	for extra in conditions[1:]:
-		match_condition = match_condition | extra
 	rows = (
 		frappe.qb.from_(sales_order)
 		.select(sales_order.name)
@@ -376,15 +373,27 @@ def find_open_checkout_name(
 		matchers.append(table.cart_key == cart_key)
 	if user:
 		matchers.append(table.user == user)
-	matchers.append((Lower(table.email) == email) & (table.status == "In Progress"))
 
-	combined = matchers[0]
-	for matcher in matchers[1:]:
-		combined = combined | matcher
+	if matchers:
+		combined = matchers[0]
+		for matcher in matchers[1:]:
+			combined = combined | matcher
+		if match := find_latest_open_checkout(table, combined):
+			return match
+	if not user:
+		# Only signing in proves an email, so a guest who types one finds no checkout by it.
+		return None
+	guest_by_email = (
+		(Lower(table.email) == email) & (table.status == "In Progress") & is_guest_checkout(table)
+	)
+	return find_latest_open_checkout(table, guest_by_email)
+
+
+def find_latest_open_checkout(table, condition) -> str | None:
 	rows = (
 		frappe.qb.from_(table)
 		.select(table.name)
-		.where(table.status.isin(OPEN_STATUSES) & combined)
+		.where(table.status.isin(OPEN_STATUSES) & condition)
 		.orderby(table.modified, order=frappe.qb.desc)
 		.limit(1)
 		.run(pluck=True)
@@ -405,7 +414,7 @@ def find_matching_open_checkouts(sales_order, quotation=None, shopper: str | Non
 		sales_order.contact_email or (quotation.contact_email if quotation else None)
 	)
 	if contact_email:
-		matchers.append(Lower(table.email) == contact_email)
+		matchers.append((Lower(table.email) == contact_email) & is_guest_checkout(table))
 	if not matchers:
 		return []
 	combined = matchers[0]
@@ -417,6 +426,11 @@ def find_matching_open_checkouts(sales_order, quotation=None, shopper: str | Non
 		.where(table.status.isin(OPEN_STATUSES) & combined)
 		.run(pluck=True)
 	)
+
+
+def is_guest_checkout(table):
+	"""An account's checkout belongs to its user, whatever email somebody else types."""
+	return table.user.isnull() | (table.user == "")
 
 
 def is_linked_cart_emptied(checkout) -> bool:

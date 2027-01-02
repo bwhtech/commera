@@ -20,6 +20,7 @@ from commera.checkout.charges import (
 	matches_tax_row,
 )
 from commera.checkout.summary import get_charge_summary
+from commera.customers.party import get_default_customer_group
 from commera.localization.markets import Market
 from commera.platform.store_config import get_store_company
 from commera.storefront.cache import bump_prices_and_shop
@@ -187,7 +188,10 @@ def get_tax_rule_template(quotation, market: Market | None = None) -> str | None
 	"""Use ERPNext matching and ranking, excluding generic rules when the market has a template."""
 	if not count_store_tax_rules(quotation.company, quotation.transaction_date):
 		return None
-	customer_name = quotation.party_name if quotation.quotation_to == "Customer" else None
+	is_guest_quotation = bool(quotation.get("custom_guest_cart_key"))
+	customer_name = (
+		None if is_guest_quotation or quotation.quotation_to != "Customer" else quotation.party_name
+	)
 	customer = (
 		frappe.get_cached_value("Customer", customer_name, ["customer_group", "tax_category"], as_dict=True)
 		if customer_name
@@ -205,6 +209,8 @@ def get_tax_rule_template(quotation, market: Market | None = None) -> str | None
 	}
 	if customer:
 		args.update(customer_group=customer.customer_group)
+	elif is_guest_quotation:
+		args.update(customer_group=get_default_customer_group())
 	if billing or shipping:
 		args.update(
 			get_tax_rule_party_details(

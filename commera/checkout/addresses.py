@@ -34,7 +34,7 @@ from commera.customers.addresses import (
 	is_party_address,
 	is_shoppers_address,
 )
-from commera.customers.party import create_party, get_customer_contact, get_user_by_email
+from commera.customers.party import create_party, get_user_by_email, is_unclaimed_party
 from commera.customers.sign_in import get_placeholder_first_name, validate_single_email, validate_user_names
 from commera.gift_cards.checkout import is_digital_only_doc
 from commera.localization.address_countries import AddressCountries
@@ -66,7 +66,7 @@ def save_checkout_address(
 
 
 def open_guest_checkout(email: str | None, billing_address: dict | None, browser_cart: dict | None):
-	"""The guest's locked checkout, booked to the customer of the email they typed. Not saved yet."""
+	"""The guest's locked checkout, booked to a customer of its own. Not saved yet."""
 	validate_guest_checkout_enabled()
 	email = cstr(email).strip().lower()
 	validate_single_email(email)
@@ -74,18 +74,18 @@ def open_guest_checkout(email: str | None, billing_address: dict | None, browser
 	quotation = lock_for_edit(cart_name) if cart_name else None
 	cart = get_checkout_cart(browser_cart or {})
 	cart_key = set_guest_cart_cookie()
-	customer_name, contact_name = get_guest_party(email, billing_address=billing_address)
-	if quotation:
-		set_guest_cart_party(quotation, customer_name, contact_name, email)
-	else:
+	if not quotation:
+		customer_name, contact_name = create_guest_party(email, billing_address=billing_address)
 		quotation = new_cart_quotation(frappe.get_cached_doc("Customer", customer_name), email, contact_name)
 		quotation.custom_guest_cart_key = cart_key
+	elif quotation.contact_email != email or not is_unclaimed_party(
+		quotation.party_name, quotation.contact_person
+	):
+		set_guest_cart_party(quotation, *create_guest_party(email, billing_address=billing_address), email)
 	return get_quotation_for_cart(cart, quotation, defer_save=True)
 
 
 def set_guest_cart_party(quotation, customer_name: str, contact_name: str, email: str):
-	if quotation.contact_email == email:
-		return
 	# Moved rather than replaced: a dropped cart with this email would surface as that account's own cart.
 	quotation.update(
 		{
@@ -103,11 +103,9 @@ def set_guest_cart_party(quotation, customer_name: str, contact_name: str, email
 	)
 
 
-def get_guest_party(email: str, *, billing_address: dict | None = None) -> tuple[str, str]:
-	"""The customer and contact a guest's email already belongs to, else new ones with no User behind them."""
-	if customer_contact := get_customer_contact(email):
-		return customer_contact
-
+def create_guest_party(email: str, *, billing_address: dict | None = None) -> tuple[str, str]:
+	"""A new customer and contact with no User behind them. A typed email proves nothing, so a customer
+	that already has it keeps its prices, its taxes, and its address book to itself."""
 	first_name = cstr((billing_address or {}).get("first_name")).strip()
 	last_name = cstr((billing_address or {}).get("last_name")).strip()
 	if first_name:
@@ -209,10 +207,6 @@ def fill_missing_totals(quotation):
 
 
 def save_contact_details(quotation, address: dict):
-	# Only the account holder edits their own contact; a guest who typed their email must not.
-	if quotation.custom_guest_cart_key and get_user_by_email(quotation.contact_email):
-		return
-
 	# Locked: Frappe's User.on_update enqueues create_contact, which re-saves this Contact. Right after sign-up,
 	# that job saving between this load and the save below would fail the shopper's address step.
 	contact = frappe.get_doc("Contact", quotation.contact_person, for_update=True)
@@ -237,7 +231,7 @@ def save_contact_details(quotation, address: dict):
 
 
 def validate_guest_address_is_new(quotation, address: dict):
-	# Saved addresses belong to the customer the email is booked to, never to the guest typing it.
+	# Saved addresses are for signed-in shoppers.
 	if not quotation.custom_guest_cart_key:
 		return
 	if address.get("billing_address", {}).get("is_saved") or address.get("shipping_address", {}).get(
@@ -310,7 +304,9 @@ def replace_placeholder_names(quotation, contact, billing_address: dict):
 	quotation.customer_name = full_name
 
 	with system_user_session():
-		if shopper := get_user_by_email(shopper_email):
+		# Only the account holder edits their own account; a guest who typed their email must not.
+		shopper = None if quotation.custom_guest_cart_key else get_user_by_email(shopper_email)
+		if shopper:
 			user = frappe.get_doc("User", shopper)
 			if user.first_name == placeholder_name and not user.last_name:
 				user.first_name = first_name

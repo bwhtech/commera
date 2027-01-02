@@ -524,7 +524,9 @@ def format_quote_detail(quotation, *, for_buyer: bool = False) -> dict:
 	order_link = None
 	if sales_order and frappe.db.exists("Sales Order", sales_order):
 		order = frappe.get_doc("Sales Order", sales_order)
-		order_link = get_order_link(order)
+		# The link opens the order for whoever holds it, so staff get one only for an order they may read.
+		if for_buyer or frappe.has_permission("Sales Order", "read", order):
+			order_link = get_order_link(order)
 	summary["cod_fee"] = get_quote_cod_fee(quotation, order)
 
 	superseded_by = quotation.get("commera_b2b_superseded_by") or None

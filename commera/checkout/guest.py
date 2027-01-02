@@ -2,10 +2,12 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils.data import cint, sha256_hash
+from frappe.utils.data import add_to_date, cint, now_datetime, sha256_hash
 
 GUEST_CART_COOKIE = "commera_guest_cart"
 GUEST_CART_COOKIE_MAX_AGE = 30 * 24 * 60 * 60
+# How long the cart token still opens the confirmation of the order it placed. The order link outlives it.
+GUEST_CONFIRMATION_HOURS = 24
 # Headless storefronts keep the token themselves and send it on each server-to-server call.
 CART_TOKEN_HEADER = "X-Commera-Cart-Token"
 CART_TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{32,128}")
@@ -82,8 +84,38 @@ def get_guest_cart_name(cart_key: str | None = None) -> str | None:
 def is_guest_cart(quotation_name: str | None) -> bool:
 	# Not limited to drafts: the confirmation page asks about the cart after checkout has submitted it.
 	cart_key = get_guest_cart_key()
-	return bool(
-		cart_key
-		and quotation_name
-		and frappe.db.exists("Quotation", {"name": quotation_name, "custom_guest_cart_key": cart_key})
+	if (
+		not cart_key
+		or not quotation_name
+		or not frappe.db.exists("Quotation", {"name": quotation_name, "custom_guest_cart_key": cart_key})
+	):
+		return False
+	ordered_on = frappe.db.get_value(
+		"Sales Order Item", {"prevdoc_docname": quotation_name}, "creation", order_by="creation asc"
 	)
+	return not ordered_on or ordered_on >= add_to_date(now_datetime(), hours=-GUEST_CONFIRMATION_HOURS)
+
+
+def set_guest_checkout_key(cart_key: str, new_cart_key: str):
+	"""Move the guest's checkouts to another key, so the old cart token opens none of them."""
+	for doctype, fieldname in (
+		("Quotation", "custom_guest_cart_key"),
+		("Commera Abandoned Checkout", "cart_key"),
+	):
+		frappe.db.set_value(doctype, {fieldname: cart_key}, fieldname, new_cart_key, update_modified=False)
+
+
+def retire_guest_cart_key(quotation_names: list[str]):
+	if quotation_names:
+		frappe.db.set_value(
+			"Quotation",
+			{"name": ("in", quotation_names), "custom_guest_cart_key": ("is", "set")},
+			"custom_guest_cart_key",
+			get_unused_cart_key(),
+			update_modified=False,
+		)
+
+
+def get_unused_cart_key() -> str:
+	"""A key no cart token opens. The cart must keep one, as it marks the cart and its order as a guest's."""
+	return sha256_hash(frappe.generate_hash(length=32))
