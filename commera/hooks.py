@@ -257,6 +257,10 @@ doc_events = {
 	"Address": {
 		"validate": "commera.customers.addresses.validate_address_links",
 	},
+	"User": {
+		"on_update": "commera.platform.staff_access.on_user_update",
+		"on_trash": "commera.platform.staff_access.on_user_trash",
+	},
 	"Item Group": {
 		"before_validate": "commera.catalog.category_tree.set_item_group_displayname",
 		"on_update": [
@@ -867,6 +871,9 @@ extend_doctype_class = {
 	"Mode of Payment": ["commera.gift_cards.mode_of_payment.GiftCardModeOfPayment"],
 	"Payment Entry": ["commera.commera_payment_gateways.payment_entry.OrderPaymentEntry"],
 	"Shipping Rule": ["commera.shipping.shipping_rule.StoreShippingRule"],
+	"OAuth Client": [
+		"commera.commera.doctype.commera_settings.headless_storefront.HeadlessOAuthClient",
+	],
 	"User Invitation": ["commera.emails.user_invitation.StoreUserInvitation"],
 }
 

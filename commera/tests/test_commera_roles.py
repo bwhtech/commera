@@ -33,6 +33,8 @@ PICKER = "roles-picker@example.com"
 ITEM_WRITER = "roles-item-writer@example.com"
 WEBSITE_USER = "roles-website-user@example.com"
 PATCH_ITEM_WRITER = "roles-patch-item-writer@example.com"
+PATCH_MANAGER = "roles-patch-manager@example.com"
+PATCH_STORE_KEEPER = "roles-patch-store-keeper@example.com"
 PATCH_DISABLED_ITEM_WRITER = "roles-patch-disabled@example.com"
 PATCH_WEBSITE_USER = "roles-patch-website-user@example.com"
 PATCH_STOCK_USER = "roles-patch-stock-user@example.com"
@@ -223,19 +225,45 @@ class TestCommeraRoles(IntegrationTestCase):
 		self.assertTrue(frappe.has_permission("Item", "write", user=GRANTED_ADMIN))
 		self.assertFalse(frappe.has_permission("Item", "write", user=GRANTED_USER))
 
-	def test_the_patch_makes_every_enabled_desk_item_writer_an_admin(self):
+	def run_item_writers_patch(self) -> list[str]:
+		self.addCleanup(frappe.db.rollback)
 		create_user(PATCH_ITEM_WRITER, "Item Manager")
-		create_user(PATCH_DISABLED_ITEM_WRITER, "Item Manager")
+		create_user(PATCH_STORE_KEEPER, "Item Manager", "Website Manager")
+		create_user(PATCH_DISABLED_ITEM_WRITER, "Item Manager", "System Manager")
 		frappe.db.set_value("User", PATCH_DISABLED_ITEM_WRITER, "enabled", 0)
 		make_website_user(PATCH_WEBSITE_USER, "Item Manager")
 		create_user(PATCH_STOCK_USER, "Stock User")
+		with patch.object(frappe, "log_error") as log_error:
+			add_commera_admin_to_item_writers.execute()
+		return log_error.call_args.kwargs["message"].splitlines()
 
-		add_commera_admin_to_item_writers.execute()
+	def test_the_patch_keeps_system_managers_and_lists_the_other_item_writers(self):
+		create_user(PATCH_MANAGER, "Item Manager", "System Manager")
 
-		self.assertIn(COMMERA_ADMIN, frappe.get_roles(PATCH_ITEM_WRITER))
+		people_to_review = self.run_item_writers_patch()
+
+		self.assertIn(COMMERA_ADMIN, frappe.get_roles(PATCH_MANAGER))
+		for user in (PATCH_ITEM_WRITER, PATCH_STORE_KEEPER):
+			with self.subTest(user=user):
+				self.assertNotIn(COMMERA_ADMIN, frappe.get_roles(user))
+				self.assertIn(user, people_to_review)
+		for user in (PATCH_DISABLED_ITEM_WRITER, PATCH_WEBSITE_USER, PATCH_STOCK_USER, PATCH_MANAGER):
+			with self.subTest(user=user):
+				self.assertNotIn(user, people_to_review)
 		for user in (PATCH_DISABLED_ITEM_WRITER, PATCH_WEBSITE_USER, PATCH_STOCK_USER):
 			with self.subTest(user=user):
 				self.assertNotIn(COMMERA_ADMIN, frappe.get_roles(user))
+
+	def test_the_patch_leaves_someone_in_when_the_store_has_no_system_manager(self):
+		self.addCleanup(frappe.db.rollback)
+		frappe.db.delete("Has Role", {"role": "System Manager", "parenttype": "User"})
+		frappe.clear_cache()
+
+		people_to_review = self.run_item_writers_patch()
+
+		self.assertIn(COMMERA_ADMIN, frappe.get_roles(PATCH_STORE_KEEPER))
+		self.assertNotIn(COMMERA_ADMIN, frappe.get_roles(PATCH_ITEM_WRITER))
+		self.assertIn(PATCH_ITEM_WRITER, people_to_review)
 
 
 class TestCommeraUserLanding(IntegrationTestCase):

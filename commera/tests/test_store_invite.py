@@ -5,9 +5,10 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 import frappe
+from frappe.core.api.user_invitation import _accept_invitation
 from frappe.core.doctype.user.user import User
 from frappe.tests import IntegrationTestCase
-from frappe.utils import get_user_by_email
+from frappe.utils import add_to_date, get_user_by_email, now_datetime
 from frappe.utils.password import check_password
 
 from commera.api import store_invite
@@ -108,3 +109,47 @@ class TestStoreInvite(IntegrationTestCase):
 	def test_other_apps_invites_are_not_accepted_here(self):
 		self.invitation.db_set("app_name", "frappe")
 		self.assertIsNone(store_invite.get_pending_invitation(self.key))
+
+	def assert_link_is_closed(self):
+		self.assertIsNone(self.open_page(self.key).invite)
+		with self.assertRaisesRegex(frappe.ValidationError, "no longer works"):
+			store_invite.join_store(self.key, PASSWORD, "Meera Nair")
+		with self.assertRaisesRegex(frappe.ValidationError, "no longer works"):
+			_accept_invitation(self.key, in_test=True)
+		self.assertIsNone(get_user_by_email(self.email))
+
+	def test_a_link_closes_when_its_days_run_out(self):
+		self.invitation.db_set("creation", add_to_date(now_datetime(), days=-3, minutes=5))
+		self.assertEqual(self.open_page(self.key).invite["email"], self.email)
+
+		self.invitation.db_set("creation", add_to_date(now_datetime(), days=-3, minutes=-5))
+
+		self.assert_link_is_closed()
+
+	def test_a_link_closes_when_the_person_who_sent_it_is_no_longer_an_admin(self):
+		sender = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": f"sender-{frappe.generate_hash(length=8)}@example.com",
+				"first_name": "Sender",
+				"send_welcome_email": 0,
+				"roles": [{"role": COMMERA_ADMIN}],
+			}
+		).insert(ignore_permissions=True)
+		self.invitation.db_set("invited_by", sender.name)
+		self.assertEqual(self.open_page(self.key).invite["email"], self.email)
+
+		frappe.db.set_value("User", sender.name, "enabled", 0)
+
+		self.assert_link_is_closed()
+
+	def test_joining_waits_for_the_second_factor(self):
+		frappe.db.set_single_value("System Settings", "enable_two_factor_auth", 1)
+		frappe.db.set_value("Role", COMMERA_ADMIN, "two_factor_auth", 1)
+		self.addCleanup(frappe.clear_cache)
+		frappe.clear_cache()
+
+		result = store_invite.join_store(self.key, PASSWORD, "Meera Nair")
+
+		self.assertEqual(result["redirect_to"], store_invite.LOGIN_PATH)
+		self.login_as.assert_not_called()

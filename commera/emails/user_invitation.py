@@ -5,11 +5,12 @@ import frappe
 from frappe import _
 from frappe.core.doctype.user_invitation.user_invitation import INVITATION_EXPIRY_DAYS
 from frappe.model.document import Document
-from frappe.utils import add_days, get_fullname, get_url, now, sha256_hash
+from frappe.utils import add_days, get_datetime, get_fullname, get_url, now, now_datetime, sha256_hash
 
 from commera.emails.notifications import EMAIL_WRAPPER, get_brand_context
 from commera.localization import Language
 from commera.localization.formatter import Formatter
+from commera.platform.roles import is_commera_admin
 from commera.storefront.branding import BUNDLED_EMAIL_LOGO
 
 JOIN_PAGE = "/commera/join"
@@ -21,6 +22,24 @@ def get_invite_brand() -> dict:
 
 
 class StoreUserInvitation(Document):
+	def accept(self, ignore_permissions: bool = False):
+		"""Frappe's own accept link works for a store invite too, so the check sits here for both."""
+		if self.app_name == "commera" and self.status == "Pending" and not self.is_open():
+			frappe.throw(_("This link no longer works. Ask the store for a new invite."))
+		return super().accept(ignore_permissions)
+
+	def is_open(self) -> bool:
+		"""Frappe marks an old invite as expired once a day, so a pending one can be too old already."""
+		return (
+			self.status == "Pending"
+			and now_datetime() <= self.get_expiry_time()
+			and bool(frappe.db.get_value("User", self.invited_by, "enabled"))
+			and is_commera_admin(self.invited_by)
+		)
+
+	def get_expiry_time(self):
+		return add_days(get_datetime(self.creation), INVITATION_EXPIRY_DAYS)
+
 	def send_invitation_mail(self):
 		if self.app_name != "commera":
 			return super().send_invitation_mail()
@@ -34,9 +53,7 @@ class StoreUserInvitation(Document):
 			template="commera_user_invite",
 			brand=brand,
 			inviter=inviter,
-			expires_on=Formatter(Language.from_code(frappe.local.lang)).date(
-				add_days(self.creation, INVITATION_EXPIRY_DAYS), "long"
-			),
+			expires_on=Formatter(Language.from_code(frappe.local.lang)).date(self.get_expiry_time(), "long"),
 			invite_url=get_url(f"{JOIN_PAGE}?key={key}"),
 		)
 		self.db_set("email_sent_at", now())

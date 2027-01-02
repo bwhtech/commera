@@ -4,7 +4,11 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from commera.api.storefront import auth
-from commera.customers.one_time_codes import get_otp_attempts_key, get_otp_key
+from commera.customers.one_time_codes import (
+	MAX_CODES_PER_EMAIL,
+	get_otp_attempts_key,
+	get_otp_key,
+)
 from commera.customers.sign_in import MAX_OTP_ATTEMPTS
 
 CODE = "123456"
@@ -113,20 +117,40 @@ class TestStorefrontAuth(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Invalid code"):
 			auth.log_in(self.email, CODE)
 
-	def test_a_new_code_resets_the_wrong_guesses(self):
+	def send_code(self, endpoint, *arguments) -> str | None:
+		_, job = self.capture_delivery_job(endpoint, self.email, *arguments)
+		with patch("frappe.sendmail") as sendmail:
+			job()
+		return str(sendmail.call_args.kwargs["args"]["code"])
+
+	def test_asking_again_sends_the_code_still_in_use_and_keeps_the_wrong_guesses(self):
 		self.create_user()
-		self.cache_code("login")
+		code = self.send_code(auth.send_login_code)
 		for _attempt in range(MAX_OTP_ATTEMPTS - 1):
 			with self.assertRaises(frappe.ValidationError):
-				auth.log_in(self.email, WRONG_CODE)
+				auth.log_in(self.email, "000000")
 
-		_, job = self.capture_delivery_job(auth.send_login_code, self.email)
-		with patch("frappe.sendmail"):
-			job()
+		self.assertEqual(self.send_code(auth.send_login_code), code)
 		with self.assertRaisesRegex(frappe.ValidationError, "Invalid code"):
-			auth.log_in(self.email, WRONG_CODE)
+			auth.log_in(self.email, "000000")
 
-		self.assertTrue(self.get_code("login"))
+		self.assertIsNone(self.get_code("login"))
+		self.assertTrue(self.send_code(auth.send_login_code))
+		self.assertEqual(str(self.get_code("login")), self.send_code(auth.send_login_code))
+
+	def test_an_email_gets_only_so_many_codes_across_every_flow(self):
+		sends = (
+			lambda: auth.send_login_code(self.email),
+			lambda: auth.send_signup_code(self.email.upper(), "Asha"),
+			lambda: auth.send_checkout_code(self.email),
+		)
+		with patch("frappe.enqueue"), patch("commera.sdk.auth.send_otp"):
+			for number in range(MAX_CODES_PER_EMAIL):
+				sends[number % len(sends)]()
+			for send in sends:
+				with self.assertRaisesRegex(frappe.RateLimitExceededError, "Too many codes"):
+					send()
+			auth.send_login_code(f"other-{self.email}")
 
 	def test_a_disabled_account_cannot_sign_in(self):
 		self.create_user(enabled=0)

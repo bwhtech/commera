@@ -28,11 +28,15 @@ class TestMobileOAuthClient(IntegrationTestCase):
 	def test_repairs_a_client_an_admin_changed(self):
 		ensure_oauth_client()
 		name = frappe.db.get_value("OAuth Client", {"app_name": OAUTH_APP_NAME})
-		frappe.db.set_value("OAuth Client", name, "token_endpoint_auth_method", "Client Secret Basic")
+		changes = {"token_endpoint_auth_method": "Client Secret Basic", "skip_authorization": 1}
+		frappe.db.set_value("OAuth Client", name, changes)
 
 		ensure_oauth_client()
 
-		self.assertEqual(frappe.db.get_value("OAuth Client", name, "token_endpoint_auth_method"), "None")
+		self.assertEqual(
+			frappe.db.get_value("OAuth Client", name, ["token_endpoint_auth_method", "skip_authorization"]),
+			("None", 0),
+		)
 
 	def test_ignores_a_later_client_registered_with_the_same_name(self):
 		ensure_oauth_client()
@@ -49,3 +53,22 @@ class TestMobileOAuthClient(IntegrationTestCase):
 		ensure_oauth_client()
 
 		self.assertEqual(get_client_id()["client_id"], client_id)
+
+	def test_ignores_an_earlier_client_that_someone_else_registered(self):
+		frappe.set_user("Guest")
+		foreign_client = frappe.get_doc(
+			{
+				"doctype": "OAuth Client",
+				"app_name": OAUTH_APP_NAME,
+				"scopes": "all openid",
+				"redirect_uris": "https://other.example/cb",
+				"default_redirect_uri": "https://other.example/cb",
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user("Administrator")
+		self.assertIsNone(get_client_id()["client_id"])
+
+		ensure_oauth_client()
+
+		self.assertNotIn(get_client_id()["client_id"], (None, foreign_client.name))
+		self.assertEqual(foreign_client.reload().redirect_uris, "https://other.example/cb")

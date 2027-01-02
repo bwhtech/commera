@@ -12,12 +12,15 @@ OAUTH_CLIENT_FIELDS = {
 	"response_type": "Code",
 	# Public client: the app keeps no secret and proves itself with PKCE.
 	"token_endpoint_auth_method": "None",
+	"skip_authorization": 0,
 }
 
 
 def get_oauth_client_name() -> str | None:
-	# Anyone can register a client with this name, so the first one is ours.
-	return frappe.db.get_value("OAuth Client", {"app_name": OAUTH_APP_NAME}, order_by="creation asc")
+	# Anyone can register a client with this name. Only ours is made by install or migrate.
+	return frappe.db.get_value(
+		"OAuth Client", {"app_name": OAUTH_APP_NAME, "owner": "Administrator"}, order_by="creation asc"
+	)
 
 
 def ensure_oauth_client():

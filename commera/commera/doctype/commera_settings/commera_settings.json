@@ -1031,7 +1031,7 @@
    "options": "URL"
   },
   {
-   "description": "Commera keeps this OAuth client in step with the storefront URL. Give its Client ID and Client Secret to the storefront server.",
+   "description": "Commera keeps this OAuth client in step with the storefront URL. Give its Client ID and Client Secret to the storefront server. A new URL gets a new secret and signs shoppers out, and an empty URL deletes the client. Only shoppers can sign in with it, not staff.",
    "fieldname": "headless_oauth_client",
    "fieldtype": "Link",
    "label": "Headless OAuth Client",
@@ -1071,7 +1071,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2027-01-01 09:00:00.000000",
+ "modified": "2027-01-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Commera",
  "name": "Commera Settings",

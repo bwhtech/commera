@@ -38,9 +38,15 @@ from commera.events.outbox import fire_event
 from commera.orders.invoicing import create_payment_entry
 from commera.orders.refunds import cancel_shopper_order, refund_order
 from commera.orders.status import update_sales_order_ecommerce_status
-from commera.plugins.user import PLUGINS_USER, add_plugin_user
+from commera.patches import mark_plugin_user_made_by_commera
+from commera.plugins.user import (
+	MADE_BY_COMMERA_KEY,
+	PLUGINS_USER,
+	add_plugin_user,
+	is_plugin_user_ready,
+)
 from commera.plugins.validation import validate_plugins
-from commera.sdk import API_VERSION
+from commera.sdk import API_VERSION, as_plugin_user
 from commera.shipping.testing import insert_shipment_record
 from commera.tests import test_admin_catalog
 from commera.tests import test_payment_hooks as payment_hooks
@@ -819,6 +825,81 @@ class TestPluginEvents(payment_hooks.TestPaymentHookIdempotency):
 		add_plugin_user()
 
 		self.assertIn("Accounts Manager", frappe.get_roles(PLUGINS_USER))
+
+	def make_account_with_the_plugin_email(self, **values):
+		frappe.delete_doc("User", PLUGINS_USER, ignore_permissions=True, force=True)
+		user = frappe.new_doc("User")
+		user.update({"email": PLUGINS_USER, "first_name": "Ravi", "send_welcome_email": 0, **values})
+		user.append_roles("Stock User")
+		user.insert(ignore_permissions=True, set_name=PLUGINS_USER)
+
+	def assert_plugins_are_paused(self):
+		with redirect_stdout(StringIO()):
+			add_plugin_user()
+		self.assertNotIn("Accounts Manager", frappe.get_roles(PLUGINS_USER))
+		with self.assertRaisesRegex(frappe.PermissionError, "Plugins are paused"):
+			with as_plugin_user("commera"):
+				self.fail("the plugin user ran")
+
+	def test_an_account_commera_did_not_make_never_runs_plugins(self):
+		add_plugin_user()
+		self.make_account_with_the_plugin_email()
+
+		self.assert_plugins_are_paused()
+
+		frappe.delete_doc("User", PLUGINS_USER, ignore_permissions=True, force=True)
+		add_plugin_user()
+		with as_plugin_user("commera"):
+			self.assertEqual(frappe.session.user, PLUGINS_USER)
+
+	def test_turning_the_plugin_user_off_pauses_plugins_and_keeps_their_events(self):
+		add_plugin_user()
+		handler = self.add_handler_to_app("frappe", payment_hooks.record_plugin_event)
+		patch_app_hooks(self, {"commera_events": {"product_updated": [handler]}})
+		calls = self.record_plugin_events()
+		self.run_enqueued_jobs_now()
+		user = frappe.get_doc("User", PLUGINS_USER)
+		user.remove_roles("Accounts Manager")
+		user.update({"enabled": 0}).save(ignore_permissions=True)
+
+		fire_event("product_updated", "Item", self.item_code, key="held")
+		run_due_deliveries()
+
+		self.assert_plugins_are_paused()
+		self.assertEqual(calls, [])
+		delivery = {"parent": "product_updated-held"}
+		self.assertEqual(
+			frappe.db.get_value("Commera Event Delivery", delivery, ["status", "attempts"]), ("Queued", 0)
+		)
+
+		frappe.get_doc("User", PLUGINS_USER).update({"enabled": 1}).save(ignore_permissions=True)
+		run_due_deliveries()
+		self.assertEqual([event.id for event, _user in calls], ["product_updated-held"])
+
+	def test_a_plugin_user_without_roles_stays_without_them(self):
+		add_plugin_user()
+		frappe.get_doc("User", PLUGINS_USER).update({"roles": []}).save(ignore_permissions=True)
+
+		self.assert_plugins_are_paused()
+
+	def test_the_patch_keeps_plugins_running_only_for_the_account_commera_made(self):
+		frappe.delete_doc("User", PLUGINS_USER, ignore_permissions=True, force=True)
+		add_plugin_user()
+		marker = {"parent": "__default", "defkey": MADE_BY_COMMERA_KEY}
+		frappe.db.delete("DefaultValue", marker)
+		self.assertFalse(is_plugin_user_ready())
+
+		mark_plugin_user_made_by_commera.execute()
+		self.assertTrue(is_plugin_user_ready())
+
+		used_account = {"first_name": "Commera Plugins", "new_password": "Terracotta-Lamp-47"}
+		for values in ({}, used_account):
+			with self.subTest(values):
+				self.make_account_with_the_plugin_email(**values)
+				with patch.object(frappe, "log_error") as log_error:
+					mark_plugin_user_made_by_commera.execute()
+				self.assertIn(PLUGINS_USER, log_error.call_args.kwargs["message"])
+				self.assertFalse(is_plugin_user_ready())
 
 	def test_old_item_events_are_cleared_but_order_events_and_unsent_ones_are_kept(self):
 		old_product_update = self.add_event("product_updated", "Done", days_old=15)

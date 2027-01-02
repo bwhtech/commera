@@ -6,12 +6,17 @@ from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 
-from commera.api.admin.mobile import register_device_token, unregister_device_token
+from commera.api.admin.mobile import (
+	MAX_DEVICES_PER_USER,
+	register_device_token,
+	unregister_device_token,
+)
 from commera.events import push
 from commera.events.catalog_events import fire_low_stock
 from commera.events.delivery import RETRY_DELAYS_IN_MINUTES
 from commera.events.outbox import get_event_handlers
 from commera.orders.confirmation import get_handlers
+from commera.patches import remove_push_devices_without_access
 from commera.platform.roles import COMMERA_USER, add_commera_roles
 from commera.sdk.events import CommeraEvent
 
@@ -105,6 +110,52 @@ class TestPush(IntegrationTestCase):
 		self.assertEqual(message["tag"], "ZZ-SO-1")
 		self.assertEqual(message["data"], {"event": "order_placed", "sales_order": "ZZ-SO-1"})
 		self.assertCountEqual(self.get_statuses(), [("Sent", 1), ("Sent", 1)])
+
+	def get_tokens(self, user: str = STAFF) -> list[str]:
+		return frappe.get_all(push.DEVICE_DOCTYPE, filters={"user": user}, pluck="token", order_by="token")
+
+	def test_a_phone_is_forgotten_when_its_owner_loses_access(self):
+		def remove_role():
+			frappe.get_doc("User", STAFF).remove_roles(COMMERA_USER)
+
+		def disable():
+			frappe.get_doc("User", STAFF).update({"enabled": 0}).save(ignore_permissions=True)
+
+		def delete():
+			frappe.delete_doc("User", STAFF, force=True)
+
+		for end_access in (remove_role, disable, delete):
+			with self.subTest(end_access.__name__):
+				create_user(STAFF, COMMERA_USER)
+				frappe.get_doc("User", STAFF).update({"enabled": 1}).add_roles(COMMERA_USER)
+				self.register("one")
+				frappe.get_doc("User", STAFF).add_roles("Stock User")
+				self.assertEqual(self.get_tokens(), ["one"])
+
+				end_access()
+
+				self.assertEqual(self.get_tokens(), [])
+
+	def test_the_patch_forgets_phones_of_people_without_access(self):
+		self.register("one")
+		self.register("two")
+		frappe.db.set_value(push.DEVICE_DOCTYPE, {"token": "two"}, "user", OUTSIDER)
+
+		remove_push_devices_without_access.execute()
+
+		self.assertEqual(self.get_tokens(), ["one"])
+		self.assertEqual(self.get_tokens(OUTSIDER), [])
+
+	def test_a_person_keeps_only_their_latest_phones(self):
+		for number in range(MAX_DEVICES_PER_USER + 1):
+			self.register(f"phone-{number:02}")
+		self.register("phone-01")
+		self.register("phone-99")
+
+		tokens = self.get_tokens()
+
+		self.assertEqual(len(tokens), MAX_DEVICES_PER_USER)
+		self.assertEqual((tokens[0], tokens[1], tokens[-1]), ("phone-01", "phone-03", "phone-99"))
 
 	def test_an_order_names_its_products(self):
 		self.register("one")

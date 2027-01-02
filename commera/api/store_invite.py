@@ -42,7 +42,8 @@ def join_store(key: str, password: str | None = None, full_name: str | None = No
 def get_pending_invitation(key: str | None, for_update: bool = False):
 	filters = {"key": sha256_hash(key or ""), "status": "Pending", "app_name": "commera"}
 	name = frappe.db.get_value("User Invitation", filters, for_update=for_update)
-	return frappe.get_doc("User Invitation", name) if name else None
+	invitation = frappe.get_doc("User Invitation", name) if name else None
+	return invitation if invitation and invitation.is_open() else None
 
 
 def save_name(user_name: str, full_name: str):

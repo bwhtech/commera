@@ -7235,3 +7235,6 @@ Select the URL and copy it manually.,حدّد الرابط وانسخه يدوي
 Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
+"Plugins are paused. The user {0} is turned off, or Commera did not make it.",الإضافات متوقفة مؤقتًا. المستخدم {0} مُعطّل، أو لم ينشئه Commera.
+Too many codes were sent to this email. Try again in a few minutes.,أُرسلت رموز كثيرة إلى هذا البريد الإلكتروني. حاول مرة أخرى بعد بضع دقائق.
+"Commera keeps this OAuth client in step with the storefront URL. Give its Client ID and Client Secret to the storefront server. A new URL gets a new secret and signs shoppers out, and an empty URL deletes the client. Only shoppers can sign in with it, not staff.",يُبقي Commera عميل OAuth هذا متوافقًا مع رابط واجهة المتجر. امنح Client ID وClient Secret الخاصين به لخادم واجهة المتجر. يحصل الرابط الجديد على سر جديد ويُسجَّل خروج المتسوقين، ويؤدي ترك الرابط فارغًا إلى حذف العميل. يمكن للمتسوقين فقط تسجيل الدخول به، وليس الموظفين.

@@ -29,10 +29,18 @@ def as_plugin_user(app: str):
 	"""Act as Commera's plugin user, which holds every desk role, for a caller with no session of its own
 	such as a guest webhook. The only way an app escalates through the SDK."""
 	from commera.platform.session import system_user_session
-	from commera.plugins.user import PLUGINS_USER
+	from commera.plugins.user import PLUGINS_USER, is_plugin_user_ready
 
 	if app not in frappe.get_installed_apps():
 		frappe.throw(_("{0} is not an installed plugin.").format(app), frappe.ValidationError)
+
+	if not is_plugin_user_ready():
+		frappe.throw(
+			_("Plugins are paused. The user {0} is turned off, or Commera did not make it.").format(
+				PLUGINS_USER
+			),
+			frappe.PermissionError,
+		)
 
 	with system_user_session(PLUGINS_USER):
 		yield
