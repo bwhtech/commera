@@ -34,3 +34,22 @@ class CommeraEvent(Document):
 		while event_names := old_events.run(pluck=True):
 			frappe.db.delete("Commera Event Delivery", {"parent": ("in", event_names)})
 			frappe.db.delete("Commera Event", {"name": ("in", event_names)})
+
+		# Clear stored payloads on completed non-clearable events while keeping rows for deduplication.
+		stale_payloads = (
+			frappe.qb.from_(commera_event)
+			.select(commera_event.name)
+			.where(
+				commera_event.event.notin(CLEARABLE_EVENTS)
+				& commera_event.data.isnotnull()
+				& (commera_event.creation < Now() - Interval(days=days))
+				& ExistsCriterion(queued_delivery).negate()
+			)
+			.limit(1000)
+		)
+		while payload_names := stale_payloads.run(pluck=True):
+			(
+				frappe.qb.update(commera_event)
+				.set(commera_event.data, None)
+				.where(commera_event.name.isin(payload_names))
+			).run()

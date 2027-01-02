@@ -9,7 +9,9 @@
   "reference_doctype",
   "reference_name",
   "event_key",
+  "redacted",
   "data",
+  "webhook_targets",
   "deliveries"
  ],
  "fields": [
@@ -51,9 +53,23 @@
    "unique": 1
   },
   {
+   "default": "0",
+   "fieldname": "redacted",
+   "fieldtype": "Check",
+   "label": "Redacted",
+   "read_only": 1
+  },
+  {
    "fieldname": "data",
    "fieldtype": "JSON",
    "label": "Data",
+   "read_only": 1
+  },
+  {
+   "fieldname": "webhook_targets",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Webhook Targets",
    "read_only": 1
   },
   {

@@ -256,6 +256,11 @@ doc_events = {
 	},
 	"Address": {
 		"validate": "commera.customers.addresses.validate_address_links",
+		"on_trash": "commera.events.redaction.on_address_trash",
+	},
+	"User": {
+		"after_rename": "commera.events.redaction.on_user_after_rename",
+		"on_trash": "commera.events.redaction.on_user_trash",
 	},
 	"Item Group": {
 		"before_validate": "commera.catalog.category_tree.set_item_group_displayname",
@@ -346,7 +351,10 @@ doc_events = {
 	},
 	"Customer": {
 		"on_update": "commera.customers.party.clear_user_party_cache",
-		"on_trash": "commera.customers.party.clear_user_party_cache",
+		"on_trash": [
+			"commera.customers.party.clear_user_party_cache",
+			"commera.events.redaction.on_customer_trash",
+		],
 	},
 	"Contact": {
 		"on_update": "commera.customers.party.clear_user_party_cache",
@@ -722,6 +730,11 @@ user_data_fields = [
 		"doctype": "Commera Abandoned Checkout",
 		"filter_by": "email",
 		"redact_fields": ["email", "customer_name", "user"],
+	},
+	{
+		"doctype": "Commera Webhook Log",
+		"filter_by": "owner",
+		"partial": 1,
 	},
 ]
 

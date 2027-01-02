@@ -30,6 +30,17 @@ def fire_event(
 	if reference_doctype == "Sales Order":
 		data = {**(order_snapshot or get_order_snapshot(reference_name)), **(data or {})}
 
+	webhook_targets = None
+	if webhooks_handler_in(handlers):
+		from commera.events.webhooks import HANDLER as WEBHOOK_HANDLER
+		from commera.events.webhooks import get_event_targets
+
+		targets = get_event_targets(event)
+		if targets:
+			webhook_targets = frappe.as_json(targets)
+		else:
+			handlers = [handler for handler in handlers if handler != WEBHOOK_HANDLER]
+
 	queued_at = now_datetime()
 	savepoint = "fire_commera_event"
 	frappe.db.savepoint(savepoint)
@@ -42,6 +53,7 @@ def fire_event(
 				"reference_name": reference_name,
 				"event_key": event_key,
 				"data": frappe.as_json(data) if data else None,
+				"webhook_targets": webhook_targets,
 				"deliveries": [
 					{"app": get_handler_app(handler), "handler": handler, "next_retry_at": queued_at}
 					for handler in handlers
@@ -60,6 +72,12 @@ def fire_event(
 	lane_event = get_lane_event(reference_doctype, event)
 	for lane in dict.fromkeys(get_lane(handler) for handler in handlers):
 		enqueue_app_deliveries(lane, reference_doctype, reference_name, lane_event)
+
+
+def webhooks_handler_in(handlers: list[str]) -> bool:
+	from commera.events.channels import WEBHOOKS
+
+	return WEBHOOKS.handler in handlers
 
 
 def get_event_handlers(event: str) -> list[str]:

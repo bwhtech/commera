@@ -18,6 +18,7 @@
   "next_retry_at",
   "replay_of",
   "is_test",
+  "redacted",
   "section_break_request",
   "error",
   "body",
@@ -119,6 +120,13 @@
    "fieldname": "is_test",
    "fieldtype": "Check",
    "label": "Is Test",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "redacted",
+   "fieldtype": "Check",
+   "label": "Redacted",
    "read_only": 1
   },
   {

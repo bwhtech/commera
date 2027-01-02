@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 from frappe.query_builder import DocType
 from frappe.query_builder.functions import Coalesce, Max, Min
-from frappe.utils import add_to_date, cstr, now_datetime
+from frappe.utils import add_to_date, cint, cstr, now_datetime
 from frappe.utils.background_jobs import get_job_status
 from pypika.terms import Case
 from rq.job import JobStatus
@@ -126,6 +126,7 @@ def get_next_delivery(lane: str, reference_doctype: str, reference_name: str, la
 			commera_event.reference_doctype,
 			commera_event.reference_name,
 			commera_event.data,
+			commera_event.redacted,
 			commera_event.creation,
 		)
 		.where(
@@ -145,6 +146,16 @@ def get_next_delivery(lane: str, reference_doctype: str, reference_name: str, la
 
 
 def run_delivery(delivery) -> bool:
+	if cint(delivery.get("redacted")):
+		set_delivery_state(
+			delivery.name,
+			"Running",
+			{"status": "Failed", "finished_at": now_datetime(), "next_retry_at": None},
+		)
+		# nosemgrep: frappe-manual-commit  # deliveries run in jobs and record each attempt on its own
+		frappe.db.commit()
+		return False
+
 	try:
 		frappe.get_attr(delivery.handler)(get_commera_event(delivery))
 	except Exception:
@@ -284,6 +295,8 @@ def queue_delivery_now(delivery: str, from_statuses: tuple = ("Queued", "Failed"
 	"""Run a waiting or failed delivery on its lane's next job. A Running delivery is left to its job, and a
 	Done one is never sent again. Returns whether the delivery was queued."""
 	parent, handler = frappe.db.get_value("Commera Event Delivery", delivery, ["parent", "handler"])
+	if cint(frappe.db.get_value("Commera Event", parent, "redacted")):
+		return False
 	if not set_delivery_state(
 		delivery, from_statuses, {"status": "Queued", "next_retry_at": now_datetime(), "finished_at": None}
 	):
