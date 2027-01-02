@@ -24,6 +24,8 @@ class InMemoryShippingProvider(ShippingProviderBase):
 		self.cancelled: list[str] = []
 		self.tracking: dict[str, dict] = {}
 		self.pickups: list[str] = []
+		self.booking: dict = {}
+		self.manifest: dict = {}
 
 	def get(self, key: str, default=None):
 		return getattr(self, key, default)
@@ -44,6 +46,7 @@ class InMemoryShippingProvider(ShippingProviderBase):
 			"awb": f"AWB-{shipment_ref}",
 			"carrier": "In-Memory Carrier",
 			"status": "Booked",
+			**self.booking,
 		}
 
 	def cancel_shipment(
@@ -63,6 +66,9 @@ class InMemoryShippingProvider(ShippingProviderBase):
 	def schedule_pickup(self, shipment_ref: str, pickup_date: str | None = None) -> dict:
 		self.pickups.append(shipment_ref)
 		return {"pickup_ref": f"PICKUP-{shipment_ref}", "scheduled_date": pickup_date}
+
+	def generate_manifest(self, shipment_refs: list[str]) -> dict:
+		return self.manifest
 
 
 def insert_shipment_record(sales_order: str, status: str, delivery_note: str | None = None) -> str:

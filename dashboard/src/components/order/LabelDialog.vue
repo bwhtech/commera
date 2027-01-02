@@ -4,6 +4,7 @@ import { code128 } from './code128'
 import { Button, Dialog, TabButtons } from 'frappe-ui'
 import { moneyIn } from '../../data/format'
 import { __ } from '../../data/translation'
+import { webUrl } from '../../utils/webUrl'
 import { packageCodAmount, shortOrderName, sumLinesUnits, unitsLabel } from './fulfilmentView'
 
 /** A printable 4 x 6 in or A4 shipping label built from the package and its tracking. */
@@ -24,8 +25,9 @@ const sizes = [
 
 const cod = computed(() => packageCodAmount(props.order, props.pkg))
 const due = computed(() => cod.value.amount)
+const labelUrl = computed(() => webUrl(props.pkg?.label_url))
 const carrierMismatch = computed(() => {
-  if (!props.pkg?.label_url) return null
+  if (!labelUrl.value) return null
   if (props.pkg.carrier_label_mismatch) return props.pkg.carrier_label_mismatch
   if (props.pkg.booked_cod_amount == null) return null
   const booked = Number(props.pkg.booked_cod_amount) || 0
@@ -83,11 +85,11 @@ function escapeHtml(text) {
 
 function print() {
   if (!props.pkg || props.loading || carrierMismatch.value) return
-  const labelUrl = props.pkg.label_url || null
-  const html = labelUrl ? null : buildPrintableLabelHtml()
+  const carrierLabel = labelUrl.value
+  const html = carrierLabel ? null : buildPrintableLabelHtml()
   const win =
     typeof window !== 'undefined'
-      ? window.open('', '_blank', labelUrl ? undefined : 'width=480,height=680')
+      ? window.open('', '_blank', carrierLabel ? undefined : 'width=480,height=680')
       : null
   if (win) win.opener = null
   emit('printed', {
@@ -99,9 +101,9 @@ function print() {
         win?.close?.()
         return
       }
-      if (labelUrl) {
-        if (win) win.location.replace(labelUrl)
-        else window.open(labelUrl, '_blank', 'noopener')
+      if (carrierLabel) {
+        if (win) win.location.replace(carrierLabel)
+        else window.open(carrierLabel, '_blank', 'noopener')
       } else {
         writePrintableLabel(win, html)
       }
@@ -201,7 +203,7 @@ function buildPrintableLabelHtml() {
         />
       </div>
 
-      <p v-if="pkg.label_url" class="text-center text-p-sm text-ink-gray-6">
+      <p v-if="labelUrl" class="text-center text-p-sm text-ink-gray-6">
         {{ __("Summary preview only. Opening the label loads the carrier's printable file in a new tab.") }}
       </p>
 
@@ -268,7 +270,7 @@ function buildPrintableLabelHtml() {
         </div>
       </div>
 
-      <div v-if="!pkg.label_url" class="flex flex-wrap items-center justify-center gap-2">
+      <div v-if="!labelUrl" class="flex flex-wrap items-center justify-center gap-2">
         <span class="text-sm text-ink-gray-6">{{ __('Paper') }}</span>
         <TabButtons v-model="size" :options="sizes" />
       </div>
@@ -280,7 +282,7 @@ function buildPrintableLabelHtml() {
           variant="solid"
           theme="gray"
           icon-left="lucide-printer"
-          :label="pkg?.label_url ? __('Open carrier label') : __('Print label')"
+          :label="labelUrl ? __('Open carrier label') : __('Print label')"
           :loading="loading"
           :disabled="Boolean(carrierMismatch)"
           @click="print"

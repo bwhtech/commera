@@ -1018,6 +1018,26 @@ class TestAdminFulfilment(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Cancel and rebook shipment"):
 			record_label_printed(order.name, p1, "4 x 6 in", revision=refreshed["revision"])
 
+	def test_a_package_shows_only_links_that_are_web_addresses(self):
+		order = make_multi_item_order()
+		delivery_note = mark_processing(order.name)["delivery_note"]
+		shipment = insert_shipment_record(order.name, "Ready To Ship", delivery_note)
+		links = ("custom_label_url", "tracking_url")
+		for stored, shown in (
+			("https://carrier.example/1", "https://carrier.example/1"),
+			("javascript:alert(1)", ""),
+		):
+			with self.subTest(stored):
+				frappe.db.set_value(
+					"Shipment", shipment, {"awb_number": "AWB-1", **dict.fromkeys(links, stored)}
+				)
+				package = get_order(order.name)["packages"][0]
+				self.assertEqual((package["label_url"] or "", package["tracking"]["url"]), (shown, shown))
+
+		frappe.db.set_value("Shipment", shipment, "tracking_url", None)
+		frappe.db.set_value("Delivery Note", delivery_note, "custom_tracking_url", "javascript:alert(1)")
+		self.assertEqual(get_order(order.name)["packages"][0]["tracking"]["url"], "")
+
 	def test_split_serial_numbers_uses_stock_uom_conversion_factor(self):
 		from commera.orders.picking import split_serial_numbers
 

@@ -82,6 +82,51 @@ class TestShipmentBooking(IntegrationTestCase):
 		)
 		self.assertEqual(self.carrier.shipments["MEM-1"]["order_reference"], self.sales_order)
 
+	def test_booking_keeps_the_label_link_only_when_it_is_a_web_address(self):
+		for label_url, stored in (
+			("https://carrier.example/label.pdf", "https://carrier.example/label.pdf"),
+			("/private/files/label.pdf", "/private/files/label.pdf"),
+			("javascript:alert(1)", None),
+			("data:text/html,label", None),
+		):
+			with self.subTest(label_url):
+				self.carrier.booking = {"label_url": label_url}
+				shipment = self.book()
+
+				self.assertEqual(shipment.awb_number, f"AWB-{shipment.custom_order_ref}")
+				self.assertEqual(shipment.custom_label_url, stored)
+				cancel_booking(shipment.name)
+
+	def test_a_manifest_link_is_kept_only_when_it_is_a_web_address(self):
+		shipment = self.book()
+		for manifest_url, stored in (
+			("https://carrier.example/manifest.pdf", "https://carrier.example/manifest.pdf"),
+			("javascript:alert(1)", None),
+		):
+			with self.subTest(manifest_url):
+				self.carrier.manifest = {"manifest_url": manifest_url}
+				self.assertEqual(generate_manifest(shipment.name)["manifest_url"], stored)
+				shipment.reload()
+				self.assertEqual(shipment.custom_manifest_url, stored)
+
+	def test_staff_cannot_save_a_carrier_link_that_is_not_a_web_address(self):
+		for fieldname in ("custom_label_url", "custom_manifest_url"):
+			with self.subTest(fieldname):
+				shipment = self.book()
+				shipment.set(fieldname, "javascript:alert(1)")
+				self.assertRaises(frappe.ValidationError, shipment.save)
+				cancel_booking(shipment.name)
+
+	def test_an_old_link_does_not_stop_later_saves(self):
+		shipment = self.book()
+		shipment.db_set("custom_label_url", "label pending")
+
+		shipment.reload()
+		shipment.custom_provider_status = "Picked Up"
+		shipment.save()
+
+		self.assertEqual(shipment.custom_provider_status, "Picked Up")
+
 	def test_a_carrier_rate_without_a_shipping_service_still_ships(self):
 		frappe.db.set_value("Sales Order", self.sales_order, "custom_delivery_option", "Carrier Surface")
 

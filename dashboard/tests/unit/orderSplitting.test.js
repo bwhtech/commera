@@ -12,6 +12,7 @@ import {
   whenTime,
 } from '../../src/components/order/fulfilmentView.js'
 import { usePackageSplit } from '../../src/components/order/usePackageSplit.js'
+import { webUrl } from '../../src/utils/webUrl.js'
 
 const __ = (text, args = []) =>
   String(text).replace(/\{(\d+)\}/g, (_, index) => (args[Number(index)] ?? `{${index}}`))
@@ -181,6 +182,7 @@ function mountPackage(pkg, extra = {}) {
     packageStatusMeta,
     sumLinesUnits,
     unitsLabel,
+    webUrl,
     whenTime,
   })
   const view = mount({
@@ -469,6 +471,7 @@ test('PackageCard preserves in-progress split selection across an unchanged orde
     packageStatusMeta,
     sumLinesUnits,
     unitsLabel,
+    webUrl,
     whenTime,
   })
   const view = mount({ render: () => Vue.h(Card, { pkg: pkgRef.value, itemsByDetail }) })
@@ -551,6 +554,7 @@ test('LabelDialog passes package revision and closes the popup without printing 
       shortOrderName: (v) => v,
       sumLinesUnits,
       unitsLabel,
+      webUrl,
     })
     const view = mount({
       render: () =>
@@ -593,6 +597,65 @@ test('LabelDialog passes package revision and closes the popup without printing 
   } finally {
     globalThis.window = prevWindow
   }
+})
+
+function printCarrierLabel(labelUrl) {
+  const visited = []
+  const popup = { opener: {}, written: '', location: { replace: (url) => visited.push(url) }, close() {} }
+  popup.document = { open() {}, write(html) { popup.written += html }, close() {} }
+  const previousWindow = globalThis.window
+  globalThis.window = { open: () => popup }
+  try {
+    const LabelDialog = loadComponent('components/order/LabelDialog', {
+      Vue: testVue,
+      code128: () => ({ bars: [], width: 10 }),
+      Button: ButtonStub,
+      Dialog: { render() { return Vue.h('dialog', {}, [this.$slots.default?.(), this.$slots.actions?.()]) } },
+      TabButtons: { render: () => Vue.h('tabs') },
+      moneyIn: String,
+      __: __,
+      packageCodAmount: () => ({ amount: 0, split: false }),
+      shortOrderName: (name) => name,
+      sumLinesUnits,
+      unitsLabel,
+      webUrl,
+    })
+    const pkg = { id: 'DN-3', no: 1, status: 'fulfilled', label_url: labelUrl, lines: [] }
+    const order = { name: 'ORD-003', customer: 'Test', is_cod: false }
+    const view = mount({
+      render: () => Vue.h(LabelDialog, { open: true, order, pkg, onPrinted: (payload) => payload.complete(true) }),
+    })
+    const button = findButton(view.root, 'Open carrier label') ?? findButton(view.root, 'Print label')
+    button.props.onClick()
+    view.unmount()
+  } finally {
+    globalThis.window = previousWindow
+  }
+  return { visited, written: popup.written }
+}
+
+test('LabelDialog opens a carrier label only at a web address, and prints its own label otherwise', () => {
+  const url = 'https://carrier.example/label.pdf'
+  assert.deepEqual(printCarrierLabel(url), { visited: [url], written: '' })
+
+  const printed = printCarrierLabel('javascript:alert(1)')
+  assert.deepEqual(printed.visited, [])
+  assert.match(printed.written, /ORD-003/)
+})
+
+test('PackageCard links to tracking only at a web address', () => {
+  const findLink = (url) => {
+    const view = mountPackage({
+      id: 'DN-7', no: 1, status: 'fulfilled', held: null, lines: [],
+      tracking: { courier: 'Courier', number: 'AWB-1', url },
+    })
+    const [link] = collect(view.root, (node) => node.type === 'a')
+    view.unmount()
+    return link?.props.href
+  }
+
+  assert.equal(findLink('https://carrier.example/AWB-1'), 'https://carrier.example/AWB-1')
+  assert.equal(findLink('javascript:alert(1)'), undefined)
 })
 
 test('PackageCard disables Move to new package when fractional rows are all selected in reverse order', async () => {
@@ -695,6 +758,7 @@ test('LabelDialog blocks printing a carrier label whose booked COD amount no lon
       shortOrderName: (v) => v,
       sumLinesUnits,
       unitsLabel,
+      webUrl,
     })
     const view = mount({
       render: () =>
