@@ -201,7 +201,7 @@ class TestDeliveryToPickup(CartTestCase):
 
 		self.enterContext(use_providers({}))
 		self.addCleanup(get_enabled_services.clear_cache)
-		self.item = self.create_item(sale_rate=test_cart_checkout.SALE_RATE)
+		self.item = self.create_item(sale_rate=test_cart_checkout.SALE_RATE, listed=True)
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
 
 	def test_switching_to_pickup_drops_the_shipping_rule_and_keeps_one_plugin_fee(self):

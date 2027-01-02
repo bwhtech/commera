@@ -11,6 +11,7 @@ from frappe.utils.data import cint, flt
 
 from commera.abandoned_checkout.tracker import mark_checkout_recovered
 from commera.analytics.events import log_purchase, set_attribution_fields
+from commera.b2b.revocation import get_wholesale_settlement_refusal
 from commera.checkout.addresses import validate_checkout_addresses, validate_persisted_address_countries
 from commera.checkout.approval import (
 	close_cod_approval,
@@ -244,6 +245,8 @@ def place_cod_order(quotation_name: str):
 		quotation.valid_till and getdate(quotation.valid_till) < getdate(nowdate())
 	):
 		frappe.throw(_("This cart has expired. Please start a new checkout."))
+	if cint(quotation.get("commera_is_wholesale")) and get_wholesale_settlement_refusal(quotation):
+		raise frappe.PermissionError
 	recheck_cart_checkout(quotation, set())
 	validate_persisted_address_countries(quotation)
 	# A COD confirmation can be posted without opening checkout, after a market switch.

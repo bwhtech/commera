@@ -667,6 +667,92 @@ class TestB2BQuotes(IntegrationTestCase):
 				admin_b2b.decline_quote(sent["name"])
 		self.assertEqual(frappe.db.get_value("Quotation", sent["name"], "docstatus"), 1)
 
+	def test_revoking_wholesale_access_cancels_pending_quote_payment_and_blocks_late_capture(self):
+		buyer, customer = self.make_approved_buyer()
+		address = self.make_address(customer, "Dock", "2 Dock Road", billing=True, shipping=True)
+		configure_stripe_gateway()
+		frappe.set_user(buyer)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		created = b2b_api.request_quote()
+		frappe.set_user("Administrator")
+		sent = admin_b2b.send_quote(created["name"])
+
+		with patch(
+			"bwh_payments_core.connectors.stripe.gateway.StripeGateway.get_client",
+			return_value=StubStripeClient(),
+		):
+			frappe.set_user(buyer)
+			with patch.object(frappe.db, "commit"):
+				session = b2b_api.start_quote_payment(
+					sent["name"], GATEWAY, billing_address=address, shipping_address=address
+				)
+			payment_request = frappe.get_doc("Gateway Payment Request", session["reference_id"])
+			self.assertEqual(payment_request.status, "Pending")
+
+			# Revoking wholesale approval cancels the pending gateway payment request.
+			frappe.set_user("Administrator")
+			with patch.object(frappe.db, "commit"):
+				admin_b2b.save_customer_b2b(customer, "Rejected")
+			payment_request.reload()
+			self.assertEqual(payment_request.status, "Cancelled")
+
+			# Re-approve, open a second session that cannot cancel, then revoke and capture late.
+			admin_b2b.save_customer_b2b(customer, "Approved")
+			frappe.set_user(buyer)
+			with patch.object(frappe.db, "commit"):
+				second = b2b_api.start_quote_payment(
+					sent["name"], GATEWAY, billing_address=address, shipping_address=address
+				)
+			second_request = frappe.get_doc("Gateway Payment Request", second["reference_id"])
+			frappe.set_user("Administrator")
+			with (
+				patch.object(frappe.db, "commit"),
+				patch(
+					"bwh_payments_core.connectors.stripe.gateway.StripeGateway.cancel_session",
+					return_value=False,
+				),
+			):
+				admin_b2b.save_customer_b2b(customer, "Rejected")
+			second_request.reload()
+			second_request.status = "Paid"
+			second_request.save(ignore_permissions=True)
+			second_request.reload()
+
+		self.assertEqual(second_request.ref_doctype, "Quotation")
+		self.assertEqual(second_request.status_reason_code, "wholesale_revoked")
+		self.assertFalse(frappe.db.get_value("Quotation", sent["name"], "commera_b2b_sales_order"))
+
+	def test_expired_quote_does_not_place_order_when_gateway_payment_settles_late(self):
+		buyer, customer = self.make_approved_buyer()
+		address = self.make_address(customer, "Dock", "2 Dock Road", billing=True, shipping=True)
+		configure_stripe_gateway()
+		frappe.set_user(buyer)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		created = b2b_api.request_quote()
+		frappe.set_user("Administrator")
+		sent = admin_b2b.send_quote(created["name"])
+
+		with patch(
+			"bwh_payments_core.connectors.stripe.gateway.StripeGateway.get_client",
+			return_value=StubStripeClient(),
+		):
+			frappe.set_user(buyer)
+			with patch.object(frappe.db, "commit"):
+				session = b2b_api.start_quote_payment(
+					sent["name"], GATEWAY, billing_address=address, shipping_address=address
+				)
+
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Quotation", sent["name"], "valid_till", add_days(nowdate(), -1))
+		payment_request = frappe.get_doc("Gateway Payment Request", session["reference_id"])
+		payment_request.status = "Paid"
+		payment_request.save(ignore_permissions=True)
+		payment_request.reload()
+
+		self.assertEqual(payment_request.ref_doctype, "Quotation")
+		self.assertEqual(payment_request.status_reason_code, "quote_not_payable")
+		self.assertFalse(frappe.db.get_value("Quotation", sent["name"], "commera_b2b_sales_order"))
+
 
 class TestQuoteDirectParity(test_market_taxes.MarketTaxTestCase):
 	def test_unchanged_quote_matches_direct_wholesale_checkout_totals(self):

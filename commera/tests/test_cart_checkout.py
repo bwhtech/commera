@@ -124,8 +124,8 @@ class TestCartCheckout(IntegrationTestCase):
 	def setUp(self):
 		self.addCleanup(frappe.set_user, "Administrator")
 		self.shopper = self.create_shopper()
-		self.discounted_item = self.create_item(sale_rate=SALE_RATE)
-		self.full_price_item = self.create_item(sale_rate=None)
+		self.discounted_item = self.create_item(sale_rate=SALE_RATE, listed=True)
+		self.full_price_item = self.create_item(sale_rate=None, listed=True)
 
 	# -- fixtures ---------------------------------------------------------------------------------
 
@@ -147,7 +147,7 @@ class TestCartCheckout(IntegrationTestCase):
 		return email
 
 	def create_item(
-		self, sale_rate: float | None, stock_qty: float = IN_STOCK_QTY, *, listed: bool = True, **item_fields
+		self, sale_rate: float | None, stock_qty: float = IN_STOCK_QTY, *, listed: bool = False, **item_fields
 	) -> str:
 		item_code = f"ZZ-CART-{frappe.generate_hash(length=8)}"
 		frappe.get_doc(
@@ -864,7 +864,7 @@ class TestCartCheckout(IntegrationTestCase):
 		)
 
 	def test_checkout_accepts_a_drop_ship_item_with_no_stock(self):
-		item_code = self.create_item(sale_rate=None, stock_qty=0, delivered_by_supplier=1)
+		item_code = self.create_item(sale_rate=None, stock_qty=0, listed=True, delivered_by_supplier=1)
 		frappe.set_user(self.shopper)
 
 		quotation = generate_quotation_for_cart({"items": [self.cart_line(item_code, 3)]})

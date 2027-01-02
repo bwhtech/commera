@@ -7239,3 +7239,9 @@ A shopper is paying with this discount now. Deactivate it instead.,يدفع مت
 {0} has been used up.,تم استنفاد {0}.
 {0} is for a first order only.,{0} متاح للطلب الأول فقط.
 This cart has expired. Please start a new checkout.,انتهت صلاحية هذه السلة. يرجى بدء عملية دفع جديدة.
+This wholesale order could not be placed.,تعذر إتمام هذا الطلب بالجملة.
+"Wholesale quotes are no longer enabled; reconcile or refund the payment.",لم تعد عروض أسعار الجملة مفعّلة؛ قم بتسوية الدفع أو استرداده.
+"Wholesale ordering is no longer enabled; reconcile or refund the payment.",لم يعد الطلب بالجملة مفعّلاً؛ قم بتسوية الدفع أو استرداده.
+"Wholesale approval for {0} is no longer active; reconcile or refund the payment.",لم تعد موافقة الجملة للعميل {0} سارية؛ قم بتسوية الدفع أو استرداده.
+"Quote {0} is {1} and can no longer be accepted; reconcile or refund the payment.",عرض السعر {0} حالته {1} ولم يعد بالإمكان قبوله؛ قم بتسوية الدفع أو استرداده.
+Payment {0} was not converted to an order,لم يتم تحويل الدفع {0} إلى طلب

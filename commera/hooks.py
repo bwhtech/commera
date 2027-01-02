@@ -303,6 +303,7 @@ doc_events = {
 			"commera.events.catalog_events.on_menu_change",
 			"commera.platform.store_config.clear_selling_currencies_cache",
 			"commera.storefront.cache.bump_prices_and_shop",
+			"commera.b2b.revocation.on_settings_update",
 		]
 	},
 	"Price List": {
@@ -345,7 +346,10 @@ doc_events = {
 		"on_trash": "commera.discounts.preview.clear_item_tax_cache",
 	},
 	"Customer": {
-		"on_update": "commera.customers.party.clear_user_party_cache",
+		"on_update": [
+			"commera.customers.party.clear_user_party_cache",
+			"commera.b2b.revocation.on_customer_update",
+		],
 		"on_trash": "commera.customers.party.clear_user_party_cache",
 	},
 	"Contact": {
