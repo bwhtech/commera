@@ -22,6 +22,7 @@
 			"in_standard_filter": 1,
 			"label": "Gift Card",
 			"options": "Commera Gift Card",
+			"read_only": 1,
 			"reqd": 1,
 			"search_index": 1
 		},
@@ -33,6 +34,7 @@
 			"in_standard_filter": 1,
 			"label": "Status",
 			"options": "Active\nCaptured\nReleased\nExpired",
+			"read_only": 1,
 			"reqd": 1,
 			"search_index": 1
 		},
@@ -42,6 +44,7 @@
 			"in_list_view": 1,
 			"label": "Quotation",
 			"options": "Quotation",
+			"read_only": 1,
 			"search_index": 1
 		},
 		{
@@ -49,6 +52,7 @@
 			"fieldtype": "Link",
 			"label": "Gateway Payment Request",
 			"options": "Gateway Payment Request",
+			"read_only": 1,
 			"search_index": 1
 		},
 		{
@@ -62,6 +66,7 @@
 			"label": "Amount",
 			"non_negative": 1,
 			"options": "currency",
+			"read_only": 1,
 			"reqd": 1
 		},
 		{
@@ -69,12 +74,14 @@
 			"fieldtype": "Link",
 			"label": "Currency",
 			"options": "Currency",
+			"read_only": 1,
 			"reqd": 1
 		},
 		{
 			"fieldname": "expires_at",
 			"fieldtype": "Datetime",
 			"label": "Expires At",
+			"read_only": 1,
 			"reqd": 1,
 			"search_index": 1
 		}

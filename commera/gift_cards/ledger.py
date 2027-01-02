@@ -189,6 +189,7 @@ def _load_locked_card(name: str):
 
 
 def _save_locked_card(card, *, ignore_permissions: bool = False) -> None:
+	card.flags._commera_ledger_write = True
 	# Document.save re-reads the row FOR UPDATE, which snapshot isolation refuses after another commit.
 	with latest_committed_reads():
 		card.save(ignore_permissions=ignore_permissions)
@@ -514,15 +515,21 @@ def issue_batch(
 
 def update(name: str, values: dict) -> dict:
 	"""Update metadata, expiry, or pre-delivery recipient schedule under a row lock."""
+	from commera.gift_cards.emails import can_edit_gift_card_recipient
+
 	card = lock_card(name)
 	if card.status == STATUS_DISABLED:
 		frappe.throw(_("Disabled gift cards cannot be updated."))
 
+	old_send_to_recipient = cint(card.send_to_recipient)
+	old_recipient_email = cstr(card.recipient_email).strip().lower()
+	old_customer = cstr(card.customer).strip()
+	old_purchaser_email = cstr(card.purchaser_email).strip().lower()
+	can_rebind_pre_delivery = can_edit_gift_card_recipient(card)
+
 	retrying_failed_delivery = False
 	if any(field in values for field in RECIPIENT_EDITABLE_FIELDS):
-		from commera.gift_cards.emails import can_edit_gift_card_recipient
-
-		if not can_edit_gift_card_recipient(card):
+		if not can_rebind_pre_delivery:
 			frappe.throw(_("Recipient details cannot be changed after the notification has been sent."))
 		retrying_failed_delivery = bool(card.notification_sent_at)
 
@@ -536,6 +543,8 @@ def update(name: str, values: dict) -> dict:
 			card.status = STATUS_ACTIVE
 	if "customer" in values:
 		card.customer = cstr(values["customer"]).strip() or None
+	if "purchaser_email" in values:
+		card.purchaser_email = cstr(values["purchaser_email"]).strip() or None
 	if "note" in values:
 		card.note = cstr(values["note"]).strip() or None
 	if "template_suffix" in values:
@@ -547,6 +556,18 @@ def update(name: str, values: dict) -> dict:
 	if retrying_failed_delivery and card.status == STATUS_SCHEDULED:
 		card.notification_sent_at = None
 		card.notification_delivery_state = None
+
+	recipient_changed = (
+		cint(card.send_to_recipient) != old_send_to_recipient
+		or cstr(card.recipient_email).strip().lower() != old_recipient_email
+	)
+	customer_rebound = bool(old_customer and cstr(card.customer).strip() != old_customer)
+	purchaser_rebound = bool(
+		old_purchaser_email and cstr(card.purchaser_email).strip().lower() != old_purchaser_email
+	)
+	if recipient_changed or ((customer_rebound or purchaser_rebound) and can_rebind_pre_delivery):
+		_rotate_card_credentials(card)
+
 	_save_locked_card(card)
 
 	if was_scheduled and card.status == STATUS_ACTIVE:
@@ -1286,8 +1307,17 @@ def _insert_card_doc(
 			"note": cstr(note).strip() or None,
 		}
 	)
+	card.flags._commera_ledger_write = True
 	card.insert()
 	return card
+
+
+def _rotate_card_credentials(card) -> None:
+	formatted_code, code_hash, last_characters = _prepare_code(None)
+	card.code_hash = code_hash
+	card.code_secret = formatted_code
+	card.last_characters = last_characters
+	card.public_token = generate_public_token()
 
 
 def _validate_expiry_after_send_date(expires_on, send_on) -> None:
@@ -1298,14 +1328,22 @@ def _validate_expiry_after_send_date(expires_on, send_on) -> None:
 def _apply_recipient_updates(card, values: dict) -> None:
 	if "send_to_recipient" in values:
 		card.send_to_recipient = cint(values["send_to_recipient"])
-	for field in ("recipient_name", "recipient_email", "recipient_message"):
-		if field in values:
-			card.set(field, cstr(values[field]).strip() or None)
-	if "send_on" in values:
-		card.send_on = getdate(values["send_on"]) if cstr(values["send_on"]).strip() else None
-	if "recipient_timezone_offset" in values:
-		offset, _has_offset = parse_timezone_offset(values["recipient_timezone_offset"])
-		card.recipient_timezone_offset = offset
+		if not card.send_to_recipient:
+			card.recipient_name = None
+			card.recipient_email = None
+			card.recipient_message = None
+			card.send_on = None
+			card.recipient_timezone_offset = 0
+			card.scheduled_send_at = None
+	if cint(card.send_to_recipient):
+		for field in ("recipient_name", "recipient_email", "recipient_message"):
+			if field in values:
+				card.set(field, cstr(values[field]).strip() or None)
+		if "send_on" in values:
+			card.send_on = getdate(values["send_on"]) if cstr(values["send_on"]).strip() else None
+		if "recipient_timezone_offset" in values:
+			offset, _has_offset = parse_timezone_offset(values["recipient_timezone_offset"])
+			card.recipient_timezone_offset = offset
 
 	schedule_fields_touched = any(
 		field in values

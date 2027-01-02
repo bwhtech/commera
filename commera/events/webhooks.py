@@ -4,13 +4,14 @@ import hmac
 import ipaddress
 import socket
 import time
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 import frappe
 import requests
 from frappe import _
 from frappe.utils import add_to_date, now_datetime
-from frappe.utils.data import cstr, get_datetime
+from frappe.utils.data import cint, cstr, get_datetime
 from frappe.website.utils import cleanup_page_name
 from requests.adapters import HTTPAdapter
 
@@ -23,6 +24,8 @@ SIGNATURE_HEADER = "X-Commera-Hmac-Sha256"
 EVENT_HEADER = "X-Commera-Event"
 EVENT_ID_HEADER = "X-Commera-Event-Id"
 TIMEOUT_SECONDS = 10
+MAX_RESPONSE_BYTES = 64 * 1024
+RESPONSE_CHUNK_SIZE = 8192
 SUBSCRIPTIONS_CACHE_KEY = "commera_webhook_subscriptions"
 LOG_DOCTYPE = "Commera Webhook Log"
 TEST_EVENT = "webhook_test"
@@ -150,6 +153,20 @@ def read_subscriptions() -> dict[str, list[str]]:
 	return subscriptions
 
 
+def get_event_targets(event: str) -> dict[str, str]:
+	webhook = frappe.qb.DocType("Commera Webhook")
+	row = frappe.qb.DocType("Commera Webhook Event")
+	rows = (
+		frappe.qb.from_(row)
+		.join(webhook)
+		.on(webhook.name == row.parent)
+		.select(webhook.name, webhook.url)
+		.where((webhook.enabled == 1) & (row.parenttype == "Commera Webhook") & (row.event == event))
+		.run()
+	)
+	return {name: url for name, url in rows}
+
+
 def clear_subscriptions():
 	frappe.cache.delete_value(SUBSCRIPTIONS_CACHE_KEY)
 
@@ -205,16 +222,29 @@ def resolve_public_address(hostname: str) -> str:
 def deliver(event: CommeraEvent):
 	"""Post the event to every webhook that wants it and has no Done log for it yet, so a retry only reaches
 	the webhooks that failed. A receiver can still see an event twice: dedupe on the X-Commera-Event-Id header."""
+	event_row = frappe.db.get_value("Commera Event", event.id, ["webhook_targets", "redacted"], as_dict=True)
+	if event_row and cint(event_row.redacted):
+		fail_event_logs(event.id)
+		return
+
+	if event_row and event_row.webhook_targets:
+		targets = frappe.parse_json(event_row.webhook_targets) or {}
+	else:
+		targets = {name: None for name in get_subscriptions().get(event.name, [])}
+
 	body = frappe.as_json(get_payload(event), indent=None)
 	failures = []
-	subscribed = get_subscriptions().get(event.name, [])
 	# A webhook turned off or unsubscribed since its last attempt is never posted to again.
-	fail_event_logs(event.id, keep_webhooks=subscribed)
-	for name in subscribed:
+	fail_event_logs(event.id, keep_webhooks=list(targets))
+	for name, expected_url in targets.items():
+		webhook = load_deliverable_webhook(name, event.name, expected_url)
+		if not webhook:
+			fail_event_logs(event.id, webhook=name)
+			continue
 		log = get_delivery_log(name, event)
 		if log.status == "Done":
 			continue
-		if send(frappe.get_doc("Commera Webhook", name), log, body):
+		if send(webhook, log, body):
 			save_log(log)
 		else:
 			save_failed_delivery(log)
@@ -224,6 +254,21 @@ def deliver(event: CommeraEvent):
 		# nosemgrep: frappe-manual-commit  # deliveries run in jobs and record each attempt on its own
 		frappe.db.commit()
 		raise WebhookDeliveryError("; ".join(failures))
+
+
+def load_deliverable_webhook(name: str, event_name: str, expected_url: str | None = None):
+	try:
+		webhook = frappe.get_doc("Commera Webhook", name)
+	except frappe.DoesNotExistError:
+		frappe.clear_last_message()
+		return None
+	if not cint(webhook.enabled):
+		return None
+	if event_name not in {row.event for row in webhook.events}:
+		return None
+	if expected_url is not None and webhook.url != expected_url:
+		return None
+	return webhook
 
 
 def get_delivery_log(webhook: str, event: CommeraEvent):
@@ -310,9 +355,18 @@ class PrivateAddressError(requests.ConnectionError):
 	pass
 
 
-def http_post(url: str, pin_public_address: bool = True, **kwargs) -> requests.Response:
+class ResponseTooLargeError(requests.RequestException):
+	pass
+
+
+def http_post(url: str, pin_public_address: bool = True, **kwargs):
 	"""Post to `url`, connected to the public address its name resolves to now. Proxy settings from the
 	environment are ignored: a proxy would resolve the name again, past the check."""
+	total_timeout = kwargs.get("timeout", TIMEOUT_SECONDS)
+	if isinstance(total_timeout, tuple):
+		total_timeout = max(total_timeout)
+	deadline = time.monotonic() + float(total_timeout)
+
 	with requests.Session() as session:
 		session.trust_env = False
 		if pin_public_address:
@@ -323,7 +377,62 @@ def http_post(url: str, pin_public_address: bool = True, **kwargs) -> requests.R
 			kwargs["headers"] = {**kwargs.get("headers", {}), "Host": f"{parts.hostname}{port}"}
 			session.mount("https://", PinnedHostAdapter(parts.hostname))
 			url = parts._replace(netloc=f"{host}{port}").geturl()
-		return session.post(url, **kwargs)
+		kwargs["stream"] = True
+		with session.post(url, **kwargs) as response:
+			_drain_bounded_response(response, deadline)
+			return SimpleNamespace(status_code=response.status_code, reason=response.reason)
+
+
+def _drain_bounded_response(response: requests.Response, deadline: float) -> None:
+	raw_length = response.headers.get("Content-Length")
+	if raw_length is not None:
+		try:
+			if int(raw_length) > MAX_RESPONSE_BYTES:
+				raise ResponseTooLargeError(f"Response body exceeded {MAX_RESPONSE_BYTES // 1024} KB")
+		except ValueError:
+			pass
+
+	raw = getattr(response, "raw", None)
+	reader = getattr(raw, "read1", None) or getattr(raw, "read", None)
+	if reader is None:
+		return
+
+	total_bytes = 0
+	while True:
+		remaining = deadline - time.monotonic()
+		if remaining <= 0:
+			raise requests.ReadTimeout(f"Connection timed out after {TIMEOUT_SECONDS} s")
+		_set_response_socket_timeout(response, remaining)
+		try:
+			chunk = reader(RESPONSE_CHUNK_SIZE, decode_content=False)
+		except (TimeoutError, requests.Timeout) as exc:
+			raise requests.ReadTimeout(f"Connection timed out after {TIMEOUT_SECONDS} s") from exc
+		except OSError as exc:
+			raise requests.ConnectionError(str(exc)) from exc
+		except Exception as exc:
+			if "timed out" in str(exc).lower() or "timeout" in type(exc).__name__.lower():
+				raise requests.ReadTimeout(f"Connection timed out after {TIMEOUT_SECONDS} s") from exc
+			raise requests.ConnectionError(str(exc)) from exc
+		if not chunk or not isinstance(chunk, bytes | bytearray):
+			break
+		total_bytes += len(chunk)
+		if total_bytes > MAX_RESPONSE_BYTES:
+			raise ResponseTooLargeError(f"Response body exceeded {MAX_RESPONSE_BYTES // 1024} KB")
+		if time.monotonic() > deadline:
+			raise requests.ReadTimeout(f"Connection timed out after {TIMEOUT_SECONDS} s")
+
+
+def _set_response_socket_timeout(response: requests.Response, remaining: float) -> None:
+	raw = getattr(response, "raw", None)
+	fp = getattr(raw, "_fp", None)
+	sock = getattr(getattr(getattr(fp, "fp", None), "raw", None), "_sock", None)
+	if sock is None:
+		sock = getattr(getattr(raw, "_connection", None), "sock", None)
+	if sock is not None and hasattr(sock, "settimeout"):
+		try:
+			sock.settimeout(max(remaining, 0.01))
+		except OSError:
+			pass
 
 
 class PinnedHostAdapter(HTTPAdapter):
@@ -345,6 +454,8 @@ def sign(secret: str, body: str) -> str:
 def get_error_message(exception: requests.RequestException) -> str:
 	if isinstance(exception, requests.Timeout):
 		return f"Connection timed out after {TIMEOUT_SECONDS} s"
+	if isinstance(exception, ResponseTooLargeError):
+		return str(exception)
 	if isinstance(exception, requests.ConnectionError) and "refused" in str(exception).lower():
 		return "Connection refused"
 	return str(exception) or type(exception).__name__
@@ -395,15 +506,18 @@ def fail_event_logs(event_id: str, keep_webhooks: list | None = None, webhook: s
 	query.run()
 
 
-def fail_retrying_logs(webhook: str):
+def fail_retrying_logs(webhook: str, events: list[str] | set[str] | None = None):
 	"""The event queue skips a webhook that is off, so its Retrying logs would never finish."""
 	log = frappe.qb.DocType(LOG_DOCTYPE)
-	(
+	query = (
 		frappe.qb.update(log)
 		.set(log.status, "Failed")
 		.set(log.next_retry_at, None)
 		.where((log.webhook == webhook) & (log.status == "Retrying"))
-	).run()
+	)
+	if events:
+		query = query.where(log.event.isin(list(events)))
+	query.run()
 
 
 def send_test(webhook) -> str:
@@ -423,6 +537,12 @@ def send_test(webhook) -> str:
 def replay(original) -> str:
 	"""Post a logged body again to its webhook's current URL, signed with the current secret. Returns the new
 	log name. A replay never counts towards the failure limit."""
+	if (
+		cint(original.get("redacted"))
+		or not original.body
+		or cint(frappe.db.get_value("Commera Event", original.event_id, "redacted"))
+	):
+		frappe.throw(_("Redacted webhook deliveries cannot be replayed."))
 	log = new_log(replay_of=original.name, **{field: original.get(field) for field in REPLAYED_FIELDS})
 	return save_one_off(frappe.get_doc("Commera Webhook", original.webhook), log, original.body)
 

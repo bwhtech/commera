@@ -353,6 +353,78 @@ class TestGiftCardProductsAndCatalog(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			default_price.save()
 
+	def test_bulk_price_upsert_blocks_market_compare_at_sale_on_gift_card(self):
+		from commera.api.admin.gift_cards import create_gift_card_product
+		from commera.catalog.pricing import upsert_item_prices
+		from commera.platform.store_config import get_store_currency
+
+		currency = get_store_currency()
+		suffix = frappe.generate_hash(length=6)
+		compare_at_list = frappe.get_doc(
+			{
+				"doctype": "Price List",
+				"price_list_name": f"ZZ Market GC Compare {suffix}",
+				"currency": currency,
+				"selling": 1,
+				"enabled": 1,
+			}
+		).insert(ignore_permissions=True)
+		sale_list = frappe.get_doc(
+			{
+				"doctype": "Price List",
+				"price_list_name": f"ZZ Market GC Sale {suffix}",
+				"currency": currency,
+				"selling": 1,
+				"enabled": 1,
+			}
+		).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": "Commera Market",
+				"market_name": f"ZZ GC Market {suffix}",
+				"code": f"gc{suffix}".lower()[:12],
+				"enabled": 1,
+				"currency": currency,
+				"compare_at_price_list": compare_at_list.name,
+				"sale_price_list": sale_list.name,
+				"default_language": "en",
+				"countries": [{"country": "Canada"}],
+			}
+		).insert(ignore_permissions=True)
+
+		result = create_gift_card_product(
+			title=f"ZZ Market Guard GC {suffix}",
+			denominations=[100],
+		)
+		item_code = result["variants"][0]["item_code"]
+
+		frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": item_code,
+				"price_list": compare_at_list.name,
+				"price_list_rate": 100.0,
+				"selling": 1,
+			}
+		).insert(ignore_permissions=True)
+		sale_price = frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": item_code,
+				"price_list": sale_list.name,
+				"price_list_rate": 100.0,
+				"selling": 1,
+			}
+		).insert(ignore_permissions=True)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "Compare-at sale pricing is not allowed"):
+			upsert_item_prices(
+				{(item_code, sale_list.name): 80.0},
+				item_template=result["item_template"],
+				overwrite_existing=True,
+			)
+		self.assertEqual(flt(frappe.db.get_value("Item Price", sale_price.name, "price_list_rate")), 100.0)
+
 
 class TestGiftCardDiscountsAndPurchaseGL(IntegrationTestCase):
 	def setUp(self):
@@ -1470,6 +1542,93 @@ class TestGiftCardRecipientFulfillmentAndScheduler(IntegrationTestCase):
 		# Re-running cron is idempotent.
 		self.assertEqual(activate_scheduled_gift_cards(as_of=expected_utc + timedelta(minutes=15)), [])
 		self.assertEqual(len(self.get_queued_emails_for_cards([card.name])), 2)
+
+	def test_partial_settled_invoice_does_not_mark_gift_card_order_paid(self):
+		from commera.checkout.quotation import new_cart_quotation
+		from commera.gift_cards.fulfillment import fulfill_order_gift_cards, is_order_paid_for_gift_cards
+		from commera.orders.invoicing import create_payment_entry
+		from commera.platform.compat import _make_sales_order, make_sales_invoice
+		from commera.tests.test_admin_customers import make_customer
+		from commera.tests.test_admin_orders import ensure_fiscal_year
+
+		ensure_fiscal_year()
+		settings = frappe.get_cached_doc("Commera Settings")
+		physical_item = f"ZZ-PART-{frappe.generate_hash(length=8)}"
+		frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": physical_item,
+				"item_name": physical_item,
+				"item_group": frappe.get_all("Item Group", {"is_group": 0}, pluck="name", limit=1)[0],
+				"stock_uom": "Nos",
+				"is_stock_item": 0,
+			}
+		).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": physical_item,
+				"price_list": settings.default_price_list,
+				"price_list_rate": 50.0,
+				"selling": 1,
+			}
+		).insert(ignore_permissions=True)
+		gc_item = self.make_gift_card_item(amount=100.0)
+		customer = frappe.get_doc("Customer", make_customer())
+		quotation = new_cart_quotation(customer, "partial-pay@example.com", None)
+		quotation.selling_price_list = settings.default_price_list
+		quotation.append(
+			"items",
+			{
+				"item_code": physical_item,
+				"qty": 1,
+				"rate": 50.0,
+				"warehouse": settings.ecommerce_warehouse,
+			},
+		)
+		quotation.append(
+			"items",
+			{
+				"item_code": gc_item,
+				"qty": 1,
+				"warehouse": settings.ecommerce_warehouse,
+			},
+		)
+		quotation.insert(ignore_permissions=True)
+		quotation.submit()
+
+		sales_order = _make_sales_order(quotation.name, ignore_permissions=True)
+		sales_order.delivery_date = sales_order.transaction_date
+		sales_order.contact_email = "partial-pay@example.com"
+		sales_order.insert(ignore_permissions=True)
+		sales_order.submit()
+
+		partial_invoice = make_sales_invoice(sales_order.name, ignore_permissions=True)
+		partial_invoice.items = [row for row in partial_invoice.items if row.item_code == physical_item]
+		partial_invoice.flags.ignore_permissions = True
+		partial_invoice.insert()
+		partial_invoice.submit()
+		create_payment_entry(
+			partial_invoice, "Cash", flt(partial_invoice.grand_total), f"PART-{sales_order.name}"
+		)
+		partial_invoice.reload()
+		self.assertEqual(flt(partial_invoice.outstanding_amount, 2), 0.0)
+
+		sales_order.reload()
+		self.assertFalse(is_order_paid_for_gift_cards(sales_order))
+		self.assertEqual(fulfill_order_gift_cards(sales_order.name), [])
+		self.assertFalse(frappe.db.exists("Commera Gift Card", {"sales_order": sales_order.name}))
+
+		remaining_invoice = make_sales_invoice(sales_order.name, ignore_permissions=True)
+		remaining_invoice.flags.ignore_permissions = True
+		remaining_invoice.insert()
+		remaining_invoice.submit()
+		create_payment_entry(
+			remaining_invoice, "Cash", flt(remaining_invoice.grand_total), f"REST-{sales_order.name}"
+		)
+		sales_order.reload()
+		self.assertTrue(is_order_paid_for_gift_cards(sales_order))
+		self.assertEqual(len(fulfill_order_gift_cards(sales_order.name)), 1)
 
 
 class TestGiftCardEmailsAndResend(IntegrationTestCase):

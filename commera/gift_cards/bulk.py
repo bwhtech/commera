@@ -474,7 +474,7 @@ def _validate_import_rows(
 
 	existing_hashes = _fetch_existing_hashes(candidate_hashes)
 	valid_currencies = _fetch_valid_currencies(candidate_currencies)
-	customer_lookup = _fetch_customer_lookup(candidate_customers)
+	customer_lookup, ambiguous_customers = _fetch_customer_lookup(candidate_customers)
 	today_date = getdate(today())
 
 	seen_hashes: set[str] = set()
@@ -490,6 +490,7 @@ def _validate_import_rows(
 			seen_hashes=seen_hashes,
 			valid_currencies=valid_currencies,
 			customer_lookup=customer_lookup,
+			ambiguous_customers=ambiguous_customers,
 		)
 		if error_message:
 			errors.append({"row": row_number, "message": error_message})
@@ -509,6 +510,7 @@ def _validate_single_import_row(
 	seen_hashes: set[str],
 	valid_currencies: set[str],
 	customer_lookup: dict[str, str],
+	ambiguous_customers: set[str],
 ) -> tuple[dict | None, str | None]:
 	normalized_code, code_error = validate_custom_code_error(record.get("code"))
 	if code_error or not normalized_code:
@@ -546,7 +548,12 @@ def _validate_single_import_row(
 	raw_customer = cstr(record.get("customer")).strip()
 	resolved_customer = None
 	if raw_customer:
-		resolved_customer = customer_lookup.get(raw_customer) or customer_lookup.get(raw_customer.lower())
+		if raw_customer in customer_lookup:
+			resolved_customer = customer_lookup[raw_customer]
+		elif raw_customer.lower() in ambiguous_customers:
+			return None, _("Multiple customers match {0}. Use the customer ID instead.").format(raw_customer)
+		else:
+			resolved_customer = customer_lookup.get(raw_customer.lower())
 		if not resolved_customer:
 			return None, _("Customer {0} not found.").format(raw_customer)
 
@@ -727,20 +734,32 @@ def _fetch_valid_currencies(currencies: set[str]) -> set[str]:
 	return set(frappe.get_all("Currency", filters={"name": ("in", list(currencies))}, pluck="name"))
 
 
-def _fetch_customer_lookup(raw_customers: set[str]) -> dict[str, str]:
+def _fetch_customer_lookup(raw_customers: set[str]) -> tuple[dict[str, str], set[str]]:
 	if not raw_customers:
-		return {}
+		return {}, set()
 	values = list(raw_customers)
 	by_name = frappe.get_all("Customer", filters={"name": ("in", values)}, pluck="name")
 	lookup = {name: name for name in by_name}
-	remaining = [value for value in values if value not in lookup]
-	if remaining:
-		by_email = frappe.get_all(
-			"Customer",
-			filters={"email_id": ("in", remaining)},
-			fields=["name", "email_id"],
+	ambiguous: set[str] = set()
+	remaining_emails = list({value.lower() for value in values if value not in lookup})
+	if remaining_emails:
+		from frappe.query_builder.functions import Lower
+
+		customer = frappe.qb.DocType("Customer")
+		by_email = (
+			frappe.qb.from_(customer)
+			.select(customer.name, customer.email_id)
+			.where(Lower(customer.email_id).isin(remaining_emails))
+			.run(as_dict=True)
 		)
+		matches_by_email: dict[str, set[str]] = {}
 		for row in by_email:
-			if row.email_id:
-				lookup[cstr(row.email_id).strip().lower()] = row.name
-	return lookup
+			normalized = cstr(row.email_id).strip().lower()
+			if normalized:
+				matches_by_email.setdefault(normalized, set()).add(row.name)
+		for normalized, names in matches_by_email.items():
+			if len(names) > 1:
+				ambiguous.add(normalized)
+			else:
+				lookup[normalized] = next(iter(names))
+	return lookup, ambiguous

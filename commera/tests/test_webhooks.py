@@ -538,6 +538,130 @@ class TestWebhooks(ProductDetailPriceTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "listed once"):
 			make_webhook(["page_updated", "page_updated"])
 
+	def test_queued_event_delivers_only_to_webhooks_and_urls_recorded_at_fire_time(self):
+		original = make_webhook(["menu_updated"], url="https://original.example.com/hook")
+		fire_event("menu_updated", "Commera Settings", "Commera Settings", repeatable=True)
+		event_key = frappe.db.get_value(
+			"Commera Event", {"event": "menu_updated"}, "name", order_by="creation desc"
+		)
+
+		make_webhook(["menu_updated"], url="https://late.example.com/hook")
+		event = self.make_event("menu_updated", {}, event_id=event_key)
+		with patch("commera.events.webhooks.http_post", return_value=make_response()) as post:
+			deliver(event)
+
+		self.assertEqual([call.args[0] for call in post.call_args_list], [original.url])
+
+		repointed = make_webhook(["page_updated"], url=DOWN_URL)
+		fire_event("page_updated", "Commera Settings", "Commera Settings", repeatable=True)
+		repoint_key = frappe.db.get_value(
+			"Commera Event", {"event": "page_updated"}, "name", order_by="creation desc"
+		)
+		repoint_event = self.make_event("page_updated", {}, event_id=repoint_key)
+		self.deliver_and_fail(repoint_event)
+
+		webhooks_api.update_webhook(repointed.name, url="https://repointed.example.com/hook")
+		self.assertEqual(get_logs(repointed.name)[0].status, "Failed")
+
+		with patch("commera.events.webhooks.http_post", return_value=make_response()) as post:
+			deliver(repoint_event)
+		post.assert_not_called()
+
+	def test_disabling_or_deleting_webhook_clears_cache_after_commit_and_skips_stale_entries(self):
+		active = make_webhook(["menu_updated"], url="https://active.example.com/hook")
+		revoked = make_webhook(["menu_updated"], url="https://revoked.example.com/hook")
+
+		frappe.db.after_commit.reset()
+		webhooks_api.update_webhook(revoked.name, enabled=False)
+		self.assertIn(clear_subscriptions, frappe.db.after_commit._functions)
+
+		webhooks_api.update_webhook(revoked.name, enabled=True)
+		# Simulate a concurrent worker caching subscriptions before commit.
+		get_subscriptions()
+		frappe.db.set_value("Commera Webhook", revoked.name, "enabled", 0)
+		with patch("commera.events.webhooks.http_post", return_value=make_response()) as post:
+			deliver(self.make_event("menu_updated", {}))
+		self.assertEqual([call.args[0] for call in post.call_args_list], [active.url])
+
+		frappe.db.after_commit.reset()
+		webhooks_api.delete_webhook(revoked.name)
+		self.assertIn(clear_subscriptions, frappe.db.after_commit._functions)
+
+		with (
+			patch(
+				"commera.events.webhooks.get_subscriptions",
+				return_value={"menu_updated": [active.name, "zz-deleted-webhook"]},
+			),
+			patch("commera.events.webhooks.http_post", return_value=make_response()) as post,
+		):
+			deliver(self.make_event("menu_updated", {}, event_id="menu_updated-stale-delete"))
+		self.assertEqual([call.args[0] for call in post.call_args_list], [active.url])
+
+	def test_oversized_or_slow_webhook_response_aborts_and_counts_as_failure(self):
+		import threading
+		import time
+		from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+		class SlowOrLargeHandler(BaseHTTPRequestHandler):
+			def log_message(self, format, *args):
+				return
+
+			def do_POST(self):
+				length = int(self.headers.get("Content-Length", "0"))
+				if length:
+					self.rfile.read(length)
+				self.send_response(200)
+				self.send_header("Content-Type", "text/plain")
+				self.end_headers()
+				try:
+					if self.path == "/huge":
+						chunk = b"x" * 16384
+						for _ in range(16):
+							self.wfile.write(chunk)
+							self.wfile.flush()
+					elif self.path == "/slow":
+						for _ in range(12):
+							self.wfile.write(b"a")
+							self.wfile.flush()
+							time.sleep(0.15)
+				except (BrokenPipeError, ConnectionResetError):
+					return
+
+		server = ThreadingHTTPServer(("127.0.0.1", 0), SlowOrLargeHandler)
+		thread = threading.Thread(target=server.serve_forever, daemon=True)
+		thread.start()
+		self.addCleanup(server.server_close)
+		self.addCleanup(server.shutdown)
+		base_url = f"http://127.0.0.1:{server.server_port}"
+
+		with patch.dict(frappe.conf, {ALLOW_LOCAL_URLS_CONFIG: 1}):
+			huge_hook = make_webhook(["menu_updated"], url=f"{base_url}/huge")
+			with patch.object(frappe.db, "commit"), self.assertRaises(WebhookDeliveryError):
+				deliver(self.make_event("menu_updated", {}, event_id="menu_updated-huge"))
+
+			[huge_log] = get_logs(huge_hook.name)
+			self.assertEqual(huge_log.status, "Retrying")
+			self.assertIn("exceeded", (huge_log.error or "").lower())
+			self.assertEqual(frappe.db.get_value("Commera Webhook", huge_hook.name, "failed_attempts"), 1)
+
+			huge_hook.enabled = 0
+			huge_hook.save(ignore_permissions=True)
+			slow_hook = make_webhook(["page_updated"], url=f"{base_url}/slow")
+			started = time.monotonic()
+			with (
+				patch("commera.events.webhooks.TIMEOUT_SECONDS", 0.4),
+				patch.object(frappe.db, "commit"),
+				self.assertRaises(WebhookDeliveryError),
+			):
+				deliver(self.make_event("page_updated", {}, event_id="page_updated-slow"))
+			elapsed = time.monotonic() - started
+			self.assertLess(elapsed, 1.5)
+
+			[slow_log] = get_logs(slow_hook.name)
+			self.assertEqual(slow_log.status, "Retrying")
+			self.assertIn("timed out", (slow_log.error or "").lower())
+			self.assertEqual(frappe.db.get_value("Commera Webhook", slow_hook.name, "failed_attempts"), 1)
+
 
 class TestWebhookOrderEvents(IntegrationTestCase):
 	def setUp(self):
@@ -607,3 +731,110 @@ class TestWebhookOrderEvents(IntegrationTestCase):
 			[frappe.parse_json(data)["status"] for data in events],
 			["Partially Shipped", "Preparing for Shipment", "Partially Shipped"],
 		)
+
+	def test_erasure_redacts_order_and_gift_card_events_and_blocks_delivery_and_replay(self):
+		from commera.commera.doctype.commera_event.commera_event import (
+			CommeraEvent as CommeraEventDoc,
+		)
+		from commera.gift_cards.ledger import issue as issue_gift_card
+		from commera.tests.test_order_access import make_website_user
+
+		shopper = make_website_user()
+		sales_order = make_test_sales_order(order_type=STORE_ORDER_TYPE)
+		address = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "ZZ Erase Shipping",
+				"address_type": "Shipping",
+				"address_line1": "42 Privacy Lane",
+				"city": "Bengaluru",
+				"country": "India",
+				"phone": "+919999988888",
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value(
+			"Sales Order",
+			sales_order.name,
+			{"contact_email": shopper, "shipping_address_name": address.name},
+		)
+		customer_doc = frappe.get_doc("Customer", sales_order.customer)
+		customer_doc.append("portal_users", {"user": shopper})
+		customer_doc.save(ignore_permissions=True)
+
+		webhook = make_webhook(["order_placed", "gift_card_issued"])
+		fire_event("order_placed", "Sales Order", sales_order.name)
+		order_event_name = f"{sales_order.name}-order_placed"
+		order_event_doc = frappe.get_doc("Commera Event", order_event_name)
+		self.assertIn("42 Privacy Lane", order_event_doc.data or "")
+
+		with patch("commera.events.webhooks.http_post", return_value=make_response()):
+			deliver(
+				CommeraEvent(
+					id=order_event_name,
+					name="order_placed",
+					reference_doctype="Sales Order",
+					reference_name=sales_order.name,
+					data=frappe.parse_json(order_event_doc.data),
+					created_at=order_event_doc.creation,
+				)
+			)
+		[order_log] = get_logs(webhook.name)
+		self.assertIn("42 Privacy Lane", order_log.body or "")
+
+		issued = issue_gift_card(
+			initial_value=50.0,
+			customer=sales_order.customer,
+			send_to_recipient=1,
+			recipient_email=shopper,
+			post_gl=0,
+		)
+		card_name = issued["gift_card"]["name"]
+		gc_event_name = f"{card_name}-gift_card_issued"
+		self.assertIn(shopper, frappe.db.get_value("Commera Event", gc_event_name, "data") or "")
+
+		with patch("frappe.sendmail"):
+			deletion = frappe.get_doc({"doctype": "Personal Data Deletion Request", "email": shopper}).insert(
+				ignore_permissions=True
+			)
+			deletion._anonymize_data(commit=False)
+
+		order_after = frappe.db.get_value("Commera Event", order_event_name, "data")
+		gc_after = frappe.db.get_value("Commera Event", gc_event_name, "data")
+		self.assertIsNone(order_after)
+		self.assertIsNone(gc_after)
+		self.assertEqual(frappe.db.get_value("Commera Event", order_event_name, "redacted"), 1)
+		self.assertEqual(frappe.db.get_value("Commera Event", gc_event_name, "redacted"), 1)
+		self.assertEqual(
+			frappe.db.get_value(
+				"Commera Event Delivery", {"parent": gc_event_name, "handler": HANDLER}, "status"
+			),
+			"Failed",
+		)
+
+		log_after = frappe.get_doc(LOG_DOCTYPE, order_log.name)
+		self.assertEqual((log_after.body, log_after.signature, log_after.redacted), (None, None, 1))
+		with self.assertRaisesRegex(frappe.ValidationError, "cannot be replayed"):
+			webhooks_api.replay(log_after.name)
+
+		with patch("commera.events.webhooks.http_post", return_value=make_response()) as post:
+			deliver(
+				CommeraEvent(
+					id=gc_event_name,
+					name="gift_card_issued",
+					reference_doctype="Commera Gift Card",
+					reference_name=card_name,
+					data={},
+					created_at=now_datetime(),
+				)
+			)
+		post.assert_not_called()
+
+		# Retention clears old completed order-event payloads while keeping the dedupe key row.
+		other_order = make_test_sales_order(order_type=STORE_ORDER_TYPE)
+		fire_event("order_placed", "Sales Order", other_order.name)
+		other_event = f"{other_order.name}-order_placed"
+		frappe.db.set_value("Commera Event", other_event, "creation", add_to_date(now_datetime(), days=-20))
+		frappe.db.set_value("Commera Event Delivery", {"parent": other_event}, "status", "Done")
+		CommeraEventDoc.clear_old_logs(days=14)
+		self.assertTrue(frappe.db.exists("Commera Event", other_event))
+		self.assertIsNone(frappe.db.get_value("Commera Event", other_event, "data"))

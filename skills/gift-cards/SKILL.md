@@ -13,6 +13,7 @@ A gift card is money the store owes, never a discount. The card is a `Commera Gi
 
 - Never `create`, `update`, or `delete` these records, or `Commera Gift Card Settings`, with the generic record tools. It breaks the balance and the accounts.
 - The full code is shown **once**, in the answer to `gift_cards.issue_gift_card`. Give it to the user then. Later reads return only `masked_code` and `last_characters`. Never guess a code.
+- Gift card codes are bearer money. Never repeat, copy, or include any code from earlier in the conversation in another record, email, customer note, or public reply.
 - Never guess a value, a customer, or an expiry date. Ask.
 
 ## Read
@@ -47,7 +48,7 @@ A gift card is money the store owes, never a discount. The card is a `Commera Gi
 
 1. `gift_cards.bulk_issue_gift_cards(mode, count, initial_value, currency, code_prefix, expires_on, note, csv_content, request_key)`. `mode` is generate or import. Send a new unique `request_key` for each batch. To retry, send the same key and the same values, so no extra cards are made.
 2. More than 50 cards run in the background. Follow the `job_token`.
-3. `gift_cards.download_bulk_gift_card_csv(download_token)` returns the full codes, for 1 hour.
-4. When the user confirms that they saved the file, `gift_cards.confirm_bulk_gift_card_csv_download(download_token)` clears the codes for good.
+3. Direct the user to download the CSV from `/commera/gift-cards` rather than calling `gift_cards.download_bulk_gift_card_csv(download_token)` unless the user explicitly asks you to fetch it, because it places full bearer codes in the conversation transcript for 1 hour. If you call it, never repeat or copy those codes into any other record, email, or public reply.
+4. When the user confirms that they saved the file, `gift_cards.confirm_bulk_gift_card_csv_download(download_token)` clears the codes on the server for good.
 
 Links: `/commera/gift-cards`, `/commera/gift-cards/<name>`, `/commera/settings/gift-cards`.

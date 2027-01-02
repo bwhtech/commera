@@ -73,6 +73,76 @@ class TestGiftCardSchemaAndPermissions(IntegrationTestCase):
 					f"{user} should not read {doctype}",
 				)
 
+	def test_direct_gift_card_and_hold_saves_outside_ledger_are_rejected(self):
+		from frappe.utils.data import add_to_date, now_datetime
+
+		from commera.api.admin.gift_cards import freeze_gift_card, issue_gift_card
+
+		admin_user = make_staff_user(COMMERA_ADMIN)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		with self.set_user(admin_user):
+			issued = issue_gift_card(initial_value=100.0, post_gl=0)
+			card_name = issued["gift_card"]["name"]
+			company = issued["gift_card"]["company"]
+			currency = issued["gift_card"]["currency"]
+
+			direct_card = frappe.get_doc(
+				{
+					"doctype": "Commera Gift Card",
+					"status": "Active",
+					"source": "Manual",
+					"company": company,
+					"currency": currency,
+					"initial_value": 500.0,
+					"balance": 500.0,
+					"code_hash": frappe.generate_hash(length=32),
+					"code_secret": "ABCD-EFGH-JKLM-NPQR",
+					"last_characters": "NPQR",
+					"public_token": frappe.generate_hash(length=24),
+				}
+			)
+			with self.assertRaises(frappe.ValidationError):
+				direct_card.insert()
+
+			freeze_gift_card(card_name, reason="Hold check")
+			for fieldname, value in (
+				("balance", 999.0),
+				("initial_value", 999.0),
+				("status", "Active"),
+				("code_secret", "WXYZ-2345-6789-ABCD"),
+				("reserved_amount", 50.0),
+			):
+				with self.subTest(field=fieldname):
+					card_doc = frappe.get_doc("Commera Gift Card", card_name)
+					card_doc.set(fieldname, value)
+					with self.assertRaises(frappe.ValidationError):
+						card_doc.save()
+
+			saved = frappe.db.get_value(
+				"Commera Gift Card",
+				card_name,
+				["balance", "initial_value", "status", "reserved_amount"],
+				as_dict=True,
+			)
+			self.assertEqual(
+				(saved.balance, saved.initial_value, saved.status, saved.reserved_amount),
+				(100.0, 100.0, "Frozen", 0.0),
+			)
+
+			direct_hold = frappe.get_doc(
+				{
+					"doctype": "Commera Gift Card Hold",
+					"gift_card": card_name,
+					"status": "Active",
+					"amount": 25.0,
+					"currency": currency,
+					"expires_at": add_to_date(now_datetime(), minutes=30),
+				}
+			)
+			with self.assertRaises(frappe.ValidationError):
+				direct_hold.insert()
+
 
 class TestGiftCardCodes(IntegrationTestCase):
 	def test_generated_code_uses_unambiguous_alphabet_and_group_formatting(self):

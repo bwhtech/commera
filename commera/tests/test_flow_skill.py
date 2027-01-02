@@ -397,6 +397,19 @@ class TestSkillMatchesTheCode(IntegrationTestCase):
 		):
 			self.assertIn(f"commera.api.admin.{name}", paths)
 
+	def test_skills_guard_gift_card_codes_and_untrusted_shopper_text(self):
+		gift_cards = (SKILLS_FOLDER / "gift-cards" / "SKILL.md").read_text(encoding="utf-8")
+		marketing = (SKILLS_FOLDER / "marketing" / "SKILL.md").read_text(encoding="utf-8")
+		wholesale = (SKILLS_FOLDER / "wholesale" / "SKILL.md").read_text(encoding="utf-8")
+
+		self.assertRegex(gift_cards, r"(?i)never.*copy|never.*repeat|never.*include")
+		self.assertRegex(gift_cards, r"(?i)public reply|other record")
+		self.assertRegex(marketing, r"(?i)untrusted")
+		self.assertRegex(marketing, r"(?i)ignore.*instruction|never.*instruction")
+		self.assertRegex(marketing, r"(?i)secret|code")
+		self.assertRegex(wholesale, r"(?i)untrusted")
+		self.assertRegex(wholesale, r"(?i)secret|code")
+
 
 class TestFlowPanelSocket(IntegrationTestCase):
 	def test_the_dashboard_tells_the_flow_panel_its_socket_port(self):
