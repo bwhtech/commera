@@ -4919,6 +4919,7 @@ No published pages,لا توجد صفحات منشورة
 Add new plugin,إنشاء إضافة جديدة
 Open plugin settings,فتح إعدادات الإضافات
 "This is part of a Commera plugin, so only someone with access to the store dashboard can change it.",هذا جزء من إضافة في Commera، لذا لا يمكن تغييره إلا لمن لديه صلاحية الوصول إلى لوحة تحكم المتجر.
+Only someone with access to the store dashboard can change wholesale status or price list.,لا يمكن تغيير حالة الجملة أو قائمة الأسعار إلا لمن لديه صلاحية الوصول إلى لوحة تحكم المتجر.
 Sales report,تقرير المبيعات
 Customer report,تقرير العملاء
 This report needs Frappe Insights,يحتاج هذا التقرير إلى Frappe Insights

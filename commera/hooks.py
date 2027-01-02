@@ -345,6 +345,7 @@ doc_events = {
 		"on_trash": "commera.discounts.preview.clear_item_tax_cache",
 	},
 	"Customer": {
+		"validate": "commera.b2b.settings.validate_wholesale_change",
 		"on_update": "commera.customers.party.clear_user_party_cache",
 		"on_trash": "commera.customers.party.clear_user_party_cache",
 	},

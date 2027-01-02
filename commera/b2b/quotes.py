@@ -832,7 +832,7 @@ def list_admin_quotes(
 	if sort_by not in QUOTE_SORTS:
 		frappe.throw(_("Cannot sort by {0}.").format(sort_by))
 	conditions = parse_list_conditions(conditions, tuple(QUOTE_FILTER_VALUES))
-	docs = frappe.get_all(
+	docs = frappe.get_list(
 		"Quotation",
 		filters={"commera_is_b2b_quote": 1},
 		fields=[

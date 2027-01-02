@@ -2,7 +2,9 @@
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, cstr
+
+from commera.platform.roles import has_app_permission
 
 B2B_SETTINGS_FIELDS = (
 	"b2b_enabled",
@@ -10,6 +12,8 @@ B2B_SETTINGS_FIELDS = (
 	"b2b_require_po_number",
 	"b2b_allow_quotes",
 )
+# What decides the prices a customer buys at.
+WHOLESALE_PRICING_FIELDS = ("commera_b2b_status", "commera_b2b_price_list")
 
 
 def is_b2b_enabled() -> bool:
@@ -24,6 +28,18 @@ def is_b2b_quotes_enabled() -> bool:
 def validate_wholesale_list(name: str | None):
 	if name and not frappe.db.exists("Price List", {"name": name, "selling": 1, "enabled": 1}):
 		frappe.throw(_("Choose an active selling price list."))
+
+
+def validate_wholesale_change(customer, method: str | None = None):
+	"""Read Only stops only the form, so any save that changes wholesale pricing checks the user."""
+	if customer.flags.ignore_permissions or has_app_permission():
+		return
+	before = customer.get_doc_before_save() or {}
+	if any(cstr(customer.get(field)) != cstr(before.get(field)) for field in WHOLESALE_PRICING_FIELDS):
+		frappe.throw(
+			_("Only someone with access to the store dashboard can change wholesale status or price list."),
+			frappe.PermissionError,
+		)
 
 
 def get_wholesale_customer():
