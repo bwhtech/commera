@@ -303,6 +303,7 @@ doc_events = {
 			"commera.events.catalog_events.on_menu_change",
 			"commera.platform.store_config.clear_selling_currencies_cache",
 			"commera.storefront.cache.bump_prices_and_shop",
+			"commera.b2b.revocation.on_settings_update",
 		]
 	},
 	"Price List": {
@@ -345,7 +346,10 @@ doc_events = {
 		"on_trash": "commera.discounts.preview.clear_item_tax_cache",
 	},
 	"Customer": {
-		"on_update": "commera.customers.party.clear_user_party_cache",
+		"on_update": [
+			"commera.customers.party.clear_user_party_cache",
+			"commera.b2b.revocation.on_customer_update",
+		],
 		"on_trash": "commera.customers.party.clear_user_party_cache",
 	},
 	"Contact": {
@@ -739,6 +743,8 @@ ignore_links_on_delete = [
 	"Commera Push Log",
 	# A use is never given back, so its row outlives a deleted order.
 	"Commera Discount Use",
+	"Commera Discount Hold",
+	"Commera Stock Hold",
 	# Lets a record go even when its app does not hook delete_translations on on_trash.
 	"Content Translation",
 ]
@@ -980,6 +986,7 @@ scheduler_events = {
 		"*/5 * * * *": [
 			"commera.abandoned_checkout.tracker.sweep_abandoned_checkouts",
 			"commera.gift_cards.redemption.expire_overdue_holds",
+			"commera.checkout.jobs.queue_overdue_discount_holds",
 		],
 		"*/15 * * * *": ["commera.gift_cards.ledger.activate_scheduled_gift_cards"],
 	},

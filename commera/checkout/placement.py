@@ -6,11 +6,12 @@ from urllib.parse import urlencode
 import frappe
 from frappe import _
 from frappe.translate import print_language
-from frappe.utils import getdate
-from frappe.utils.data import flt
+from frappe.utils import getdate, nowdate
+from frappe.utils.data import cint, flt
 
 from commera.abandoned_checkout.tracker import mark_checkout_recovered
 from commera.analytics.events import log_purchase, set_attribution_fields
+from commera.b2b.revocation import get_wholesale_settlement_refusal
 from commera.checkout.addresses import validate_checkout_addresses, validate_persisted_address_countries
 from commera.checkout.approval import (
 	close_cod_approval,
@@ -40,10 +41,12 @@ from commera.checkout.review import (
 )
 from commera.checkout.session import recheck_cart_checkout
 from commera.checkout.stock import hold_order_stock
+from commera.checkout.stock_holds import release_stock_holds
 from commera.checkout.totals import reprice_shipping_discount
 from commera.commera.doctype.commera_cart.commera_cart import clear_ordered_cart
 from commera.commera_payment_gateways.connectors import PROFILE_DOCTYPE
 from commera.customers.party import get_user_by_email
+from commera.events.order_events import fire_order_paid
 from commera.events.outbox import fire_event
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.checkout import has_gift_card_items
@@ -170,6 +173,7 @@ def place_paid_order(
 			sales_order.insert()
 			set_order_access_key(sales_order)
 			sales_order.submit()
+			release_stock_holds({"quotation": quotation.name})
 			note_withdrawn_lines(sales_order, quotation)
 			note_checkout_changes(sales_order, changes)
 
@@ -222,7 +226,7 @@ def record_checkout_purchase(sales_order, shopper, payment_mode, paid):
 	log_purchase(sales_order, visitor_user=shopper)
 	fire_event("order_placed", "Sales Order", sales_order.name)
 	if paid:
-		fire_event("order_paid", "Sales Order", sales_order.name)
+		fire_order_paid(sales_order.name)
 		if has_gift_card_items(sales_order):
 			fulfill_paid_order_gift_cards(sales_order.name)
 	provider = "free"
@@ -236,6 +240,16 @@ def record_checkout_purchase(sales_order, shopper, payment_mode, paid):
 
 def place_cod_order(quotation_name: str):
 	quotation = frappe.get_doc("Quotation", quotation_name, for_update=True)
+	if quotation.order_type != "Shopping Cart" or cint(quotation.get("commera_is_b2b_quote")):
+		raise frappe.PermissionError
+	if not is_guest() and quotation.custom_guest_cart_key:
+		raise frappe.PermissionError
+	if quotation.status in ("Lost", "Expired", "Cancelled") or (
+		quotation.valid_till and getdate(quotation.valid_till) < getdate(nowdate())
+	):
+		frappe.throw(_("This cart has expired. Please start a new checkout."))
+	if cint(quotation.get("commera_is_wholesale")) and get_wholesale_settlement_refusal(quotation):
+		raise frappe.PermissionError
 	recheck_cart_checkout(quotation, set())
 	validate_persisted_address_countries(quotation)
 	# A COD confirmation can be posted without opening checkout, after a market switch.

@@ -48,7 +48,7 @@ def validate_items_listed(item_codes):
 		frappe.throw(_("{0} is not for sale.").format(describe_items(unlisted)))
 
 
-def get_stock_shortfalls(items, *, from_quotation=False) -> list[str]:
+def get_stock_shortfalls(items, *, from_quotation=False, exclude_quotation: str | None = None) -> list[str]:
 	"""Cart lines the warehouse cannot fulfil, as shopper-facing strings. Empty when the cart is sellable."""
 	warehouse = frappe.get_cached_value("Commera Settings", "Commera Settings", "ecommerce_warehouse")
 	# The browser limit applies before a promotion adds free lines to a server-built quotation.
@@ -57,7 +57,7 @@ def get_stock_shortfalls(items, *, from_quotation=False) -> list[str]:
 		if from_quotation
 		else get_cart_item_codes(items)
 	)
-	stock_by_item_code = get_available_stocks(codes, warehouse)
+	stock_by_item_code = get_available_stocks(codes, warehouse, exclude_quotation=exclude_quotation)
 
 	shortfalls = []
 	quantities = {}
@@ -88,10 +88,12 @@ def describe_shortfalls(shortfalls: list[dict]) -> list[str]:
 	]
 
 
-def validate_stock_available(items, *, from_quotation=False):
+def validate_stock_available(items, *, from_quotation=False, exclude_quotation: str | None = None):
 	"""Refuse a cart the warehouse cannot fulfil.
 	The cart page's check lives in the browser - a tampered client otherwise posts any quantity it likes."""
-	refuse_shortfalls(get_stock_shortfalls(items, from_quotation=from_quotation))
+	refuse_shortfalls(
+		get_stock_shortfalls(items, from_quotation=from_quotation, exclude_quotation=exclude_quotation)
+	)
 
 
 def hold_order_stock(sales_order):

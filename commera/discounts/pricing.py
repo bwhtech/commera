@@ -206,6 +206,7 @@ def apply_order_discount(doc, selections: list) -> list[dict]:
 def get_saving(cart, selections: list) -> float:
 	doc = frappe.copy_doc(cart.doc)
 	doc.flags.commera_discounts = []
+	doc.flags._commera_open_quotation = cart.quotation_name
 	remove_code_discounts(doc)
 	doc.calculate_taxes_and_totals()
 	allocations = apply_line_discounts(doc, [s for s in selections if s.discount.discount_class == PRODUCT])

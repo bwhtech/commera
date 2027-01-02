@@ -405,6 +405,14 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Commera Discount", discount, "times_used"), 1)
 
 	def test_paid_wholesale_order_keeps_the_accepted_po_number(self):
+		previous_b2b = frappe.db.get_single_value("Commera Settings", "b2b_enabled")
+		self.addCleanup(frappe.db.set_single_value, "Commera Settings", "b2b_enabled", previous_b2b)
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		frappe.db.set_single_value("Commera Settings", "b2b_enabled", 1)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+		frappe.db.set_value(
+			"Customer", self.customer, "commera_b2b_status", "Approved", update_modified=False
+		)
 		self.quotation.db_set({"commera_is_wholesale": 1, "commera_b2b_po_no": "PO-800"})
 		on_payment_request_update(self.payment_request)
 		order = self.submitted_sales_orders()[0]
@@ -1061,7 +1069,7 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		)
 
 	def test_a_paid_order_keeps_the_accepted_charge_when_the_rule_reprices(self):
-		quotation, address, rule = self.checkout_with_shipping()
+		quotation, _address, rule = self.checkout_with_shipping()
 		rule.conditions[0].shipping_amount = 40
 		rule.save()
 
@@ -1247,10 +1255,16 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		return frappe.flags.commera_plugin_event_calls
 
 	def place_cod_order_for_cart(self):
+		from commera.checkout.approval import approve_cod, get_cod_total_key
+		from commera.checkout.cod import COD_PAYMENT_MODE
+		from commera.checkout.totals import get_payable_total
+
 		frappe.db.set_single_value("Commera Settings", "cod_enabled", 1)
 		# A delivery is placed only to the shopper's own billing and shipping addresses.
 		if not self.quotation.customer_address:
 			self.address_in_checkout(self.quotation)
+		approve_cod(self.quotation, get_payable_total(self.quotation, COD_PAYMENT_MODE))
+		self.addCleanup(frappe.cache.delete_value, get_cod_total_key(self.quotation.name))
 		return place_cod_order(self.quotation.name)
 
 	def test_only_saving_a_new_cart_quotation_reports_a_checkout(self):
@@ -1407,6 +1421,20 @@ class TestPaymentHookIdempotency(IntegrationTestCase):
 		sweep_missed_cod_payments()
 
 		self.assertEqual(self.plugin_events(sales_order.name), ["order_paid", "order_placed"])
+
+	def test_the_hourly_sweep_does_not_refire_paid_after_event_log_clearing(self):
+		patch_app_hooks(self, {"commera_events": {"order_paid": []}})
+		sales_order = self.place_cod_order_for_cart()
+		sales_order.flags.ignore_permissions = True
+		sales_order.submit()
+		sales_invoice = self.submit_invoice_for(sales_order, qty=2)
+		create_payment_entry(sales_invoice, GATEWAY, sales_invoice.outstanding_amount, None)
+		self.assertEqual(self.plugin_events(sales_order.name), ["order_paid", "order_placed"])
+
+		frappe.db.delete("Commera Event", {"reference_name": sales_order.name, "event": "order_paid"})
+		sweep_missed_cod_payments()
+
+		self.assertEqual(self.plugin_events(sales_order.name), ["order_placed"])
 
 	def test_an_app_before_cancel_refusal_reaches_the_user_without_an_error_log(self):
 		doc_events = frappe.get_doc_hooks()

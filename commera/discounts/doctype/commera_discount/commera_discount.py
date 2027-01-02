@@ -8,6 +8,7 @@ from frappe.utils.nestedset import get_descendants_of
 from commera.catalog.collection_products import get_mirrored_categories, get_product_categories
 from commera.discounts.activity import get_discount_activities
 from commera.discounts.codes import add_code, normalize_code
+from commera.discounts.holds import HOLD_DOCTYPE, get_holds
 
 PRODUCT = "Product"
 ORDER = "Order"
@@ -65,6 +66,8 @@ class CommeraDiscount(Document):
 			frappe.throw(
 				_("Orders used this discount, so it is kept for their records. Deactivate it instead.")
 			)
+		if frappe.db.exists(HOLD_DOCTYPE, {"discount": self.name}):
+			frappe.throw(_("A shopper is paying with this discount now. Deactivate it instead."))
 		for code in frappe.get_all("Commera Discount Code", filters={"discount": self.name}, pluck="name"):
 			frappe.delete_doc("Commera Discount Code", code, ignore_permissions=True)
 
@@ -152,7 +155,10 @@ class CommeraDiscount(Document):
 
 	def get_budget_left(self, cart) -> float | None:
 		budget_left = self.budget_left
-		return None if budget_left is None else cart.convert(budget_left, None)
+		if not budget_left:
+			return budget_left
+		held = sum(flt(hold.base_amount) for hold in get_holds(cart, {"discount": self.name}))
+		return cart.convert(max(budget_left - held, 0), None)
 
 	def get_unmet_condition(self, cart) -> str | None:
 		if reason := self.get_unmet_minimum(cart):

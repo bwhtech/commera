@@ -124,8 +124,8 @@ class TestCartCheckout(IntegrationTestCase):
 	def setUp(self):
 		self.addCleanup(frappe.set_user, "Administrator")
 		self.shopper = self.create_shopper()
-		self.discounted_item = self.create_item(sale_rate=SALE_RATE)
-		self.full_price_item = self.create_item(sale_rate=None)
+		self.discounted_item = self.create_item(sale_rate=SALE_RATE, listed=True)
+		self.full_price_item = self.create_item(sale_rate=None, listed=True)
 
 	# -- fixtures ---------------------------------------------------------------------------------
 
@@ -146,7 +146,9 @@ class TestCartCheckout(IntegrationTestCase):
 		user.insert(ignore_permissions=True)
 		return email
 
-	def create_item(self, sale_rate: float | None, stock_qty: float = IN_STOCK_QTY, **item_fields) -> str:
+	def create_item(
+		self, sale_rate: float | None, stock_qty: float = IN_STOCK_QTY, *, listed: bool = False, **item_fields
+	) -> str:
 		item_code = f"ZZ-CART-{frappe.generate_hash(length=8)}"
 		frappe.get_doc(
 			{
@@ -187,6 +189,10 @@ class TestCartCheckout(IntegrationTestCase):
 				"actual_qty": stock_qty,
 			}
 		).insert(ignore_permissions=True)
+		if listed:
+			from commera.tests.test_server_cart import list_item
+
+			list_item(item_code)
 		return item_code
 
 	def cart_line(self, item_code: str, qty: float) -> dict:
@@ -820,17 +826,17 @@ class TestCartCheckout(IntegrationTestCase):
 			get_stock_shortfalls(lines)
 		self.assertEqual(
 			get_stock_shortfalls(lines, from_quotation=True),
-			[f"ZZ Cart Item - Requested: {len(lines)}, In Stock: 4"],
+			[f"ZZ Cart Variant - S - Requested: {len(lines)}, In Stock: 4"],
 		)
 
 	def test_separate_lines_of_one_sku_share_one_stock_limit(self):
 		lines = [self.cart_line(self.discounted_item, qty) for qty in (3, 2)]
-		self.assertEqual(get_stock_shortfalls(lines), ["ZZ Cart Item - Requested: 5, In Stock: 4"])
+		self.assertEqual(get_stock_shortfalls(lines), ["ZZ Cart Variant - S - Requested: 5, In Stock: 4"])
 
 	def test_the_shortfall_names_the_item_and_both_quantities(self):
 		shortfalls = get_stock_shortfalls([self.cart_line(self.discounted_item, 9)])
 
-		self.assertEqual(shortfalls, ["ZZ Cart Item - Requested: 9, In Stock: 4"])
+		self.assertEqual(shortfalls, ["ZZ Cart Variant - S - Requested: 9, In Stock: 4"])
 
 	def test_a_stock_item_with_no_stock_is_unavailable(self):
 		item_code = self.create_item(sale_rate=None, stock_qty=0)
@@ -858,7 +864,7 @@ class TestCartCheckout(IntegrationTestCase):
 		)
 
 	def test_checkout_accepts_a_drop_ship_item_with_no_stock(self):
-		item_code = self.create_item(sale_rate=None, stock_qty=0, delivered_by_supplier=1)
+		item_code = self.create_item(sale_rate=None, stock_qty=0, listed=True, delivered_by_supplier=1)
 		frappe.set_user(self.shopper)
 
 		quotation = generate_quotation_for_cart({"items": [self.cart_line(item_code, 3)]})
@@ -1014,6 +1020,92 @@ class TestCartCheckout(IntegrationTestCase):
 
 		with self.assertRaises(frappe.ValidationError):
 			update_delivery_charges(get_cart_quotation())
+
+	def test_cod_confirmation_requires_an_active_cod_approval(self):
+		ensure_fiscal_year()
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		frappe.set_user(self.shopper)
+		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
+		update_quotation_address(self.address_payload())
+		quotation_name = get_cart_quotation().name
+		frappe.cache.delete_value(get_cod_total_key(quotation_name))
+
+		with self.assertRaises(CheckoutPriceChangedError):
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+		self.assertEqual(frappe.db.get_value("Quotation", quotation_name, "docstatus"), 0)
+		self.assertFalse(frappe.db.exists("Sales Order Item", {"prevdoc_docname": quotation_name}))
+
+	def test_cod_confirmation_refuses_non_cart_and_guest_quotations_for_signed_in_shoppers(self):
+		ensure_fiscal_year()
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
+		frappe.set_user(self.shopper)
+		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
+		update_quotation_address(self.address_payload())
+		initiate_checkout_with_mode(COD_PAYMENT_MODE)
+		quotation_name = get_cart_quotation().name
+		self.addCleanup(frappe.cache.delete_value, get_cod_total_key(quotation_name))
+
+		frappe.db.set_value("Quotation", quotation_name, "order_type", "Sales", update_modified=False)
+		with self.assertRaises(frappe.PermissionError):
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+		frappe.db.set_value(
+			"Quotation",
+			quotation_name,
+			{"order_type": "Shopping Cart", "custom_guest_cart_key": "guest-cart-hash-value"},
+			update_modified=False,
+		)
+		with self.assertRaises(frappe.PermissionError):
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+		frappe.db.set_value(
+			"Quotation",
+			quotation_name,
+			{"custom_guest_cart_key": None, "valid_till": "2020-01-01"},
+			update_modified=False,
+		)
+		with self.assertRaises(frappe.ValidationError):
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+	def test_cod_confirmation_refuses_new_orders_when_storefront_is_unpublished(self):
+		from commera.storefront.cache import bump_shop
+
+		ensure_fiscal_year()
+		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0, "storefront_published": 1})
+		bump_shop()
+		self.addCleanup(bump_shop)
+		frappe.set_user(self.shopper)
+		generate_quotation_for_cart({"items": [self.cart_line(self.discounted_item, 1)]})
+		update_quotation_address(self.address_payload())
+		initiate_checkout_with_mode(COD_PAYMENT_MODE)
+		quotation_name = get_cart_quotation().name
+		self.addCleanup(frappe.cache.delete_value, get_cod_total_key(quotation_name))
+
+		frappe.set_user("Administrator")
+		self.set_commera_settings({"storefront_published": 0})
+		bump_shop()
+
+		frappe.set_user(self.shopper)
+		with self.assertRaises(frappe.PermissionError):
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+		self.assertEqual(frappe.db.get_value("Quotation", quotation_name, "docstatus"), 0)
+
+		# An already-placed order still resolves while the store is private.
+		frappe.set_user("Administrator")
+		self.set_commera_settings({"storefront_published": 1})
+		bump_shop()
+		frappe.set_user(self.shopper)
+		placed = confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)
+
+		frappe.set_user("Administrator")
+		self.set_commera_settings({"storefront_published": 0})
+		bump_shop()
+		frappe.set_user(self.shopper)
+		self.assertEqual(
+			confirm_payment(quotation_name, payment_mode=COD_PAYMENT_MODE)["order_name"],
+			placed["order_name"],
+		)
 
 
 class TestCartGuestAccess(IntegrationTestCase):

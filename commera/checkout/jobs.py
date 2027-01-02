@@ -1,6 +1,12 @@
 import frappe
 from frappe.utils import add_to_date, now_datetime
 
+from commera.checkout.stock_holds import STOCK_HOLD_DOCTYPE, release_stock_holds
+from commera.discounts.holds import HOLD_DOCTYPE, release_holds
+
+# A gateway that cannot cancel a payment may never report its end.
+MAX_HOLD_HOURS = 24
+
 
 def delete_old_draft_quotations():
 	cutoff_time = add_to_date(now_datetime(), hours=-6)
@@ -59,6 +65,50 @@ def sync_pending_gateway_payments():
 	)
 	for payment_request in unconfirmed_requests:
 		sweep_payment_request(payment_request, "record_late_payment")
+
+
+def queue_overdue_discount_holds():
+	now = now_datetime()
+	if frappe.db.exists(HOLD_DOCTYPE, {"expires_at": ("<=", now)}) or frappe.db.exists(
+		STOCK_HOLD_DOCTYPE, {"expires_at": ("<=", now)}
+	):
+		# The long queue, as in sync_pending_gateway_payments: each payment is a gateway round trip.
+		frappe.enqueue(
+			"commera.checkout.jobs.close_overdue_discount_holds",
+			queue="long",
+			job_id="commera_close_overdue_discount_holds",
+			deduplicate=True,
+		)
+
+
+def close_overdue_discount_holds():
+	"""Close each overdue payment at its gateway first: a payment that stays open must keep its holds."""
+	now = now_datetime()
+	overdue = ("<=", now)
+	requests = sorted(
+		set(
+			frappe.get_all(
+				HOLD_DOCTYPE,
+				filters={"expires_at": overdue, "gateway_payment_request": ("is", "set")},
+				pluck="gateway_payment_request",
+				distinct=True,
+			)
+		)
+		| set(
+			frappe.get_all(
+				STOCK_HOLD_DOCTYPE,
+				filters={"expires_at": overdue, "gateway_payment_request": ("is", "set")},
+				pluck="gateway_payment_request",
+				distinct=True,
+			)
+		)
+	)
+	for payment_request in requests:
+		sweep_payment_request(payment_request, "release_if_unpaid")
+	release_holds({"expires_at": overdue, "gateway_payment_request": ("is", "not set")})
+	release_holds({"expires_at": overdue, "creation": ("<=", add_to_date(now, hours=-MAX_HOLD_HOURS))})
+	release_stock_holds({"expires_at": overdue, "gateway_payment_request": ("is", "not set")})
+	release_stock_holds({"expires_at": overdue, "creation": ("<=", add_to_date(now, hours=-MAX_HOLD_HOURS))})
 
 
 def sweep_payment_request(payment_request: str, method: str):

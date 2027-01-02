@@ -283,6 +283,50 @@ class TestB2BMode(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			b2b_api.set_checkout_po_number("PO")
 
+	def test_revoking_wholesale_access_cancels_cart_payment_and_blocks_late_capture(self):
+		from unittest.mock import patch
+
+		from bwh_payments_core.connectors.stripe.stub import StubStripeClient
+
+		from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
+			GATEWAY,
+			configure_stripe_gateway,
+		)
+
+		customer = self.approve()
+		buyer = frappe.session.user
+		configure_stripe_gateway()
+		frappe.set_user(buyer)
+		cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+		state = checkout_api.set_addresses(frappe.as_json(BILLING_ADDRESS))
+
+		with patch(
+			"bwh_payments_core.connectors.stripe.gateway.StripeGateway.get_client",
+			return_value=StubStripeClient(),
+		):
+			with patch.object(frappe.db, "commit"):
+				checkout_sdk.start_payment(GATEWAY, expected_total=state["summary"]["amount_due"])
+			frappe.set_user("Administrator")
+			payment_request = frappe.get_last_doc(
+				"Gateway Payment Request", {"ref_docname": state["cart"], "status": "Pending"}
+			)
+			with (
+				patch.object(frappe.db, "commit"),
+				patch(
+					"bwh_payments_core.connectors.stripe.gateway.StripeGateway.cancel_session",
+					return_value=False,
+				),
+			):
+				admin_b2b.save_customer_b2b(customer, "Rejected")
+			payment_request.reload()
+			payment_request.status = "Paid"
+			payment_request.save(ignore_permissions=True)
+			payment_request.reload()
+
+		self.assertEqual(payment_request.ref_doctype, "Quotation")
+		self.assertEqual(payment_request.status_reason_code, "wholesale_revoked")
+		self.assertFalse(frappe.db.exists("Sales Order Item", {"prevdoc_docname": state["cart"]}))
+
 
 class TestWholesaleMarketTax(test_market_taxes.MarketTaxTestCase):
 	def test_wholesale_changes_the_taxable_amount_but_keeps_the_market_template(self):

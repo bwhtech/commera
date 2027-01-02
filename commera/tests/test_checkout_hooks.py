@@ -165,6 +165,7 @@ class TestCheckoutHooks(IntegrationTestCase):
 
 	def setUp(self):
 		self.addCleanup(frappe.set_user, "Administrator")
+		self.enterContext(patch.object(frappe.db, "commit"))
 		StubStripeClient.reset()
 		frappe.cache.delete_value(f"{queue_prefix}Error Log")
 		self.addCleanup(frappe.cache.delete_value, f"{queue_prefix}Error Log")
@@ -172,7 +173,7 @@ class TestCheckoutHooks(IntegrationTestCase):
 		self.addCleanup(frappe.flags.pop, "commera_hooks_hook_calls", None)
 
 		self.shopper = self.create_shopper()
-		self.item = self.create_item(sale_rate=test_cart_checkout.SALE_RATE)
+		self.item = self.create_item(sale_rate=test_cart_checkout.SALE_RATE, listed=True)
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
 
 	def open_cart(self, qty: int = 3):

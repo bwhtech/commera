@@ -7,6 +7,7 @@ from frappe.query_builder.functions import Coalesce, Sum
 from frappe.utils import cint, create_batch, cstr, flt
 
 from commera.catalog.base_prices import get_sales_units
+from commera.checkout.stock_holds import get_stock_hold_qtys, lock_stock_hold_qtys
 from commera.platform.db import latest_committed_reads
 from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE
 from commera.sdk import STORE_ORDER_TYPE
@@ -19,7 +20,7 @@ def get_available_stock(item_code, warehouse):
 	return get_available_stocks([item_code], warehouse)[cstr(item_code)]
 
 
-def get_available_stocks(item_codes, warehouse):
+def get_available_stocks(item_codes, warehouse, *, exclude_quotation: str | None = None):
 	"""Sellable qty per item code — one joined Item+Bin query (plus POS and unconfirmed order checks only when any exist)."""
 	if not warehouse:
 		warehouse = "website_warehouse"
@@ -49,6 +50,7 @@ def get_available_stocks(item_codes, warehouse):
 
 	pos_reserved_by_item_code = get_pos_reserved_qtys(item_codes, warehouse)
 	held_by_item_code = get_held_qtys(item_codes, warehouse)
+	stock_held_by_item_code = get_stock_hold_qtys(item_codes, warehouse, exclude_quotation=exclude_quotation)
 	sales_unit_factors = get_sales_unit_factors(item_codes)
 
 	stock_by_item_code = {}
@@ -59,6 +61,7 @@ def get_available_stocks(item_codes, warehouse):
 			- flt(row.reserved_qty if row else 0)
 			- flt(pos_reserved_by_item_code.get(item_code))
 			- flt(held_by_item_code.get(item_code))
+			- flt(stock_held_by_item_code.get(item_code))
 		)
 		if factor := sales_unit_factors.get(item_code):
 			# The cart counts sales units, so only whole ones in stock can be sold: 5 Nos make no Box of 12.
@@ -300,7 +303,9 @@ def lock_on_hand_qtys(keys) -> dict[tuple[str, str], float]:
 	return {key: on_hand.get(key, 0.0) for key in keys}
 
 
-def lock_free_qtys(sales_order: str, keys) -> dict[tuple[str, str], float]:
+def lock_free_qtys(
+	sales_order: str, keys, *, exclude_quotation: str | None = None
+) -> dict[tuple[str, str], float]:
 	line = frappe.qb.DocType("Sales Order Item")
 	warehouses = list({warehouse for warehouse, _item_code in keys})
 	item_codes = list({item_code for _warehouse, item_code in keys})
@@ -318,6 +323,7 @@ def lock_free_qtys(sales_order: str, keys) -> dict[tuple[str, str], float]:
 			)
 			.for_update()
 		).run(as_dict=True)
+		gateway_held = lock_stock_hold_qtys(item_codes, warehouses, exclude_quotation=exclude_quotation)
 
 	for row in bins:
 		if (key := (row.warehouse, cstr(row.item_code))) in free:
@@ -325,6 +331,9 @@ def lock_free_qtys(sales_order: str, keys) -> dict[tuple[str, str], float]:
 	for row in held:
 		if (key := (row.warehouse, cstr(row.item_code))) in free:
 			free[key] -= flt(row.stock_qty)
+	for key, quantity in gateway_held.items():
+		if key in free:
+			free[key] -= quantity
 	for warehouse in warehouses:
 		for item_code, quantity in get_pos_reserved_qtys(item_codes, warehouse).items():
 			if (warehouse, item_code) in free:

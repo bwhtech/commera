@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import frappe
 from erpnext.setup.utils import get_exchange_rate
@@ -6,6 +7,7 @@ from frappe.utils.data import cint, cstr, flt
 
 from commera.checkout.cod import is_cod
 from commera.checkout.prices import get_document_prices
+from commera.localization.address_states import normalize_phone
 
 
 @dataclass
@@ -15,7 +17,6 @@ class CartContext:
 	customer: str | None
 	customer_group: str | None
 	email: str | None
-	phone: str | None
 	sale_by_item_code: dict = field(default_factory=dict)
 	exchange_rates: dict = field(default_factory=dict)
 	offered_option: dict | None = None
@@ -25,6 +26,26 @@ class CartContext:
 	@property
 	def items(self) -> list:
 		return self.doc.items
+
+	@cached_property
+	def phone(self) -> str | None:
+		# Storefront carts keep the phone the shopper typed on the address, not on the contact fields.
+		phone = self.doc.get("contact_mobile") or self.doc.get("contact_phone")
+		for fieldname in ("customer_address", "shipping_address_name"):
+			if phone:
+				break
+			if address := self.doc.get(fieldname):
+				phone = frappe.db.get_value("Address", address, "phone")
+		return (normalize_phone(phone) or "").replace(" ", "").replace("-", "") or None
+
+	@cached_property
+	def quotation_name(self) -> str | None:
+		"""The checkout this document belongs to. A cart preview carries its open quotation on a flag."""
+		if self.doc.doctype == "Sales Order":
+			return next((item.prevdoc_docname for item in self.items if item.get("prevdoc_docname")), None)
+		if name := self.doc.flags.get("_commera_open_quotation"):
+			return name
+		return None if self.doc.is_new() else self.doc.name
 
 	@property
 	def currency(self) -> str:
@@ -122,7 +143,6 @@ def get_cart_context(doc) -> CartContext:
 		customer=customer,
 		customer_group=frappe.get_cached_value("Customer", customer, "customer_group") if customer else None,
 		email=cstr(doc.get("contact_email")).strip().lower() or None,
-		phone=doc.get("contact_mobile") or doc.get("contact_phone") or None,
 	)
 
 

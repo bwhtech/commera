@@ -11,6 +11,7 @@ from commera.checkout.approval import (
 	get_checkout_version,
 	validate_checkout_version,
 	validate_expected_total,
+	withdraw_cod_approval,
 )
 from commera.checkout.charges import get_charge_amount
 from commera.checkout.cod import COD_PAYMENT_MODE, is_cod
@@ -21,7 +22,7 @@ from commera.checkout.gateways import (
 	get_gateway_customer,
 	validate_mpesa_checkout,
 )
-from commera.checkout.guest import is_guest, is_guest_cart
+from commera.checkout.guest import is_guest, is_guest_cart, validate_guest_checkout_enabled
 from commera.checkout.placement import (
 	get_confirmation_url,
 	place_cod_order,
@@ -44,19 +45,23 @@ from commera.checkout.session import (
 	release_cart_payment_requests,
 	save_cart_quotation,
 )
+from commera.checkout.stock_holds import hold_quotation_stock, start_stock_held_payment
 from commera.checkout.totals import get_payable_total
 from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.commera_payment_gateways.shopper_payment import get_checkout_payment
 from commera.customers.party import get_user_email
-from commera.discounts.usage import check_discount_capacity
+from commera.discounts.holds import start_held_payment
+from commera.discounts.usage import check_discount_capacity, hold_discounts
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.allocations import get_amount_due, get_gift_card_amount
 from commera.gift_cards.redemption import (
 	get_cod_refusal_reason,
+	get_hold_ttl_minutes,
 	reserve_for_gateway,
 )
 from commera.orders.access import get_order_link
 from commera.platform.session import system_user_session
+from commera.storefront.access import is_storefront_hidden
 
 MPESA_QUERY_INTERVAL_SECONDS = 10
 
@@ -153,17 +158,27 @@ def start_payment(
 	gateway = choose_gateway(quotation, payment_mode, payment_methods)
 	validate_invoice_currency(quotation)
 	validate_checkout_addresses(quotation)
-	# Only placement may lock discount counters. A gateway call can take several seconds.
+	# Checked without a lock first, so a refused start leaves the shopper's other payment open.
 	check_discount_capacity(quotation, for_update=False)
 	charge_amount = amount_due
 	customer = get_gateway_customer(quotation)
 	validate_mpesa_checkout(quotation, gateway, charge_amount, customer, payment_phone)
 
 	save_replacement_checkout(quotation, pending_requests, payment_mode)
-	payment_request = reserve_for_gateway(
-		quotation,
-		gateway,
-		lambda: create_payment_request(quotation, gateway, charge_amount, customer),
+	withdraw_cod_approval(quotation)
+	ttl_minutes = get_hold_ttl_minutes(gateway)
+	payment_request = start_held_payment(
+		hold_discounts(quotation),
+		ttl_minutes,
+		lambda: start_stock_held_payment(
+			hold_quotation_stock(quotation),
+			ttl_minutes,
+			lambda: reserve_for_gateway(
+				quotation,
+				gateway,
+				lambda: create_payment_request(quotation, gateway, charge_amount, customer),
+			),
+		),
 	)
 
 	if is_reviewed and is_phone_collected(gateway):
@@ -221,6 +236,7 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 			}
 		if not is_cod(payment_mode):
 			refuse_payment(_("No payment record found for this order."), reference_id)
+		validate_cod_storefront_open()
 		if not frappe.get_cached_value("Commera Settings", "Commera Settings", "cod_enabled"):
 			refuse_payment(_("Cash on delivery is not available."), reference_id)
 		sales_order = place_quote_cod_order(reference_id)
@@ -230,11 +246,19 @@ def resolve_checkout_payment(reference_id: str, payment_mode: str | None = None)
 
 	if not is_cod(payment_mode):
 		refuse_payment(_("No payment record found for this order."), reference_id)
+	validate_cod_storefront_open()
 	if not frappe.db.get_single_value("Commera Settings", "cod_enabled"):
 		refuse_payment(_("Cash on delivery is not available."), reference_id)
 
 	sales_order = place_cod_order(reference_id)
 	return {"status": "Paid", **sales_order_purchase_summary(sales_order)}
+
+
+def validate_cod_storefront_open():
+	if is_storefront_hidden():
+		frappe.throw(_("We're getting the store ready. Check back soon."), frappe.PermissionError)
+	if is_guest():
+		validate_guest_checkout_enabled()
 
 
 def sync_pending_request(payment_request):
@@ -269,8 +293,12 @@ def validate_reference_owner(doctype: str, docname: str):
 			raise frappe.PermissionError
 		return
 
-	# Scoped to the cart's own contact, or an approved wholesale buyer on the same customer account.
-	if frappe.db.exists(doctype, {"name": docname, "contact_email": get_user_email()}):
+	# Scoped to the shopper's own cart or store order, or an approved wholesale buyer on the same customer.
+	filters = {"name": docname, "contact_email": get_user_email()}
+	if doctype == "Quotation":
+		filters["order_type"] = "Shopping Cart"
+		filters["custom_guest_cart_key"] = ("is", "not set")
+	if frappe.db.exists(doctype, filters):
 		return
 	customer = get_wholesale_customer()
 	if customer and customer.get("commera_b2b_status") == "Approved":

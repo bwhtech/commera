@@ -18,12 +18,17 @@ def get_checkout_payment(payment_request) -> dict:
 	receipt_label = getattr(gateway_class, "receipt_label", None)
 	phone = format_mpesa_phone_for_display(payment_request.customer_phone) if collects_phone else None
 	is_closed = payment_request.status in CLOSED_STATUSES
-	is_gc_shortfall = payment_request.get("status_reason_code") == "gift_card_shortfall"
-	reason_code = payment_request.get("status_reason_code") if (is_closed or is_gc_shortfall) else None
+	status_reason_code = payment_request.get("status_reason_code")
+	is_gc_shortfall = status_reason_code == "gift_card_shortfall"
+	is_unplaced_wholesale = status_reason_code in ("wholesale_revoked", "quote_not_payable")
+	reason_code = status_reason_code if (is_closed or is_gc_shortfall or is_unplaced_wholesale) else None
 	has_receipt = bool(receipt_label) and payment_request.status in PAID_STATUSES
 	message, detail = None, None
 	if is_gc_shortfall:
 		message = _("Your gift card balance changed before your payment was confirmed.")
+		detail = _("Our team has been notified and will assist you with your payment.")
+	elif is_unplaced_wholesale:
+		message = _("This wholesale order could not be placed.")
 		detail = _("Our team has been notified and will assist you with your payment.")
 	elif collects_phone and is_closed:
 		amount = money(flt(payment_request.amount), payment_request.currency_code)

@@ -1122,6 +1122,8 @@ def list_items(*item_codes: str):
 
 
 def list_item(item_code: str):
+	if frappe.db.exists("Color Size Item", {"item_code": item_code}):
+		return
 	variant = frappe.get_doc(
 		{
 			"doctype": "Style Attribute Variant",

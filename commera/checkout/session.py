@@ -3,9 +3,10 @@
 import frappe
 from bwh_payments_core.connectors.mpesa.gateway import format_mpesa_phone_for_display
 from frappe import _
-from frappe.utils.data import cint, flt
+from frappe.utils.data import cint, flt, now_datetime
 
 from commera.analytics.events import set_attribution_fields
+from commera.checkout.approval import withdraw_cod_approval
 from commera.checkout.delivery import find_option, get_shipping_phone
 from commera.checkout.guest import is_guest
 from commera.checkout.item_price_guard import skip_auto_item_price
@@ -188,8 +189,16 @@ def recheck_cart_checkout(quotation, allowed_pending: set[str], *, allow_submitt
 		refuse_paid_cart()
 	for request in requests:
 		# This can include uncommitted cancellations or rows already locked for payment start.
-		if request.name not in allowed_pending:
-			frappe.throw(get_payment_in_progress_message(request), title=_("Checkout In Progress"))
+		if request.name in allowed_pending:
+			continue
+		if request.get("source_doctype") in (
+			"Commera Discount Hold",
+			"Commera Stock Hold",
+		) and not frappe.db.exists(
+			request.source_doctype, {"name": request.name, "gateway_payment_request": ("is", "not set")}
+		):
+			continue
+		frappe.throw(get_payment_in_progress_message(request), title=_("Checkout In Progress"))
 
 
 def get_current_cart_payment_requests(quotation_name: str):
@@ -204,10 +213,21 @@ def get_current_cart_payment_requests(quotation_name: str):
 	)
 	try:
 		# Plain SQL: on Frappe 16, get_values() of any connection reads through frappe.db and its old snapshot.
+		# A discount or stock hold without a request is a payment whose gateway has not answered yet.
+		now = now_datetime()
 		return connection.sql(
-			"""select name, status, gateway, customer_phone from `tabGateway Payment Request`
-			where ref_doctype = 'Quotation' and ref_docname = %s and status in ('Paid', 'Pending')""",
-			(quotation_name,),
+			"""select name, status, gateway, customer_phone, 'Gateway Payment Request' as source_doctype
+			from `tabGateway Payment Request`
+			where ref_doctype = 'Quotation' and ref_docname = %s and status in ('Paid', 'Pending')
+			union all
+			select name, 'Pending', null, null, 'Commera Discount Hold' as source_doctype
+			from `tabCommera Discount Hold`
+			where quotation = %s and gateway_payment_request is null and expires_at > %s
+			union all
+			select name, 'Pending', null, null, 'Commera Stock Hold' as source_doctype
+			from `tabCommera Stock Hold`
+			where quotation = %s and gateway_payment_request is null and expires_at > %s""",
+			(quotation_name, quotation_name, now, quotation_name, now),
 			as_dict=True,
 		)
 	finally:
@@ -260,6 +280,7 @@ def open_from_cart():
 
 
 def fill_from_cart(quotation, browser_cart: dict | None = None):
+	withdraw_cod_approval(quotation)
 	return get_quotation_for_cart(get_checkout_cart(browser_cart or {}), quotation)
 
 
@@ -274,11 +295,8 @@ def get_checkout_cart(cart: dict) -> dict:
 	else:
 		# Commera Cart checks its own lines; these are summed per item, so only the browser's are checked.
 		validate_cart_quantities(cart.get("items", []))
-		if is_guest():
-			# A guest's browser cart can name any item code; a published product must sell it.
-			validate_items_listed(
-				entry.get("variant", {}).get("item_code") for entry in cart.get("items", [])
-			)
+		# A browser cart can name any item code; a published product must sell it.
+		validate_items_listed(entry.get("variant", {}).get("item_code") for entry in cart.get("items", []))
 	if len(cart.get("items", [])) < 1:
 		frappe.throw(_("Can't checkout with empty cart"))
 	validate_stock_available(cart["items"])
@@ -288,10 +306,15 @@ def get_checkout_cart(cart: dict) -> dict:
 def validate_cart_quantities(items: list):
 	"""A browser cart never passes Commera Cart's checks, and a negative line lowers the charged total."""
 	max_line_quantity = get_max_line_quantity()
+	totals = {}
 	for entry in items:
 		qty = flt(entry.get("qty"))
 		if qty != cint(qty) or not 1 <= qty <= max_line_quantity:
 			frappe.throw(_("Each cart line needs a whole quantity from 1 to {0}.").format(max_line_quantity))
+		if item_code := entry.get("variant", {}).get("item_code"):
+			totals[item_code] = totals.get(item_code, 0) + cint(qty)
+			if totals[item_code] > max_line_quantity:
+				frappe.throw(_("You can add at most {0} of an item.").format(max_line_quantity))
 
 
 def get_quotation_for_cart(cart: dict, unsaved_quotation_doc, *, defer_save: bool = False):
@@ -333,6 +356,7 @@ def get_quotation_for_cart(cart: dict, unsaved_quotation_doc, *, defer_save: boo
 def choose_delivery_option(quotation, delivery_option: str | None, *, follow_cart: bool = False):
 	"""Save the shopper's choice at a fresh quote, or clear it. `follow_cart` first takes the cart's new lines."""
 	quotation = lock_for_edit(quotation)
+	withdraw_cod_approval(quotation)
 	if follow_cart and cart_needs_refresh(quotation):
 		fill_from_cart(quotation)
 	if not delivery_option:
@@ -367,4 +391,5 @@ def reset_delivery_option(quotation) -> bool:
 	clear_delivery_option(quotation)
 	set_charges(quotation)
 	save_cart_quotation(quotation)
+	withdraw_cod_approval(quotation)
 	return True

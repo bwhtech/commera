@@ -39,7 +39,7 @@ class TestStockHold(IntegrationTestCase):
 	def setUp(self):
 		self.addCleanup(frappe.set_user, "Administrator")
 		ensure_fiscal_year()
-		self.item = self.create_item(sale_rate=None, stock_qty=1)
+		self.item = self.create_item(sale_rate=None, stock_qty=1, listed=True)
 
 	def reach_payment(self, *lines) -> tuple[str, str]:
 		self.shopper = self.create_shopper()
@@ -179,6 +179,7 @@ class TestStockHold(IntegrationTestCase):
 		boxed = self.create_item(
 			sale_rate=None,
 			stock_qty=30,
+			listed=True,
 			uoms=[{"uom": "Nos", "conversion_factor": 1}, {"uom": "Box", "conversion_factor": 12}],
 			sales_uom="Box",
 		)
@@ -209,7 +210,7 @@ class TestStockHold(IntegrationTestCase):
 		self.assertEqual(get_available_stock(self.item, other_warehouse.name)["stock_qty"], -1)
 
 	def test_an_item_without_stock_keeping_is_never_held_back(self):
-		service = self.create_item(sale_rate=None, stock_qty=0, is_stock_item=0)
+		service = self.create_item(sale_rate=None, stock_qty=0, listed=True, is_stock_item=0)
 		order_name = self.place((service, 3))
 		self.assertEqual(get_available_stock(service, self.warehouse)["in_stock"], 1)
 
@@ -244,7 +245,7 @@ class TestStockHold(IntegrationTestCase):
 		self.assertEqual((row.available_qty, row.published_but_no_stock), (0, 1))
 
 	def test_a_grid_reads_every_hold_in_one_query(self):
-		second_item = self.create_item(sale_rate=None, stock_qty=4)
+		second_item = self.create_item(sale_rate=None, stock_qty=4, listed=True)
 		self.place((self.item, 1), (second_item, 1))
 		get_available_stocks([self.item], self.warehouse)
 
@@ -252,6 +253,93 @@ class TestStockHold(IntegrationTestCase):
 			stocks = get_available_stocks([self.item, second_item], self.warehouse)
 
 		self.assertEqual([stock["stock_qty"] for stock in stocks.values()], [0, 3])
+
+	def test_a_gateway_payment_holds_the_last_unit_from_a_second_shopper(self):
+		from unittest.mock import patch
+
+		from bwh_payments_core.connectors.stripe.stub import StubStripeClient
+
+		from commera.commera_payment_gateways.doctype.gateway_payment_request.test_gateway_payment_request import (
+			GATEWAY,
+			configure_stripe_gateway,
+		)
+
+		configure_stripe_gateway()
+		first_shopper = self.create_shopper()
+		second_shopper = self.create_shopper()
+		with patch(
+			"bwh_payments_core.connectors.stripe.gateway.StripeGateway.get_client",
+			return_value=StubStripeClient(),
+		):
+			self.shopper = first_shopper
+			frappe.set_user(first_shopper)
+			generate_quotation_for_cart({"items": [self.cart_line(self.item, 1)]})
+			update_quotation_address(self.address_payload())
+			first_cart = get_cart_quotation().name
+
+			self.shopper = second_shopper
+			frappe.set_user(second_shopper)
+			generate_quotation_for_cart({"items": [self.cart_line(self.item, 1)]})
+			update_quotation_address(self.address_payload())
+
+			frappe.set_user(first_shopper)
+			with patch.object(frappe.db, "commit"):
+				initiate_checkout_with_mode(GATEWAY)
+
+			frappe.set_user("Administrator")
+			self.assertEqual(self.available(), 0)
+
+			# The second shopper cannot start a gateway payment for the held unit.
+			frappe.set_user(second_shopper)
+			with (
+				patch.object(frappe.db, "commit"),
+				self.assertRaisesRegex(frappe.ValidationError, "out of stock"),
+			):
+				initiate_checkout_with_mode(GATEWAY)
+
+			# The first shopper can start their own payment again without colliding with their own hold.
+			frappe.set_user(first_shopper)
+			with patch.object(frappe.db, "commit"):
+				initiate_checkout_with_mode(GATEWAY)
+
+			# Closing the payment unpaid frees the held unit for the second shopper.
+			frappe.set_user("Administrator")
+			payment_request = frappe.get_last_doc(
+				"Gateway Payment Request", {"ref_docname": first_cart, "status": "Pending"}
+			)
+			payment_request.status = "Cancelled"
+			payment_request.save(ignore_permissions=True)
+			self.assertEqual(self.available(), 1)
+
+			frappe.set_user(second_shopper)
+			with patch.object(frappe.db, "commit"):
+				initiate_checkout_with_mode(GATEWAY)
+			frappe.set_user("Administrator")
+			self.assertEqual(self.available(), 0)
+
+			# Paying the second request consumes its hold and transfers the reservation to ERPNext.
+			second_request = frappe.get_last_doc("Gateway Payment Request", {"status": "Pending"})
+			company = frappe.get_cached_doc("Commera Settings").company
+			account = frappe.db.get_value(
+				"Account",
+				{"company": company, "account_type": ("in", ["Bank", "Cash"]), "is_group": 0},
+				"name",
+			)
+			if not frappe.db.exists("Mode of Payment", GATEWAY):
+				frappe.get_doc(
+					{
+						"doctype": "Mode of Payment",
+						"mode_of_payment": GATEWAY,
+						"type": "Bank",
+						"accounts": [{"company": company, "default_account": account}],
+					}
+				).insert(ignore_permissions=True)
+			second_request.status = "Paid"
+			second_request.save(ignore_permissions=True)
+			second_request.reload()
+			self.assertEqual(second_request.ref_doctype, "Sales Order")
+			self.assertEqual(frappe.db.count("Commera Stock Hold", {"item_code": self.item}), 0)
+			self.assertEqual((self.available(), self.reserved()), (0, 1))
 
 	def test_two_shoppers_paying_at_the_same_moment_cannot_both_get_the_last_unit(self):
 		checkouts = [self.reach_payment((self.item, 1)) for _shopper in range(2)]
@@ -332,6 +420,12 @@ class TestStockHold(IntegrationTestCase):
 			frappe.db.delete("Commera Abandoned Checkout", {"user": shopper})
 			frappe.db.delete("Storefront Analytics Event", {"visitor_user": shopper})
 			frappe.delete_doc("User", shopper, force=True)
+		variant_parents = frappe.get_all("Color Size Item", {"item_code": self.item}, pluck="parent")
+		frappe.db.delete("Color Size Item", {"item_code": self.item})
+		if variant_parents:
+			frappe.db.delete("Style Attribute Variant", {"name": ["in", variant_parents]})
+		frappe.db.delete("Style Attribute Variant", {"item_style": self.item})
+		frappe.db.delete("Commera Stock Hold", {"item_code": self.item})
 		frappe.db.delete("Bin", {"item_code": self.item})
 		frappe.db.delete("Item Price", {"item_code": self.item})
 		frappe.delete_doc("Item", self.item, force=True)

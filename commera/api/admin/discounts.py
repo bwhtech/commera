@@ -518,6 +518,7 @@ def test_discount(
 	selections = get_test_selections(draft, values, frappe.parse_json(codes) or [])
 	flags = {
 		"commera_discounts": selections,
+		"commera_ignore_holds": True,
 		"commera_payment_kind": "cod" if payment_kind == "cod" else "prepaid",
 		"commera_first_order": None if customer else bool(cint(first_order)),
 	}

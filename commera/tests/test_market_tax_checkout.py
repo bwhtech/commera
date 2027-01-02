@@ -174,7 +174,10 @@ class TestMarketTaxCheckout(test_market_taxes.TestMarketOrderRecords):
 				return request
 			return original(*args, **kwargs)
 
-		with patch("commera.checkout.payments.frappe.get_doc", side_effect=make_doc):
+		with (
+			patch("commera.checkout.payments.frappe.get_doc", side_effect=make_doc),
+			patch.object(frappe.db, "commit"),
+		):
 			initiate_checkout_with_mode(GATEWAY, expected_total=total)
 		self.assertEqual(request.amount, total)
 

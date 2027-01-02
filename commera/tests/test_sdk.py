@@ -292,7 +292,7 @@ class TestSdk(IntegrationTestCase):
 			self, {APP: {"commera_events": {"order_paid": [f"{APP}.paid"]}}}
 		)
 		self.shopper = self.create_shopper()
-		self.item = self.create_item(sale_rate=test_cart_checkout.SALE_RATE)
+		self.item = self.create_item(sale_rate=test_cart_checkout.SALE_RATE, listed=True)
 
 	def make_store_order(self, submit: bool = True):
 		sales_order = make_test_sales_order(order_type=STORE_ORDER_TYPE, submit=False)

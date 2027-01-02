@@ -591,7 +591,7 @@ class TestSdkCheckout(IntegrationTestCase):
 		self.set_commera_settings({"cod_enabled": 1, "cod_charge": 0})
 		self.fill_cart()
 		checkout.set_addresses(BILLING_ADDRESS)
-		with self.quote_express(50):
+		with self.quote_express(50), patch.object(frappe.db, "commit"):
 			checkout.set_shipping_option("ZZ Express")
 			checkout.start_payment(test_gateway_payment_request.GATEWAY)
 		quotation = get_cart_quotation()

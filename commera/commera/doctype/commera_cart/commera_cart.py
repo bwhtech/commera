@@ -314,13 +314,13 @@ class CommeraCart(Document):
 			self.user,
 			flags={
 				"_commera_gift_card_ids": card_ids,
-				"_commera_open_quotation": self.get_open_quotation_name() if card_ids else None,
+				"_commera_open_quotation": self.get_open_quotation_name(),
 			},
 			fields=fields,
 		)
 
 	def get_open_quotation_name(self) -> str | None:
-		"""This shopper's own checkout, whose pending payment may already reserve the applied gift cards."""
+		"""This shopper's own checkout, whose pending payment may already reserve gift cards or discounts."""
 		if is_guest():
 			return get_guest_cart_name(self.cart_key) if self.cart_key else None
 		if self.user != frappe.session.user:
