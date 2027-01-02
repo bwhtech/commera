@@ -67,6 +67,7 @@
 			"in_standard_filter": 1,
 			"label": "Status",
 			"options": "Active\nScheduled\nFrozen\nExhausted\nExpired\nDisabled",
+			"read_only": 1,
 			"reqd": 1,
 			"search_index": 1
 		},
@@ -78,6 +79,7 @@
 			"in_standard_filter": 1,
 			"label": "Source",
 			"options": "Purchased\nManual\nRefund\nBulk import\nAutomation",
+			"read_only": 1,
 			"reqd": 1
 		},
 		{
@@ -90,6 +92,7 @@
 			"in_standard_filter": 1,
 			"label": "Company",
 			"options": "Company",
+			"read_only": 1,
 			"reqd": 1
 		},
 		{
@@ -98,6 +101,7 @@
 			"in_list_view": 1,
 			"label": "Currency",
 			"options": "Currency",
+			"read_only": 1,
 			"reqd": 1
 		},
 		{
@@ -119,6 +123,7 @@
 			"label": "Code Secret",
 			"no_copy": 1,
 			"print_hide": 1,
+			"read_only": 1,
 			"report_hide": 1
 		},
 		{
@@ -145,6 +150,7 @@
 			"label": "Initial Value",
 			"non_negative": 1,
 			"options": "currency",
+			"read_only": 1,
 			"reqd": 1
 		},
 		{
@@ -154,7 +160,8 @@
 			"in_list_view": 1,
 			"label": "Balance",
 			"non_negative": 1,
-			"options": "currency"
+			"options": "currency",
+			"read_only": 1
 		},
 		{
 			"default": "0",
@@ -190,7 +197,8 @@
 		{
 			"fieldname": "status_reason",
 			"fieldtype": "Data",
-			"label": "Status Reason"
+			"label": "Status Reason",
+			"read_only": 1
 		},
 		{
 			"fieldname": "section_recipient",
@@ -253,6 +261,7 @@
 			"fieldname": "scheduled_send_at",
 			"fieldtype": "Datetime",
 			"label": "Scheduled Send At",
+			"read_only": 1,
 			"search_index": 1
 		},
 		{

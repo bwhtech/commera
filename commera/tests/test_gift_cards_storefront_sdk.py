@@ -587,6 +587,66 @@ class TestStorefrontMyGiftCardsApi(GiftCardStorefrontSdkBase):
 		shopper_wallet = gift_cards_sdk.list_my_gift_cards()
 		self.assertEqual({card["name"] for card in shopper_wallet}, {manual["gift_card"]["name"]})
 
+	def test_recipient_change_rotates_code_and_token_and_revokes_former_recipient_access(self):
+		from commera.api.admin.gift_cards import update_gift_card
+		from commera.gift_cards.codes import find_gift_card_by_code, get_gift_card_secret_code
+		from commera.gift_cards.redemption import GiftCardRedemptionError
+		from commera.sdk import gift_cards as gift_cards_sdk
+
+		card_name, old_code = self.issue_card(
+			90.0,
+			send_to_recipient=1,
+			recipient_name="Former Recipient",
+			recipient_email=self.other_shopper,
+		)
+		old_token = frappe.db.get_value("Commera Gift Card", card_name, "public_token")
+
+		with self.set_user(self.other_shopper):
+			former_wallet = gift_cards_sdk.list_my_gift_cards()
+			self.assertIn(card_name, {card["name"] for card in former_wallet})
+			self.assertEqual(gift_cards_sdk.get_card_view(old_token)["code"], old_code)
+
+		with self.set_user("Administrator"):
+			update_gift_card(card_name, recipient_email=self.shopper)
+
+		new_token = frappe.db.get_value("Commera Gift Card", card_name, "public_token")
+		new_code = get_gift_card_secret_code(card_name)
+		self.assertNotEqual(new_token, old_token)
+		self.assertNotEqual(new_code, old_code)
+		self.assertIsNone(find_gift_card_by_code(old_code))
+		self.assertEqual(find_gift_card_by_code(new_code), card_name)
+
+		with self.assertRaises(frappe.DoesNotExistError):
+			gift_cards_sdk.get_card_view(old_token)
+		self.assertEqual(gift_cards_sdk.get_card_view(new_token)["code"], new_code)
+
+		with self.set_user(self.other_shopper):
+			self.assertNotIn(card_name, {card["name"] for card in gift_cards_sdk.list_my_gift_cards()})
+			cart_sdk.add_lines([{"item_code": self.item, "qty": 1}])
+			with self.assertRaises(GiftCardRedemptionError):
+				cart_sdk.apply_code(old_code, kind="gift_card")
+
+		with self.set_user(self.shopper):
+			self.assertIn(card_name, {card["name"] for card in gift_cards_sdk.list_my_gift_cards()})
+
+		with self.set_user("Administrator"):
+			update_gift_card(card_name, send_to_recipient=0)
+
+		cleared = frappe.db.get_value(
+			"Commera Gift Card",
+			card_name,
+			["send_to_recipient", "recipient_email", "recipient_name", "public_token"],
+			as_dict=True,
+		)
+		self.assertEqual(
+			(cleared.send_to_recipient, cleared.recipient_email, cleared.recipient_name), (0, None, None)
+		)
+		self.assertNotEqual(cleared.public_token, new_token)
+		self.assertIsNone(find_gift_card_by_code(new_code))
+
+		with self.set_user(self.shopper):
+			self.assertNotIn(card_name, {card["name"] for card in gift_cards_sdk.list_my_gift_cards()})
+
 
 class TestStorefrontGiftCardViewApi(GiftCardStorefrontSdkBase):
 	def test_get_card_view_returns_qr_svg_formatted_code_status_flags_and_private_headers(self):

@@ -505,6 +505,42 @@ class TestGiftCardCsvMigrationImport(GiftCardBulkBreakageBase):
 		)
 		self.assertEqual(gl_delta, 50.0)
 
+	def test_csv_import_rejects_ambiguous_customer_email(self):
+		from commera.api.admin.gift_cards import bulk_issue_gift_cards
+
+		shared_email = f"shared-gc-{frappe.generate_hash(length=6)}@example.com"
+		customer_one = frappe.get_doc(
+			{
+				"doctype": "Customer",
+				"customer_name": f"ZZ Shared First {frappe.generate_hash(length=6)}",
+				"customer_type": "Individual",
+				"email_id": shared_email,
+			}
+		).insert(ignore_permissions=True)
+		customer_two = frappe.get_doc(
+			{
+				"doctype": "Customer",
+				"customer_name": f"ZZ Shared Second {frappe.generate_hash(length=6)}",
+				"customer_type": "Individual",
+				"email_id": shared_email,
+			}
+		).insert(ignore_permissions=True)
+
+		csv_content = (
+			"code,balance,customer\n"
+			f"AMBIG-1001-AAAA,50.00,{shared_email}\n"
+			f"EXACT-1002-BBBB,75.00,{customer_one.name}\n"
+		)
+		with self.set_user(self.admin_user):
+			result = bulk_issue_gift_cards(mode="import", csv_content=csv_content, post_gl=0)
+
+		self.assertEqual(result["created_count"], 1)
+		self.assertEqual(result["skipped_count"], 1)
+		self.assertEqual(result["errors"][0]["row"], 2)
+		self.assertIn("Multiple customers", result["errors"][0]["message"])
+		self.assertEqual(result["gift_cards"][0]["customer"], customer_one.name)
+		self.assertNotEqual(result["gift_cards"][0]["customer"], customer_two.name)
+
 
 class TestGiftCardBreakageRecognition(GiftCardBulkBreakageBase):
 	def get_account_net_credit(self, account: str) -> float:

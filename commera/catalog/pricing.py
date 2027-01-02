@@ -170,7 +170,18 @@ def upsert_item_prices(
 	normalized = {
 		(cstr(item_code), price_list): flt(rate) for (item_code, price_list), rate in rate_by_key.items()
 	}
-	existing_price_by_key = get_base_price_rows_by_key(item_codes, [default_price_list, sale_price_list])
+	price_lists = list(
+		dict.fromkeys(
+			price_list
+			for price_list in (
+				default_price_list,
+				sale_price_list,
+				*(price_list for _item_code, price_list in normalized),
+			)
+			if price_list
+		)
+	)
+	existing_price_by_key = get_base_price_rows_by_key(item_codes, price_lists)
 	check_compare_at_not_below_price(existing_price_by_key, normalized, overwrite_existing)
 
 	price_rows_to_insert = []

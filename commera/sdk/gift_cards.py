@@ -258,7 +258,11 @@ def get_shopper_gift_card_condition(card, user: str):
 	email = cstr(frappe.db.get_value("User", user, "email")).strip().lower()
 	if email:
 		conditions.append((card.send_to_recipient == 0) & (Lower(card.purchaser_email) == email))
-		conditions.append((Lower(card.recipient_email) == email) & (card.status != ledger.STATUS_SCHEDULED))
+		conditions.append(
+			(card.send_to_recipient == 1)
+			& (Lower(card.recipient_email) == email)
+			& (card.status != ledger.STATUS_SCHEDULED)
+		)
 	party = get_party(user, create=False)
 	if party and has_single_portal_user(party.name):
 		conditions.append(

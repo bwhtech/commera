@@ -23,27 +23,7 @@ def is_order_paid_for_gift_cards(sales_order) -> bool:
 	"""Paid orders have zero remaining due (covered by payments or a 100% discounted total)."""
 	if cint(sales_order.docstatus) != 1:
 		return False
-	if flt(get_order_due(sales_order), ledger.get_currency_precision(sales_order.currency)) <= 0:
-		return True
-	return bool(
-		frappe.db.exists(
-			"Sales Invoice",
-			{
-				"docstatus": 1,
-				"is_return": 0,
-				"outstanding_amount": ("<=", 0),
-				"name": (
-					"in",
-					frappe.get_all(
-						"Sales Invoice Item",
-						filters={"sales_order": sales_order.name, "docstatus": 1},
-						pluck="parent",
-					)
-					or [""],
-				),
-			},
-		)
-	)
+	return flt(get_order_due(sales_order), ledger.get_currency_precision(sales_order.currency)) <= 0
 
 
 def fulfill_order_gift_cards(sales_order_name: str, *, require_paid: bool = True) -> list[str]:

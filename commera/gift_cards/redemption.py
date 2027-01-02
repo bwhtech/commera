@@ -495,6 +495,7 @@ def _create_holds_for_quotation(quotation, positive: list[dict], *, ttl_minutes:
 					"expires_at": expires_at,
 				}
 			)
+			hold.flags._commera_hold_write = True
 			hold.insert(ignore_permissions=True)
 			hold_names.append(hold.name)
 	return hold_names

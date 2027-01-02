@@ -7235,3 +7235,9 @@ Select the URL and copy it manually.,حدّد الرابط وانسخه يدوي
 Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
+Multiple customers match {0}. Use the customer ID instead.,يطابق أكثر من عميل {0}. استخدم معرّف العميل بدلًا من ذلك.
+Gift cards must be created through the gift card ledger.,يجب إنشاء بطاقات الهدايا من خلال سجل بطاقات الهدايا.
+Gift cards must be updated through the gift card ledger.,يجب تحديث بطاقات الهدايا من خلال سجل بطاقات الهدايا.
+Field {0} cannot be edited directly. Use the gift card actions instead.,لا يمكن تعديل الحقل {0} مباشرةً. استخدم إجراءات بطاقة الهدايا بدلًا من ذلك.
+Gift card holds are managed automatically during checkout.,تُدار حجوزات بطاقات الهدايا تلقائيًا أثناء إتمام الطلب.
+Redacted webhook deliveries cannot be replayed.,لا يمكن إعادة تشغيل عمليات تسليم الويب هوك المنقّحة.

@@ -456,9 +456,13 @@ def validate_gift_card_price_updates(
 	if not pairs:
 		return
 
-	rate_by_key = {key: flt(row.price_list_rate) for key, row in existing_price_by_key.items()}
+	pair_price_lists = list({price_list for pair in pairs for price_list in pair})
+	rate_by_key = get_active_item_price_rates(gift_cards, pair_price_lists)
+	for key, row in existing_price_by_key.items():
+		if key[0] in gift_cards:
+			rate_by_key[key] = flt(row.price_list_rate)
 	for key, rate in new_rate_by_key.items():
-		if overwrite_existing or key not in rate_by_key:
+		if key[0] in gift_cards and (overwrite_existing or key not in existing_price_by_key):
 			rate_by_key[key] = flt(rate)
 
 	for item_code in gift_cards:
@@ -467,6 +471,35 @@ def validate_gift_card_price_updates(
 			sale_rate = rate_by_key.get((item_code, sale_list))
 			if default_rate is not None and sale_rate is not None and flt(sale_rate) < flt(default_rate):
 				frappe.throw(_("Compare-at sale pricing is not allowed on gift card products."))
+
+
+def get_active_item_price_rates(
+	item_codes: set[str] | list[str], price_lists: list[str]
+) -> dict[tuple[str, str], float]:
+	if not item_codes or not price_lists:
+		return {}
+	today_date = nowdate()
+	item_price = frappe.qb.DocType("Item Price")
+	rows = (
+		frappe.qb.from_(item_price)
+		.select(item_price.item_code, item_price.price_list, item_price.price_list_rate)
+		.where(
+			item_price.item_code.isin(list(item_codes))
+			& item_price.price_list.isin(price_lists)
+			& (item_price.selling == 1)
+			& ((item_price.valid_from.isnull()) | (item_price.valid_from <= today_date))
+			& ((item_price.valid_upto.isnull()) | (item_price.valid_upto >= today_date))
+		)
+		.orderby(item_price.valid_from.isnull())
+		.orderby(item_price.valid_from, order=frappe.qb.desc)
+		.orderby(item_price.modified, order=frappe.qb.desc)
+		.run(as_dict=True)
+	)
+	rates: dict[tuple[str, str], float] = {}
+	for row in rows:
+		key = (cstr(row.item_code), cstr(row.price_list))
+		rates.setdefault(key, flt(row.price_list_rate))
+	return rates
 
 
 def get_active_item_price_rate(
