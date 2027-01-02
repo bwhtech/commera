@@ -6,9 +6,15 @@ from typing import ClassVar
 
 import frappe
 from frappe.search.sqlite_search import (
+	FREQUENCY_BOOST_FACTOR,
 	MAX_EDIT_DISTANCE,
+	MAX_FREQUENCY_BOOST,
 	MAX_RERANK_CANDIDATES,
+	MAX_SPELLING_SUGGESTIONS,
+	MIN_SIMILARITY_THRESHOLD,
 	MIN_WORD_LENGTH,
+	SIMILARITY_SEQUENCE_WEIGHT,
+	SIMILARITY_TRIGRAM_WEIGHT,
 	SQLiteSearch,
 	strip_surrogates,
 )
@@ -22,6 +28,7 @@ from commera.search.engine import (
 	CARD_COLUMNS,
 	MIN_QUERY_LENGTH,
 	SearchEngineBase,
+	bound_search_query,
 	empty_facets,
 	empty_typeahead,
 	is_query_too_short,
@@ -51,6 +58,8 @@ SQLITE_PARAM_CHUNK_SIZE = 500
 
 # Ceiling for the edit-distance fallback below; beyond 2 edits the "correction" is a different word.
 MAX_EDIT_DISTANCE_FALLBACK = 2
+MAX_CORRECTION_WORD_LENGTH = 40
+MAX_TRIGRAM_CANDIDATES = 100
 
 SEARCH_CLASS_PATH = "commera.search.sqlite_product_search.SqliteProductSearch"
 CORE_BUILD_INDEX = "frappe.search.sqlite_search.build_index"
@@ -931,6 +940,7 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 
 	def fts_query_for(self, term):
 		"""Expanded + escaped FTS5 MATCH string for a term, or "" when too short / index missing."""
+		term = bound_search_query(term)
 		if is_query_too_short(term) or not self.index_exists():
 			return ""
 		expanded_query, _corrections = self._expand_query_with_corrections(term)
@@ -975,6 +985,7 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 		return rows[0]["count"] if rows else 0
 
 	def typeahead(self, query, limit=6):
+		query = bound_search_query(query)
 		if is_query_too_short(query) or not self.index_exists():
 			return empty_typeahead()
 
@@ -1043,27 +1054,88 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 		"""Query with each unknown word swapped for its best vocabulary match, plus the corrections map."""
 		expanded_terms = []
 		corrections = {}
+		resolved = {}
 
-		for typed in query.strip().split():
+		for typed in bound_search_query(query).split():
 			word = arabic_word_forms(typed)[0]
-			if self.is_known_word(word):
+			if len(word) > MAX_CORRECTION_WORD_LENGTH:
 				expanded_terms.append(word)
 				continue
 
-			similar_words = self._find_similar_words(word)
+			if word in resolved:
+				replacement = resolved[word]
+				expanded_terms.append(replacement)
+				if replacement != word and replacement != word.lower():
+					corrections[typed] = replacement
+				continue
+
+			if self.is_known_word(word):
+				resolved[word] = word
+				expanded_terms.append(word)
+				continue
+
+			candidates = self.fetch_trigram_candidates(word)
+			similar_words = self._find_similar_words(word, candidates=candidates)
 			if similar_words and similar_words[0] != word:
+				resolved[word] = similar_words[0]
 				expanded_terms.append(similar_words[0])
 				corrections[typed] = similar_words[0]
 				continue
 
-			edit_distance_word = self.find_edit_distance_correction(word)
+			edit_distance_word = self.find_edit_distance_correction(word, candidates=candidates)
 			if edit_distance_word and edit_distance_word != word.lower():
+				resolved[word] = edit_distance_word
 				expanded_terms.append(edit_distance_word)
 				corrections[typed] = edit_distance_word
 			else:
+				resolved[word] = word
 				expanded_terms.append(word)
 
 		return " ".join(expanded_terms), corrections if corrections else None
+
+	def _find_similar_words(
+		self,
+		word,
+		max_suggestions=MAX_SPELLING_SUGGESTIONS,
+		min_similarity=MIN_SIMILARITY_THRESHOLD,
+		*,
+		candidates=None,
+	):
+		"""Find similar words from a bounded trigram candidate set."""
+		word = word.lower()
+		if len(word) < MIN_WORD_LENGTH or len(word) > MAX_CORRECTION_WORD_LENGTH:
+			return []
+		word_trigrams = self._generate_trigrams(word)
+		if not word_trigrams:
+			return []
+
+		if candidates is None:
+			candidates = self.fetch_trigram_candidates(word)
+		if not candidates:
+			return []
+
+		similarities = []
+		word_trigram_set = set(word_trigrams)
+		word_length = len(word)
+		for candidate_word, freq, candidate_length, _shared in candidates:
+			if abs(candidate_length - word_length) > MAX_EDIT_DISTANCE:
+				continue
+			candidate_trigrams = set(self._generate_trigrams(candidate_word))
+			union = len(word_trigram_set | candidate_trigrams)
+			trigram_similarity = len(word_trigram_set & candidate_trigrams) / union if union > 0 else 0
+			if trigram_similarity < 0.3:
+				continue
+			seq_similarity = difflib.SequenceMatcher(None, word, candidate_word).ratio()
+			combined_similarity = (
+				trigram_similarity * SIMILARITY_TRIGRAM_WEIGHT + seq_similarity * SIMILARITY_SEQUENCE_WEIGHT
+			)
+			frequency_boost = min(MAX_FREQUENCY_BOOST, 1.0 + (freq / FREQUENCY_BOOST_FACTOR))
+			final_score = combined_similarity * frequency_boost
+			if final_score >= min_similarity:
+				similarities.append((candidate_word, final_score))
+
+		similarities.sort(key=lambda item: item[1], reverse=True)
+		return [candidate for candidate, _score in similarities[:max_suggestions]]
 
 	def is_known_word(self, word):
 		"""In the vocabulary. An Arabic word also counts when one of its forms starts a vocabulary word."""
@@ -1086,7 +1158,10 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 			return False
 
 	def fetch_trigram_candidates(self, word):
-		"""Vocabulary words sharing at least one trigram with `word`."""
+		"""Vocabulary words sharing at least one trigram with `word`, capped by shared trigrams and frequency."""
+		word = word.lower()
+		if len(word) < MIN_WORD_LENGTH or len(word) > MAX_CORRECTION_WORD_LENGTH:
+			return []
 		word_trigrams = self._generate_trigrams(word)
 		if not word_trigrams:
 			return []
@@ -1103,20 +1178,22 @@ class SqliteProductSearch(SQLiteSearch, SearchEngineBase):
 				GROUP BY t.word, v.frequency, v.length
 				HAVING shared_trigrams >= 1
 				ORDER BY shared_trigrams DESC, v.frequency DESC
+				LIMIT ?
 			""",
-				(*word_trigrams, len(word), MAX_EDIT_DISTANCE),
+				(*word_trigrams, len(word), MAX_EDIT_DISTANCE, MAX_TRIGRAM_CANDIDATES),
 				read_only=True,
 			)
 		except sqlite3.Error:
 			return []
 
-	def find_edit_distance_correction(self, word):
+	def find_edit_distance_correction(self, word, *, candidates=None):
 		"""Best vocabulary correction for a genuine miss, ranked by Levenshtein distance."""
 		word = word.lower()
-		if len(word) < MIN_WORD_LENGTH:
+		if len(word) < MIN_WORD_LENGTH or len(word) > MAX_CORRECTION_WORD_LENGTH:
 			return None
 
-		candidates = self.fetch_trigram_candidates(word)
+		if candidates is None:
+			candidates = self.fetch_trigram_candidates(word)
 		if not candidates:
 			return None
 

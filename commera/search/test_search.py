@@ -158,6 +158,44 @@ class TestStorefrontSearch(SearchCatalogue, IntegrationTestCase):
 		cards = get_typeahead(SEARCH_TOKEN)["products"]
 		self.assertEqual({card["name"] for card in cards}, {self.red, self.blue})
 
+	def test_overlong_search_query_is_capped_before_expansion(self):
+		long_query = " ".join(f"zzmiss{index:02d}" for index in range(40))
+		checked_words = []
+		original = SqliteProductSearch.is_known_word
+
+		def spy(engine, word):
+			checked_words.append(word)
+			return original(engine, word)
+
+		with patch.object(SqliteProductSearch, "is_known_word", spy):
+			result = get_typeahead(long_query)
+
+		self.assertLessEqual(len(result["query"].split()), 10)
+		self.assertLessEqual(len(result["query"]), 200)
+		self.assertLessEqual(len(checked_words), 10)
+
+	def test_trigram_candidates_query_is_capped(self):
+		engine = SqliteProductSearch()
+
+		def seed_vocabulary(cursor):
+			for index in range(150):
+				word = f"zzx{index:03d}"
+				cursor.execute(
+					"INSERT OR REPLACE INTO search_vocabulary (word, frequency, length) VALUES (?, ?, ?)",
+					(word, 1, len(word)),
+				)
+				for trigram in engine._generate_trigrams(word):
+					cursor.execute(
+						"INSERT OR REPLACE INTO search_trigrams (trigram, word) VALUES (?, ?)",
+						(trigram, word),
+					)
+
+		engine._with_connection(seed_vocabulary)
+		candidates = engine.fetch_trigram_candidates("zzx999")
+		self.assertGreater(len(candidates), 0)
+		self.assertLessEqual(len(candidates), 100)
+		self.assertEqual(engine.fetch_trigram_candidates("z" * 60), [])
+
 	# -- facets ----------------------------------------------------------------------------------
 
 	def test_facets_reflect_indexed_catalogue(self):

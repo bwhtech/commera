@@ -15,7 +15,7 @@ from commera.localization.content import SHOP_WIDE
 from commera.localization.languages import StorefrontLanguages
 from commera.localization.market_prices import MarketPrices
 from commera.search import query as search_query
-from commera.search.engine import CARD_COLUMNS
+from commera.search.engine import CARD_COLUMNS, bound_search_query
 from commera.search.record_builder import images_for_variants, sizes_for_variants
 from commera.search.translations import TITLE_FIELDS, get_search_languages, get_search_markets
 
@@ -372,6 +372,7 @@ def filtered_products_query(
 
 
 def search_condition(search):
+	search = bound_search_query(search)
 	style_attribute_variant = DocType("Style Attribute Variant")
 	item = DocType("Item")
 	condition = (
