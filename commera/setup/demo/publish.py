@@ -2,19 +2,23 @@
 
 import frappe
 
-from commera.commera.doctype.bulk_publish_variants.bulk_publish_variants import save_publish_state
+from commera.catalog.publish import get_writable_variants, save_publish_state
 
 
 def publish_all_demo_items():
 	"""Publish all demo product items to website"""
+	frappe.has_permission("Style Attribute Variant", "write", throw=True)
 
 	print("Publishing demo items to website...")
 
 	# Fix Style Attribute Variant routes (remove language prefix)
 	savs = frappe.get_all("Style Attribute Variant", fields=["name", "route"])
+	writable = set(get_writable_variants([sav.name for sav in savs]))
 	sav_fixed = 0
 
 	for sav in savs:
+		if sav.name not in writable:
+			continue
 		if sav.route:
 			clean_route = sav.route.replace("en/products/", "").replace("ar/products/", "")
 			if clean_route != sav.route:
@@ -25,7 +29,7 @@ def publish_all_demo_items():
 	to_publish = [
 		sav.name
 		for sav in frappe.get_all("Style Attribute Variant", filters={"is_published": 0}, fields=["name"])
-		if frappe.db.exists("Color Size Item", {"parent": sav.name})
+		if sav.name in writable and frappe.db.exists("Color Size Item", {"parent": sav.name})
 	]
 	# Through the bulk publisher, which also updates the search index and announces product_updated.
 	save_publish_state(1, to_publish)

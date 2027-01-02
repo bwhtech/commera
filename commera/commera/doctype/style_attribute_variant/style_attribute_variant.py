@@ -179,6 +179,7 @@ class StyleAttributeVariant(Document):
 
 	@frappe.whitelist(methods=["POST"])
 	def save_size_prices(self, size_prices: list | str):
+		self.check_permission("write")
 		frappe.has_permission("Item Price", ptype="write", throw=True)
 		frappe.has_permission("Item Price", ptype="create", throw=True)
 		check_price_is_editable(self.item_style)
@@ -211,6 +212,8 @@ class StyleAttributeVariant(Document):
 		valuation_rates: dict | str | None = None,
 		request_key: str | None = None,
 	):
+		self.check_permission("write")
+		check_stock_receipt_permission()
 		return run_once_per_request_key(
 			"desk.receive_stock",
 			request_key,
@@ -219,7 +222,8 @@ class StyleAttributeVariant(Document):
 		)
 
 	def book_stock_receipt(self, received_quantities: dict | str, valuation_rates: dict | str | None) -> str:
-		frappe.has_permission("Stock Entry", ptype="create", throw=True)
+		self.check_permission("write")
+		check_stock_receipt_permission()
 
 		received_quantities = frappe.parse_json(received_quantities)
 		if not isinstance(received_quantities, dict):
@@ -277,6 +281,11 @@ class StyleAttributeVariant(Document):
 		if not self.sizes:
 			self.is_published = False
 			frappe.msgprint(frappe._("Cannot publish without Sizes"))
+
+
+def check_stock_receipt_permission() -> None:
+	for permission_type in ("create", "submit"):
+		frappe.has_permission("Stock Entry", ptype=permission_type, throw=True)
 
 
 def ensure_stock_items(item_codes) -> None:

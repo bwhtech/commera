@@ -94,6 +94,16 @@ class TestErpnextImport(ProductOnboardingTestCase):
 			options.setdefault(option_by_variant[row.parent], set()).add((row.size, row.item_code))
 		return options
 
+	def test_publishing_an_import_needs_the_right_to_publish_products(self):
+		user = create_user("import-item-manager@example.com", "Item Manager")
+		log = create_configurator_log().name
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(user.name)
+
+		self.assertTrue(frappe.has_permission("Item", "create"))
+		with self.assertRaises(frappe.PermissionError):
+			publish_imported_products(log)
+
 	def make_quotation(self, item_code):
 		quotation = frappe.new_doc("Quotation")
 		quotation.quotation_to = "Customer"

@@ -38,5 +38,5 @@ def get_erpnext_import_status(job_id: str):
 
 @frappe.whitelist(methods=["POST"])
 def publish_imported_products(log: str):
-	frappe.has_permission("Item", "create", throw=True)
+	frappe.has_permission("Style Attribute Variant", "write", throw=True)
 	return erpnext_import.publish_imported_products(log)
