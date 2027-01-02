@@ -138,15 +138,24 @@ def resolve_picks_against_order(order, items) -> tuple[dict[str, float], float]:
 	if picks is None:
 		return remaining, 1.0
 
+	item_labels = {cstr(row.name): row.item_name or row.item_code for row in order.items}
 	selected: dict[str, float] = {}
+	problems: list[str] = []
 	for pick in picks:
 		detail = pick["so_detail"]
 		if detail not in remaining:
-			frappe.throw(_("Selected item is no longer available to pack."))
+			label = item_labels.get(detail) or detail
+			problems.append(_("{0}: no longer available to pack.").format(label))
+			continue
 		selected[detail] = selected.get(detail, 0.0) + pick["qty"]
 	for detail, qty in selected.items():
 		if qty > remaining[detail]:
-			frappe.throw(_("Cannot select more units than remain to ship."))
+			label = item_labels.get(detail) or detail
+			problems.append(
+				_("{0}: requested {1}, only {2} remaining to ship.").format(label, qty, remaining[detail])
+			)
+	if problems:
+		frappe.throw("\n".join(problems))
 	return selected, compute_order_pick_ratio(order, remaining, selected)
 
 

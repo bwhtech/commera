@@ -105,7 +105,12 @@ def has_studio_islands() -> bool:
 
 def check_studio_islands():
 	if not has_studio_islands():
-		frappe.throw(_("Custom plugins need a newer version of Frappe."), frappe.PermissionError)
+		frappe.throw(
+			_(
+				"Custom plugins require a newer version of Frappe with Studio App island support (publish_as_island)."
+			),
+			frappe.PermissionError,
+		)
 
 
 def can_build_custom_plugins(user: str | None = None) -> bool:

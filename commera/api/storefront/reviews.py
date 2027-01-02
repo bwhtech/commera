@@ -44,10 +44,10 @@ def submit_review(variant: str, rating: int, review_title: str | None = None, co
 	"""Not buyer-gated on purpose — the Verified Purchase badge distinguishes a reviewer who actually
 	ordered. Always lands unpublished."""
 	if frappe.session.user == "Guest":
-		frappe.throw(_("Sign in to write a review"))
+		frappe.throw(_("Sign in to write a review"), frappe.PermissionError)
 
-	if not frappe.db.exists("Style Attribute Variant", variant):
-		frappe.throw(_("Product not found"))
+	if not frappe.db.exists("Style Attribute Variant", {"name": variant, "is_published": 1}):
+		frappe.throw(_("Product not found"), frappe.DoesNotExistError)
 
 	rating = cint(rating)
 	if not 1 <= rating <= 5:
@@ -56,7 +56,11 @@ def submit_review(variant: str, rating: int, review_title: str | None = None, co
 	review_title = cstr(review_title).strip()[:MAX_REVIEW_TITLE_LENGTH]
 	comment = cstr(comment).strip()
 	if len(comment) > MAX_COMMENT_LENGTH:
-		frappe.throw(_("Review is too long"))
+		frappe.throw(
+			_("Review must be {0} characters or fewer (currently {1}).").format(
+				MAX_COMMENT_LENGTH, len(comment)
+			)
+		)
 
 	if frappe.db.exists("Product Review", {"variant": variant, "owner": frappe.session.user}):
 		frappe.throw(_("You have already reviewed this product"))
@@ -96,10 +100,10 @@ def update_review(name: str, rating: int, review_title: str | None = None, comme
 	"""Every edit goes back through moderation: an approved review that could be silently rewritten
 	would put unvetted text straight on the storefront."""
 	if frappe.session.user == "Guest":
-		frappe.throw(_("Sign in to edit your review"))
+		frappe.throw(_("Sign in to edit your review"), frappe.PermissionError)
 
 	if frappe.db.get_value("Product Review", name, "owner") != frappe.session.user:
-		frappe.throw(_("Review not found"))
+		frappe.throw(_("Review not found"), frappe.DoesNotExistError)
 
 	rating = cint(rating)
 	if not 1 <= rating <= 5:
@@ -108,7 +112,11 @@ def update_review(name: str, rating: int, review_title: str | None = None, comme
 	review_title = cstr(review_title).strip()[:MAX_REVIEW_TITLE_LENGTH]
 	comment = cstr(comment).strip()
 	if len(comment) > MAX_COMMENT_LENGTH:
-		frappe.throw(_("Review is too long"))
+		frappe.throw(
+			_("Review must be {0} characters or fewer (currently {1}).").format(
+				MAX_COMMENT_LENGTH, len(comment)
+			)
+		)
 
 	review = frappe.get_doc("Product Review", name)
 	review.rating = rating

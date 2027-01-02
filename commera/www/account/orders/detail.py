@@ -16,7 +16,11 @@ def get_context(context):
 	order_access = get_order_access(order_id, frappe.form_dict.get("key"))
 	if not order_access:
 		if frappe.session.user == "Guest":
-			raise frappe.PermissionError
+			redirect_to = f"{url('/account/orders/detail')}?order_id={frappe.utils.quote(order_id)}"
+			frappe.flags.redirect_location = (
+				f"{url('/account/login')}?redirect-to={frappe.utils.quote(redirect_to)}"
+			)
+			raise frappe.Redirect(302)
 		frappe.redirect(url("/account/orders"))
 	_, order_details = get_orders_list([order_id], owned_only=order_access == OWNER_ACCESS)
 	if not order_details:

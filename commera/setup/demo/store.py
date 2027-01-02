@@ -152,13 +152,31 @@ def can_install_demo() -> bool:
 
 
 def require_demo_site():
-	if not can_install_demo():
-		frappe.throw(frappe._("Demo installation requires a dedicated demo site without customer orders."))
+	site = frappe.local.site or "<site>"
+	if not cint(frappe.conf.get("commera_allow_demo_install")):
+		frappe.throw(
+			frappe._(
+				"Demo installation is disabled on {0}. Enable it on a dedicated demo site with: "
+				"bench --site {0} set-config commera_allow_demo_install 1"
+			).format(site)
+		)
+	if has_real_orders():
+		frappe.throw(
+			frappe._("Refusing to seed demo data on {0}: non-demo customer orders already exist.").format(
+				site
+			)
+		)
 
 
 def install_store_demo():
 	"""Seed a demo storefront end to end in the company's own currency. Safe to re-run."""
 	require_demo_site()
+	if not frappe.db.exists("Shop Theme"):
+		frappe.throw(
+			frappe._(
+				"No Shop Theme records found. Run `bench --site {0} migrate` before installing demo data."
+			).format(frappe.local.site or "<site>")
+		)
 	company = get_demo_company()
 	currency, country = frappe.db.get_value("Company", company, ["default_currency", "country"])
 	profile = get_currency_profile(currency)

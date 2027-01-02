@@ -20,7 +20,10 @@ function editorFixture() {
   common.__ = (text) => text
   common.toast = { error: (message) => errors.push(message), success() {} }
   const field = loadComponent('components/translations/TranslationField', {
-    ...common, uploadTranslationImage, useFileUpload: () => ({ upload: () => response, progress: Vue.ref(35) }),
+    ...common,
+    uploadTranslationImage,
+    uploadErrorMessage: (error) => error?.message || 'Upload failed',
+    useFileUpload: () => ({ upload: () => response, progress: Vue.ref(35) }),
   })
   const record = loadComponent('components/translations/TranslationRecord', {
     ...common, TranslationField: field, ...status,

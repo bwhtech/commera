@@ -204,7 +204,7 @@ class TestStorefrontCart(ProductDetailPriceTestCase):
 		with self.assertRaises(frappe.ValidationError) as refusal:
 			update_lines([{"line_id": line_id, "qty": 3}])
 
-		self.assertEqual(str(refusal.exception), "You can add at most 2 of an item.")
+		self.assertEqual(str(refusal.exception), f"You can add at most 2 of {self.item_code} (requested 3).")
 
 	def test_a_zero_quantity_removes_the_line(self):
 		line_id = add_lines([{"item_code": self.item_code, "qty": 1}])["lines"][0]["line_id"]

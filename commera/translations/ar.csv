@@ -7235,3 +7235,98 @@ Select the URL and copy it manually.,حدّد الرابط وانسخه يدوي
 Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
+Code {0} could not be applied: {1},تعذّر تطبيق الرمز {0}: {1}
+Please check the code and try again.,يرجى التحقق من الرمز والمحاولة مرة أخرى.
+This payment method is not available. Choose another payment method to continue.,طريقة الدفع هذه غير متاحة. اختر طريقة دفع أخرى للمتابعة.
+Could not start payment. Please try again.,تعذّر بدء الدفع. يرجى المحاولة مرة أخرى.
+Could not save pickup location. Please try again.,تعذّر حفظ موقع الاستلام. يرجى المحاولة مرة أخرى.
+Could not save address. Please check your details and try again.,تعذّر حفظ العنوان. يرجى التحقق من التفاصيل والمحاولة مرة أخرى.
+Dismiss,إغلاق
+Refresh order totals,تحديث إجماليات الطلب
+Review cart,مراجعة السلة
+Your session expired. Please sign in again.,انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى.
+This changed elsewhere. Refresh and try again.,تم تغيير هذا في مكان آخر. حدّث الصفحة وحاول مرة أخرى.
+Too many attempts. Please wait a moment and try again.,محاولات كثيرة جدًا. يرجى الانتظار لحظة والمحاولة مرة أخرى.
+The store is temporarily unavailable. Please try again in a moment.,المتجر غير متاح مؤقتًا. يرجى المحاولة مرة أخرى بعد لحظة.
+Something went wrong. Please try again.,حدث خطأ ما. يرجى المحاولة مرة أخرى.
+This product could not be created. Check the Error Log for details.,تعذّر إنشاء هذا المنتج. راجع سجل الأخطاء للتفاصيل.
+Photos for this product could not be attached. Check the Error Log for details.,تعذّر إرفاق صور هذا المنتج. راجع سجل الأخطاء للتفاصيل.
+We couldn't cancel order {0} right now. Your order hasn't been changed — please try again or contact the store.,تعذّر إلغاء الطلب {0} الآن. لم يتغيّر طلبك — يرجى المحاولة مرة أخرى أو التواصل مع المتجر.
+Address {0} not found.,العنوان {0} غير موجود.
+Address {0} is linked to an existing order and can't be deleted.,العنوان {0} مرتبط بطلب حالي ولا يمكن حذفه.
+Delivery option {0} is no longer available for your address. Please choose another delivery option.,خيار التوصيل {0} لم يعد متاحًا لعنوانك. يرجى اختيار خيار توصيل آخر.
+{0} is temporarily unavailable. Please try again in a moment or choose another payment method.,{0} غير متاح مؤقتًا. يرجى المحاولة مرة أخرى بعد لحظة أو اختيار طريقة دفع أخرى.
+Payments with {0} are temporarily unavailable. Please choose another payment method or contact the store.,الدفع عبر {0} غير متاح مؤقتًا. يرجى اختيار طريقة دفع أخرى أو التواصل مع المتجر.
+Please check the details you entered and try again.,يرجى التحقق من التفاصيل التي أدخلتها والمحاولة مرة أخرى.
+The store took too long to respond. Please try again in a moment.,استغرق المتجر وقتًا طويلًا للاستجابة. يرجى المحاولة مرة أخرى بعد لحظة.
+The store took too long to respond. Please try again.,استغرق المتجر وقتًا طويلًا للاستجابة. يرجى المحاولة مرة أخرى.
+You appear to be offline. Check your connection and try again.,يبدو أنك غير متصل بالإنترنت. تحقّق من اتصالك وحاول مرة أخرى.
+Too many attempts. Please wait {0} seconds and try again.,محاولات كثيرة جدًا. يرجى الانتظار {0} ثانية والمحاولة مرة أخرى.
+Could not complete this refund. Try again.,تعذّر إتمام هذا الاسترداد. حاول مرة أخرى.
+Refund could not be completed,تعذّر إتمام الاسترداد
+Reload order status,إعادة تحميل حالة الطلب
+Check this value. This change is unsaved.,تحقّق من هذه القيمة. هذا التغيير غير محفوظ.
+Enter a valid amount of 0 or more.,أدخل مبلغًا صالحًا يساوي 0 أو أكثر.
+Enter a valid charge of 0 or more.,أدخل رسومًا صالحة تساوي 0 أو أكثر.
+Set quantity to {0},تعيين الكمية إلى {0}
+Couldn't save your latest changes. Check your connection.,تعذّر حفظ أحدث تغييراتك. تحقّق من اتصالك.
+No products match your search or filters.,لا توجد منتجات تطابق بحثك أو عوامل التصفية.
+Invalid code. Check the code or request a new one.,الرمز غير صالح. تحقّق من الرمز أو اطلب رمزًا جديدًا.
+Could not send a verification code. Please try again.,تعذّر إرسال رمز التحقق. يرجى المحاولة مرة أخرى.
+Enter the verification code sent to,أدخل رمز التحقق المرسل إلى
+Enter your name,أدخل اسمك
+Delete this saved address?,هل تريد حذف هذا العنوان المحفوظ؟
+Could not update your profile. Please try again.,تعذّر تحديث ملفك الشخصي. يرجى المحاولة مرة أخرى.
+Cart items,عناصر السلة
+Items to return,عناصر الإرجاع
+Wishlist items,عناصر المفضلة
+Review must be {0} characters or fewer (currently {1}).,يجب ألا يتجاوز التقييم {0} حرف (حاليًا {1}).
+Quote lines,بنود عرض السعر
+Order {0} is already cancelled.,الطلب {0} ملغى بالفعل.
+Order {0} has already shipped and can't be cancelled. You can request a return once it is delivered.,تم شحن الطلب {0} بالفعل ولا يمكن إلغاؤه. يمكنك طلب إرجاع بعد تسليمه.
+Order {0} has already been delivered and can't be cancelled. You can request a return instead.,تم تسليم الطلب {0} بالفعل ولا يمكن إلغاؤه. يمكنك طلب إرجاع بدلًا من ذلك.
+You do not have permission to cancel order {0}.,ليس لديك صلاحية لإلغاء الطلب {0}.
+{0}: no longer available to pack.,{0}: لم يعد متاحًا للتغليف.
+"{0}: requested {1}, only {2} remaining to ship.","{0}: المطلوب {1}، المتبقي للشحن {2} فقط."
+{0}: has already been returned or has a pending return.,{0}: تم إرجاعه بالفعل أو لديه طلب إرجاع قيد الانتظار.
+{0}: the return period for this item has expired (ended {1}).,{0}: انتهت فترة الإرجاع لهذا المنتج (انتهت في {1}).
+{0}: cannot be returned online. Contact the store.,{0}: لا يمكن إرجاعه عبر الإنترنت. تواصل مع المتجر.
+Gift card {0} currency {1} does not match {2}.,عملة بطاقة الهدايا {0} ({1}) لا تطابق {2}.
+Gift card {0} has no remaining balance.,لا يوجد رصيد متبقٍ في بطاقة الهدايا {0}.
+Too many wrong codes. Please request a new one.,رموز خاطئة كثيرة جدًا. يرجى طلب رمز جديد.
+Invalid code. Check the code or request a new one.,الرمز غير صالح. تحقّق من الرمز أو اطلب رمزًا جديدًا.
+Invalid OTP. Check the code or request a new one.,رمز التحقق غير صالح. تحقّق من الرمز أو اطلب رمزًا جديدًا.
+Could not load this plugin. Check your connection and reload the page.,تعذّر تحميل هذه الإضافة. تحقّق من اتصالك وأعد تحميل الصفحة.
+This plugin ran into an unexpected error. Reload the page or check its settings.,واجهت هذه الإضافة خطأ غير متوقع. أعد تحميل الصفحة أو راجع إعداداتها.
+Enter a whole number from 0 to {0}.,أدخل عددًا صحيحًا من 0 إلى {0}.
+Choose at least 1 item to return.,اختر عنصرًا واحدًا على الأقل للإرجاع.
+Pick a charge account to collect COD fees,اختر حساب الرسوم لتحصيل رسوم الدفع عند الاستلام
+"A COD charge is set, but no charge account is selected. Pick one below so checkout can apply the fee.","تم تعيين رسوم الدفع عند الاستلام، لكن لم يتم اختيار حساب رسوم. اختر حسابًا أدناه لتطبيق الرسوم عند الدفع."
+Review workflow,مراجعة سير العمل
+Enter an endpoint URL.,أدخل رابط نقطة النهاية.
+Endpoint URL must start with https://.,يجب أن يبدأ رابط نقطة النهاية بـ https://.
+Enter a valid URL starting with https://.,أدخل رابطًا صالحًا يبدأ بـ https://.
+Pick at least one event.,اختر حدثًا واحدًا على الأقل.
+Enter a minimum amount above zero.,أدخل حدًا أدنى أكبر من الصفر.
+Your session expired. Sign in again to continue.,انتهت صلاحية جلستك. سجّل الدخول مرة أخرى للمتابعة.
+This file is too large to upload. Choose a smaller file and try again.,هذا الملف كبير جدًا للرفع. اختر ملفًا أصغر وحاول مرة أخرى.
+Too many requests. Wait a moment and try again.,طلبات كثيرة جدًا. انتظر لحظة وحاول مرة أخرى.
+The store server is temporarily busy. Try again in a moment.,خادم المتجر مشغول مؤقتًا. حاول مرة أخرى بعد لحظة.
+This record was changed elsewhere. Reload to get the latest version before saving.,تم تعديل هذا السجل في مكان آخر. أعد التحميل للحصول على أحدث نسخة قبل الحفظ.
+You do not have permission to do this. Ask a site admin for access.,ليس لديك صلاحية للقيام بذلك. اطلب الوصول من مدير الموقع.
+"Check the file size and format, then try again.","تحقّق من حجم الملف وصيغته، ثم حاول مرة أخرى."
+Send date cannot be after the expiry date.,لا يمكن أن يكون تاريخ الإرسال بعد تاريخ الانتهاء.
+Enter a valid purchaser email address.,أدخل بريدًا إلكترونيًا صالحًا للمشتري.
+Mark 1 order as ready for pickup?,تحديد طلب واحد كجاهز للاستلام؟
+Mark 1 order as shipped?,تحديد طلب واحد كمُشحون؟
+Update {0} orders?,تحديث {0} طلبات؟
+Mark {0} orders as shipped?,تحديد {0} طلبات كمُشحونة؟
+"Submits Delivery Notes, deducts stock in ERPNext, and sends customer notifications where shipping emails are on.","يعتمد إشعارات التسليم، ويخصم المخزون في ERPNext، ويرسل إشعارات للعملاء عند تفعيل رسائل الشحن."
+Enter a percentage greater than -100%.,أدخل نسبة مئوية أكبر من -100%.
+{0} must be valid JSON.,يجب أن يكون {0} بصيغة JSON صالحة.
+{0} must be {1}.,يجب أن يكون {0} {1}.
+Quantity for {0} must be at least 1.,يجب أن تكون الكمية لـ {0} على الأقل 1.
+You can add at most {0} of {1} (requested {2}).,يمكنك إضافة {0} كحد أقصى من {1} (المطلوب {2}).
+{0} is not a recognized country. Choose a country from the list.,{0} ليست دولة معترفًا بها. اختر دولة من القائمة.
+Shipping settings,إعدادات الشحن
+Custom plugins require a newer version of Frappe with Studio App island support (publish_as_island).,تتطلب الإضافات المخصصة إصدارًا أحدث من Frappe يدعم Studio App islands (publish_as_island).

@@ -71,6 +71,10 @@ def ensure_performance_indexes():
 	for doctype, columns, index_name in PERFORMANCE_INDEXES:
 		if not frappe.db.table_exists(doctype):
 			continue
-		if not all(frappe.db.has_column(doctype, col) for col in columns):
+		missing = [col for col in columns if not frappe.db.has_column(doctype, col)]
+		if missing:
+			frappe.logger("commera").warning(
+				"Skipping index %s on %s: missing column(s) %s", index_name, doctype, ", ".join(missing)
+			)
 			continue
 		frappe.db.add_index(doctype, columns, index_name=index_name)

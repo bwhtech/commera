@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createSequence } from '../../src/utils/sequence.js'
-import { bulkSummary, runEach } from '../../src/utils/runEach.js'
+import { bulkFailureDetail, bulkSummary, runEach } from '../../src/utils/runEach.js'
 
 test('createSequence lets only the newest ticket write', () => {
   const sequence = createSequence()
@@ -67,4 +67,15 @@ test('bulkSummary names the partial failure and its first reason', () => {
     '1 of 3 orders marked fulfilled. 2 failed: Closed',
   )
   assert.equal(bulkSummary({ done: [], failed: [{ item: 'b', error: null }] }, orderSentences), '0 of 1 orders marked fulfilled. 1 failed')
+})
+
+test('bulkFailureDetail names failed items and groups distinct reasons', () => {
+  assert.equal(
+    bulkFailureDetail([
+      { item: 'SO-001', error: new Error('Insufficient stock') },
+      { item: 'SO-002', error: new Error('Awaiting confirmation') },
+      { item: 'SO-003', error: new Error('Insufficient stock') },
+    ]),
+    'SO-001, SO-003: Insufficient stock · SO-002: Awaiting confirmation',
+  )
 })

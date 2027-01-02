@@ -71,7 +71,9 @@ function clearPromptOnLeave(page) {
 async function loadAccess() {
 	try {
 		access.value = await getThemeAccess();
-	} catch {
-		// without access the view stays hidden
+	} catch (error) {
+		if (error?.status !== 403) {
+			console.error('[commera-builder] failed to load theme access:', error);
+		}
 	}
 }

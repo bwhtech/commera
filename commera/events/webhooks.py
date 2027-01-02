@@ -211,14 +211,23 @@ def deliver(event: CommeraEvent):
 	# A webhook turned off or unsubscribed since its last attempt is never posted to again.
 	fail_event_logs(event.id, keep_webhooks=subscribed)
 	for name in subscribed:
-		log = get_delivery_log(name, event)
-		if log.status == "Done":
-			continue
-		if send(frappe.get_doc("Commera Webhook", name), log, body):
-			save_log(log)
-		else:
-			save_failed_delivery(log)
-			failures.append(f"{name}: {log.error}")
+		try:
+			log = get_delivery_log(name, event)
+			if log.status == "Done":
+				continue
+			if send(frappe.get_doc("Commera Webhook", name), log, body):
+				save_log(log)
+			else:
+				save_failed_delivery(log)
+				failures.append(f"{name}: {log.error}")
+		except Exception as error:
+			# Isolate per-subscriber failures so one broken webhook cannot starve remaining subscribers.
+			frappe.log_error(
+				title=f"Webhook delivery failed for {name}"[:140],
+				reference_doctype="Commera Webhook",
+				reference_name=name,
+			)
+			failures.append(f"{name}: {type(error).__name__}: {error}")
 	if failures:
 		# The event queue rolls back a handler that raises, which would drop the logs and failure counts.
 		# nosemgrep: frappe-manual-commit  # deliveries run in jobs and record each attempt on its own

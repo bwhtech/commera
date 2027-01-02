@@ -122,7 +122,7 @@ def get_field_defaults(integration) -> dict:
 
 
 def can_test_connection(integration) -> bool:
-	"""Only registries with a test route offer it: Shiprocket's login resets the site-wide token."""
+	"""Only registries with a test route and a provider `test_connection` method offer connection tests."""
 	return bool(integration.get("offers_connection_test")) and hasattr(
 		get_controller(integration["settings_doctype"]), "test_connection"
 	)

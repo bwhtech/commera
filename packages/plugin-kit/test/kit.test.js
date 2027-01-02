@@ -108,17 +108,24 @@ const vue = (plugin, body = '<template><div class="p-2">hi</div></template>') =>
 const page = vue(`{ label: 'Print jobs', icon: 'printer' }`);
 
 describe('folder grammar', () => {
-	test('a typo in a placement folder fails and lists the valid places', async () => {
+	test('a typo in a placement folder fails with a suggestion and lists the valid places', async () => {
 		await buildFails(
 			{ 'ordr/cards/status/index.vue': vue(`{ label: 'Status' }`) },
-			/ordr\/cards\/status\/index\.vue declares a plugin block but ordr\/cards isn't a Commera placement; valid places:[\s\S]*order\/cards\/<name>\/index\.vue/,
+			/ordr\/cards\/status\/index\.vue declares a plugin block, but 'ordr\/cards' isn't a Commera placement \(did you mean 'order\/cards'\?\); valid places:[\s\S]*order\/cards\/<name>\/index\.vue/,
+		);
+	});
+
+	test('a single placement nested inside a subfolder tells the author to move it up', async () => {
+		await buildFails(
+			{ 'settings/general/index.vue': vue(`{ label: 'General' }`) },
+			/settings\/general\/index\.vue: 'settings' is a single placement; move this file to settings\/index\.vue/,
 		);
 	});
 
 	test('a placement one level too deep with a plugin block fails', async () => {
 		await buildFails(
 			{ 'pages/jobs/detail/index.vue': page },
-			/pages\/jobs\/detail\/index\.vue declares a plugin block but pages\/jobs isn't a Commera placement/,
+			/pages\/jobs\/detail\/index\.vue declares a plugin block, but 'pages\/jobs' isn't a Commera placement/,
 		);
 	});
 
@@ -239,12 +246,12 @@ describe('schema per placement', () => {
 		);
 	});
 
-	test("fullscreen takes only true, false or 'mobile'", async () => {
+	test("fullscreen takes only true, false, or 'mobile' and echoes the bad value", async () => {
 		await buildFails(
 			{
 				'pages/jobs/index.vue': vue(`{ label: 'Jobs', fullscreen: 'phone' }`),
 			},
-			/plugin\.fullscreen must be true, false or 'mobile'/,
+			/plugin\.fullscreen must be true, false, or 'mobile', got "phone"/,
 		);
 	});
 
@@ -808,10 +815,10 @@ describe('plugin.config', () => {
 			}),
 			(error) => {
 				for (const pattern of [
-					/sidebar\[0\]: name must be 1 to 40 lowercase letters/,
+					/sidebar\[0\]: name "Settings" must be 1 to 40 lowercase letters, digits, and hyphens/,
 					/sidebar\[1\]: plugin\.label is required/,
 					/sidebar\[2\]: run must be a function/,
-					/sidebar\[3\]: docs is already in sidebar/,
+					/sidebar\[3\]: 'docs' is already in sidebar/,
 				])
 					assert.match(error.message, pattern);
 				return true;

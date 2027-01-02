@@ -110,9 +110,10 @@ def get_product(handle: str) -> Product:
 
 @rate_limited_guest_api("GET", limit=600, seconds=60)
 def get_wishlist_prices(handles: list | str) -> list[dict]:
-	if isinstance(handles, str):
-		handles = frappe.parse_json(handles)
-	if not isinstance(handles, list) or len(handles) > 100:
+	from commera.platform.validation import parse_json_arg
+
+	handles = parse_json_arg(handles, list, _("Wishlist items"), default=[])
+	if len(handles) > 100:
 		frappe.throw(_("Invalid wishlist product list"), frappe.ValidationError)
 	if any(not isinstance(handle, str) or len(handle) > 140 for handle in handles):
 		frappe.throw(_("Invalid wishlist product list"), frappe.ValidationError)

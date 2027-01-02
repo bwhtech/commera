@@ -9,6 +9,7 @@ import Thumb from '../Thumb.vue'
 import SettingsCollectionControl from './SettingsCollectionControl.vue'
 import SettingsLinkControl from './SettingsLinkControl.vue'
 import SettingsProductsControl from './SettingsProductsControl.vue'
+import { uploadErrorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
 
 const NUMERIC_FIELDTYPES = ['Int', 'Float', 'Currency', 'Percent']
@@ -76,8 +77,9 @@ async function uploadFile(event) {
     // Public: these end up in storefront markup — share images, logos — not behind a login.
     const uploaded = await upload(file, { private: false })
     commit(uploaded.file_url)
-  } catch {
-    toast.error(__('Could not upload {0}', [file.name]))
+  } catch (error) {
+    const description = uploadErrorMessage(error)
+    if (description) toast.error(__('Could not upload {0}', [file.name]), { description })
   }
 }
 </script>

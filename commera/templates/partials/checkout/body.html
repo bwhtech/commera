@@ -15,6 +15,9 @@
             payment_mode: Alpine.$persist(null).as("payment_mode"),
             // 'idle', 'paying', then 'leaving' while the payment or order page loads.
             payment_status: 'idle',
+            payment_error: '',
+            payment_needs_refresh: false,
+            discount_notice: '',
             address_loading: false,
             removing_gift_card: null,
             payment_gateway_loading:false,
@@ -62,9 +65,13 @@
                 url.searchParams.delete("discount");
                 history.replaceState(null, "", url);
                 try {
-                    await frappe_call("/api/v2/method/commera.api.storefront.browser_cart.apply_discount_code", { code: discount });
+                    await frappe_call("/api/v2/method/commera.api.storefront.browser_cart.apply_discount_code", { code: discount }, "POST", { silent: true });
                     window.location.reload();
-                } catch (error) {}
+                } catch (error) {
+                    const notice_template = {{ _("Code {0} could not be applied: {1}") | tojson }};
+                    const reason = error.message || {{ _("Please check the code and try again.") | tojson }};
+                    this.discount_notice = String(notice_template).replace("{0}", discount).replace("{1}", reason);
+                }
             },
             get no_payment_due() {
                 return (this.charge_summary.amount_due ?? this.charge_summary.total) === 0;
@@ -102,9 +109,11 @@
             },
             async pay() {
                 if (this.payment_status !== 'idle') return;
+                this.payment_error = '';
+                this.payment_needs_refresh = false;
                 const selected_mode = !this.no_payment_due && get_available_payment_modes().find(payment_mode => payment_mode.key === this.payment_mode);
                 if (!this.no_payment_due && (!selected_mode || !selected_mode.enabled)) {
-                    toast({{ _("This payment method is not available.") | tojson }}, { type: "danger" })
+                    this.payment_error = {{ _("This payment method is not available. Choose another payment method to continue.") | tojson }};
                     return
                 }
                 this.payment_status = 'paying';
@@ -112,10 +121,13 @@
                 try {
                     response = await frappe_call(
                         "/api/v2/method/commera.api.storefront.browser_checkout.initiate_checkout_with_mode",
-                        { payment_mode: this.no_payment_due ? "" : this.payment_mode, expected_total: this.checkout_total }
+                        { payment_mode: this.no_payment_due ? "" : this.payment_mode, expected_total: this.checkout_total },
+                        "POST",
+                        { silent: true }
                     )
                 } catch (error) {
-                    // frappe_call has shown the error; the button is ready for another try.
+                    this.payment_error = error.message || {{ _("Could not start payment. Please try again.") | tojson }};
+                    this.payment_needs_refresh = error.type === 'CheckoutPriceChangedError';
                     this.payment_status = 'idle';
                     return;
                 }
@@ -174,7 +186,7 @@
         };
         try {
             const data = await frappe_call(
-                "/api/v2/method/commera.api.storefront.browser_checkout.update_quotation_address", { address: payload }
+                "/api/v2/method/commera.api.storefront.browser_checkout.update_quotation_address", { address: payload }, "POST", { silent: true }
             )
             toast(data.data.message, { type: "success" })
             state.charge_summary = data.data.checkout_summary;
@@ -182,6 +194,7 @@
             state.billing_address_filled = true;
         }
         catch (err) {
+            state.errors.push(err?.message || {{ _("Could not save pickup location. Please try again.") | tojson }});
         }
         finally {
             state.address_loading = false;
@@ -259,7 +272,7 @@
         };
         try {
             const response_data = await frappe_call(
-                "/api/v2/method/commera.api.storefront.browser_checkout.update_quotation_address", { address: payload }
+                "/api/v2/method/commera.api.storefront.browser_checkout.update_quotation_address", { address: payload }, "POST", { silent: true }
             )
             toast(response_data.data.message, { type: "success" })
             state.charge_summary = response_data.data.checkout_summary;
@@ -267,7 +280,7 @@
             state.billing_address_filled = true;
         }
         catch (err) {
-
+            state.errors.push(err?.message || {{ _("Could not save address. Please check your details and try again.") | tojson }});
         }
         finally {
             state.address_loading = false;
@@ -300,6 +313,11 @@
         </div>
     </div>
     {{ plugin_slot("checkout_banner") }}
+    <div x-show="discount_notice" x-cloak role="alert"
+        class="flex items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p x-text="discount_notice"></p>
+        <button type="button" class="shrink-0 underline cursor-pointer" @click="discount_notice = ''">{{ _('Dismiss') }}</button>
+    </div>
     <div class="flex items-baseline md:hidden">
         <h2 class="text-lg font-medium me-2 flex">
             {{_('TOTAL')}} ( {{ cart_quotation.total_qty|int }}&nbsp;<span class="">
@@ -452,6 +470,15 @@
                             {% endif %}
                             <img src="/assets/commera/images/cod.png" alt="" class="mt-3 -ms-1 h-6 object-contain">
                         </label>
+                    </div>
+                    <div x-show="payment_error" x-cloak role="alert"
+                        class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 space-y-2">
+                        <p class="whitespace-pre-line" x-text="payment_error"></p>
+                        <div class="flex flex-wrap gap-4">
+                            <button type="button" x-show="payment_needs_refresh" class="underline font-medium cursor-pointer"
+                                @click="window.location.reload()">{{ _('Refresh order totals') }}</button>
+                            <a class="underline" href="{{ url('/cart') | e }}">{{ _('Review cart') }}</a>
+                        </div>
                     </div>
                     <button @click="pay()" :disabled="payment_status !== 'idle'"
                         class="w-full items-center justify-center rounded-md bg-accent px-6 py-3 font-normal text-white opacity-90 hover:opacity-100 focus:ring-2 focus:ring-focus focus:outline-none cursor-pointer text-center mb-5 flex disabled:opacity-75" id="render_payment_gateway_btn">

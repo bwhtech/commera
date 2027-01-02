@@ -417,15 +417,19 @@ def delete_shopper_address(address_id: str):
 		frappe.throw(_("Address ID is required."))
 
 	if not is_shoppers_address(address_id):
-		frappe.throw(_("Cannot delete address"))
+		frappe.throw(_("Address {0} not found.").format(address_id), frappe.DoesNotExistError)
 
 	address_doc = frappe.get_doc("Address", address_id)
 
 	try:
 		address_doc.flags.ignore_permissions = True
 		address_doc.delete()
-	except Exception:
-		frappe.throw(_("This address is linked to an existing order and can't be deleted."))
+	except frappe.LinkExistsError:
+		frappe.throw(
+			_("Address {0} is linked to an existing order and can't be deleted.").format(
+				address_doc.address_title or address_id
+			)
+		)
 
 
 def validate_store_pickup(warehouse: str | None):

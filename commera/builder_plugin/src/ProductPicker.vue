@@ -28,7 +28,10 @@
 				<span class="min-w-0 flex-1 truncate text-sm text-ink-gray-8">{{ option.label }}</span>
 				<component :is="CheckIcon" v-if="option.value === selected" class="size-4 shrink-0 text-ink-gray-7" />
 			</button>
-			<p v-if="!options.length && !isSearching" class="px-1.5 py-2 text-p-sm text-ink-gray-5">
+			<p v-if="searchFailed && !isSearching" class="px-1.5 py-2 text-p-sm text-ink-red-7">
+				Could not search products. Try again.
+			</p>
+			<p v-else-if="!options.length && !isSearching" class="px-1.5 py-2 text-p-sm text-ink-gray-5">
 				{{ query ? `No products match "${query}".` : 'Your store has no products yet.' }}
 			</p>
 		</div>
@@ -52,6 +55,7 @@ const pageStore = usePageStore();
 const query = ref('');
 const options = ref(props.preview.options);
 const isSearching = ref(false);
+const searchFailed = ref(false);
 // with no product chosen, the canvas previews the newest one, which heads the first list
 const selected = computed(
 	() => pageStore.routeVariables.route || props.preview.options[0]?.value,
@@ -67,10 +71,19 @@ watch(query, (value) => {
 	// counted now, so a reply for the previous query is dropped while this one waits for its delay
 	const request = ++latest;
 	timer = setTimeout(async () => {
-		const results = await searchProducts(value.trim()).catch(() => []);
-		if (request !== latest) return;
-		options.value = results;
-		isSearching.value = false;
+		try {
+			const results = await searchProducts(value.trim());
+			if (request !== latest) return;
+			options.value = results;
+			searchFailed.value = false;
+		} catch (error) {
+			if (request !== latest) return;
+			console.error('[commera-builder] product search failed:', error);
+			options.value = [];
+			searchFailed.value = true;
+		} finally {
+			if (request === latest) isSearching.value = false;
+		}
 	}, SEARCH_DELAY_MS);
 });
 onBeforeUnmount(() => clearTimeout(timer));

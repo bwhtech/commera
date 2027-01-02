@@ -53,10 +53,10 @@ watch(settledNeedle, (term) => {
 // `immediate: false`: the palette is always in the DOM, so an eager fetch would hit the backend
 // on every page load.
 const searchParams = () => ({ search: searchTerm.value, page_length: LIMIT })
-const productsRequest = useAdminRead('catalog.get_products', { params: searchParams, immediate: false, refetch: true })
-const ordersRequest = useAdminRead('orders.get_orders', { params: searchParams, immediate: false, refetch: true })
-const customersRequest = useAdminRead('customers.get_customers', { params: searchParams, immediate: false, refetch: true })
-const collectionsRequest = useAdminRead('catalog.list_collections', { params: searchParams, immediate: false, refetch: true })
+const productsRequest = useAdminRead('catalog.get_products', { params: searchParams, immediate: false, refetch: true, quiet: true })
+const ordersRequest = useAdminRead('orders.get_orders', { params: searchParams, immediate: false, refetch: true, quiet: true })
+const customersRequest = useAdminRead('customers.get_customers', { params: searchParams, immediate: false, refetch: true, quiet: true })
+const collectionsRequest = useAdminRead('catalog.list_collections', { params: searchParams, immediate: false, refetch: true, quiet: true })
 
 const searchRequests = [productsRequest, ordersRequest, customersRequest, collectionsRequest]
 

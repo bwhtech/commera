@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { Alert, Button, Checkbox, Dialog, FormControl, Switch, TextInput, toast } from 'frappe-ui'
 import { trySubmit, useMethodAction } from '../data/api'
+import { errorMessage, isStaleWrite } from '../data/errors'
 import { moneyIn, symbolFor } from '../data/format'
 import { compactMaskedCode } from '../data/giftCards'
 import {
@@ -51,9 +52,11 @@ const refundAsGiftCard = computed({
   },
 })
 
-const refundAction = useMethodAction('commera.api.admin.refunds.create_order_refund')
+const refundAction = useMethodAction('commera.api.admin.refunds.create_order_refund', { quiet: true })
 // Block double clicks even before the request enters its loading state.
 const refunding = ref(false)
+const submitError = ref('')
+const submitStale = ref(false)
 
 function fillMaximum() {
   applyFullRefund(allocation, status)
@@ -89,12 +92,14 @@ function buildSuccessToast(result) {
 async function refund() {
   if (refunding.value || !status.version || !summary.value.valid) return
   refunding.value = true
+  submitError.value = ''
+  submitStale.value = false
   try {
     const payload = buildRefundPayload(props.orderId, allocation, status)
     const refunded = await trySubmit(refundAction, payload)
     if (!refunded) {
-      open.value = false
-      emit('refresh')
+      submitError.value = errorMessage(refundAction.error, __('Could not complete this refund. Try again.'))
+      submitStale.value = isStaleWrite(refundAction.error) || /changed/i.test(submitError.value)
       return
     }
     const result = refundAction.data
@@ -107,6 +112,11 @@ async function refund() {
   } finally {
     refunding.value = false
   }
+}
+
+function reloadRefundStatus() {
+  open.value = false
+  emit('refresh')
 }
 
 const confirmLabel = computed(() => {
@@ -128,6 +138,13 @@ const confirmLabel = computed(() => {
   <Dialog v-model:open="open" :title="__('Refund this order')" size="md" :dismissible="!refunding">
     <template #default>
       <div class="space-y-4">
+        <Alert
+          v-if="submitError"
+          theme="red"
+          :title="__('Refund could not be completed')"
+          :description="submitError"
+          :primary-action="submitStale ? { label: __('Reload order status'), onClick: reloadRefundStatus } : undefined"
+        />
         <FormControl
           v-if="!refundAsGiftCard && !showTenderInputs"
           v-model="allocation.gatewayAmount"

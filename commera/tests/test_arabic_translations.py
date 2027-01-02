@@ -89,7 +89,10 @@ class TestArabicCatalog(IntegrationTestCase):
 		):
 			problems = [(problem.message.text, problem.reason) for problem in check_translations("ar")]
 
-		self.assertEqual(problems, [("Hello {0}", "placeholders or tags differ"), ("New", "untranslated")])
+		self.assertEqual(
+			problems,
+			[("Hello {0}", "placeholders or tags differ (missing {0})"), ("New", "untranslated")],
+		)
 
 	def test_dynamic_translation_arguments_are_rejected(self):
 		for code in [

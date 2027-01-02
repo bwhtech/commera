@@ -33,9 +33,9 @@ def list_addresses() -> list[CustomerAddress]:
 @rate_limit(limit=60, seconds=60 * 60, user_based=True)
 def save_address(address: dict | str) -> CustomerAddress:
 	"""With `name`, updates that address; without it, adds one."""
-	address = frappe.parse_json(address)
-	if not isinstance(address, dict):
-		frappe.throw(_("Send the address as an object."))
+	from commera.platform.validation import parse_json_arg
+
+	address = parse_json_arg(address, dict, _("Address"))
 	return account.save_address(address)
 
 

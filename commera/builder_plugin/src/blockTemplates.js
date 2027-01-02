@@ -29,7 +29,10 @@ export function registerBlockTemplates() {
 }
 
 async function loadBlocks() {
-	const loaded = await getBlockTemplates().catch(() => []);
+	const loaded = await getBlockTemplates().catch((error) => {
+		console.error('[commera-builder] failed to load block templates:', error);
+		return [];
+	});
 	blocks.value = Object.fromEntries(
 		loaded.map((template) => [template.name, template.block]),
 	);

@@ -15,9 +15,13 @@ const CONFIG_TIMESTAMP = /\.timestamp-\d+-\w+\.mjs$/
 function placementsOf(app) {
   const path = join(outDirOf(app), 'manifest.json')
   if (!existsSync(path)) return null
-  const manifest = JSON.parse(readFileSync(path, 'utf8'))
-  manifest.entries = manifest.entries.map(({ hash, ...entry }) => entry)
-  return JSON.stringify(manifest)
+  try {
+    const manifest = JSON.parse(readFileSync(path, 'utf8'))
+    manifest.entries = (manifest.entries ?? []).map(({ hash, ...entry }) => entry)
+    return JSON.stringify(manifest)
+  } catch {
+    return null
+  }
 }
 
 // `/@commera-plugin/<app>/<place>/<name>`, where a place can hold a slash (`order/cards`).
@@ -34,9 +38,13 @@ function moduleCode(key) {
     if (!configFile) throw new Error(`${app} has no commera/plugin.config.ts`)
     return `export { default } from ${JSON.stringify(configFile)}`
   }
-  const { entries } = discoverPlugins(sourceDirOf(app), { app, compiler })
+  const { entries, errors } = discoverPlugins(sourceDirOf(app), { app, compiler })
   const entry = entries.find((entry) => entry.place === place && entry.name === name)
-  if (!entry?.entryName) throw new Error(`${app} has no ${place}/${name}/index.vue with a template`)
+  if (!entry?.entryName) {
+    const matching = errors.filter((problem) => problem.startsWith(`${place}/${name}/`))
+    if (matching.length) throw new Error(`${app}: ${matching.join('; ')}`)
+    throw new Error(`${app} has no ${place}/${name}/index.vue with a template`)
+  }
   return entry.detail ? pageEntryCode(entry) : `export { default } from ${JSON.stringify(entry.file)}`
 }
 

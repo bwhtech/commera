@@ -76,32 +76,34 @@ x-data=
         }
 
         if (state.errors.length > 0) {
-            state.address_loading = false;
             return
         }
         let payload = {
-            
             first_name: data.first_name,
             last_name: data.last_name,
-            email: data.email,
-            mobile_no: data.mobile_number,
+            phone: data.mobile_number,
         };
-        update_profile(payload, refs.update_btn);
+        update_profile(payload, refs.update_btn, state);
     }
 
-    async function update_profile(payload, btn) {
-            const user_email = {{ frappe.session.user | tojson }};
-            const api_url = `/api/v2/document/User/${encodeURIComponent(user_email)}`;
+    async function update_profile(payload, btn, state) {
             btn.disabled = true;
             const spinner = btn.querySelector(".animate-spin");
             spinner.classList.remove("hidden");
             try {
-                const response = await frappe_call(api_url, payload, "PUT");
-                const message= commera.t("Profile updated successfully")
+                await frappe_call(
+                    "/api/v2/method/commera.api.storefront.account.update_profile",
+                    payload,
+                    "POST",
+                    { silent: true }
+                );
+                const message = commera.t("Profile updated successfully")
                 toast(message, { type: "success" })
                 await new Promise(resolve => setTimeout(resolve, 400));
                 window.location.reload()
-
+            }
+            catch (err) {
+                state.errors = [err?.message || {{ _("Could not update your profile. Please try again.") | tojson }}];
             }
             finally {
                 btn.disabled = false;

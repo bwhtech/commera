@@ -30,7 +30,7 @@
         this.status = 'loading';
         let data;
         try {
-            data = await frappe_call('/api/v2/method/commera.api.storefront.search.get_typeahead_cards?query=' + encodeURIComponent(term), {}, 'GET');
+            data = await frappe_call('/api/v2/method/commera.api.storefront.search.get_typeahead_cards?query=' + encodeURIComponent(term), {}, 'GET', { silent: true });
         } catch (error) {
             if (request_id !== this.latest_request) return;
             this.products = [];

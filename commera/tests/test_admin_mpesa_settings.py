@@ -118,10 +118,19 @@ class TestMpesaTestConnection(MpesaSettingsTestCase):
 
 	def test_only_payment_gateways_with_a_connection_test_offer_it(self):
 		cards = {card["slug"]: card for card in get_payment_integrations()}
+		shipping_cards = {card["slug"]: card for card in get_shipping_integrations()}
 
 		self.assertTrue(cards["m_pesa"]["can_test_connection"])
 		self.assertFalse(cards["stripe"]["can_test_connection"])
-		self.assertFalse(any(card["can_test_connection"] for card in get_shipping_integrations()))
+		self.assertTrue(shipping_cards["shiprocket"]["can_test_connection"])
+		self.assertTrue(shipping_cards["aftership"]["can_test_connection"])
+		self.assertFalse(
+			any(
+				card["can_test_connection"]
+				for slug, card in shipping_cards.items()
+				if slug not in {"shiprocket", "aftership"}
+			)
+		)
 		with self.assertRaises(frappe.ValidationError):
 			test_payment_integration("stripe", {})
 

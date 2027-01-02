@@ -75,6 +75,10 @@ def new_theme(context, name: str, theme_type: str, parent: str | None, app: str 
 	frappe.init(site)
 	frappe.connect()
 	try:
+		if "commera" not in frappe.get_installed_apps():
+			raise click.ClickException(
+				f"commera is not installed on {site}. Run `bench --site {site} install-app commera` first."
+			)
 		installed = scaffold.is_installed()
 		if theme_type == "classic" and not parent:
 			parent = "Shop Base Theme"
@@ -129,6 +133,34 @@ def check_translations(lang: str):
 		click.secho(f"{len(problems)} of {total} strings need a fix in {lang}.csv", fg="red")
 		raise SystemExit(1)
 	click.secho(f"All {total} strings are translated in {lang}.csv", fg="green")
+
+
+@commera_commands.command("check-plugins")
+@click.option("--app", help="Check only one plugin app")
+@pass_context
+def check_plugins(context, app: str | None):
+	"""Validate installed Commera plugins, hooks, and built manifests without running a full migrate."""
+	import frappe
+
+	from commera.plugins.registry import clear_registry_cache, get_plugin_entries
+	from commera.plugins.validation import validate_plugins
+
+	site = get_site(context)
+	frappe.init(site)
+	frappe.connect()
+	try:
+		clear_registry_cache()
+		validate_plugins()
+		problems = get_plugin_entries()["problems"]
+		if app:
+			problems = [problem for problem in problems if problem["app"] == app]
+		for problem in problems:
+			click.secho(f"{problem['app']}: {problem['message']}", fg="red")
+		if problems:
+			raise SystemExit(1)
+		click.secho("All Commera plugin checks passed.", fg="green")
+	finally:
+		frappe.destroy()
 
 
 @commera_commands.group("payment-gateway", help="Payment gateways: a connector and the settings it reads.")

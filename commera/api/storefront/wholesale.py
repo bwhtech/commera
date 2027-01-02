@@ -89,7 +89,9 @@ def request_quote(
 	shipping_address: str | None = None,
 	lines: list[dict] | str | None = None,
 ) -> dict:
-	parsed_lines = frappe.parse_json(lines) if isinstance(lines, str) else lines
+	from commera.platform.validation import parse_json_arg
+
+	parsed_lines = parse_json_arg(lines, list, _("Quote lines")) if lines is not None else None
 	return submit_quote_request(
 		lines=parsed_lines,
 		po_no=po_no,

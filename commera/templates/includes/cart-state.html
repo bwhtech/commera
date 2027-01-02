@@ -41,6 +41,7 @@
             load_status: 'loading',
             // 'offline' holds edits the server could not be reached for; they are retried.
             sync_status: 'idle',
+            sync_retries_exhausted: false,
             pricing_status: 'idle',
             updating_variant: null,
             init() {
@@ -96,16 +97,22 @@
             // browser is back online. An offline browser only waits for that, so it does not stack up error toasts.
             schedule_retry() {
                 clearTimeout(retry_timer);
-                if (retry_count >= MAX_RETRIES) return;
+                if (retry_count >= MAX_RETRIES) {
+                    this.sync_retries_exhausted = true;
+                    return;
+                }
+                this.sync_retries_exhausted = false;
                 retry_timer = setTimeout(() => {
                     if (navigator.onLine === false) return;
                     retry_count++;
                     this.retry_now();
                 }, Math.min(2000 * 2 ** retry_count, 30000));
             },
-            retry_now() {
+            retry_now(reset_counter = false) {
                 clearTimeout(retry_timer);
                 retry_timer = null;
+                if (reset_counter) retry_count = 0;
+                this.sync_retries_exhausted = false;
                 if (this.load_status === 'retrying') this.load_server_cart();
                 else if (this.sync_status === 'offline') this.sync();
             },
@@ -446,7 +453,8 @@
                     if (data.data.success) {
                         return true;
                     } else {
-                        toast("Some items are out of stock:\n" + data.data.message.join("\n"), { type: "warning" });
+                        const header = {{ _("Some items are out of stock:") | tojson }};
+                        toast(header + "\n" + data.data.message.join("\n"), { type: "warning" });
                         await this.fetch_detail_for_cart();
                         return false;
                     }
@@ -454,6 +462,21 @@
                 catch (err) {
                     return false;
                 }
+            },
+
+            set_qty(name, variant, qty) {
+                const found_item = this.items.find(cart_item =>
+                    cart_item.item.name === name &&
+                    JSON.stringify(cart_item.variant) === JSON.stringify(variant)
+                );
+                if (!found_item) return false;
+                const next = Math.floor(Number(qty) || 0);
+                if (next < 1) {
+                    this.removeItem(name, variant);
+                    return true;
+                }
+                found_item.qty = next;
+                return true;
             },
 
             increment(name, variant) {

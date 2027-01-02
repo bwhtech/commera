@@ -16,6 +16,14 @@ Mechanical rules (`frappe.db.sql`, `get_doc` in loops, `json.loads`, `@rate_limi
 - Full-word identifiers (`sales_order`, not `so`); one verb per meaning (`get`, `set`, `add`, `save`, `remove`, `format`, `refresh`, `reset`); reuse framework/codebase utilities before writing a new helper.
 - Behaviour changes require a real-DB test through the real path; do not ask for unit tests of trivial helpers or config.
 
+## Errors & diagnostics
+
+- Categorize errors cleanly: malformed user input raises `ValidationError` (use `commera.platform.validation.parse_json_arg` instead of unchecked `frappe.parse_json`), auth failures raise `AuthenticationError`/`PermissionError`, missing records raise `DoesNotExistError`, and rate limits raise `TooManyRequestsError`.
+- Provide context and actionable next steps: echo offending identifiers (without leaking secrets, tokens, or account existence), distinguish specific refusal reasons instead of generic fallbacks, and name failed items in batch operations.
+- Repackage ERPNext, gateway, and transport exceptions at the shopper and merchant interface; never leak raw tracebacks, HTML markup, or merchant setup copy to shoppers.
+- Keep diagnostic chains intact: never catch bare `Exception` without logging structured context (`reference_doctype`, `reference_name`) or re-raising, and commit failure audit rows before raising if the request rolls back.
+- Shift left: validate preconditions before irreversible side effects (especially before capturing payment), and keep user drafts intact when inline saves fail.
+
 ## Dashboard & PR
 
 - Dashboard changes follow `dashboard/CLAUDE.md`.

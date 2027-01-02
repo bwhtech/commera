@@ -4,6 +4,7 @@ import { Button, ErrorMessage, TextInput, Tooltip } from 'frappe-ui'
 import DialogShell from './DialogShell.vue'
 import SwatchPicker from './SwatchPicker.vue'
 import { useAdminAction, trySubmit } from '../data/api'
+import { errorMessage } from '../data/errors'
 import { __ } from '../data/translation'
 
 const props = defineProps({
@@ -16,7 +17,7 @@ const emit = defineEmits(['saved'])
 const setAction = useAdminAction('catalog.set_swatch')
 const clearAction = useAdminAction('catalog.clear_swatch')
 const renameAction = useAdminAction('catalog.rename_attribute_value')
-const addAction = useAdminAction('catalog.add_attribute_value')
+const addAction = useAdminAction('catalog.add_attribute_value', { quiet: true })
 
 const rows = ref([])
 const nameInputs = ref({})
@@ -170,7 +171,7 @@ function usageMessage(row) {
         />
         <Button :label="__('Add')" :loading="addAction.loading" @click="addValue" />
       </div>
-      <ErrorMessage class="mt-2 text-start" :message="addAction.error?.message" />
+      <ErrorMessage class="mt-2 text-start" :message="addAction.error ? errorMessage(addAction.error) : ''" />
     </template>
 
     <div v-if="attribute && rows.length" class="divide-y divide-outline-gray-1">

@@ -129,7 +129,13 @@ def rebuild_studio_app(studio_app: str):
 
 
 def has_island_build(studio_app: str) -> bool:
-	return bool(frappe.get_cached_doc("Studio App", studio_app).get_assets_from_manifest("island"))
+	try:
+		return bool(frappe.get_cached_doc("Studio App", studio_app).get_assets_from_manifest("island"))
+	except frappe.DoesNotExistError:
+		frappe.logger("commera").warning(
+			"Studio App '%s' linked by a custom plugin no longer exists.", studio_app
+		)
+		return False
 
 
 def is_building(studio_app: str) -> bool:

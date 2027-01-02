@@ -63,8 +63,10 @@ def set_addresses(
 
 
 def get_address(address: dict | str) -> dict | str:
+	from commera.platform.validation import parse_json_arg
+
 	if isinstance(address, str) and address.lstrip().startswith("{"):
-		address = frappe.parse_json(address)
+		address = parse_json_arg(address, dict, _("Address"))
 	if not isinstance(address, dict | str):
 		frappe.throw(_("Send an address as an object or as the name of a saved address."))
 	return address

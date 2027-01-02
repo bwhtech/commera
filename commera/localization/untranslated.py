@@ -89,8 +89,8 @@ def check_translations(lang: str) -> list[Problem]:
 		translation = translations.get(message.key)
 		if not translation:
 			problems.append(Problem(message, "untranslated"))
-		elif not markup_matches(message.text, translation):
-			problems.append(Problem(message, "placeholders or tags differ"))
+		elif mismatch := get_markup_mismatch(message.text, translation):
+			problems.append(Problem(message, f"placeholders or tags differ ({mismatch})"))
 	return problems
 
 
@@ -107,7 +107,9 @@ def get_app_translations(lang: str) -> dict[str, str]:
 	"""Commera's own translation file, keyed as Frappe keys it: `text` or `text:context`."""
 	path = TRANSLATIONS_DIR / f"{lang}.csv"
 	if not path.exists():
-		return {}
+		available = sorted(candidate.stem for candidate in TRANSLATIONS_DIR.glob("*.csv"))
+		listed = ", ".join(available) if available else "none"
+		raise FileNotFoundError(f"Translation file {path} does not exist. Available languages: {listed}.")
 	translations = {}
 	for row in read_csv_file(path):
 		if len(row) < 2:
@@ -153,10 +155,37 @@ def extract_messages(path: Path) -> list[Message]:
 
 
 def markup_matches(source: str, translation: str) -> bool:
+	return get_markup_mismatch(source, translation) is None
+
+
+def format_markup_token(token) -> str:
+	if isinstance(token, tuple):
+		field, spec, conversion = token
+		suffix = f"!{conversion}" if conversion else ""
+		fmt = f":{spec}" if spec else ""
+		return f"{{{field}{suffix}{fmt}}}"
+	return str(token)
+
+
+def get_markup_mismatch(source: str, translation: str) -> str | None:
 	try:
-		return get_markup(source) == get_markup(translation)
-	except ValueError:
-		return False
+		expected = get_markup(source)
+	except ValueError as err:
+		return f"source {err}"
+	try:
+		actual = get_markup(translation)
+	except ValueError as err:
+		return f"translation {err}"
+	if expected == actual:
+		return None
+	missing = [format_markup_token(token) for token in (expected - actual).elements()]
+	extra = [format_markup_token(token) for token in (actual - expected).elements()]
+	parts = []
+	if missing:
+		parts.append(f"missing {', '.join(missing)}")
+	if extra:
+		parts.append(f"extra {', '.join(extra)}")
+	return ", ".join(parts)
 
 
 def get_markup(text: str) -> Counter:

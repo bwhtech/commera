@@ -24,10 +24,16 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 	if not is_shoppers_order(order):
 		frappe.has_permission("Delivery Note", ptype="create", throw=True)
 
-	items = frappe.parse_json(items)
-	if not isinstance(items, list) or not all(
-		isinstance(item, dict) and isinstance(item.get("item_code"), str) for item in items
-	):
+	from commera.platform.validation import parse_json_arg
+
+	items = parse_json_arg(
+		items,
+		list,
+		_("Items to return"),
+		default=[],
+		type_error=_("Items to return must be a list of objects."),
+	)
+	if not all(isinstance(item, dict) and isinstance(item.get("item_code"), str) for item in items):
 		frappe.throw(_("Items to return must be a list of objects."))
 
 	with latest_committed_reads():
@@ -39,18 +45,29 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 	allocations = {}
 	if not items or len({item.get("item_code") for item in items}) != len(items):
 		frappe.throw(_("Select each item to return once."))
+
+	item_titles = {row.item_code: row.item_name or row.item_code for row in order.items}
+	problems: list[str] = []
 	for item in items:
 		code = item.get("item_code")
+		label = item_titles.get(code) or code
 		lines = available.get(code)
 		if not lines:
 			if any(row.item_code == code and row.qty < 0 for row in rows):
-				frappe.throw(_("Some of these items have already been returned."))
+				problems.append(_("{0}: has already been returned or has a pending return.").format(label))
+				continue
 			deadlines = [
 				row.last_return_date for row in rows if row.item_code == code and row.last_return_date
 			]
 			if deadlines and not is_window_open(max(deadlines)):
-				frappe.throw(_("The return period for this item has expired."))
-			frappe.throw(_("This item cannot be returned online. Contact the store."))
+				problems.append(
+					_("{0}: the return period for this item has expired (ended {1}).").format(
+						label, frappe.utils.formatdate(max(deadlines))
+					)
+				)
+				continue
+			problems.append(_("{0}: cannot be returned online. Contact the store.").format(label))
+			continue
 
 		total = sum(qty for _, qty in lines)
 		remaining = get_return_qty(frappe._dict(qty=total, item_code=code), item.get("qty"))
@@ -60,6 +77,8 @@ def return_items(sales_order_id: str, items: list | str) -> dict:
 			remaining -= take
 			if remaining <= 0:
 				break
+	if problems:
+		frappe.throw("\n".join(problems))
 
 	with system_user_session():
 		# One by one, as Frappe 16 has no frappe.get_docs. Sorted, so two requests lock in the same order.

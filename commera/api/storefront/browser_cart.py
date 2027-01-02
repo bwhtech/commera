@@ -83,8 +83,12 @@ def get_raised_items(cart: CommeraCart, quantities: dict[str, int]) -> list[str]
 
 
 def get_browser_quantities(items: list | str) -> dict[str, int]:
+	from commera.platform.validation import parse_json_arg
+
 	quantities = {}
-	for entry in frappe.parse_json(items) or []:
+	for entry in parse_json_arg(items, list, _("Cart items"), default=[]):
+		if not isinstance(entry, dict):
+			frappe.throw(_("Each cart line needs an item code and a quantity of at least 1."))
 		item_code = cstr(entry.get("item_code")).strip()
 		qty = cint(entry.get("qty"))
 		if not item_code or qty < 1:
@@ -96,8 +100,12 @@ def get_browser_quantities(items: list | str) -> dict[str, int]:
 
 
 def get_browser_selection(items: list | str) -> dict[str, bool]:
+	from commera.platform.validation import parse_json_arg
+
 	selection = {}
-	for entry in frappe.parse_json(items) or []:
+	for entry in parse_json_arg(items, list, _("Cart items"), default=[]):
+		if not isinstance(entry, dict):
+			continue
 		item_code = cstr(entry.get("item_code")).strip()
 		selection[item_code] = selection.get(item_code, False) or bool(cint(entry.get("selected", 1)))
 	return selection
@@ -119,7 +127,9 @@ def get_cart_state(cart: CommeraCart) -> dict:
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=1200, seconds=60 * 60)
 def get_detail_for_cart_items(items: list | str):
-	items = frappe.parse_json(items)
+	from commera.platform.validation import parse_json_arg
+
+	items = parse_json_arg(items, list, _("Cart items"), default=[])
 	commera_settings = frappe.get_cached_doc("Commera Settings")
 	warehouse = commera_settings.ecommerce_warehouse
 
@@ -146,7 +156,9 @@ def get_detail_for_cart_items(items: list | str):
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=1200, seconds=60 * 60)
 def validate_cart_stock(items: list | str):
-	errors = get_stock_shortfalls(frappe.parse_json(items))
+	from commera.platform.validation import parse_json_arg
+
+	errors = get_stock_shortfalls(parse_json_arg(items, list, _("Cart items"), default=[]))
 	if errors:
 		return {"message": errors}
 

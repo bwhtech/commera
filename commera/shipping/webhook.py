@@ -42,21 +42,30 @@ def handle():
 	event_id = result.get("event_id")
 
 	if not (awb and status):
-		log_webhook(provider, event_id=event_id, status="Failed")
+		log_webhook(
+			provider, event_id=event_id, status="Failed", error="Missing awb or status in webhook payload"
+		)
 		return WEBHOOK_ACCEPTED
 
 	shipment_name = frappe.db.get_value("Shipment", {"awb_number": awb, "docstatus": 1}, "name")
 	if not shipment_name:
-		log_webhook(provider, awb=awb, event_id=event_id, status="Failed")
+		log_webhook(
+			provider,
+			awb=awb,
+			event_id=event_id,
+			status="Failed",
+			error=f"No submitted Shipment found with AWB {awb}",
+		)
 		return WEBHOOK_ACCEPTED
 
 	shipment = frappe.get_doc("Shipment", shipment_name)
 	if shipment.custom_shipping_provider != provider:
+		mismatch = f"URL provider: {provider}, shipment provider: {shipment.custom_shipping_provider}"
 		frappe.log_error(
 			title=f"{provider} shipping webhook provider mismatch",
-			message=f"URL provider: {provider}, shipment provider: {shipment.custom_shipping_provider}",
+			message=mismatch,
 		)
-		log_webhook(provider, awb=awb, event_id=event_id, status="Failed")
+		log_webhook(provider, awb=awb, event_id=event_id, status="Failed", error=mismatch)
 		return reject()
 
 	apply_status_as_administrator(
@@ -89,10 +98,17 @@ def reject() -> dict:
 	return {"status": "error", "message": _("Webhook could not be verified")}
 
 
-def log_webhook(provider: str, awb: str | None = None, event_id: str | None = None, status: str = "Queued"):
+def log_webhook(
+	provider: str,
+	awb: str | None = None,
+	event_id: str | None = None,
+	status: str = "Queued",
+	error: str | None = None,
+):
 	create_request_log(
 		{"provider": provider, "awb": awb, "event_id": event_id},
 		service_name=f"{provider} Shipping Webhook",
 		status=status,
+		error=error,
 		reference_doctype="Shipment",
 	)

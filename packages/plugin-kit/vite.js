@@ -273,31 +273,36 @@ function checkField(key, value, { app, icons }) {
 		case 'text':
 			return typeof value === 'string' && value.trim()
 				? null
-				: 'must be non-empty text';
+				: `must be non-empty text, got ${JSON.stringify(value)}`;
 		case 'texts':
 			return Array.isArray(value) &&
 				value.length &&
 				value.every((text) => typeof text === 'string' && text.trim())
 				? null
-				: 'must be a list of non-empty text';
+				: `must be a list of non-empty text, got ${JSON.stringify(value)}`;
 		case 'boolean':
-			return typeof value === 'boolean' ? null : 'must be true or false';
+			return typeof value === 'boolean'
+				? null
+				: `must be true or false, got ${JSON.stringify(value)}`;
 		case 'fullscreen':
 			return typeof value === 'boolean' || value === 'mobile'
 				? null
-				: "must be true, false or 'mobile'";
+				: `must be true, false, or 'mobile', got ${JSON.stringify(value)}`;
 		case 'number':
 			return typeof value === 'number' && Number.isFinite(value)
 				? null
-				: 'must be a number';
+				: `must be a number, got ${JSON.stringify(value)}`;
 		case 'icon':
-			if (typeof value !== 'string') return 'must be an icon name';
+			if (typeof value !== 'string')
+				return `must be an icon name, got ${JSON.stringify(value)}`;
 			if (icons && !icons.includes(value))
 				return `'${value}' is not a Commera icon${suggest(value, icons)}`;
 			return null;
 		case 'dotted':
 			if (typeof value !== 'string' || !DOTTED_PATH.test(value))
-				return 'must be a dotted path like my_app.module.function';
+				return `must be a dotted path like my_app.module.function, got ${JSON.stringify(
+					value,
+				)}`;
 			return value.startsWith(`${app}.`)
 				? null
 				: `'${value}' must start with '${app}.'`;
@@ -377,13 +382,26 @@ export function discoverPlugins(
 				warn(`${display} is reserved for a later Commera; it was not built`);
 				continue;
 			}
-			errors.push(
-				isIndex
-					? `${display} declares a plugin block but ${placeOf(
-							folder,
-					  )} isn't a Commera placement; valid places:\n${placementTable()}`
-					: `${display} declares a plugin block, but only a placement's index.vue may; valid places:\n${placementTable()}`,
+			const folderPlace = placeOf(folder);
+			const validFolderPlaces = Object.keys(GRAMMAR.places).filter(
+				(place) => !GRAMMAR.places[place].config,
 			);
+			if (isIndex && GRAMMAR.places[folderPlace]?.single) {
+				errors.push(
+					`${display}: '${folderPlace}' is a single placement; move this file to ${folderPlace}/index.vue (no '${basename(
+						folder,
+					)}' subfolder)`,
+				);
+			} else {
+				errors.push(
+					isIndex
+						? `${display} declares a plugin block, but '${folderPlace}' isn't a Commera placement${suggest(
+								folderPlace,
+								validFolderPlaces,
+						  )}; valid places:\n${placementTable()}`
+						: `${display} declares a plugin block, but only a placement's index.vue may; valid places:\n${placementTable()}`,
+				);
+			}
 			continue;
 		}
 
@@ -498,21 +516,32 @@ function stripPlainScript(compiler, code, id) {
 	return code.slice(0, start) + code.slice(end);
 }
 
-function guard({ hostDir, compiler, pluginFiles, pageEntries }) {
+function guard({
+	hostDir,
+	sourceDir,
+	strictHost = false,
+	compiler,
+	pluginFiles,
+	pageEntries,
+}) {
 	const knownClasses = readHostFile(hostDir, 'classes.json');
 	const sharedExports = readHostFile(hostDir, 'shared-exports.json');
 	const knownClassSet = knownClasses ? new Set(knownClasses) : null;
+	const displayOf = (id) =>
+		sourceDir && id && !id.startsWith('\0')
+			? toPosix(relative(sourceDir, id.split('?')[0]))
+			: id;
 	return {
 		name: 'commera-plugin-guard',
 		enforce: 'pre',
 		buildStart() {
 			if (!knownClassSet || !sharedExports) {
-				this.warn(
-					`no dashboard build at ${hostDir}; class and import checks skipped (build commera first)`,
-				);
+				const message = `no dashboard build at ${hostDir}; class and import checks skipped (build commera first)`;
+				if (strictHost) this.error(message);
+				else this.warn(message);
 			}
 		},
-		resolveId(source) {
+		resolveId(source, importer) {
 			if (source.endsWith(EMPTY_ENTRY_PATH)) return EMPTY_ENTRY;
 			const pageEntry = source.split(PAGE_ENTRY_PATH)[1];
 			if (pageEntries.has(pageEntry)) return `${PAGE_ENTRY}${pageEntry}`;
@@ -520,10 +549,12 @@ function guard({ hostDir, compiler, pluginFiles, pageEntries }) {
 				source.startsWith(`${name}/`),
 			);
 			if (sharesRoot && !SHARED.includes(source)) {
+				const from = importer ? `${displayOf(importer)}: ` : '';
 				this.error(
-					`import '${source}' is not shared with app pages; use one of ${SHARED.join(
-						', ',
-					)}`,
+					`${from}import '${source}' is not shared with app pages${suggest(
+						source,
+						SHARED,
+					)}; use one of ${SHARED.join(', ')}`,
 				);
 			}
 		},
@@ -536,7 +567,9 @@ function guard({ hostDir, compiler, pluginFiles, pageEntries }) {
 			if (id.includes('/node_modules/')) return;
 			if (id.includes('?vue&type=style') || STYLESHEET.test(id)) {
 				this.error(
-					'app pages ship no CSS; use frappe-ui components and Tailwind classes',
+					`${displayOf(
+						id,
+					)}: app pages ship no CSS; use frappe-ui components and Tailwind classes`,
 				);
 			}
 			if (!id.endsWith('.vue')) return;
@@ -546,7 +579,9 @@ function guard({ hostDir, compiler, pluginFiles, pageEntries }) {
 				);
 				if (unknown.length) {
 					this.warn(
-						`classes not in the dashboard's stylesheet yet: ${unknown.join(
+						`${displayOf(
+							id,
+						)}: classes not in the dashboard's stylesheet yet: ${unknown.join(
 							', ',
 						)}; run bench build --app commera to add them`,
 					);
@@ -563,6 +598,9 @@ function guard({ hostDir, compiler, pluginFiles, pageEntries }) {
 			const problems = [];
 			for (const chunk of Object.values(bundle)) {
 				if (chunk.type !== 'chunk') continue;
+				const where = chunk.facadeModuleId
+					? displayOf(chunk.facadeModuleId)
+					: chunk.fileName;
 				for (const [specifier, names] of Object.entries(
 					chunk.importedBindings ?? importedBindings(this.parse(chunk.code)),
 				)) {
@@ -570,7 +608,7 @@ function guard({ hostDir, compiler, pluginFiles, pageEntries }) {
 						specifier === 'frappe-ui' && FRAPPE_V1.has(name);
 					for (const name of names.filter(callsV1)) {
 						problems.push(
-							`${chunk.fileName}: ${name} calls Frappe's v1 API, which this dashboard reads as null. Use useMethodRead / useMethodAction with a whitelisted method in your app's api.py.`,
+							`${where}: ${name} calls Frappe's v1 API, which this dashboard reads as null. Use useMethodRead / useMethodAction with a whitelisted method in your app's api.py.`,
 						);
 					}
 					if (!sharedExports || !SHARED.includes(specifier)) continue;
@@ -580,10 +618,11 @@ function guard({ hostDir, compiler, pluginFiles, pageEntries }) {
 							name !== '*' && !callsV1(name) && !available.includes(name),
 					);
 					if (missing.length) {
+						const detail = missing
+							.map((name) => `${name}${suggest(name, available)}`)
+							.join(', ');
 						problems.push(
-							`${chunk.fileName}: '${specifier}' does not share ${missing.join(
-								', ',
-							)} with app pages${
+							`${where}: '${specifier}' does not share ${detail} with app pages${
 								specifier === '@commera/admin'
 									? ` (or ${hostDir} is from an older Commera: rebuild it with \`bench build --app commera\`)`
 									: ''
@@ -737,23 +776,32 @@ export async function readPluginConfig(sourceDir, { app, appRoot, icons }) {
 		const seen = new Set();
 		for (const [index, item] of items.entries()) {
 			const where = `${display}: ${place}[${index}]`;
-			const { name, run, ...plugin } = item ?? {};
-			if (!NAME.test(name ?? '')) {
+			if (!item || typeof item !== 'object') {
 				errors.push(
-					`${where}: name must be 1 to 40 lowercase letters, digits and hyphens`,
+					`${where}: expected an object, got ${JSON.stringify(item)}`,
 				);
 				continue;
 			}
-			if (seen.has(name)) {
-				errors.push(`${where}: ${name} is already in ${place}`);
-				continue;
+			const { name, run, ...plugin } = item;
+			let validName = true;
+			if (!NAME.test(name ?? '')) {
+				errors.push(
+					`${where}: name ${JSON.stringify(
+						name,
+					)} must be 1 to 40 lowercase letters, digits, and hyphens`,
+				);
+				validName = false;
+			} else if (seen.has(name)) {
+				errors.push(`${where}: '${name}' is already in ${place}`);
+				validName = false;
+			} else {
+				seen.add(name);
 			}
-			seen.add(name);
 			if (typeof run !== 'function')
 				errors.push(`${where}: run must be a function`);
 			const problems = checkPlugin(plugin, place, true, { app, icons });
 			errors.push(...problems.map((problem) => `${where}: ${problem}`));
-			if (problems.length || typeof run !== 'function') continue;
+			if (!validName || problems.length || typeof run !== 'function') continue;
 			entries.push({
 				place,
 				name,
@@ -852,17 +900,25 @@ function requireFromApp(appRoot) {
 	return createRequire(join(appRoot, 'package.json'));
 }
 
+function isMissingModule(error) {
+	return (
+		error?.code === 'MODULE_NOT_FOUND' || error?.code === 'ERR_MODULE_NOT_FOUND'
+	);
+}
+
 // A package the app may lack: Rolldown sits beside Vite 8, or inside Vite's own node_modules.
 async function importOptional(appRoot, name) {
 	try {
 		return await importFromApp(appRoot, name);
-	} catch {
+	} catch (error) {
+		if (!isMissingModule(error)) throw error;
 		try {
 			const viteDir = dirname(
 				requireFromApp(appRoot).resolve('vite/package.json'),
 			);
 			return await importFromApp(viteDir, name);
-		} catch {
+		} catch (nested) {
+			if (!isMissingModule(nested)) throw nested;
 			return null;
 		}
 	}
@@ -887,24 +943,44 @@ function esmEntry(entry) {
 		: esmEntry(entry.import ?? entry.default);
 }
 
-export default async function commeraPlugin({
+export async function validatePlugin({
 	root = process.cwd(),
 	app = basename(resolve(root)),
 	hostDir,
 	sourceDir: sourceDirOption,
-	outDir,
+	strictHost = false,
 } = {}) {
-	// Vite reports module ids by real path, and the strip step matches files by id.
 	const appRoot = realpathSync(resolve(root));
-	const sourceDir = sourceDirOption
-		? realpathSync(resolve(sourceDirOption))
+	const candidateSource = sourceDirOption
+		? resolve(sourceDirOption)
 		: join(appRoot, 'commera');
+	if (!existsSync(candidateSource)) {
+		throw new Error(
+			`commera: ${candidateSource} does not exist. Run \`bench commera init\` in ${appRoot} or pass sourceDir.`,
+		);
+	}
+	const sourceDir = realpathSync(candidateSource);
 	const resolvedHostDir =
 		hostDir ?? resolve(appRoot, '../commera/commera/public/plugin-host');
-	const { default: vue } = await importFromApp(appRoot, '@vitejs/plugin-vue');
-	const compiler = requireFromApp(appRoot)('vue/compiler-sfc');
+	let compiler;
+	try {
+		compiler = requireFromApp(appRoot)('vue/compiler-sfc');
+	} catch (error) {
+		if (isMissingModule(error)) {
+			throw new Error(
+				`commera: missing 'vue' in ${appRoot}. Run \`yarn install\` in ${appRoot}.`,
+			);
+		}
+		throw error;
+	}
 	const icons = readHostFile(resolvedHostDir, 'icons.json');
 	const warnings = [];
+	const errors = [];
+	if (strictHost && !icons) {
+		errors.push(
+			`no dashboard build at ${resolvedHostDir}; run \`bench build --app commera\` first`,
+		);
+	}
 	const discovered = discoverPlugins(sourceDir, {
 		app,
 		compiler,
@@ -912,13 +988,66 @@ export default async function commeraPlugin({
 		warn: (message) => warnings.push(message),
 	});
 	const config = await readPluginConfig(sourceDir, { app, appRoot, icons });
-	const entries = [...discovered.entries, ...config.entries];
 	const appIcon = readAppIcon(sourceDir);
 	if (existsSync(join(sourceDir, 'icon.svg')))
 		warnings.push(
 			`commera/icon.svg is not used; rename it to commera/${ICON_FILE}`,
 		);
-	const errors = [...discovered.errors, ...config.errors, ...appIcon.errors];
+	return {
+		appRoot,
+		sourceDir,
+		resolvedHostDir,
+		compiler,
+		icons,
+		entries: [...discovered.entries, ...config.entries],
+		icon: appIcon.icon,
+		errors: [
+			...errors,
+			...discovered.errors,
+			...config.errors,
+			...appIcon.errors,
+		],
+		warnings,
+	};
+}
+
+export default async function commeraPlugin({
+	root = process.cwd(),
+	app = basename(resolve(root)),
+	hostDir,
+	sourceDir: sourceDirOption,
+	outDir,
+	strictHost = false,
+} = {}) {
+	const validated = await validatePlugin({
+		root,
+		app,
+		hostDir,
+		sourceDir: sourceDirOption,
+		strictHost,
+	});
+	const {
+		appRoot,
+		sourceDir,
+		resolvedHostDir,
+		compiler,
+		icons,
+		entries,
+		icon,
+		errors,
+		warnings,
+	} = validated;
+	let vue;
+	try {
+		({ default: vue } = await importFromApp(appRoot, '@vitejs/plugin-vue'));
+	} catch (error) {
+		if (isMissingModule(error)) {
+			throw new Error(
+				`commera: missing '@vitejs/plugin-vue' in ${appRoot}. Run \`yarn install\` in ${appRoot}.`,
+			);
+		}
+		throw error;
+	}
 	if (errors.length) {
 		throw new Error(
 			`commera: ${errors.length} problem${
@@ -947,9 +1076,16 @@ export default async function commeraPlugin({
 		entries.filter((entry) => !entry.fromConfig).map((entry) => entry.file),
 	);
 	return [
-		guard({ hostDir: resolvedHostDir, compiler, pluginFiles, pageEntries }),
+		guard({
+			hostDir: resolvedHostDir,
+			sourceDir,
+			strictHost,
+			compiler,
+			pluginFiles,
+			pageEntries,
+		}),
 		vue(),
-		finish({ app, entries, icon: appIcon.icon }),
+		finish({ app, entries, icon }),
 		{
 			name: 'commera-plugin-build',
 			// plugin.config imports definePlugin; the kit's own index.js is browser-safe, so it is bundled from here.

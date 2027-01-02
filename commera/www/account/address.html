@@ -54,24 +54,21 @@
 </div>
 <script>
     async function delete_doc(element, doctype, doc_name) {
+        if (!window.confirm({{ _("Delete this saved address?") | tojson }})) return;
         element.disabled = true;
         try {
             const url = `/api/v2/method/commera.api.storefront.account.delete_address`
-            let response = await frappe_call(url, { name: doc_name });
+            await frappe_call(url, { name: doc_name }, "POST", { silent: true });
             const message = commera.t("Address deleted successfully")
             toast(message, { type: "success" })
             window.location.reload()
-
-
         }
         catch (err) {
-            const message = commera.t("Cannot delete address")
-            toast(message, { type: "danger" })
+            toast(err?.message || commera.t("Cannot delete address"), { type: "danger" })
         }
         finally {
             element.disabled = false;
         }
-
     }
 </script>
 

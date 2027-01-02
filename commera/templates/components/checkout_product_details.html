@@ -65,7 +65,7 @@
         </template>
         {% if cod_charge_applicable_below > cart_payable_total and cod_charge %}
         <div class="flex justify-between text-gray-500 text-base"
-            x-show="billing_address_filled && payment_mode === 'cod'" x-transition x-cloak>
+            x-show="billing_address_filled && payment_mode === COD_PAYMENT_MODE" x-transition x-cloak>
             <span>{{ _('COD Charges') }}</span>
             <span class="font-medium flex">
                 {% if cart_currency.is_sign %}<bdi dir="ltr">{% endif %}{{ cart_currency.symbol }}{% if not cart_currency.is_sign %}

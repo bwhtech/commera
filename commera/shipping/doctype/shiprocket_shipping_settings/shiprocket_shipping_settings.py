@@ -66,7 +66,7 @@ class ShiprocketShippingSettings(Document, ShippingProviderBase):
 				return cstr(cached)
 		return self.login()
 
-	def login(self) -> str:
+	def login(self, *, cache_token: bool = True) -> str:
 		password = self.get_password("password", raise_exception=False)
 		if not (self.email and password):
 			frappe.throw(_("Set the Shiprocket API email and password before using this provider"))
@@ -81,10 +81,21 @@ class ShiprocketShippingSettings(Document, ShippingProviderBase):
 		if not token:
 			frappe.throw(_("Shiprocket did not return a login token"))
 
-		frappe.cache.set_value(TOKEN_CACHE_KEY, token, expires_in_sec=TOKEN_TTL_SECONDS)
+		if cache_token:
+			frappe.cache.set_value(TOKEN_CACHE_KEY, token, expires_in_sec=TOKEN_TTL_SECONDS)
 		return cstr(token)
 
-	def request(self, method: str, endpoint: str, payload: dict | None = None, timeout: int | None = None):
+	def request(
+		self,
+		method: str,
+		endpoint: str,
+		payload: dict | None = None,
+		timeout: int | None = None,
+		*,
+		token: str | None = None,
+	):
+		if token:
+			return self.authorised_send(method, endpoint, payload, timeout, token=token)
 		try:
 			return self.authorised_send(method, endpoint, payload, timeout)
 		except PermissionError:
@@ -97,9 +108,10 @@ class ShiprocketShippingSettings(Document, ShippingProviderBase):
 		payload: dict | None,
 		timeout: int | None,
 		refresh_token: bool = False,
+		token: str | None = None,
 	):
 		headers = {
-			"Authorization": f"Bearer {self.get_token(refresh=refresh_token)}",
+			"Authorization": f"Bearer {token or self.get_token(refresh=refresh_token)}",
 			"Content-Type": "application/json",
 		}
 		if method == "GET":
@@ -370,8 +382,9 @@ class ShiprocketShippingSettings(Document, ShippingProviderBase):
 
 	@frappe.whitelist()
 	def test_connection(self) -> dict:
-		self.login()
-		response = self.request("GET", "/settings/company/pickup") or {}
+		# Do not overwrite the site-wide cached token while testing unsaved credentials.
+		token = self.login(cache_token=False)
+		response = self.request("GET", "/settings/company/pickup", token=token) or {}
 		locations = (response.get("data") or {}).get("shipping_address") or []
 		nicknames = [cstr(location.get("pickup_location")) for location in locations]
 		if self.pickup_location and self.pickup_location not in nicknames:

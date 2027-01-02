@@ -21,7 +21,8 @@ from commera.storefront.paging import get_current_page
 def get_context(context):
 	current_user = frappe.session.user
 	if current_user == "Guest":
-		raise frappe.PermissionError
+		frappe.flags.redirect_location = f"{url('/account/login')}?redirect-to={url('/account/orders')}"
+		raise frappe.Redirect(302)
 	page = get_current_page()
 	context.page_length = 6
 	context.current_page = page

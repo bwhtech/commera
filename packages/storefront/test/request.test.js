@@ -95,7 +95,7 @@ test('a failed call without an error message throws the first message', async ()
 	});
 });
 
-test('a failed call without messages throws the last line of the traceback', async () => {
+test('a failed call without messages uses the status message and keeps raw_exception for diagnostics', async () => {
 	add_fake_fetch({
 		get_wishlist: {
 			status: 403,
@@ -112,11 +112,12 @@ test('a failed call without messages throws the last line of the traceback', asy
 	});
 	const error = await get('wishlist.get_wishlist').catch((error) => error);
 	assert.ok(error instanceof StorefrontError);
-	assert.equal(error.message, 'frappe.exceptions.PermissionError');
+	assert.equal(error.message, 'Not permitted.');
 	assert.equal(error.exc_type, 'PermissionError');
+	assert.match(error.raw_exception, /frappe\.exceptions\.PermissionError$/);
 });
 
-test('a failed call with only the error type throws the status text', async () => {
+test('a failed call with only an unmapped status falls back cleanly instead of leaking statusText', async () => {
 	add_fake_fetch({
 		get_product: {
 			status: 417,
@@ -124,13 +125,13 @@ test('a failed call with only the error type throws the status text', async () =
 		},
 	});
 	await assert.rejects(get('products.get_product', { handle: 'gone' }), {
-		message: 'Error',
+		message: 'Request failed',
 		status: 417,
 		exc_type: 'ValidationError',
 	});
 });
 
-test('a failed call with no JSON body throws the status text', async () => {
+test('a failed call with no JSON body repackages 502 instead of leaking Bad Gateway', async () => {
 	globalThis.fetch = async () => ({
 		ok: false,
 		status: 502,
@@ -140,9 +141,60 @@ test('a failed call with no JSON body throws the status text', async () => {
 		},
 	});
 	await assert.rejects(get('cart.get_cart'), {
-		message: 'Bad Gateway',
+		message:
+			'The store is temporarily unavailable. Please try again in a moment.',
 		status: 502,
 	});
+});
+
+test('a 429 rate limit includes Retry-After seconds when present', async () => {
+	globalThis.fetch = async () => ({
+		ok: false,
+		status: 429,
+		statusText: 'Too Many Requests',
+		headers: new Headers({ 'Retry-After': '45' }),
+		json: async () => ({ errors: [{ type: 'TooManyRequestsError' }] }),
+	});
+	const error = await post('auth.send_code', {}).catch((err) => err);
+	assert.equal(error.status, 429);
+	assert.equal(error.retry_after, 45);
+	assert.equal(
+		error.message,
+		'Too many attempts. Please wait 45 seconds and try again.',
+	);
+});
+
+test('strip_html converts <br> to newlines and decodes HTML entities', async () => {
+	add_fake_fetch({
+		add_lines: {
+			status: 417,
+			body: {
+				errors: [
+					{
+						type: 'ValidationError',
+						message: 'Out of stock:<br>Tom &amp; Jerry&#39;s Tee',
+					},
+				],
+			},
+		},
+	});
+	await assert.rejects(post('cart.add_lines', {}), {
+		message: "Out of stock:\nTom & Jerry's Tee",
+	});
+});
+
+test('a timed-out call throws a StorefrontError marked is_timeout', async () => {
+	const timeout_error = new DOMException('Timed out', 'TimeoutError');
+	globalThis.fetch = async () => {
+		throw timeout_error;
+	};
+	const error = await get('cart.get_cart').catch((err) => err);
+	assert.equal(error.status, 0);
+	assert.equal(error.is_timeout, true);
+	assert.equal(
+		error.message,
+		'The store took too long to respond. Please try again.',
+	);
 });
 
 test('a call that never reaches the store throws a StorefrontError with status 0', async () => {

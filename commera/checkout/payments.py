@@ -160,11 +160,21 @@ def start_payment(
 	validate_mpesa_checkout(quotation, gateway, charge_amount, customer, payment_phone)
 
 	save_replacement_checkout(quotation, pending_requests, payment_mode)
-	payment_request = reserve_for_gateway(
-		quotation,
-		gateway,
-		lambda: create_payment_request(quotation, gateway, charge_amount, customer),
-	)
+	try:
+		payment_request = reserve_for_gateway(
+			quotation,
+			gateway,
+			lambda: create_payment_request(quotation, gateway, charge_amount, customer),
+		)
+	except GatewayUnavailableError as error:
+		refuse_payment(
+			_(
+				"{0} is temporarily unavailable. Please try again in a moment or choose another payment method."
+			).format(gateway),
+			quotation.name,
+			gateway=gateway,
+			reason=str(error) or type(error).__name__,
+		)
 
 	if is_reviewed and is_phone_collected(gateway):
 		frappe.cache.set_value(

@@ -47,8 +47,11 @@ def generate_quotation_for_cart(cart: dict):
 @rate_limit(limit=100, seconds=60 * 60)
 @retry_on_deadlock
 def update_quotation_address(address: dict, cart: dict | None = None):
-	address = frappe.parse_json(address)
-	email = address.get("billing_address", {}).get("email")
+	from commera.platform.validation import parse_json_arg
+
+	address = parse_json_arg(address, dict, frappe._("Address"))
+	billing = address.get("billing_address")
+	email = billing.get("email") if isinstance(billing, dict) else None
 	quotation = save_checkout_address(address, email, browser_cart=cart, follow_cart=False)
 	return get_address_saved_response(quotation)
 

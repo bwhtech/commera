@@ -13,6 +13,7 @@ import { useResourceList } from '../data/useResourceList'
 import { printUrl } from '../data/erpnext'
 import { moneyIn, shortDate } from '../data/format'
 import { __ } from '../data/translation'
+import { askConfirm } from '../utils/confirmDialog'
 import { useBulkAction } from '../utils/useBulkAction'
 import { ia } from '../ia/store'
 import { orderRoute } from '../ia/routes'
@@ -118,9 +119,27 @@ const fulfilLabel = computed(() => {
 // There is no bulk-fulfil endpoint (fulfil_order ships one order at a time), so it is one call
 // per order, and a refusal is reported with the rest rather than stopping half way.
 async function markShipped() {
-  const view = listView.value
+  const ids = [...selection.value]
+  if (!ids.length) return
   const hasPickups = selectedPickups.value > 0
-  await runBulk('Mark as shipped', [...selection.value], (name) => fulfilAction.submit({ sales_order: name }), {
+  const confirmed = await askConfirm({
+    title:
+      ids.length === 1
+        ? hasPickups
+          ? __('Mark 1 order as ready for pickup?')
+          : __('Mark 1 order as shipped?')
+        : hasPickups
+          ? __('Update {0} orders?', [ids.length])
+          : __('Mark {0} orders as shipped?', [ids.length]),
+    message: __(
+      'Submits Delivery Notes, deducts stock in ERPNext, and sends customer notifications where shipping emails are on.',
+    ),
+    confirmLabel: fulfilLabel.value,
+    cancelLabel: __('Cancel'),
+  })
+  if (!confirmed) return
+  const view = listView.value
+  await runBulk('Mark as shipped', ids, (name) => fulfilAction.submit({ sales_order: name }), {
     sentences: hasPickups
       ? {
           all: (count) => (count === 1 ? __('1 order updated') : __('{0} orders updated', [count])),

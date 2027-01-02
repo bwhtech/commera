@@ -43,7 +43,7 @@
     </label>
     <div class="relative flex w-full" x-on:keydown="handleKeydownOnOptions($event)"
         x-on:keydown.esc.window="isOpen = false, openedWithKeyboard = false"
-        x-init="(options = allOptions), setSelectedOption({name:'Saudi Arabia',code:'sa','isd':'+966'})">
+        x-init="options = allOptions; const initial = allOptions.find((item) => item.code?.toLowerCase() === {{ (default_country.code or 'sa') | tojson | forceescape }}.toLowerCase()) || allOptions[0] || {name:'Saudi Arabia',code:'sa',isd:'+966'}; setSelectedOption(initial)">
         <div>
             <button type="button"
                 class="inline-flex w-max items-center justify-between gap-2 whitespace-nowrap rounded-l-md border border-gray-300 border-r-0 bg-neutral-50 px-4 py-1 text-sm font-medium tracking-wide text-neutral-600 transition hover:opacity-75 focus-visible:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black  "
@@ -107,6 +107,6 @@
 
         <input id="{{id}}_phone_number" name="{{id}}_phone_number" type="tel"
             class="w-full border-gray-300 rounded-r-md border rounded-l-none  p-2 text-sm text-neutral-600 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:cursor-not-allowed disabled:opacity-75  "
-            x-ref="{{id}}_phone_number" autocomplete="phone" placeholder="+00 000-000-0000" />
+            x-ref="{{id}}_phone_number" autocomplete="tel" placeholder="+00 000-000-0000" />
     </div>
 </div>

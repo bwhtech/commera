@@ -723,10 +723,17 @@ def _get_own_reserved_amounts(quotation, precision: int) -> dict[str, float]:
 def _get_ineligible_state_reason(
 	state: ledger.CardState | None, usable: float, currency: str | None
 ) -> str | None:
-	if not state or state.status != ledger.STATUS_ACTIVE or state.is_expired or usable <= 0:
+	if not state:
 		return _("Gift card is no longer available.")
+	label = mask_gift_card_code(state.last_characters) if state.last_characters else _("Gift card")
+	if state.is_expired:
+		return _("Gift card {0} has expired.").format(label)
+	if state.status != ledger.STATUS_ACTIVE:
+		return _("Gift card {0} is no longer active.").format(label)
 	if currency and state.currency != cstr(currency).strip().upper():
-		return _("Gift card currency {0} does not match {1}.").format(state.currency, currency)
+		return _("Gift card {0} currency {1} does not match {2}.").format(label, state.currency, currency)
+	if usable <= 0:
+		return _("Gift card {0} has no remaining balance.").format(label)
 	return None
 
 

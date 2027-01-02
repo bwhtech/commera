@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { ErrorMessage } from 'frappe-ui'
 import { closeCloudSettings, openCloudSettings } from '@frappe/cloud-sdk'
 import { cloudContext } from '../../data/cloudBilling'
+import { errorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
 
 const props = defineProps({
@@ -45,7 +46,7 @@ onMounted(async () => {
     watchOverlays()
   } catch (reason) {
     if (!active) return
-    error.value = reason instanceof Error ? reason.message : __('Could not open Frappe Cloud settings.')
+    error.value = errorMessage(reason, __('Could not open Frappe Cloud settings.'))
   }
 })
 
