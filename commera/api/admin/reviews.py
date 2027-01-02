@@ -53,7 +53,7 @@ def get_reviews(
 	filters = [*narrowing, ["is_published", "=", 1 if tab == "published" else 0]]
 	total = tab_counts["published" if tab == "published" else "unpublished"]
 
-	review_rows = frappe.get_all(
+	review_rows = frappe.get_list(
 		"Product Review",
 		filters=filters,
 		or_filters=or_filters,
@@ -108,7 +108,7 @@ def build_review_condition(fieldname: str, operator_name: str, value):
 
 def count_reviews(filters: list, or_filters: list | None) -> int:
 	return cint(
-		frappe.get_all(
+		frappe.get_list(
 			"Product Review", filters=filters, or_filters=or_filters, fields=[{"COUNT": "*", "as": "count"}]
 		)[0].count
 	)

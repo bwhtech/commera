@@ -9,7 +9,7 @@ def enqueue_full_rebuild(deduplicate=False):
 	return new_search_engine().enqueue_full_rebuild(deduplicate=deduplicate)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @rate_limit(limit=5, seconds=60 * 60)
 def rebuild_index():
 	"""Manual entry: enqueue a full rebuild, restricted to System Manager and rate-limited."""

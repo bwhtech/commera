@@ -96,7 +96,7 @@ def get_pages(search: str | None = None, tab: str = "all") -> dict:
 
 	# ponytail: the whole list comes back unpaged and the dashboard pages it client-side,
 	# as the mock did; add start/page_length once a store keeps more than a screenful of pages
-	all_pages = frappe.get_all(
+	all_pages = frappe.get_list(
 		PAGE_DOCTYPE,
 		or_filters=or_filters,
 		fields=["name", "route", "published", "modified"],

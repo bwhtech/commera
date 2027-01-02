@@ -49,6 +49,11 @@ def parse_list_conditions(conditions: list | str | None, allowed_fields: tuple) 
 	return parsed
 
 
+def get_readable_criterion(doctype: str, name_term):
+	"""The rows whose `name_term` is a `doctype` record the session user may read, User Permissions included."""
+	return name_term.isin(frappe.qb.get_query(doctype, fields=["name"], ignore_permissions=False))
+
+
 TERM_COMPARISONS = {
 	"=": operator.eq,
 	"!=": operator.ne,

@@ -35,7 +35,7 @@ class StyleAttributeConfigurator(Document):
 		if settings.create_variants_automatically_on_configurator_creation:
 			self.generate_variants()
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def generate_variants(self, skip_disabled: bool = False):
 		all_attributes = frappe.db.get_all(
 			"Item Variant Attribute",

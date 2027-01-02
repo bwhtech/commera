@@ -11,11 +11,12 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr, flt, getdate, today
 from frappe.utils.password import check_password
 
+from commera.api.admin.docfields import build_field
 from commera.b2b.settings import B2B_SETTINGS_FIELDS
 from commera.catalog.product_taxonomy import CATEGORY_OPTIONS
 from commera.catalog.store_options import add_store_options
 from commera.customers.addresses import format_addresses, get_address_lines, get_untranslated_address_name
-from commera.platform.roles import has_app_permission
+from commera.platform.roles import ensure_dashboard_access
 from commera.setup.demo.store import can_install_demo
 from commera.setup.onboarding import has_password, needs_password_setup
 from commera.shipping.pickup import PICKUP_ADDRESS_FIELDS, get_pickup_addresses
@@ -101,9 +102,14 @@ NUMERIC_FIELDTYPES = frozenset({"Currency", "Float", "Percent"})
 INTEGER_FIELDTYPES = frozenset({"Int", "Check"})
 
 
+def check_settings_read():
+	ensure_dashboard_access()
+	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+
+
 def read_settings_fields(fieldnames):
 	"""Read a fixed set of Commera Settings fields for a settings tab."""
-	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+	check_settings_read()
 
 	settings = frappe.get_cached_doc(SETTINGS_DOCTYPE)
 	return {fieldname: settings.get(fieldname) for fieldname in fieldnames}
@@ -132,15 +138,22 @@ def write_settings_fields(allowed_fieldnames, values):
 		docfield = meta.get_field(fieldname)
 		if not docfield:
 			frappe.throw(frappe._("Unknown setting {0}").format(fieldname))
+		if docfield.fieldtype == "Password" and values[fieldname] == "":
+			continue
 		settings.set(fieldname, coerce_field_value(docfield.fieldtype, values[fieldname]))
 
 	settings.save()
-	return {fieldname: settings.get(fieldname) for fieldname in allowed_fieldnames}
+	return {
+		fieldname: None
+		if (docfield := meta.get_field(fieldname)) and docfield.fieldtype == "Password"
+		else settings.get(fieldname)
+		for fieldname in allowed_fieldnames
+	}
 
 
 def read_branding_fields():
 	"""The three brand assets, off Website Settings, under the payload's own key names."""
-	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+	check_settings_read()
 
 	website_settings = frappe.get_cached_doc(BRANDING_DOCTYPE)
 	return {key: website_settings.get(fieldname) for key, fieldname in BRANDING_FIELDS.items()}
@@ -225,7 +238,7 @@ def get_advanced_docfields():
 
 @frappe.whitelist(methods=["GET"])
 def get_installed_apps() -> list[dict]:
-	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+	check_settings_read()
 	apps = [
 		{
 			"name": app,
@@ -248,7 +261,7 @@ def get_app_logo(app: str) -> str | None:
 @frappe.whitelist()
 def get_advanced_settings():
 	"""The long tail of setup fields, grouped by the section they sit under in Desk."""
-	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+	check_settings_read()
 
 	settings = frappe.get_cached_doc(SETTINGS_DOCTYPE)
 	advanced_fieldnames = {docfield.fieldname for docfield in get_advanced_docfields()}
@@ -278,16 +291,7 @@ def get_advanced_settings():
 			group_by_label[current_group_label] = group
 			groups.append(group)
 
-		group["fields"].append(
-			{
-				"fieldname": docfield.fieldname,
-				"label": docfield.label,
-				"fieldtype": docfield.fieldtype,
-				"options": docfield.options,
-				"description": docfield.description,
-				"value": settings.get(docfield.fieldname),
-			}
-		)
+		group["fields"].append(build_field(docfield, settings))
 
 	# The flag rides this answer rather than costing the tab its own round trip: the panel
 	# already re-reads on activation, so it cannot go stale while the tab is open.
@@ -364,7 +368,7 @@ def read_fiscal_year(company: str) -> str | None:
 def get_company_profile():
 	"""The store's real accounting identity, read-only — edited in Desk, never here. None on a
 	half-configured site so the settings dialog still opens."""
-	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+	check_settings_read()
 
 	company = frappe.get_cached_value(SETTINGS_DOCTYPE, SETTINGS_DOCTYPE, "company")
 	if not company:
@@ -487,7 +491,7 @@ def save_pickup_address(warehouse: str, values: dict | str):
 def find_address_location(query: str):
 	"""Where OpenStreetMap places an address, best match first, so the pin starts at the shop instead of
 	mid-ocean and the owner can pick another match when the first is wrong."""
-	frappe.has_permission(SETTINGS_DOCTYPE, ptype="read", throw=True)
+	check_settings_read()
 
 	query = cstr(query).strip()
 	if not query:
@@ -597,8 +601,7 @@ def get_password_action(user_name: str) -> str | None:
 
 def check_profile_access():
 	# Website users have their own account pages; this one belongs to the merchant dashboard.
-	if not has_app_permission():
-		raise frappe.PermissionError
+	ensure_dashboard_access()
 
 
 def validate_user_image(user_image: str):

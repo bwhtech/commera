@@ -23,7 +23,7 @@ from commera.catalog.pricing import get_size_prices
 from commera.catalog.stock import LOW_STOCK_THRESHOLD, get_held_qtys, get_low_stock_levels
 from commera.catalog.variants import get_ecommerce_stock
 from commera.orders.queries import get_permitted_orders_query, is_webshop_order
-from commera.platform.list_query import get_list_order_by, parse_list_conditions
+from commera.platform.list_query import get_list_order_by, get_readable_criterion, parse_list_conditions
 from commera.platform.store_config import IN_CLAUSE_CHUNK_SIZE, get_store_currency
 
 PAGE_LENGTH = 20
@@ -111,7 +111,7 @@ def read_pricing_rows(
 	# A gift card's price is its amount, so this screen has nothing to edit on it.
 	item_filters.append(["commera_is_gift_card", "=", 0])
 	item_filters += [build_collection_condition(item.name, *row[1:]) for row in conditions]
-	templates = frappe.get_all("Item", filters=item_filters, fields=["name", "item_name"])
+	templates = frappe.get_list("Item", filters=item_filters, fields=["name", "item_name"])
 	if not templates:
 		return {"rows": [], "total": 0, "currency": currency}
 	title_by_template = {row.name: row.item_name for row in templates}
@@ -489,7 +489,7 @@ def get_products_query(search, collection, disabled, published):
 	item = frappe.qb.DocType("Item")
 	sav = frappe.qb.DocType("Style Attribute Variant")
 
-	query = frappe.qb.from_(item).where(is_product(item))
+	query = frappe.qb.from_(item).where(is_product(item)).where(get_readable_criterion("Item", item.name))
 	if collection:
 		query = query.where(get_collection_criterion(collection))
 	if published is not None:

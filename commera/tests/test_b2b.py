@@ -131,6 +131,32 @@ class TestB2BMode(IntegrationTestCase):
 		frappe.set_user(buyer)
 		return customer
 
+	def test_sales_staff_save_a_customer_but_not_its_wholesale_access(self):
+		_buyer, customer = self.apply()
+		frappe.set_user(make_staff_user("Sales Master Manager"))
+
+		for field, value in (
+			("commera_b2b_status", "Approved"),
+			("commera_b2b_price_list", self.wholesale_list),
+		):
+			doc = frappe.get_doc("Customer", customer)
+			doc.set(field, value)
+			with self.subTest(field=field), self.assertRaises(frappe.PermissionError):
+				doc.save()
+
+		doc = frappe.get_doc("Customer", customer)
+		doc.customer_details = "Prefers email"
+		doc.save()
+		self.assertEqual(frappe.db.get_value("Customer", customer, "commera_b2b_status"), "Pending")
+
+	def test_sales_staff_add_a_customer_only_without_wholesale_access(self):
+		frappe.set_user(make_staff_user("Sales Master Manager"))
+		values = {"doctype": "Customer", "customer_name": f"ZZ Trade {frappe.generate_hash(length=6)}"}
+
+		frappe.get_doc(values).insert()
+		with self.assertRaises(frappe.PermissionError):
+			frappe.get_doc({**values, "commera_b2b_status": "Approved"}).insert()
+
 	def test_only_merchant_can_grant_access_and_application_preserves_identity(self):
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):

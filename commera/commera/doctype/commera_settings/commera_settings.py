@@ -470,6 +470,8 @@ class CommeraSettings(Document):
 	def publish_all_items(self):
 		"""Publish all items to website"""
 		self.check_permission("write")
+		frappe.only_for("System Manager")
+		frappe.has_permission("Style Attribute Variant", "write", throw=True)
 		from commera.setup.demo.publish import publish_all_demo_items
 
 		frappe.enqueue(

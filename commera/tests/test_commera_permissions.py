@@ -1,6 +1,8 @@
 """Commera's own doctypes grant their roles in the doctype JSON. Custom DocPerm rows replace all of a
 doctype's own DocPerm rows."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.core.doctype.user_permission.test_user_permission import create_user
 from frappe.model.document import Document
@@ -9,7 +11,17 @@ from frappe.permissions import add_permission, setup_custom_perms
 from frappe.tests import IntegrationTestCase
 
 from commera.api.admin.desk_forms import FORM_SETTINGS_FIELDS, get_form_settings
-from commera.api.admin.settings import get_link_options
+from commera.api.admin.settings import (
+	find_address_location,
+	get_advanced_settings,
+	get_company_profile,
+	get_installed_apps,
+	get_link_options,
+	get_locations,
+	get_store_settings,
+	get_tab_settings,
+	save_advanced_settings,
+)
 from commera.patches import drop_all_read_from_commera_settings, drop_commera_custom_docperms
 from commera.platform.roles import ADMIN_PERMISSIONS, COMMERA_ADMIN, add_commera_roles
 
@@ -78,6 +90,48 @@ class TestCommeraAdminRights(PermissionsTestCase):
 
 		self.assertFalse(frappe.has_permission("Commera Settings", "read", user=SHOPPER))
 		self.assert_rights("Commera Settings", ("read",))
+
+	def test_a_shopper_cannot_read_dashboard_settings_even_if_all_can_read_the_single(self):
+		self.copy_permissions_as_commera_did("Commera Settings")
+		add_permission("Commera Settings", "All")
+		create_user(SHOPPER, "Customer")
+
+		with self.set_user(SHOPPER), patch("commera.api.admin.settings.make_get_request", return_value=[]):
+			self.assertTrue(frappe.has_permission("Commera Settings", "read"))
+			for call in (
+				get_store_settings,
+				lambda: get_tab_settings("payments"),
+				get_advanced_settings,
+				get_company_profile,
+				get_locations,
+				get_installed_apps,
+				lambda: find_address_location("Riyadh"),
+			):
+				with self.subTest(call=call), self.assertRaises(frappe.PermissionError):
+					call()
+
+	def test_advanced_settings_hides_password_values_and_keeps_them_when_left_blank(self):
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		settings = frappe.get_doc("Commera Settings")
+		settings.search_server_api_key = "top-secret-search-key"
+		settings.save()
+
+		fields = {
+			field["fieldname"]: field
+			for group in get_advanced_settings()["groups"]
+			for field in group["fields"]
+		}
+		api_key_field = fields["search_server_api_key"]
+		self.assertTrue(api_key_field["is_secret"])
+		self.assertTrue(api_key_field["is_set"])
+		self.assertIsNone(api_key_field["value"])
+
+		saved = save_advanced_settings(search_server_api_key="")
+		self.assertIsNone(saved["search_server_api_key"])
+		self.assertEqual(
+			frappe.get_doc("Commera Settings").get_password("search_server_api_key"),
+			"top-secret-search-key",
+		)
 
 	def test_a_commera_admin_manages_translations_and_theme_text(self):
 		for doctype, rights in (("Content Translation", RIGHTS), ("Theme Layout", RIGHTS[:3])):

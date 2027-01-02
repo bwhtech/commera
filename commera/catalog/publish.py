@@ -113,6 +113,10 @@ def get_variants_to_publish(publish, names=None, item_groups=None, require_compl
 	return found
 
 
+def get_writable_variants(names: list[str]) -> list[str]:
+	return [name for name in names if frappe.has_permission(PRODUCT_DOCTYPE, "write", doc=name)]
+
+
 def save_publish_state(publish, changed_names) -> list[str]:
 	"""Bulk-write `is_published` and sync search index since `frappe.db.set_value` skips doc events."""
 	announce_products = bool(get_event_handlers("product_updated"))
@@ -143,6 +147,8 @@ def publish_variants(publish, names=None, item_groups=None) -> list[str]:
 
 def publish_drafts(drafts) -> dict:
 	"""Publish ready draft variants and report blockers for any drafts left behind."""
+	writable = set(get_writable_variants([draft.name for draft in drafts]))
+	drafts = [draft for draft in drafts if draft.name in writable]
 	blockers = get_publish_blockers([draft.name for draft in drafts])
 	ready = [draft.name for draft in drafts if not blockers[draft.name]]
 	published = set(publish_variants(1, names=ready)) if ready else set()

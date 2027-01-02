@@ -13,7 +13,7 @@ ORDER_CHOICE_FIELDS = ("custom_shipping_provider", "custom_shipping_service_code
 DESCRIPTION_LENGTH = 140
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_shipment(delivery_note: str) -> str:
 	source = frappe.get_doc("Delivery Note", delivery_note)
 	source.check_permission("read")

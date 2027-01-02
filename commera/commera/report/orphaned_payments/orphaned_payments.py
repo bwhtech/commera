@@ -5,6 +5,8 @@ import frappe
 from frappe import _, qb
 from frappe.query_builder import DocType
 
+from commera.platform.list_query import get_readable_criterion
+
 
 def execute(filters=None):
 	columns, data = get_columns(), get_data()
@@ -77,6 +79,7 @@ def get_data():
 			((payment_entry.docstatus == 1) & (payment_entry_reference.name.isnull()))
 			| ((payment_entry.docstatus == 2) & (gateway_payment_request.status != "Refunded"))
 		)
+		.where(get_readable_criterion("Payment Entry", payment_entry.name))
 	)
 
 	return [

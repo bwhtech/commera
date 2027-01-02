@@ -14,6 +14,7 @@ from commera.catalog.collections import build_collection_condition
 from commera.catalog.images import get_first_option_photos
 from commera.catalog.stock import LOW_STOCK_THRESHOLD, get_held_qty_query, stock_receipt_payload
 from commera.commera.doctype.style_attribute_variant.style_attribute_variant import (
+	check_stock_receipt_permission,
 	ensure_stock_items,
 )
 from commera.platform.db import retry_on_deadlock
@@ -21,6 +22,7 @@ from commera.platform.list_query import (
 	build_day_condition,
 	build_number_condition,
 	get_condition_values,
+	get_readable_criterion,
 	parse_list_conditions,
 )
 from commera.platform.request_keys import run_once_per_request_key
@@ -107,6 +109,7 @@ class InventoryQuery:
 		)
 		self.available = self.stock - self.committed
 		self.filters = [self.build_condition(*row) for row in conditions]
+		self.filters.append(get_readable_criterion("Item", self.sav.item_style))
 		if search:
 			needle = f"%{cstr(search).casefold()}%"
 			self.filters.append(Lower(self.product).like(needle) | Lower(self.csi.item_code).like(needle))
@@ -242,7 +245,8 @@ def receive_stock(
 	"""Take stock in across any mix of products in one receipt. A rate is optional per line: Style Attribute
 	Variant.receive_stock() falls back to the item's own valuation where none is given."""
 	# Checked before the request key is claimed, so a refused call leaves no result to replay.
-	frappe.has_permission("Stock Entry", ptype="create", throw=True)
+	frappe.has_permission("Style Attribute Variant", ptype="write", throw=True)
+	check_stock_receipt_permission()
 	return run_once_per_request_key(
 		"inventory.receive_stock",
 		request_key,
@@ -286,10 +290,16 @@ def book_stock_receipts(received_quantities: dict | str, valuation_rates: dict |
 		frappe.throw(_("Not a sellable size: {0}").format(", ".join(unknown)))
 	ensure_stock_items(wanted)
 
-	stock_entries = []
+	variants = []
 	for variant_name, quantities in quantities_by_variant.items():
 		variant = frappe.get_doc("Style Attribute Variant", variant_name)
-		stock_entries.append(variant.receive_stock(quantities, rates_by_variant.get(variant_name)))
+		variant.check_permission("write")
+		variants.append((variant, quantities))
+
+	stock_entries = [
+		variant.receive_stock(quantities, rates_by_variant.get(variant.name))
+		for variant, quantities in variants
+	]
 
 	return {"stock_entries": stock_entries}
 
@@ -297,7 +307,8 @@ def book_stock_receipts(received_quantities: dict | str, valuation_rates: dict |
 @frappe.whitelist(methods=["POST"])
 @retry_on_deadlock
 def set_stock(counts: list | str):
-	frappe.has_permission("Stock Entry", ptype="create", throw=True)
+	frappe.has_permission("Style Attribute Variant", ptype="write", throw=True)
+	check_stock_receipt_permission()
 	counts = frappe.parse_json(counts)
 	if not isinstance(counts, list) or not counts:
 		frappe.throw(_("counts must list item_code, quantity, and expected_quantity"))
@@ -307,17 +318,17 @@ def set_stock(counts: list | str):
 		frappe.throw(_("Set Ecommerce Warehouse in Commera Settings before changing stock"))
 
 	wanted = {cstr(count["item_code"]): count for count in counts}
-	sizes = dict(
-		frappe.get_all(
-			"Color Size Item",
-			filters={"item_code": ["in", list(wanted)], "parenttype": "Style Attribute Variant"},
-			fields=["item_code", "size"],
-			as_list=True,
-		)
+	size_rows = frappe.get_all(
+		"Color Size Item",
+		filters={"item_code": ["in", list(wanted)], "parenttype": "Style Attribute Variant"},
+		fields=["item_code", "size", "parent"],
 	)
+	sizes = {row.item_code: row.size for row in size_rows}
 	unknown = sorted(set(wanted) - set(sizes))
 	if unknown:
 		frappe.throw(_("Not a sellable size: {0}").format(", ".join(unknown)))
+	for variant_name in sorted({row.parent for row in size_rows}):
+		frappe.has_permission("Style Attribute Variant", ptype="write", doc=variant_name, throw=True)
 	ensure_stock_items(wanted)
 
 	changes = {}
@@ -448,6 +459,7 @@ class MovementQuery:
 		self.reason = build_reason_term(self.sle, self.stock_entry)
 		self.product = Field("product", table=self.sizes)
 		self.filters = [self.build_condition(*row) for row in conditions]
+		self.filters.append(get_readable_criterion("Item", self.sle.item_code))
 		if search:
 			needle = f"%{cstr(search).casefold()}%"
 			self.filters.append(Lower(self.sle.item_code).like(needle) | Lower(self.product).like(needle))
