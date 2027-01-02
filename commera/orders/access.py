@@ -7,6 +7,7 @@ from frappe.query_builder import DocType
 from frappe.query_builder.functions import Lower
 from frappe.utils import add_days, cint, cstr, get_datetime, get_url, now_datetime
 
+from commera.checkout.guest import retire_guest_cart_key
 from commera.localization import StorefrontLanguages
 
 OWNER_ACCESS = "owner"
@@ -100,6 +101,14 @@ def get_order_access(order_name: str | int, key: str | None = None) -> str | Non
 	return get_key_access(order, key)
 
 
+def validate_order_access(order_name: str | int, key: str | None = None) -> str:
+	"""How much of the order this session may see. A key that no longer fits never counts as full access."""
+	if access := get_order_access(order_name, key):
+		return access
+	validate_document_access("Sales Order", order_name)
+	return FULL_ACCESS
+
+
 def is_shoppers_order(order) -> bool:
 	user = frappe.session.user
 	if user == "Guest":
@@ -183,6 +192,7 @@ def send_order_link_email(order_name: str, recipient: str):
 	sales_order = frappe.get_doc("Sales Order", order_name)
 	# A fresh key restarts the full-detail window and retires any older link that may have been shared.
 	reset_order_access_key(sales_order)
+	retire_guest_cart_key([item.prevdoc_docname for item in sales_order.items if item.prevdoc_docname])
 	send_order_email("order_link", sales_order, [recipient])
 
 
@@ -193,7 +203,8 @@ def validate_document_access(doctype: str, name: str | int, key: str | None = No
 	if not frappe.db.exists(doctype, name):
 		raise frappe.PermissionError
 	document = frappe.get_doc(doctype, name)
-	if document.owner == frappe.session.user:
+	# Every signed-out visitor is the same "Guest" user, so a guest owner identifies nobody.
+	if document.owner == frappe.session.user != "Guest":
 		return document
 	if doctype == "Sales Order" and (is_shoppers_order(document) or get_key_access(document, key)):
 		return document

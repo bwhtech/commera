@@ -588,6 +588,13 @@ class TestB2BQuotes(IntegrationTestCase):
 		first_confirm = resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
 		second_confirm = resolve_checkout_payment(sent["name"], COD_PAYMENT_MODE)
 		self.assertEqual(first_confirm["order_name"], second_confirm["order_name"])
+		self.assertTrue(b2b_api.get_buyer_quote(sent["name"])["order_link"])
+		for can_read_orders in (True, False):
+			frappe.set_user("Administrator")
+			with patch("commera.b2b.quotes.frappe.has_permission", return_value=can_read_orders):
+				detail = admin_b2b.get_quote(sent["name"])
+			self.assertEqual(bool(detail["order_link"]), can_read_orders)
+			self.assertEqual(detail["sales_order"], first_confirm["order_name"])
 		self.assertEqual(len(frappe.get_all("Sales Order", filters={"commera_b2b_quote": sent["name"]})), 1)
 
 		# Removing colleague from portal_users revokes quote access immediately.
