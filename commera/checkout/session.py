@@ -278,11 +278,8 @@ def get_checkout_cart(cart: dict) -> dict:
 	else:
 		# Commera Cart checks its own lines; these are summed per item, so only the browser's are checked.
 		validate_cart_quantities(cart.get("items", []))
-		if is_guest():
-			# A guest's browser cart can name any item code; a published product must sell it.
-			validate_items_listed(
-				entry.get("variant", {}).get("item_code") for entry in cart.get("items", [])
-			)
+		# A browser cart can name any item code; a published product must sell it.
+		validate_items_listed(entry.get("variant", {}).get("item_code") for entry in cart.get("items", []))
 	if len(cart.get("items", [])) < 1:
 		frappe.throw(_("Can't checkout with empty cart"))
 	validate_stock_available(cart["items"])
@@ -292,10 +289,15 @@ def get_checkout_cart(cart: dict) -> dict:
 def validate_cart_quantities(items: list):
 	"""A browser cart never passes Commera Cart's checks, and a negative line lowers the charged total."""
 	max_line_quantity = get_max_line_quantity()
+	totals = {}
 	for entry in items:
 		qty = flt(entry.get("qty"))
 		if qty != cint(qty) or not 1 <= qty <= max_line_quantity:
 			frappe.throw(_("Each cart line needs a whole quantity from 1 to {0}.").format(max_line_quantity))
+		if item_code := entry.get("variant", {}).get("item_code"):
+			totals[item_code] = totals.get(item_code, 0) + cint(qty)
+			if totals[item_code] > max_line_quantity:
+				frappe.throw(_("You can add at most {0} of an item.").format(max_line_quantity))
 
 
 def get_quotation_for_cart(cart: dict, unsaved_quotation_doc, *, defer_save: bool = False):

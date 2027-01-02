@@ -25,7 +25,11 @@ from commera.checkout.totals import (
 	reprice_shipping_discount,
 	set_charges,
 )
-from commera.commera.doctype.commera_cart.commera_cart import get_session_cart
+from commera.commera.doctype.commera_cart.commera_cart import (
+	get_max_line_quantity,
+	get_session_cart,
+	parse_attributes,
+)
 from commera.discounts.pricing import refresh_code_discounts
 from commera.discounts.selection import get_discount_codes, get_unusable_code_reason
 from commera.gift_cards.allocations import get_doc_precision, get_gift_card_allocations
@@ -118,10 +122,17 @@ def validate_invoice_currency(quotation):
 
 
 def validate_cart(quotation):
+	max_line_quantity = get_max_line_quantity()
+	totals = {}
 	for row in quotation.items:
 		qty = flt(row.qty)
 		if qty != cint(qty) or qty < 1:
 			frappe.throw(_("Each cart line needs a whole quantity of at least 1. Please review your cart."))
+		if not row.is_free_item:
+			key = (row.item_code, tuple(sorted(parse_attributes(row.get("custom_line_attributes")).items())))
+			totals[key] = totals.get(key, 0) + cint(qty)
+			if totals[key] > max_line_quantity:
+				frappe.throw(_("You can add at most {0} of an item.").format(max_line_quantity))
 	validate_stock_available(
 		[{"variant": {"item_code": row.item_code}, "qty": row.qty} for row in quotation.items],
 		from_quotation=True,

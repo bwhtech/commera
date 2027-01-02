@@ -163,6 +163,36 @@ class TestServerCartLimits(CartTestCase):
 		self.assertEqual([(row.item_code, row.qty) for row in merged.lines], [(first, max_qty), (second, 1)])
 		self.assertFalse(frappe.db.exists("Commera Cart", guest_cart.name))
 
+	def test_duplicate_browser_cart_lines_cannot_exceed_the_item_quantity_limit(self):
+		from commera.checkout.review import validate_cart
+		from commera.tests.test_server_cart import list_item
+
+		previous = frappe.db.get_single_value("Commera Settings", "max_cart_line_quantity")
+		self.addCleanup(frappe.db.set_single_value, "Commera Settings", "max_cart_line_quantity", previous)
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		frappe.db.set_single_value("Commera Settings", "max_cart_line_quantity", 2)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+
+		item_code = self.create_item(sale_rate=test_cart_checkout.SALE_RATE, stock_qty=10)
+		list_item(item_code)
+		frappe.set_user(self.shopper)
+		with self.assertRaisesRegex(frappe.ValidationError, "at most 2"):
+			generate_quotation_for_cart(
+				{"items": [self.cart_line(item_code, 2), self.cart_line(item_code, 2)]}
+			)
+
+		quotation = generate_quotation_for_cart({"items": [self.cart_line(item_code, 2)]})
+		quotation.append("items", {"item_code": item_code, "qty": 1, "warehouse": self.warehouse})
+		with self.assertRaisesRegex(frappe.ValidationError, "at most 2"):
+			validate_cart(quotation)
+
+	def test_signed_in_browser_cart_refuses_unlisted_items(self):
+		unlisted_item = self.create_item(sale_rate=test_cart_checkout.SALE_RATE, stock_qty=5, listed=False)
+		frappe.set_user(self.shopper)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "not for sale"):
+			generate_quotation_for_cart({"items": [self.cart_line(unlisted_item, 1)]})
+
 
 class TestDeliveryToPickup(CartTestCase):
 	def setUp(self):

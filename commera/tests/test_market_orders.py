@@ -295,6 +295,12 @@ class TestCartPriceInserts(MarketCartTestCase):
 			price_line(ctx)
 			self.assertEqual(writer.call_count, expected_calls)
 
+	def test_cart_source_order_type_overrides_non_cart_context_order_type(self):
+		sales_order = self.make_sales_order(0)
+		ctx = frappe._dict(order_type="Sales", so_detail=sales_order.items[0].name)
+
+		self.assertTrue(item_price_guard.is_cart_line(ctx))
+
 	def test_the_guard_forwards_every_argument_to_erpnext(self):
 		writer = Mock()
 		ctx = frappe._dict(order_type="Sales")

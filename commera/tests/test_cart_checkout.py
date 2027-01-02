@@ -146,7 +146,9 @@ class TestCartCheckout(IntegrationTestCase):
 		user.insert(ignore_permissions=True)
 		return email
 
-	def create_item(self, sale_rate: float | None, stock_qty: float = IN_STOCK_QTY, **item_fields) -> str:
+	def create_item(
+		self, sale_rate: float | None, stock_qty: float = IN_STOCK_QTY, *, listed: bool = True, **item_fields
+	) -> str:
 		item_code = f"ZZ-CART-{frappe.generate_hash(length=8)}"
 		frappe.get_doc(
 			{
@@ -187,6 +189,10 @@ class TestCartCheckout(IntegrationTestCase):
 				"actual_qty": stock_qty,
 			}
 		).insert(ignore_permissions=True)
+		if listed:
+			from commera.tests.test_server_cart import list_item
+
+			list_item(item_code)
 		return item_code
 
 	def cart_line(self, item_code: str, qty: float) -> dict:
@@ -820,17 +826,17 @@ class TestCartCheckout(IntegrationTestCase):
 			get_stock_shortfalls(lines)
 		self.assertEqual(
 			get_stock_shortfalls(lines, from_quotation=True),
-			[f"ZZ Cart Item - Requested: {len(lines)}, In Stock: 4"],
+			[f"ZZ Cart Variant - S - Requested: {len(lines)}, In Stock: 4"],
 		)
 
 	def test_separate_lines_of_one_sku_share_one_stock_limit(self):
 		lines = [self.cart_line(self.discounted_item, qty) for qty in (3, 2)]
-		self.assertEqual(get_stock_shortfalls(lines), ["ZZ Cart Item - Requested: 5, In Stock: 4"])
+		self.assertEqual(get_stock_shortfalls(lines), ["ZZ Cart Variant - S - Requested: 5, In Stock: 4"])
 
 	def test_the_shortfall_names_the_item_and_both_quantities(self):
 		shortfalls = get_stock_shortfalls([self.cart_line(self.discounted_item, 9)])
 
-		self.assertEqual(shortfalls, ["ZZ Cart Item - Requested: 9, In Stock: 4"])
+		self.assertEqual(shortfalls, ["ZZ Cart Variant - S - Requested: 9, In Stock: 4"])
 
 	def test_a_stock_item_with_no_stock_is_unavailable(self):
 		item_code = self.create_item(sale_rate=None, stock_qty=0)

@@ -47,8 +47,8 @@ def skip_cart_lines(insert_item_price):
 
 def is_cart_line(ctx) -> bool:
 	"""A line of a cart quotation or order, or of any document ERPNext maps from a cart order."""
-	if ctx.get("order_type"):
-		return ctx.order_type == CART_ORDER_TYPE
+	if ctx.get("order_type") == CART_ORDER_TYPE:
+		return True
 	# ERPNext also returns early on this setting; checking it here first skips the source query.
 	if not frappe.get_cached_doc("Stock Settings").auto_insert_price_list_rate_if_missing:
 		return False
