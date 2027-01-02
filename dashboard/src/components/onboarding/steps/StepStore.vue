@@ -7,6 +7,7 @@ import { abbreviate, asksForGstin, missingField, storePicks, toOptions } from '.
 import { isGstin } from '../../../ia/gstAddress'
 import { monthName } from '../../../data/format'
 import { errorMessage } from '../../../data/errors'
+import { PUBLIC_IMAGE } from '../../../data/publicUploads'
 import { __ } from '../../../data/translation'
 import { useGstinLookup } from '../../../data/useGstinLookup'
 import GstAddressFields from '../../GstAddressFields.vue'
@@ -125,7 +126,7 @@ async function uploadLogoFile(file) {
     return
   }
   try {
-    const uploaded = await upload(file, { private: false })
+    const uploaded = await upload(file, PUBLIC_IMAGE)
     draft.brandLogo = uploaded.file_url
   } catch (error) {
     toast.error(__('Could not upload {0}', [file.name]), { description: errorMessage(error) })

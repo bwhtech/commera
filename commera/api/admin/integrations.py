@@ -10,7 +10,7 @@ from frappe.model.base_document import get_controller
 from frappe.utils import get_url
 from frappe.utils.data import cint, cstr
 
-from commera.api.admin.docfields import get_linked_doctypes, search_link_options
+from commera.api.admin.docfields import get_linked_doctypes, is_public_file, search_link_options
 from commera.api.admin.settings import coerce_field_value
 from commera.platform import telemetry
 from commera.plugins.providers import get_doctype_app
@@ -88,6 +88,7 @@ def build_field(docfield, settings, default=None):
 		"value": shown_value,
 		"is_secret": is_secret,
 		"is_set": stored_value not in (None, ""),
+		"is_public_file": is_public_file(docfield),
 	}
 
 

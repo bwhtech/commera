@@ -7237,3 +7237,7 @@ Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
 This link from the carrier is not a web address.,هذا الرابط من شركة الشحن ليس عنوان ويب.
 {0} must be a web address,يجب أن يكون {0} عنوان ويب
+{0} is not an image,{0} ليس صورة
+"{0} is a web page, so it can only be uploaded as a private file",{0} صفحة ويب، لذلك لا يمكن رفعه إلا كملف خاص
+"{0} contains code. Export it again as a plain SVG, or use a PNG.",يحتوي {0} على شيفرة برمجية. صدّره مجددًا كملف SVG عادي، أو استخدم صورة PNG.
+Choose a file to upload,اختر ملفًا لرفعه

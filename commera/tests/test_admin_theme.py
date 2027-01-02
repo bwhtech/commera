@@ -79,6 +79,7 @@ class TestAdminTheme(IntegrationTestCase):
 			issingle=1,
 			fields=[
 				{"fieldname": "categories_title", "fieldtype": "Data", "label": "Categories Title"},
+				{"fieldname": "hero_video", "fieldtype": "Attach", "label": "Hero Video"},
 				{
 					"fieldname": "hero_banners",
 					"fieldtype": "Table",
@@ -101,6 +102,14 @@ class TestAdminTheme(IntegrationTestCase):
 		# A table is rows, not a field: it is reported so the screen can link out to it.
 		self.assertNotIn("hero_banners", self.field_labels(data["settings"]["groups"]))
 		self.assertIn("hero_banners", [table["fieldname"] for table in data["settings"]["child_tables"]])
+
+	def test_a_file_in_theme_settings_is_public_for_shoppers(self):
+		self.give_base_theme_settings_with_a_table()
+		activate_theme(BASE_THEME)
+
+		fields = [field for group in get_editor_data()["settings"]["groups"] for field in group["fields"]]
+		hero_video = next(field for field in fields if field["fieldname"] == "hero_video")
+		self.assertTrue(hero_video["is_public_file"])
 
 	def test_a_theme_without_settings_reports_none_rather_than_failing(self):
 		activate_theme(BASE_THEME)

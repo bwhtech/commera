@@ -6,6 +6,7 @@ import RichTextField from '../RichTextField.vue'
 import StatusBadge from '../StatusBadge.vue'
 import Thumb from '../Thumb.vue'
 import { uploadTranslationImage } from '../../data/translationImage.js'
+import { errorMessage } from '../../data/errors'
 import { __ } from '../../data/translation'
 
 // One field of one record: its source and its translation, side by side. The editor holds
@@ -52,8 +53,8 @@ async function swapImage(event) {
       // The editor disables controls during upload; its completion must still reach the captured field.
       emit('change', result, key, field)
     })
-  } catch {
-    toast.error(__('Could not upload {0}', [file.name]))
+  } catch (error) {
+    toast.error(__('Could not upload {0}', [file.name]), { description: errorMessage(error) })
   } finally {
     isUploading.value = false
     emit('uploading', false)

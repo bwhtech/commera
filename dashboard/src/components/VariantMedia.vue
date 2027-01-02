@@ -11,6 +11,8 @@ import { useAdminAction, trySubmit } from '../data/api'
 import { isRtl } from '../data/boot'
 import { PLACEHOLDER_OPTION } from '../data/product'
 import { useAddVariantPhotos } from '../data/variantPhotos'
+import { errorMessage } from '../data/errors'
+import { PUBLIC_IMAGE } from '../data/publicUploads'
 import { __ } from '../data/translation'
 import { useIsMobile } from '../utils/useIsMobile'
 
@@ -53,10 +55,10 @@ async function addFiles(files) {
   for (const file of files) {
     try {
       // Public: these are storefront product photos, not access-controlled files.
-      const result = await upload(file, { private: false })
+      const result = await upload(file, PUBLIC_IMAGE)
       uploaded.push(result.file_url)
-    } catch {
-      toast.error(__('Could not upload {0}', [file.name]))
+    } catch (error) {
+      toast.error(__('Could not upload {0}', [file.name]), { description: errorMessage(error) })
     }
   }
   if (!uploaded.length) return

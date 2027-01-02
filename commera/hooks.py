@@ -232,6 +232,9 @@ doc_events = {
 		# Move translations only when the rename runs, after Frappe validates the target.
 		"after_rename": "commera.localization.content.rename_translations",
 	},
+	"File": {
+		"validate": "commera.platform.uploads.validate_staff_file",
+	},
 	"Studio App": {
 		"validate": "commera.commera.doctype.commera_custom_plugin.commera_custom_plugin.validate_studio_change",
 	},

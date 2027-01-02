@@ -99,9 +99,14 @@ def build_theme_settings(active_theme):
 	frappe.has_permission(settings_doctype, ptype="read", throw=True)
 
 	settings = frappe.get_cached_doc(settings_doctype)
+	groups = build_field_groups(settings_doctype, settings)
+	for group in groups:
+		for field in group["fields"]:
+			# Shoppers see what a theme shows, so its files are public whatever the field says.
+			field["is_public_file"] = True
 	return {
 		"doctype": settings_doctype,
-		"groups": [menu_group, *build_field_groups(settings_doctype, settings)],
+		"groups": [menu_group, *groups],
 		# Slides, banners and pinned products are rows, not fields: the screen links out to them
 		# rather than pretending they are editable here.
 		"child_tables": get_child_tables(settings_doctype, settings),

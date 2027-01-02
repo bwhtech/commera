@@ -4,6 +4,8 @@ import { Button, Popover, TabButtons, toast, useFileUpload } from 'frappe-ui'
 import ColorPicker from './ColorPicker.vue'
 import SwatchDot from './SwatchDot.vue'
 import Thumb from './Thumb.vue'
+import { errorMessage } from '../data/errors'
+import { PUBLIC_IMAGE } from '../data/publicUploads'
 import { __ } from '../data/translation'
 
 const props = defineProps({
@@ -49,10 +51,10 @@ async function uploadPattern(event) {
   event.target.value = ''
   if (!file) return
   try {
-    const uploaded = await upload(file, { private: false })
+    const uploaded = await upload(file, PUBLIC_IMAGE)
     emit('save', { image: uploaded.file_url })
-  } catch {
-    toast.error(__('Could not upload {0}', [file.name]))
+  } catch (error) {
+    toast.error(__('Could not upload {0}', [file.name]), { description: errorMessage(error) })
   }
 }
 </script>

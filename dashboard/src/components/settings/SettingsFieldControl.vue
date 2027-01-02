@@ -9,6 +9,8 @@ import Thumb from '../Thumb.vue'
 import SettingsCollectionControl from './SettingsCollectionControl.vue'
 import SettingsLinkControl from './SettingsLinkControl.vue'
 import SettingsProductsControl from './SettingsProductsControl.vue'
+import { errorMessage } from '../../data/errors'
+import { PUBLIC_FILE, PUBLIC_IMAGE } from '../../data/publicUploads'
 import { __ } from '../../data/translation'
 
 const NUMERIC_FIELDTYPES = ['Int', 'Float', 'Currency', 'Percent']
@@ -67,17 +69,22 @@ function selectOptions(field) {
 const thumbnail = computed(() => props.field.image_url ?? (/^(\/|https?:)/.test(text.value) ? text.value : null))
 const fileName = computed(() => text.value.split('/').pop())
 
+// The server says which settings shoppers see: a key or a certificate in the others must stay private.
+const uploadOptions = computed(() => {
+  if (props.field.fieldtype === 'Attach Image') return PUBLIC_IMAGE
+  return props.field.is_public_file ? PUBLIC_FILE : { private: true }
+})
+
 async function uploadFile(event) {
   const [file] = [...(event.target.files ?? [])]
   event.target.value = ''
   if (!file) return
 
   try {
-    // Public: these end up in storefront markup — share images, logos — not behind a login.
-    const uploaded = await upload(file, { private: false })
+    const uploaded = await upload(file, uploadOptions.value)
     commit(uploaded.file_url)
-  } catch {
-    toast.error(__('Could not upload {0}', [file.name]))
+  } catch (error) {
+    toast.error(__('Could not upload {0}', [file.name]), { description: errorMessage(error) })
   }
 }
 </script>

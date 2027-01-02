@@ -2,6 +2,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { useFileUpload } from 'frappe-ui'
 import { Editor, EditorContent, EditorFixedMenu, RichTextKit, articleToolbar, commentToolbar } from 'frappe-ui/editor'
+import { PUBLIC_MEDIA } from '../data/publicUploads'
 import { __ } from '../data/translation'
 
 const TOOLBARS = {
@@ -72,7 +73,7 @@ async function uploadMedia(file) {
   emit('uploading', true)
   try {
     // Public: embedded page images render on the storefront without a login.
-    const result = await upload(file, { private: false })
+    const result = await upload(file, PUBLIC_MEDIA)
     return { file_url: result.file_url }
   } finally {
     emit('uploading', false)

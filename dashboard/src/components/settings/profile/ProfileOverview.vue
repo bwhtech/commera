@@ -5,6 +5,8 @@ import EditName from './EditName.vue'
 import EmptyState from '../../EmptyState.vue'
 import SettingsPanelHeader from '../SettingsPanelHeader.vue'
 import { useAdminAction } from '../../../data/api'
+import { errorMessage } from '../../../data/errors'
+import { PUBLIC_IMAGE } from '../../../data/publicUploads'
 import { __ } from '../../../data/translation'
 import { onSettingsClose } from '../../../ia/settings'
 import { personName } from '../../../data/users'
@@ -51,9 +53,9 @@ async function uploadPhoto(event) {
   }
   let uploaded
   try {
-    uploaded = await upload(file, { private: false })
-  } catch {
-    toast.error(__('Could not upload {0}', [file.name]))
+    uploaded = await upload(file, PUBLIC_IMAGE)
+  } catch (error) {
+    toast.error(__('Could not upload {0}', [file.name]), { description: errorMessage(error) })
     return
   }
   await savePhoto(uploaded.file_url, __('Photo saved'))
