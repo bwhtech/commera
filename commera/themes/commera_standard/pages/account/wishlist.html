@@ -11,7 +11,7 @@
 	<p x-cloak x-show="error" x-text="error" class="mb-4 text-base text-ink-red-7" role="alert"></p>
 	<div x-show="count" class="grid grid-cols-2 gap-x-3 gap-y-10 md:gap-x-6 md:gap-y-14 lg:grid-cols-3">
 		{% for product in wishlist.products %}
-		<div data-product="{{ product.id }}" x-show="!removed.includes($el.dataset.product)" class="relative">
+		<div data-product="{{ product.id | e }}" x-show="!removed.includes($el.dataset.product)" class="relative">
 			{{ product_card(product) }}
 			<button type="button" @click="remove($el.parentElement.dataset.product)" :disabled="busy" :aria-busy="busy === 'remove:' + $el.parentElement.dataset.product" class="absolute end-2 top-2 grid size-10 place-items-center rounded-full bg-surface-base text-ink-gray-8 shadow-sm hover:bg-surface-gray-2 aria-busy:text-transparent" aria-label="{{ _('Remove from wishlist') }}">{{ icon("close", "size-4") }}{{ spinner("busy === 'remove:' + $el.closest('[data-product]').dataset.product", "size-4 text-ink-gray-8", overlay=true) }}</button>
 		</div>

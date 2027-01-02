@@ -134,7 +134,7 @@ class TestRtlMerchantContent(ProductDetailPriceTestCase):
 				"themes/commera_standard/components/macros/product_card.html",
 				("product.vendor", "product.title or _("),
 			),
-			("themes/commera_standard/sections/main_product.html", ("{{ product.title }}</p>",)),
+			("themes/commera_standard/sections/main_product.html", ("{{ product.title | e }}</p>",)),
 			(
 				"themes/commera_standard/pages/account/orders/index.html",
 				('dir="auto"', "{{ order.product_summary.primary_title |"),

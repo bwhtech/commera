@@ -42,7 +42,7 @@
 					{% endif %}
 				</p>
 				<p class="mt-0.5 text-sm text-ink-gray-7">
-					<bdi class="font-medium text-ink-gray-9">{{ first_ready.display_id }}</bdi>
+					<bdi class="font-medium text-ink-gray-9">{{ first_ready.display_id | e }}</bdi>
 					{% if first_ready.valid_till %} · {{ _("Valid until {0}").format(commera.format.date(first_ready.valid_till)) }}{% endif %}
 				</p>
 			</div>
@@ -82,11 +82,11 @@
 
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-md font-medium text-ink-gray-9">
-								<bdi>{{ quote.display_id }}</bdi>
+								<bdi>{{ quote.display_id | e }}</bdi>
 								{% if quote.po_no %}<span class="font-normal text-ink-gray-6"> · {{ format_po(quote.po_no) }}</span>{% endif %}
 							</p>
 							<p class="mt-0.5 truncate text-sm text-ink-gray-7">
-								{{ quote.first_item_title }}{% if quote.item_count > 1 %} <span class="text-ink-gray-6">+{{ quote.item_count - 1 }}</span>{% endif %}
+								{{ quote.first_item_title | e }}{% if quote.item_count > 1 %} <span class="text-ink-gray-6">+{{ quote.item_count - 1 }}</span>{% endif %}
 							</p>
 							<p class="mt-1 text-xs text-ink-gray-6">
 								{% if quote.status == "Quoted" and quote.valid_till %}

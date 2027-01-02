@@ -162,7 +162,7 @@
 			{% elif quote.revision %}
 			<section class="rounded-2xl border border-outline-blue-3 bg-surface-blue-1 px-4 py-3.5 sm:px-5">
 				<p class="text-sm text-ink-gray-7">
-					<a href="{{ quotes_url | e }}/detail?id={{ quote.revision.previous_name | urlencode }}" class="font-medium text-ink-blue-8 underline decoration-outline-blue-4 underline-offset-2 hover:decoration-ink-blue-8">{{ _("Revised from {0}").format(quote.revision.previous_display_id) }}</a>
+					<a href="{{ quotes_url | e }}/detail?id={{ quote.revision.previous_name | urlencode }}" class="font-medium text-ink-blue-8 underline decoration-outline-blue-4 underline-offset-2 hover:decoration-ink-blue-8">{{ _("Revised from {0}").format(quote.revision.previous_display_id | e) }}</a>
 					{% if quote.revision.delta != 0 %}
 					<span> · {{ _("Total updated from") }} {{ commera.format.money_html(quote.revision.old_total, quote.currency) }} {{ _("to") }} {{ commera.format.money_html(quote.revision.new_total, quote.currency) }}</span>
 					{% endif %}

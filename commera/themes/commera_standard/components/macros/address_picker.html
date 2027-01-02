@@ -105,7 +105,7 @@
 	<div role="radiogroup" class="flex flex-col gap-2">
 		{% for address in saved_addresses %}
 		<label class="choice-card items-start">
-			<input type="radio" name="{{ kind }}_address" value="{{ address.name }}" x-model="choices.{{ kind }}" @change="offer_address_market()" class="mt-1 size-4">
+			<input type="radio" name="{{ kind }}_address" value="{{ address.name | e }}" x-model="choices.{{ kind }}" @change="offer_address_market()" class="mt-1 size-4">
 			<span class="flex min-w-0 flex-col gap-0.5 text-md [overflow-wrap:anywhere]">
 				<span class="flex min-w-0 items-baseline gap-2">
 					<span dir="auto" class="min-w-0 truncate font-medium">{{ (address.recipient_name or address.address_line1) | e }}</span>

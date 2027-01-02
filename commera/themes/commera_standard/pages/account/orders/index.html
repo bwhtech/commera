@@ -41,9 +41,9 @@
 						{% endif %}
 					</p>
 					<p class="mt-0.5 text-sm text-ink-gray-7">
-						<bdi class="font-medium text-ink-gray-9">{{ first_urgent.short_id }}</bdi>
+						<bdi class="font-medium text-ink-gray-9">{{ first_urgent.short_id | e }}</bdi>
 						<span aria-hidden="true"> · </span>
-						<span>{{ first_urgent.hold_reason or first_urgent.next_step }}</span>
+						<span>{{ (first_urgent.hold_reason or first_urgent.next_step) | e }}</span>
 					</p>
 				</div>
 			</div>
@@ -93,13 +93,13 @@
 
 					<div class="min-w-0 sm:order-2">
 						<p dir="auto" class="page-aligned line-clamp-2 text-md font-medium text-ink-gray-9 sm:line-clamp-1">
-							{{ order.product_summary.primary_title | replace(" — ", "\u00a0— ") }}{% if order.product_summary.extra_count %} <bdi class="font-normal text-ink-gray-6">{{ _("+ {0} more").format(order.product_summary.extra_count) }}</bdi>{% endif %}
+							{{ order.product_summary.primary_title | e | replace(" — ", "\u00a0— ") }}{% if order.product_summary.extra_count %} <bdi class="font-normal text-ink-gray-6">{{ _("+ {0} more").format(order.product_summary.extra_count) }}</bdi>{% endif %}
 						</p>
 						{% if order.next_step %}
-						<p class="mt-1 text-sm {{ 'font-medium text-ink-red-8' if order.is_urgent else 'text-ink-gray-7' }}">{{ order.next_step }}</p>
+						<p class="mt-1 text-sm {{ 'font-medium text-ink-red-8' if order.is_urgent else 'text-ink-gray-7' }}">{{ order.next_step | e }}</p>
 						{% endif %}
 						<p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-ink-gray-6 sm:text-xs">
-							<bdi class="tabular font-medium text-ink-gray-7">{{ order.short_id }}</bdi>
+							<bdi class="tabular font-medium text-ink-gray-7">{{ order.short_id | e }}</bdi>
 							<span aria-hidden="true">·</span>
 							<span>{{ commera.format.date(order.placed_on) }}</span>
 							<span aria-hidden="true">·</span>
