@@ -3,7 +3,7 @@
     function carousel_component() {
         return {
 
-            images: '{{ images|tojson }}',
+            images: {{ images | tojson }},
             current_index: 0,
             embla: null,
 

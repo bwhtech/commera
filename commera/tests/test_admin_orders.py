@@ -396,6 +396,9 @@ class TestAddressLines(UnitTestCase):
 	def test_surrounding_markup_is_stripped_rather_than_shown(self):
 		self.assertEqual(get_address_lines("<div>Riyadh</div><br><span>SA</span>"), "Riyadh\nSA")
 
+	def test_an_address_saved_as_html_reads_as_it_was_typed(self):
+		self.assertEqual(get_address_lines("Ben &amp; Jerry's<br>Riyadh"), "Ben & Jerry's\nRiyadh")
+
 	def test_blank_segments_do_not_become_empty_lines(self):
 		self.assertEqual(get_address_lines("Riyadh<br><br>   <br>SA"), "Riyadh\nSA")
 

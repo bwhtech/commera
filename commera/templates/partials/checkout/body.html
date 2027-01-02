@@ -417,11 +417,11 @@
                         <label
                             class="flex items-start flex-col p-3 space-x-3 bg-white border rounded-lg hover:bg-gray-50 border-gray-200/70 cursor-pointer">
                             <div class="flex items-center">
-                                <input type="radio" name="payment_mode_radio" value="{{ gateway_name }}"
+                                <input type="radio" name="payment_mode_radio" value="{{ gateway_name | e }}"
                                     class="h-5 w-5 accent-gray-900 translate-y-px focus:ring-gray-700 cursor-pointer"
                                     x-model="payment_mode" />
                                 <span class="text-base ps-3">
-                                    {{ _(gateway_name) }}
+                                    {{ _(gateway_name) | e }}
                                 </span>
                             </div>
                         {% if gateway_name == "M-Pesa" %}
@@ -443,7 +443,7 @@
                                 </span>
                             </div>
                             {% if cod_charge_applicable_below > cart_payable_total and cod_charge %}
-                            {% set formatted_cod_charge = ('<bdi dir="ltr">' if cart_currency.is_sign else '') ~ (cart_currency.symbol | e) ~ ('' if cart_currency.is_sign else ' ') ~ (cart_currency.amount(cod_charge) | e) ~ (cart_currency.symbol_after | e) ~ ('</bdi>' if cart_currency.is_sign else '') %}
+                            {% set formatted_cod_charge = ('<bdi dir="ltr">' if cart_currency.is_sign else '') ~ cart_currency.symbol ~ ('' if cart_currency.is_sign else ' ') ~ (cart_currency.amount(cod_charge) | e) ~ cart_currency.symbol_after ~ ('</bdi>' if cart_currency.is_sign else '') %}
                             <div class="text-red-600 rounded-lg relative mt-4">
                                 <p class="text-sm">
                                     {{ _("A cash on delivery fee of {0} applies.").format(formatted_cod_charge) }}

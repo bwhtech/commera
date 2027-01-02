@@ -60,7 +60,7 @@
         <p>{{ _('Taking you to your order') }}...</p>
     </div>
     {% if login_url %}
-    <a class="underline" href="{{ login_url }}" x-show="state !== 'confirmed'">{{ _('Checked out with an account? Sign in to confirm your order') }}</a>
+    <a class="underline" href="{{ login_url | e }}" x-show="state !== 'confirmed'">{{ _('Checked out with an account? Sign in to confirm your order') }}</a>
     {% endif %}
 </div>
 

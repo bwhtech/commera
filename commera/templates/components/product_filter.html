@@ -1,5 +1,5 @@
 <div x-data="{
-    filters: {{ filters }},
+    filters: {{ json.dumps(filters) | e }},
     query_state: window.query_state,
     accordion: null,
     format_key(key) {

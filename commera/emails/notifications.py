@@ -1,4 +1,5 @@
 import re
+from html import unescape
 from urllib.parse import quote, urljoin
 
 import frappe
@@ -18,12 +19,14 @@ from frappe.utils import (
 	validate_email_address,
 )
 from frappe.utils.jinja import get_email_from_template
+from markupsafe import Markup
 
 from commera.catalog.images import get_item_images
 from commera.checkout.charges import get_charge_amount
 from commera.checkout.cod import COD_PAYMENT_MODE
 from commera.customers.party import get_user_email
 from commera.discounts.allocations import get_price_discount_rows
+from commera.emails.merchant_templates import render_with_escaped_values
 from commera.events.channels import CANCELLATION_REFUND_KEY, MANUAL_REFUND_EMAIL_FLAG
 from commera.gift_cards.accounting import is_tax_exempt_placeholder
 from commera.localization import Language, StorefrontLanguages
@@ -243,7 +246,7 @@ def deliver_customer_email(
 def get_email_content(email: str, setting, args: dict) -> dict:
 	if setting and setting.email_template:
 		try:
-			return frappe.get_doc("Email Template", setting.email_template).get_formatted_email(dict(args))
+			return render_email_template(setting.email_template, args)
 		except Exception as error:
 			if email not in ALWAYS_ON_EMAILS:
 				raise
@@ -259,6 +262,22 @@ def get_email_content(email: str, setting, args: dict) -> dict:
 		"subject": args.get("subject") or str(subjects[email]).format(**args),
 		"template": get_template_name(email),
 		"args": args,
+	}
+
+
+def render_email_template(template_name: str, args: dict) -> dict:
+	template = frappe.get_doc("Email Template", template_name)
+	values = dict(args)
+	if template.use_html:
+		values = template.inject_email_account(values)
+		for field in ("email_signature", "email_footer"):
+			values[field] = Markup(values.get(field) or "")
+	return {
+		"subject": template.get_formatted_subject(values),
+		"message": render_with_escaped_values(
+			template.response_ or "",
+			lambda body: frappe.render_template(body, values),  # nosemgrep: frappe-ssti
+		),
 	}
 
 
@@ -812,7 +831,7 @@ def get_order_addresses(sales_order) -> dict:
 
 def get_address_lines(address_display: str | None) -> list[str]:
 	lines = re.split(r"<br\s*/?>|\n", address_display or "")
-	cleaned_lines = (strip_html(line).strip().strip(",") for line in lines)
+	cleaned_lines = (unescape(strip_html(line)).strip().strip(",") for line in lines)
 	return [line for line in cleaned_lines if line]
 
 

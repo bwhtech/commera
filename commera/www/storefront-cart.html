@@ -17,7 +17,7 @@
     <form method="post" action="/api/v2/method/commera.api.storefront.cart.adopt_checkout_cart" class="mt-6 flex justify-center gap-3">
         {{ forwarded_inputs() }}
         <input type="hidden" name="csrf_token" value="{{ frappe.session.csrf_token }}">
-        <a href="{{ cart_url }}" class="inline-block border border-gray-300 text-gray-900 rounded-lg px-8 py-2">{{ _("Cancel") }}</a>
+        <a href="{{ cart_url | e }}" class="inline-block border border-gray-300 text-gray-900 rounded-lg px-8 py-2">{{ _("Cancel") }}</a>
         <button type="submit" class="inline-block bg-primary text-white rounded-lg px-8 py-2">{{ _("Add and check out") }}</button>
     </form>
     {% else %}

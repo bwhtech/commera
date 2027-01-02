@@ -1,7 +1,7 @@
 {% set analytics_settings = frappe.get_cached_doc("Analytics Settings") %}
 {% if analytics_settings.get("enable_first_party") %}
 <script>
-	window.ls_currency = "{{ frappe.get_cached_doc('Global Defaults').default_currency or 'USD' }}";
+	window.ls_currency = {{ (frappe.get_cached_doc('Global Defaults').default_currency or 'USD') | tojson }};
 	(() => {
 		const capture_url = '/api/method/commera.api.storefront.analytics.capture';
 		const csrf_token = '{{ frappe.session.csrf_token }}';

@@ -2,7 +2,7 @@ from functools import partial
 
 import frappe
 from frappe import _
-from frappe.utils import flt, formatdate
+from frappe.utils import escape_html, flt, formatdate
 
 from commera.checkout.charges import get_charge_amount, get_charge_line_kind, get_shipping_rule_accounts
 from commera.discounts.allocations import get_order_discount_rows
@@ -44,9 +44,13 @@ def get_commera_print_view(doc) -> dict:
 		"template": f"{PRINT_TEMPLATES}/{template}.html",
 		"tokens": get_print_tokens(),
 		"brand": get_print_brand(doc.company, doc),
-		"money": partial(email_money, currency=doc.currency),
+		"money": partial(format_print_money, currency=doc.currency),
 		**view,
 	}
+
+
+def format_print_money(amount: float | None, currency: str) -> str:
+	return escape_html(email_money(amount, currency=currency))
 
 
 def get_print_tokens() -> dict:

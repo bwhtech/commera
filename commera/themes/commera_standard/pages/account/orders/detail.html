@@ -208,7 +208,7 @@
 												<span class="block text-md font-medium text-ink-gray-9 [overflow-wrap:anywhere]"><bdi x-text="item.title"></bdi></span>
 												<span class="mt-1 block text-sm text-ink-gray-6">
 													<span x-show="item.size"><bdi x-text="item.size"></bdi> · </span>
-													<span class="tabular" x-text="'{{ _('Qty') }} ' + item.max_qty + ' {{ _('picked up') if v.is_store_pickup else _('delivered') }}'"></span>
+													<span class="tabular" x-text="{{ (_('Qty') ~ ' ') | tojson | forceescape }} + item.max_qty + {{ (' ' ~ (_('picked up') if v.is_store_pickup else _('delivered'))) | tojson | forceescape }}"></span>
 												</span>
 												<span x-show="item.return_by_label" class="tabular mt-1 block text-sm text-ink-gray-6"><bdi x-text="item.return_by_label"></bdi></span>
 											</div>
@@ -217,12 +217,12 @@
 
 										<div x-show="selected.includes(item.item_code)" class="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:ps-20">
 											<div x-show="item.max_qty > 1" class="inline-flex h-10 items-center self-start rounded-lg border border-outline-gray-3 bg-surface-base">
-												<button type="button" @click="step_return_qty(item.item_code, -1, item.max_qty)" :disabled="(return_qtys[item.item_code] || item.max_qty) <= 1" class="grid size-10 place-items-center text-ink-gray-7 hover:text-ink-gray-9 disabled:opacity-40" :aria-label="'{{ _('Decrease return quantity for') }} ' + item.title">{{ icon("minus", "size-4") }}</button>
+												<button type="button" @click="step_return_qty(item.item_code, -1, item.max_qty)" :disabled="(return_qtys[item.item_code] || item.max_qty) <= 1" class="grid size-10 place-items-center text-ink-gray-7 hover:text-ink-gray-9 disabled:opacity-40" :aria-label="{{ (_('Decrease return quantity for') ~ ' ') | tojson | forceescape }} + item.title">{{ icon("minus", "size-4") }}</button>
 												<span class="tabular min-w-8 text-center text-sm font-medium text-ink-gray-9" x-text="return_qtys[item.item_code] || item.max_qty"></span>
-												<button type="button" @click="step_return_qty(item.item_code, 1, item.max_qty)" :disabled="(return_qtys[item.item_code] || item.max_qty) >= item.max_qty" class="grid size-10 place-items-center text-ink-gray-7 hover:text-ink-gray-9 disabled:opacity-40" :aria-label="'{{ _('Increase return quantity for') }} ' + item.title">{{ icon("plus", "size-4") }}</button>
+												<button type="button" @click="step_return_qty(item.item_code, 1, item.max_qty)" :disabled="(return_qtys[item.item_code] || item.max_qty) >= item.max_qty" class="grid size-10 place-items-center text-ink-gray-7 hover:text-ink-gray-9 disabled:opacity-40" :aria-label="{{ (_('Increase return quantity for') ~ ' ') | tojson | forceescape }} + item.title">{{ icon("plus", "size-4") }}</button>
 											</div>
 											<div class="relative min-w-0 flex-1 sm:max-w-sm">
-												<select x-model="reasons[item.item_code]" :aria-label="'{{ _('Reason for returning') }} ' + item.title" class="field h-10 text-sm !text-ink-gray-8 dark:[color-scheme:dark]">
+												<select x-model="reasons[item.item_code]" :aria-label="{{ (_('Reason for returning') ~ ' ') | tojson | forceescape }} + item.title" class="field h-10 text-sm !text-ink-gray-8 dark:[color-scheme:dark]">
 													<option value="">{{ _("Select a reason (optional)") }}</option>
 													<template x-for="reason in reasons_list" :key="reason.name">
 														<option :value="reason.name" x-text="reason.label"></option>
@@ -231,7 +231,7 @@
 												<span class="pointer-events-none absolute inset-y-0 end-3 grid place-items-center text-ink-gray-6">{{ icon("down", "size-4") }}</span>
 											</div>
 											<div class="min-w-0 flex-1">
-												<input type="text" x-model="comments[item.item_code]" maxlength="240" placeholder="{{ _('Add a note (optional)') }}" :aria-label="'{{ _('Comment for returning') }} ' + item.title" class="field h-10 text-sm">
+												<input type="text" x-model="comments[item.item_code]" maxlength="240" placeholder="{{ _('Add a note (optional)') }}" :aria-label="{{ (_('Comment for returning') ~ ' ') | tojson | forceescape }} + item.title" class="field h-10 text-sm">
 											</div>
 										</div>
 									</div>
@@ -354,7 +354,7 @@
 							</button>
 						</div>
 						{% if pkg.show_track_cta %}
-						<a href="{{ pkg.tracking.url | e }}" target="_blank" rel="noopener noreferrer" class="button-secondary h-11 shrink-0 whitespace-nowrap px-3 text-xs dark:bg-surface-gray-2 sm:h-9">
+						<a href="{{ url(pkg.tracking.url) | e }}" target="_blank" rel="noopener noreferrer" class="button-secondary h-11 shrink-0 whitespace-nowrap px-3 text-xs dark:bg-surface-gray-2 sm:h-9">
 							<span class="sm:hidden">{{ _("Track") }}</span>
 							<span class="hidden sm:inline">{{ _("Track package") }}</span>
 							{{ icon("external", "size-3.5 text-ink-gray-6") }}

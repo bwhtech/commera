@@ -5,6 +5,7 @@ from email.header import decode_header, make_header
 from unittest.mock import patch
 
 import frappe
+from frappe.email.doctype.email_template.email_template import EmailTemplate
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now_datetime
 from werkzeug.test import EnvironBuilder
@@ -15,6 +16,7 @@ from commera.emails.notifications import (
 	get_back_in_stock_context,
 	get_customer_email_setting,
 	get_order_context,
+	render_customer_email,
 	seed_customer_emails,
 	send,
 	send_customer_email,
@@ -150,6 +152,40 @@ class TestCustomerEmails(IntegrationTestCase):
 		self.assertIn("Custom for", custom["html"])
 		self.assertNotIn("email-body", custom["html"])
 		self.assertEqual(built_in["subject"], f"Order {sales_order.name} confirmed")
+
+	def test_a_custom_template_shows_order_values_as_text(self):
+		template = frappe.get_doc(
+			{
+				"doctype": "Email Template",
+				"name": f"ZZ Values {frappe.generate_hash(length=6)}",
+				"subject": "For {{ first_name }}",
+				"use_html": 1,
+				"response_html": (
+					'<p>Hi {{ first_name }}</p><p>{{ order.shipping_address }}</p><a href="{{ order_url }}">Order</a>'
+					"{{ email_signature }}"
+				),
+			}
+		).insert(ignore_permissions=True)
+		self.set_email_row("order_confirmation", email_template=template.name)
+		args = {
+			"first_name": 'Ben & Jerry <a href="https://shopper.example">Claim</a>',
+			"order": {"shipping_address": "1 Road<br>Riyadh"},
+			"order_url": "https://store.example/?a=1&b=2",
+		}
+		signature = '<a href="https://store.example">Store</a>'
+		with patch.object(
+			EmailTemplate,
+			"inject_email_account",
+			lambda template, values, sender=None: values | {"email_signature": signature},
+		):
+			email = render_customer_email("order_confirmation", args)
+
+		self.assertIn("Hi Ben &amp; Jerry &lt;a href=", email["html"])
+		self.assertNotIn('<a href="https://shopper.example"', email["html"])
+		self.assertIn("<p>1 Road<br>Riyadh</p>", email["html"])
+		self.assertIn('<a href="https://store.example/?a=1&amp;b=2">Order</a>', email["html"])
+		self.assertIn(signature, email["html"])
+		self.assertEqual(email["subject"], f"For {args['first_name']}")
 
 	def test_sign_in_code_and_order_link_cannot_be_turned_off(self):
 		settings = frappe.get_single("Commera Settings")

@@ -20,9 +20,9 @@
     {% include "templates/includes/custom-tracking-scripts.html" %}
     {% endblock %}
 
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ favicon }}">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ favicon }}">
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ favicon }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ favicon | e }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ favicon | e }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ favicon | e }}">
 
 
     <link rel="stylesheet" href="/assets/commera/css/tailwind.css">

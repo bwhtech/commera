@@ -70,8 +70,8 @@ def get_storefront_renderer(page_type: str, storefront_path: str):
 			self.context.title = escape_html(seo["title"])
 			self.context.metatags = {
 				**(self.context.metatags or {}),
-				"title": seo["title"],
-				"description": seo["description"],
+				"title": escape_html(seo["title"]),
+				"description": escape_html(seo["description"]),
 			}
 			self.context.disable_indexing = self.context.disable_indexing or seo["noindex"]
 

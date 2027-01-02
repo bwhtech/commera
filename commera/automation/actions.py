@@ -29,6 +29,7 @@ from commera.abandoned_checkout.recovery import (
 from commera.abandoned_checkout.tracker import ABANDONED_CHECKOUT_DOCTYPE
 from commera.automation.compat import has_role_permission, render_flow_template
 from commera.discounts.codes import generate_codes, normalize_code, validate_code_count
+from commera.emails.merchant_templates import render_with_escaped_values
 from commera.orders.access import get_order_email_origin
 
 STORE_EMAIL_DOCTYPES = [
@@ -1007,7 +1008,9 @@ def render_store_email_template(
 	rule = (context or {}).get("rule")
 	# Use Frappe's trust-aware renderer so untrusted flows cannot reach frappe.db globals.
 	subject = render_flow_template(cstr(template.subject), values, rule)
-	raw_body = render_flow_template(cstr(template.response_ or ""), values, rule)
+	raw_body = render_with_escaped_values(
+		cstr(template.response_ or ""), lambda body: render_flow_template(body, values, rule)
+	)
 	message = sanitize_html(raw_body, always_sanitize=True)
 	if unsubscribe_url and not has_unsubscribe_anchor(message, unsubscribe_url):
 		escaped_url = html.escape(unsubscribe_url, quote=True)
@@ -1025,11 +1028,14 @@ def render_store_email(
 	subject = cstr(render_value(cstr(params.get("subject")).strip(), doc, context)).strip()
 	heading = cstr(render_value(cstr(params.get("heading")).strip(), doc, context)).strip()
 	template_message = cstr(params.get("message") or "")
-	raw_message = cstr(render_value(template_message, doc, context))
-	# Escape rendered values when the merchant wrote plain text so shopper input cannot inject tags.
-	message_html = format_store_email_message(
-		raw_message, allow_html=bool(HTML_TAG_RE.search(template_message))
-	)
+	is_html = bool(HTML_TAG_RE.search(template_message))
+	if is_html:
+		raw_message = render_with_escaped_values(
+			template_message, lambda message: cstr(render_value(message, doc, context))
+		)
+	else:
+		raw_message = cstr(render_value(template_message, doc, context))
+	message_html = format_store_email_message(raw_message, allow_html=is_html)
 	button_label = cstr(render_value(cstr(params.get("button_label")).strip(), doc, context)).strip()
 	raw_url = cstr(render_value(cstr(params.get("button_url")).strip(), doc, context)).strip()
 	button_url = validate_button_url(raw_url) if raw_url else ""

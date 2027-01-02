@@ -8,6 +8,7 @@ from frappe.query_builder import DocType
 from frappe.query_builder.functions import Cast, Coalesce
 from pypika import CustomFunction, Order
 
+from commera.customers.addresses import get_address_lines
 from commera.localization import url
 from commera.orders.access import get_shopper_order_condition
 from commera.orders.payments import describe_payment_method
@@ -157,6 +158,7 @@ def get_orders_list(order_id_list=None, page=1, page_length=6, owned_only=True):
 	for order in orders:
 		order.payable_total = get_rounded_or_grand_total(order)
 		order.payment_method = describe_payment_method(order.custom_ecommerce_payment_mode)
+		order.shipping_address_line = (get_address_lines(order.shipping_address) or "").replace("\n", ", ")
 	add_pickup_addresses(orders)
 	add_line_titles(orders)
 	return total_count, orders

@@ -19,9 +19,9 @@
     {% include "templates/includes/custom-tracking-scripts.html" %}
     {% endblock %}
 
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ favicon }}">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ favicon }}">
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ favicon }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ favicon | e }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ favicon | e }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ favicon | e }}">
 
     {# A theme's own tokens must not redefine the --ls-* variables the merchant's colour pickers drive. #}
     {{ format_theme_css()|safe }}{{ format_shop_theme_css() }}

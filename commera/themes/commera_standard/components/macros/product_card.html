@@ -17,7 +17,7 @@
 		{{ image(product.image, product.title, 640, card_ratio ~ " w-full rounded-xl " ~ card_fit ~ " group-hover:scale-[1.03]", loading=loading, fetchpriority=fetchpriority) }}
 		{% endif %}
 		{% if product.hover_image %}
-		<img src="{{ commera.format.image_url(product.hover_image, 640) }}" alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full rounded-xl bg-surface-gray-2 opacity-0 transition-[opacity,scale] duration-600 ease-out {{ card_fit }} group-hover:scale-[1.03] group-hover:opacity-100">
+		<img src="{{ commera.format.image_url(product.hover_image, 640) | e }}" alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full rounded-xl bg-surface-gray-2 opacity-0 transition-[opacity,scale] duration-600 ease-out {{ card_fit }} group-hover:scale-[1.03] group-hover:opacity-100">
 		{% endif %}
 		<div class="absolute start-2.5 top-2.5 flex flex-col items-start gap-1">
 			{% if not product.available %}
@@ -29,9 +29,9 @@
 	</div>
 	<div class="mt-3.5">
 		{% if theme.show_vendor %}
-		<p dir="auto" class="eyebrow page-aligned mb-1 min-h-lh truncate">{{ product.vendor or "" }}</p>
+		<p dir="auto" class="eyebrow page-aligned mb-1 min-h-lh truncate">{{ (product.vendor or "") | e }}</p>
 		{% endif %}
-		<h3 dir="auto" class="page-aligned line-clamp-2 min-h-[2lh] font-sans text-md text-balance font-medium text-ink-gray-9 decoration-1 underline-offset-4 [overflow-wrap:anywhere] group-hover:underline">{{ product.title or _("Untitled product") }}</h3>
+		<h3 dir="auto" class="page-aligned line-clamp-2 min-h-[2lh] font-sans text-md text-balance font-medium text-ink-gray-9 decoration-1 underline-offset-4 [overflow-wrap:anywhere] group-hover:underline">{{ (product.title or _("Untitled product")) | e }}</h3>
 		<p class="mt-1.5 text-md">{{ price(product) }}</p>
 	</div>
 </a>
