@@ -1,4 +1,5 @@
-import { h, reactive, watch } from 'vue'
+import { reactive, watch } from 'vue'
+import { plainText } from './plainToasts.js'
 import { __ } from './translation.js'
 
 export const VARIANT_REALTIME_EVENT = 'commera_variant_progress'
@@ -17,11 +18,6 @@ export function serializeAsync(fn) {
     tail = run.catch(() => null)
     return run
   }
-}
-
-// Render toast text as a plain Vue VNode so frappe-ui never parses titles or errors as HTML.
-function plainText(text) {
-  return () => h('span', text)
 }
 
 function isStaleUpdate(current, incoming) {

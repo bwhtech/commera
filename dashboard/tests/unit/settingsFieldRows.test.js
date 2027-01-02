@@ -18,6 +18,7 @@ code = code.replace(/import .* from '([^']+)'/g, (line, path) => {
   if (path.endsWith('.vue')) return line.replace(path, stubUrl)
   if (path === 'frappe-ui') return `import SettingsRow from '${stubUrl}'`
   if (path.endsWith('/translation')) return 'const __ = (message) => message'
+  if (path.endsWith('/plainText')) return line.replace(path, import.meta.resolve('../../src/utils/plainText.js'))
   return line
 })
 
@@ -28,6 +29,16 @@ test('a link field without a description shows no made-up hint', async () => {
 
   assert.match(html, /Default Price List/)
   assert.doesNotMatch(html, /Links to/)
+})
+
+test('a description written as HTML shows as text, without becoming part of the page', async () => {
+  const { default: SettingsFieldRows } = await import(moduleUrl(code))
+  const description = 'Use a <b>live</b> key<img src=x onerror="alert(1)">'
+  const groups = [{ label: 'Keys', fields: [{ fieldname: 'key', label: 'Key', fieldtype: 'Data', description }] }]
+  const html = await renderToString(createSSRApp(SettingsFieldRows, { groups, values: {} }))
+
+  assert.match(html, /\|Use a\s+live\s+key</)
+  assert.doesNotMatch(html, /onerror|innerHTML/)
 })
 
 test('a service that is off shows its fields, since it needs an id before it is turned on', async () => {

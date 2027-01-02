@@ -3,6 +3,7 @@ import { createAdminCaller } from './adminCaller'
 import { useAdminAction } from './api'
 import { language, storeName } from './boot'
 import { longDate, shortDate } from './format'
+import { stripHtmlText } from '../utils/plainText'
 import { __ } from './translation'
 
 const { attempt, call } = createAdminCaller('pages.')
@@ -72,20 +73,6 @@ export function withPeriod(text) {
   const value = String(text ?? '').trim()
   if (!value) return ''
   return /[.!?؟。]$/.test(value) ? value : `${value}.`
-}
-
-export function stripHtmlText(html) {
-  const raw = String(html ?? '')
-  if (!raw) return ''
-  if (typeof DOMParser !== 'undefined') {
-    const parsed = new DOMParser().parseFromString(raw, 'text/html')
-    return (parsed.body?.textContent ?? '').replace(/\s+/g, ' ').trim()
-  }
-  return raw
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
 }
 
 export function isBlankRichText(html) {
