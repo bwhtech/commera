@@ -166,8 +166,6 @@ def start_payment(
 			gateway,
 			lambda: create_payment_request(quotation, gateway, charge_amount, customer),
 		)
-	except (frappe.ValidationError, frappe.PermissionError, frappe.DoesNotExistError):
-		raise
 	except GatewayUnavailableError as error:
 		refuse_payment(
 			_(
@@ -176,17 +174,6 @@ def start_payment(
 			quotation.name,
 			gateway=gateway,
 			reason=str(error) or type(error).__name__,
-		)
-	except Exception:
-		frappe.log_error(
-			title=f"Payment request failed for {gateway}"[:140],
-			reference_doctype="Quotation",
-			reference_name=quotation.name,
-		)
-		frappe.throw(
-			_(
-				"{0} is temporarily unavailable. Please try again in a moment or choose another payment method."
-			).format(gateway)
 		)
 
 	if is_reviewed and is_phone_collected(gateway):

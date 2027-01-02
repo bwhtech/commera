@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+from bwh_payments_core.connectors import GatewayUnavailableError
 from bwh_payments_core.currency import get_minor_unit_exponent
 from erpnext.accounts.utils import unlink_ref_doc_from_payment_entries
 from frappe import _
@@ -75,9 +76,7 @@ def cancel_shopper_order(order_id: str):
 	validate_shoppers_order(order_id)
 	try:
 		cancel_order(order_id)
-	except (frappe.ValidationError, frappe.PermissionError, frappe.DoesNotExistError):
-		raise
-	except Exception:
+	except GatewayUnavailableError:
 		frappe.throw(
 			_(
 				"We couldn't cancel order {0} right now. Your order hasn't been changed — please try again or contact the store."
