@@ -266,7 +266,7 @@ def reserve_for_gateway(
 	hold_names = _create_holds_for_quotation(
 		quotation,
 		positive,
-		ttl_minutes=_get_hold_ttl_minutes(gateway),
+		ttl_minutes=get_hold_ttl_minutes(gateway),
 	)
 	# Drop DB locks before outbound gateway HTTP; active holds protect balances across concurrent tabs.
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
@@ -677,7 +677,7 @@ def _has_unlinked_active_hold(quotation_name: str) -> bool:
 	return bool(rows)
 
 
-def _get_hold_ttl_minutes(gateway: str | None = None) -> int:
+def get_hold_ttl_minutes(gateway: str | None = None) -> int:
 	if gateway:
 		settings_doctype = frappe.get_cached_value("Payment Gateway Profile", gateway, "gateway_settings")
 		if settings_doctype:

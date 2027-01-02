@@ -3,7 +3,7 @@
 import frappe
 from bwh_payments_core.connectors.mpesa.gateway import format_mpesa_phone_for_display
 from frappe import _
-from frappe.utils.data import cint, flt
+from frappe.utils.data import cint, flt, now_datetime
 
 from commera.analytics.events import set_attribution_fields
 from commera.checkout.delivery import find_option, get_shipping_phone
@@ -204,10 +204,14 @@ def get_current_cart_payment_requests(quotation_name: str):
 	)
 	try:
 		# Plain SQL: on Frappe 16, get_values() of any connection reads through frappe.db and its old snapshot.
+		# A discount hold without a request is a payment whose gateway has not answered yet.
 		return connection.sql(
 			"""select name, status, gateway, customer_phone from `tabGateway Payment Request`
-			where ref_doctype = 'Quotation' and ref_docname = %s and status in ('Paid', 'Pending')""",
-			(quotation_name,),
+			where ref_doctype = 'Quotation' and ref_docname = %s and status in ('Paid', 'Pending')
+			union all
+			select name, 'Pending', null, null from `tabCommera Discount Hold`
+			where quotation = %s and gateway_payment_request is null and expires_at > %s""",
+			(quotation_name, quotation_name, now_datetime()),
 			as_dict=True,
 		)
 	finally:

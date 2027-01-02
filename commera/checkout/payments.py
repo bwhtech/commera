@@ -48,11 +48,13 @@ from commera.checkout.totals import get_payable_total
 from commera.commera_payment_gateways.connectors import is_phone_collected
 from commera.commera_payment_gateways.shopper_payment import get_checkout_payment
 from commera.customers.party import get_user_email
-from commera.discounts.usage import check_discount_capacity
+from commera.discounts.holds import start_held_payment
+from commera.discounts.usage import check_discount_capacity, hold_discounts
 from commera.gift_cards.accounting import GIFT_CARD_PAYMENT_MODE
 from commera.gift_cards.allocations import get_amount_due, get_gift_card_amount
 from commera.gift_cards.redemption import (
 	get_cod_refusal_reason,
+	get_hold_ttl_minutes,
 	reserve_for_gateway,
 )
 from commera.orders.access import get_order_link
@@ -153,17 +155,21 @@ def start_payment(
 	gateway = choose_gateway(quotation, payment_mode, payment_methods)
 	validate_invoice_currency(quotation)
 	validate_checkout_addresses(quotation)
-	# Only placement may lock discount counters. A gateway call can take several seconds.
+	# Checked without a lock first, so a refused start leaves the shopper's other payment open.
 	check_discount_capacity(quotation, for_update=False)
 	charge_amount = amount_due
 	customer = get_gateway_customer(quotation)
 	validate_mpesa_checkout(quotation, gateway, charge_amount, customer, payment_phone)
 
 	save_replacement_checkout(quotation, pending_requests, payment_mode)
-	payment_request = reserve_for_gateway(
-		quotation,
-		gateway,
-		lambda: create_payment_request(quotation, gateway, charge_amount, customer),
+	payment_request = start_held_payment(
+		hold_discounts(quotation),
+		get_hold_ttl_minutes(gateway),
+		lambda: reserve_for_gateway(
+			quotation,
+			gateway,
+			lambda: create_payment_request(quotation, gateway, charge_amount, customer),
+		),
 	)
 
 	if is_reviewed and is_phone_collected(gateway):

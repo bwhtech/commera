@@ -739,6 +739,7 @@ ignore_links_on_delete = [
 	"Commera Push Log",
 	# A use is never given back, so its row outlives a deleted order.
 	"Commera Discount Use",
+	"Commera Discount Hold",
 	# Lets a record go even when its app does not hook delete_translations on on_trash.
 	"Content Translation",
 ]
@@ -980,6 +981,7 @@ scheduler_events = {
 		"*/5 * * * *": [
 			"commera.abandoned_checkout.tracker.sweep_abandoned_checkouts",
 			"commera.gift_cards.redemption.expire_overdue_holds",
+			"commera.checkout.jobs.queue_overdue_discount_holds",
 		],
 		"*/15 * * * *": ["commera.gift_cards.ledger.activate_scheduled_gift_cards"],
 	},
