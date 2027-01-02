@@ -32,14 +32,9 @@ def fire_event(
 
 	webhook_targets = None
 	if webhooks_handler_in(handlers):
-		from commera.events.webhooks import HANDLER as WEBHOOK_HANDLER
 		from commera.events.webhooks import get_event_targets
 
-		targets = get_event_targets(event)
-		if targets:
-			webhook_targets = frappe.as_json(targets)
-		else:
-			handlers = [handler for handler in handlers if handler != WEBHOOK_HANDLER]
+		webhook_targets = frappe.as_json(get_event_targets(event))
 
 	queued_at = now_datetime()
 	savepoint = "fire_commera_event"

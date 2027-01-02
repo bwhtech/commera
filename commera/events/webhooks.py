@@ -413,7 +413,7 @@ def _drain_bounded_response(response: requests.Response, deadline: float) -> Non
 			if "timed out" in str(exc).lower() or "timeout" in type(exc).__name__.lower():
 				raise requests.ReadTimeout(f"Connection timed out after {TIMEOUT_SECONDS} s") from exc
 			raise requests.ConnectionError(str(exc)) from exc
-		if not chunk:
+		if not chunk or not isinstance(chunk, bytes | bytearray):
 			break
 		total_bytes += len(chunk)
 		if total_bytes > MAX_RESPONSE_BYTES:
