@@ -481,3 +481,32 @@ class TestPurchaseDevice(AnalyticsCaptureTestBase):
 
 	def test_a_purchase_without_earlier_events_uses_the_request(self):
 		self.assertEqual(self.log_purchase_from(ANDROID_USER_AGENT, "device-direct"), "Mobile")
+
+
+class TestStockMovementBounds(IntegrationTestCase):
+	def test_inverted_and_overlong_date_ranges_are_rejected(self):
+		from commera.api.admin import analytics_dashboard
+		from commera.tests.test_order_access import make_staff_user
+
+		admin_user = make_staff_user("Commera Admin")
+		with self.set_user(admin_user):
+			with self.assertRaises(frappe.ValidationError):
+				analytics_dashboard.get_stock_movement("2020-01-01", "2026-01-01")
+			with self.assertRaises(frappe.ValidationError):
+				analytics_dashboard.get_stock_movement("2026-01-10", "2026-01-01")
+
+		with self.assertRaises(frappe.ValidationError):
+			analytics_dashboard.get_sales_timeseries("2020-01-01", "2026-01-01")
+
+	def test_valid_stock_movement_window_returns_chronological_series(self):
+		from commera.api.admin import analytics_dashboard
+
+		result = analytics_dashboard.get_stock_movement("2026-01-01", "2026-01-05")
+		self.assertEqual(
+			result["labels"],
+			["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04", "2026-01-05"],
+		)
+		if result["warehouse"]:
+			self.assertEqual(len(result["on_hand"]), 5)
+			self.assertEqual(len(result["units_in"]), 5)
+			self.assertEqual(len(result["units_out"]), 5)

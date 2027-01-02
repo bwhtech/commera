@@ -6,6 +6,8 @@ from typing import TypedDict
 from frappe.search.sqlite_search import MIN_WORD_LENGTH
 
 MIN_QUERY_LENGTH = MIN_WORD_LENGTH
+MAX_QUERY_LENGTH = 200
+MAX_QUERY_WORDS = 10
 
 # The storefront product card. Every engine's hydrate_cards() and the frappe.qb grid fill these keys.
 CARD_COLUMNS = (
@@ -137,3 +139,12 @@ def empty_facets() -> FacetCounts:
 
 def is_query_too_short(query):
 	return len((query or "").strip()) < MIN_QUERY_LENGTH
+
+
+def bound_search_query(query: str | None) -> str:
+	"""Bound storefront search queries in character length and word count."""
+	text = (query or "").strip()[:MAX_QUERY_LENGTH]
+	words = text.split()
+	if len(words) > MAX_QUERY_WORDS:
+		return " ".join(words[:MAX_QUERY_WORDS])
+	return text.strip()

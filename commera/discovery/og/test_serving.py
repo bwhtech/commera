@@ -257,6 +257,65 @@ class TestRenderLock(OgServingTestCase):
 		self.assertIn(call(failure_key, 1, expires_in_sec=600), set_value.call_args_list)
 		self.assertFalse(os.path.exists(self.cache_path))
 
+	def test_concurrent_renders_across_distinct_cards_are_capped(self):
+		paths = [
+			os.path.join(self.cache_dir, f"ogslot{index}{frappe.generate_hash(length=8)}-1.jpg")
+			for index in range(4)
+		]
+		for path in paths:
+			self.addCleanup(self.forget_card, path)
+
+		def nest(index):
+			if index == 3:
+				with self.assertRaises(og_image_render.CardBusy):
+					og_image_render.render_once(paths[index], lambda: JPEG)
+				return JPEG
+			og_image_render.render_once(paths[index], lambda: nest(index + 1))
+			return JPEG
+
+		og_image_render.render_once(paths[0], lambda: nest(1))
+		self.assertFalse(os.path.exists(paths[3]))
+
+	def test_cache_miss_requests_are_rate_limited_per_ip(self):
+		test_ip = f"10.{frappe.generate_hash(length=6)}"
+		frappe.local.request_ip = test_ip
+		self.addCleanup(delattr, frappe.local, "request_ip")
+		self.addCleanup(frappe.cache.delete_keys, f"commera_og_miss_rl:{test_ip}*")
+
+		paths = [
+			os.path.join(self.cache_dir, f"ogrl{index}{frappe.generate_hash(length=8)}-1.jpg")
+			for index in range(3)
+		]
+		for path in paths:
+			self.addCleanup(self.forget_card, path)
+
+		with (
+			patch.object(og_image_render, "MISS_RATE_LIMIT", 2, create=True),
+			patch.object(og_image_render, "render_card_image", return_value=JPEG),
+		):
+			for path in paths[:2]:
+				with (
+					patch.object(og_image_render, "cache_file_path", return_value=path),
+					self.assertRaises(frappe.Redirect),
+				):
+					self.request("store.jpg")
+
+			# A cached card still serves after the miss limit is reached.
+			with (
+				patch.object(og_image_render, "cache_file_path", return_value=paths[0]),
+				self.assertRaises(frappe.Redirect),
+			):
+				self.request("store.jpg")
+
+			# Another uncached miss is rejected with 429 and Retry-After.
+			frappe.local.response_headers = frappe._dict()
+			with (
+				patch.object(og_image_render, "cache_file_path", return_value=paths[2]),
+				self.assertRaises(frappe.RateLimitExceededError),
+			):
+				self.request("store.jpg")
+			self.assertTrue(frappe.local.response_headers.get("Retry-After"))
+
 
 class TestServeStoreCard(OgServingTestCase):
 	def test_renders_once_then_serves_from_cache(self):

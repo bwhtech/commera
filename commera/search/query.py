@@ -2,6 +2,7 @@ import frappe
 
 from commera.catalog.option_rules import sort_by_size_order
 from commera.localization.market_prices import MarketPrices
+from commera.search.engine import bound_search_query
 from commera.search.engine_cache import get_search_engine
 from commera.search.http_client import SearchServerError
 
@@ -9,7 +10,7 @@ MAX_MATCHED_PRODUCTS = 1000
 
 
 def search_term(filters):
-	return ((filters or {}).get("search") or "").strip()
+	return bound_search_query((filters or {}).get("search"))
 
 
 def relevance_sort_available(filters):

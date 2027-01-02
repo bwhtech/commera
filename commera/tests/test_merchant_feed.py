@@ -541,6 +541,39 @@ class TestMerchantFeed(CardPriceTestCase):
 		change_price(60)
 		self.assertEqual(CachedFeed().get_xml(), second)
 
+	def test_cold_cache_under_active_rebuild_lock_returns_503_without_rebuilding(self):
+		from commera.discovery import merchant_feed
+
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+		frappe.db.set_single_value("Commera Settings", "storefront_published", 1)
+		self.make_product("BUSY", {"M": (80, None)})
+		self.use_feed_cache()
+		set_request(method="GET", path=FEED_PATH)
+		key = MerchantFeed().get_cache_key()
+		self.addCleanup(frappe.cache.delete_value, key)
+		frappe.cache.delete_value(key)
+
+		lock = frappe.cache.lock(frappe.cache.make_key(f"{key}:lock"), timeout=60)
+		self.assertTrue(lock.acquire(blocking=False))
+		self.addCleanup(lock.release)
+
+		class NoRebuildFeed(MerchantFeed):
+			def build(self):
+				raise AssertionError("Should not start a duplicate build while lock is held")
+
+		with patch.object(merchant_feed, "REBUILD_WAIT_SECONDS", 0.05):
+			with self.assertRaises(Exception) as raised:
+				NoRebuildFeed().get_xml()
+			self.assertEqual(getattr(raised.exception, "http_status_code", None), 503)
+
+			frappe.set_user("Guest")
+			frappe.local.response_headers = frappe._dict()
+			response = get_response()
+			self.assertEqual(response.status_code, 503)
+			self.assertTrue(frappe.local.response_headers.get("Retry-After"))
+
 
 class TestFeedMatchesLandingPage(CardPriceTestCase):
 	"""Google checks each item's price and availability against its link, so every link must show them."""

@@ -32,6 +32,9 @@ LOCK_TTL = 300
 # A failed render is not tried again for this long, so crawlers do not restart Chromium on every hit.
 FAILURE_TTL = 600
 RETRY_AFTER = 10
+MAX_CONCURRENT_RENDERS = 3
+MISS_RATE_LIMIT = 20
+MISS_RATE_WINDOW = 60
 
 
 class CardBusy(Exception):
@@ -59,8 +62,9 @@ def get_context(context):
 		serve_og_image(route, with_price=frappe.form_dict.get("price") != NO_PRICE)
 	except frappe.Redirect:
 		raise
-	except CardBusy:
-		frappe.local.response_headers["Retry-After"] = str(RETRY_AFTER)
+	except (CardBusy, frappe.RateLimitExceededError):
+		if "Retry-After" not in frappe.local.response_headers:
+			frappe.local.response_headers["Retry-After"] = str(RETRY_AFTER)
 		raise
 	except frappe.DoesNotExistError:
 		raise frappe.PageDoesNotExistError()
@@ -131,7 +135,7 @@ def serve_store_card():
 
 
 def render_once(cache_path, render, current_path=None):
-	"""Render a card at most once at a time. A request that finds the card being rendered gets a 503."""
+	"""Render a card at most once at a time within a global render concurrency cap."""
 	name = os.path.basename(cache_path)
 	failure_key = f"commera_og_failed:{name}"
 	lock_key = f"commera_og_lock:{name.split('-', 1)[0]}"
@@ -140,14 +144,20 @@ def render_once(cache_path, render, current_path=None):
 	if frappe.cache.get_value(failure_key):
 		raise CardFailed
 
+	check_miss_rate_limit()
+
 	# set_value cannot set only-if-absent: the lock needs Redis SET NX.
 	# nosemgrep: frappe-cache-breaks-multitenancy
 	if not frappe.cache.set(redis_key, token, nx=True, ex=LOCK_TTL):
 		raise CardBusy
 
+	slot_key = None
 	try:
 		# Another request may have written it between our check and the lock.
 		if not os.path.exists(cache_path):
+			slot_key = acquire_render_slot(token)
+			if not slot_key:
+				raise CardBusy
 			older = card_versions(cache_path)
 			image = render()
 			# Redis locks contain raw tokens, not pickled cache values.
@@ -162,7 +172,35 @@ def render_once(cache_path, render, current_path=None):
 		frappe.log_error("OG card render failed")
 		raise CardFailed from error
 	finally:
+		if slot_key:
+			release_lock(slot_key, token)
 		release_lock(redis_key, token)
+
+
+def check_miss_rate_limit():
+	"""Limit uncached render attempts per client IP."""
+	request_ip = getattr(frappe.local, "request_ip", None)
+	if not request_ip and getattr(frappe.local, "request", None):
+		request_ip = frappe.local.request.remote_addr
+	if not request_ip:
+		return
+	key = frappe.cache.make_key(f"commera_og_miss_rl:{request_ip}:{MISS_RATE_WINDOW}")
+	# nosemgrep: frappe-cache-breaks-multitenancy
+	frappe.cache.set(key, 0, ex=MISS_RATE_WINDOW, nx=True)
+	count = frappe.cache.incrby(key, 1)
+	if count > MISS_RATE_LIMIT:
+		frappe.local.response_headers["Retry-After"] = str(max(frappe.cache.ttl(key), 1))
+		raise frappe.RateLimitExceededError
+
+
+def acquire_render_slot(token):
+	"""Acquire one slot from the site-wide render semaphore, or None when full."""
+	for slot in range(MAX_CONCURRENT_RENDERS):
+		slot_key = frappe.cache.make_key(f"commera_og_slot:{slot}")
+		# nosemgrep: frappe-cache-breaks-multitenancy
+		if frappe.cache.set(slot_key, token, nx=True, ex=LOCK_TTL):
+			return slot_key
+	return None
 
 
 def redirect_to_cached_card(cache_path):

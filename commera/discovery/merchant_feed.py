@@ -43,6 +43,7 @@ FEED_DOMAINS = ("catalog", "prices", "stock", "shop")
 FEED_CACHE_SECONDS = 60 * 60
 REBUILD_LOCK_SECONDS = 10 * 60
 REBUILD_WAIT_SECONDS = 10
+FEED_RETRY_AFTER_SECONDS = 30
 MAX_ADDITIONAL_IMAGES = 10
 MAX_TITLE_LENGTH = 150
 MAX_DESCRIPTION_LENGTH = 5000
@@ -61,6 +62,12 @@ PRODUCT_FIELDS = [
 ]
 
 ElementTree.register_namespace("g", GOOGLE_NAMESPACE)
+
+
+class FeedBusy(Exception):
+	"""Another worker is building this feed and no cached copy exists yet."""
+
+	http_status_code = 503
 
 
 class MerchantFeed:
@@ -85,7 +92,11 @@ class MerchantFeed:
 		lock = frappe.cache.lock(frappe.cache.make_key(f"{key}:lock"), timeout=REBUILD_LOCK_SECONDS)
 		# With a stale build to serve, do not wait for the worker that rebuilds.
 		if not lock.acquire(blocking=not cached, blocking_timeout=REBUILD_WAIT_SECONDS):
-			return zlib.decompress(cached["xml"]).decode() if cached else self.build()
+			if cached:
+				return zlib.decompress(cached["xml"]).decode()
+			if latest := read_build(key):
+				return zlib.decompress(latest["xml"]).decode()
+			raise FeedBusy
 		try:
 			if not cached and (latest := read_build(key)) and latest["stamp"] == stamp:
 				return zlib.decompress(latest["xml"]).decode()

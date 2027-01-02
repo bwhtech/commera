@@ -7235,3 +7235,13 @@ Select the URL and copy it manually.,حدّد الرابط وانسخه يدوي
 Use a setup prompt,استخدام طلب الإعداد
 Set up manually,الإعداد يدويًا
 Select the prompt and copy it manually.,حدّد الطلب وانسخه يدويًا.
+From Date cannot be after To Date.,لا يمكن أن يكون تاريخ البدء بعد تاريخ الانتهاء.
+Date range cannot exceed {0} days.,لا يمكن أن يتجاوز النطاق الزمني {0} يومًا.
+Invalid ZIP file.,ملف ZIP غير صالح.
+ZIP archive exceeds the maximum of {0} entries.,يتجاوز أرشيف ZIP الحد الأقصى البالغ {0} عنصرًا.
+ZIP entry {0} exceeds the maximum size limit.,يتجاوز العنصر {0} في أرشيف ZIP الحد الأقصى للحجم.
+ZIP archive exceeds the maximum extracted size limit.,يتجاوز أرشيف ZIP الحد الأقصى للحجم بعد الاستخراج.
+ZIP entry {0} exceeds the maximum compression ratio.,يتجاوز العنصر {0} في أرشيف ZIP الحد الأقصى لنسبة الضغط.
+Image exceeds the maximum size for resizing.,تتجاوز الصورة الحد الأقصى للحجم لإعادة التحجيم.
+Image exceeds the maximum dimensions for resizing.,تتجاوز الصورة الحد الأقصى للأبعاد لإعادة التحجيم.
+Unable to read file format for {0},تعذّرت قراءة تنسيق الملف لـ {0}

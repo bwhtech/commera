@@ -196,6 +196,103 @@ class TestLlmsTxtInMarket(MarketPriceTestCase):
 		self.assertNotIn("Sold out", unpriced_line)
 
 
+class TestLlmsTxtPublicPrices(IntegrationTestCase):
+	def test_wholesale_buyer_does_not_cache_wholesale_prices_into_public_catalogue(self):
+		from commera.api.admin import b2b as admin_b2b
+		from commera.api.storefront import wholesale as b2b_api
+		from commera.customers.party import get_party
+		from commera.discovery.og.generator import build_variant_card_context
+		from commera.tests import test_cart_checkout
+
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.addCleanup(frappe.clear_document_cache, "Commera Settings", "Commera Settings")
+		settings = frappe.get_cached_doc("Commera Settings")
+		self.default_price_list = settings.get_default_price_list()
+		self.sale_price_list = settings.get_sale_price_list()
+		self.warehouse = settings.ecommerce_warehouse
+		self.company = settings.company or frappe.db.get_single_value("Global Defaults", "default_company")
+		currency = frappe.db.get_value("Price List", self.default_price_list, "currency")
+		wholesale_list = f"ZZ LLM Wholesale {frappe.generate_hash(length=6)}"
+		frappe.get_doc(
+			{
+				"doctype": "Price List",
+				"price_list_name": wholesale_list,
+				"currency": currency,
+				"selling": 1,
+				"enabled": 1,
+			}
+		).insert(ignore_permissions=True)
+
+		item = test_cart_checkout.TestCartCheckout.create_item(self, sale_rate=90.0, stock_qty=10.0)
+		frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": item,
+				"price_list": wholesale_list,
+				"price_list_rate": 60.0,
+			}
+		).insert(ignore_permissions=True)
+
+		slug = f"zz-llm-b2b-{frappe.generate_hash(length=8)}"
+		variant = frappe.get_doc(
+			{
+				"doctype": "Style Attribute Variant",
+				"name": slug.upper(),
+				"item_style": item,
+				"attribute_value": "Red",
+				"display_name": "ZZ LLM B2B Product",
+				"route": slug,
+				"is_published": 1,
+			}
+		)
+		variant.db_insert()
+		frappe.get_doc(
+			{
+				"doctype": "Color Size Item",
+				"name": frappe.generate_hash(length=10),
+				"parent": variant.name,
+				"parenttype": "Style Attribute Variant",
+				"parentfield": "sizes",
+				"size": "Standard",
+				"item_code": item,
+			}
+		).db_insert()
+
+		frappe.db.set_single_value(
+			"Commera Settings",
+			{"b2b_enabled": 1, "b2b_default_price_list": wholesale_list},
+		)
+		frappe.clear_document_cache("Commera Settings", "Commera Settings")
+
+		buyer = test_cart_checkout.TestCartCheckout.create_shopper(self)
+		frappe.set_user(buyer)
+		b2b_api.apply_for_b2b("Loom Studio", "Trade")
+		customer = get_party().name
+		frappe.set_user("Administrator")
+		admin_b2b.save_customer_b2b(customer, "Approved")
+
+		frappe.flags.enable_storefront_cache_in_test = True
+		self.addCleanup(frappe.flags.pop, "enable_storefront_cache_in_test", None)
+		clear_all_storefront_caches()
+		only_this = {"route": slug}
+
+		with patch.object(llms_txt, "get_segment_filters", return_value=only_this):
+			frappe.set_user(buyer)
+			buyer_full = LlmsTxt().get_full()
+			og_context = build_variant_card_context(variant)
+
+			frappe.set_user("Guest")
+			guest_full = LlmsTxt().get_full()
+
+		retail_price = llms_txt.money(90, currency)
+		wholesale_price = llms_txt.money(60, currency)
+		for output in (buyer_full, guest_full):
+			self.assertIn(retail_price, output)
+			self.assertNotIn(wholesale_price, output)
+		self.assertIn("90.00", og_context["price"])
+		self.assertNotIn("60.00", og_context["price"])
+
+
 class TestAiCrawlerRules(IntegrationTestCase):
 	def robots_for(self, policy):
 		frappe.db.set_single_value("Website Settings", "robots_txt", "")

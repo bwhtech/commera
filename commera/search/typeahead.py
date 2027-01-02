@@ -8,6 +8,7 @@ from frappe.utils import cint, cstr
 
 from commera.localization import url
 from commera.localization.market_prices import MarketPrices
+from commera.search.engine import bound_search_query
 from commera.search.engine_cache import get_search_engine
 from commera.search.query import build_product_cards, read_or_fall_back
 from commera.storefront.shop_data import get_storefront_menu, translate_categories
@@ -33,7 +34,7 @@ class Typeahead(TypedDict):
 
 
 def get_typeahead(query: str, limit: int = DEFAULT_LIMIT) -> Typeahead:
-	query = cstr(query).strip()
+	query = bound_search_query(cstr(query))
 	limit = max(1, min(cint(limit) or DEFAULT_LIMIT, MAX_LIMIT))
 	result: Typeahead = {"query": query, "products": [], "categories": [], "corrected_query": None}
 	if not query:

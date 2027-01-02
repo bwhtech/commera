@@ -213,3 +213,30 @@ class TestImageUrl(ProductDetailPriceTestCase):
 		frappe.local.message_log = []
 		self.assertRaises(frappe.DoesNotExistError, format.save_resized_image, "/files/missing.png", 320)
 		self.assertEqual(get_shopper_messages(), ["Image /files/missing.png not found"])
+
+	def test_oversized_source_image_is_rejected_before_decode(self):
+		big_path = f"/files/reads-big-{frappe.generate_hash(length=8)}.png"
+		full_path = frappe.get_site_path("public", big_path[1:])
+		Image.new("1", (6000, 5000), 1).save(full_path)
+		self.addCleanup(os.remove, full_path)
+		resized_path = format.get_public_path(format.get_resized_image_url(big_path, 320))
+		self.addCleanup(lambda: os.path.isfile(resized_path) and os.remove(resized_path))
+
+		with self.assertRaises(frappe.ValidationError):
+			format.save_resized_image(big_path, 320)
+		self.assertFalse(os.path.isfile(resized_path))
+
+	def test_concurrent_resize_for_same_target_uses_single_flight_lock(self):
+		from unittest.mock import patch
+
+		lock_key = frappe.cache.make_key(
+			f"commera:resize:320:{frappe.utils.data.sha256_hash(self.path)[:24]}"
+		)
+		lock = frappe.cache.lock(lock_key, timeout=60)
+		self.assertTrue(lock.acquire(blocking=False))
+		self.addCleanup(lock.release)
+
+		with patch.object(format, "RESIZE_WAIT_SECONDS", 0.05):
+			with self.assertRaises(Exception) as raised:
+				format.save_resized_image(self.path, 320)
+		self.assertEqual(getattr(raised.exception, "http_status_code", None), 503)

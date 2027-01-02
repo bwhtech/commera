@@ -48,6 +48,7 @@ from commera.sdk.types import (
 	SearchResults,
 	Typeahead,
 )
+from commera.search.engine import bound_search_query
 from commera.search.facets import get_listing_facet_counts, get_price_range
 from commera.search.price_markets import rates_by_item_code
 from commera.search.record_builder import sizes_for_variants
@@ -169,7 +170,7 @@ def list_products(
 	page, page_size = max(cint(page), 1), min(max(cint(page_size), 1), MAX_PAGE_SIZE)
 	filters = {
 		"subcategory_collections": get_subcategory_collections(list(subcategories or [])),
-		"search": cstr(query).strip(),
+		"search": bound_search_query(cstr(query)),
 		"brands": list(brands or []),
 		"colors": list(colors or []),
 		"sizes": list(sizes or []),
@@ -201,7 +202,7 @@ def list_products(
 
 
 def search(query: str, page: int = 1, page_size: int = 24, sort: str = "default", **filters) -> SearchResults:
-	query = cstr(query).strip()
+	query = bound_search_query(cstr(query))
 	if not query:
 		page, page_size = max(cint(page), 1), min(max(cint(page_size), 1), MAX_PAGE_SIZE)
 		return {
