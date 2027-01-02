@@ -85,12 +85,12 @@ def validate_route_pattern(url_pattern: str | None) -> re.Pattern:
 		compiled = re.compile(url_pattern)
 		parsed = sre_parser.parse(url_pattern)
 	except re.error as error:
-		frappe.throw(_("Invalid regex in route {0}: {1}").format(url_pattern, error))
+		frappe.throw(_("Invalid regex in route {0}: {1}").format(url_pattern, str(error)))
 
 	try:
 		check_pattern_complexity(parsed)
 	except ValueError as error:
-		frappe.throw(_("Route pattern {0} is not allowed: {1}").format(url_pattern, error))
+		frappe.throw(_("Route pattern {0} is not allowed: {1}").format(url_pattern, str(error)))
 
 	effective_pattern = drop_language_group(url_pattern)
 	if matches_reserved_segment(effective_pattern):
