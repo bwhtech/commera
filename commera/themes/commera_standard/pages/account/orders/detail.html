@@ -628,8 +628,8 @@
 						{% if v.payment_summary.receipt %}
 						<div class="flex items-center justify-between gap-2">
 							<dt>{{ v.payment_summary.receipt_label | e }}</dt>
-							<dd><button type="button" data-copy-value="{{ v.payment_summary.receipt | e }}" data-copy-label="{{ _('M-Pesa receipt copied') | e }}" @click="copy_text('receipt', $el.dataset.copyValue, $el.dataset.copyLabel)" class="-me-1.5 inline-flex min-h-10 items-center gap-1.5 rounded-md px-1.5 text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9 sm:min-h-8" aria-label="{{ _('Copy M-Pesa receipt {0}').format(v.payment_summary.receipt) | e }}">
-								<bdi dir="ltr" class="tabular font-mono">{{ v.payment_summary.receipt | e }}</bdi>
+							<dd><button type="button" data-copy-value="{{ v.payment_summary.receipt | e }}" data-copy-label="{{ _('M-Pesa receipt copied') | e }}" @click="copy_text('receipt', $el.dataset.copyValue, $el.dataset.copyLabel)" class="-me-1.5 inline-flex min-h-10 items-center gap-1.5 rounded-md px-1.5 font-mono text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9 sm:min-h-8" aria-label="{{ _('Copy M-Pesa receipt {0}').format(v.payment_summary.receipt) | e }}">
+								<bdi dir="ltr" class="tabular">{{ v.payment_summary.receipt | e }}</bdi>
 								<span class="relative grid size-3.5 place-items-center">
 									<span :class="copied_key === 'receipt' ? 'motion-safe:scale-75 opacity-0' : 'scale-100 opacity-100'" class="col-start-1 row-start-1 text-ink-gray-5 transition-[opacity,transform] duration-150 motion-reduce:transition-none">{{ icon("copy", "size-3.5") }}</span>
 									<span :class="copied_key === 'receipt' ? 'scale-100 opacity-100' : 'motion-safe:scale-75 opacity-0'" class="col-start-1 row-start-1 text-ink-green-8 transition-[opacity,transform] duration-150 motion-reduce:transition-none">{{ icon("check", "size-3.5") }}</span>
