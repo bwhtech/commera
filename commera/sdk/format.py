@@ -1,11 +1,12 @@
 import os
+from contextlib import suppress
 from urllib.parse import quote, urlencode
 
 import frappe
 from frappe import _
-from frappe.core.doctype.file.utils import get_local_image
 from frappe.utils.data import cint, cstr, sha256_hash
 from PIL import Image, ImageOps
+from redis.exceptions import LockError
 
 from commera.localization import switch_url, url
 from commera.localization.formatter import Formatter
@@ -29,6 +30,17 @@ RESIZED_IMAGES_URL = "/files/commera-images"
 RESIZABLE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 RESIZE_ENDPOINT = "/api/v2/method/commera.api.storefront.images.get_resized_image"
 WEBP_QUALITY = 80
+MAX_SOURCE_IMAGE_BYTES = 25 * 1024 * 1024
+MAX_SOURCE_IMAGE_PIXELS = 25_000_000
+RESIZE_LOCK_SECONDS = 30
+RESIZE_WAIT_SECONDS = 10
+RESIZE_RETRY_AFTER_SECONDS = 5
+
+
+class ImageResizeBusy(Exception):
+	"""Another request is resizing this target image."""
+
+	http_status_code = 503
 
 
 def money(amount: float | None, currency: str | None = None) -> str:
@@ -90,15 +102,46 @@ def save_resized_image(path: str, width: int) -> str:
 	target = get_public_path(resized_url)
 	if os.path.isfile(target):
 		return resized_url
+	if os.path.getsize(source) > MAX_SOURCE_IMAGE_BYTES:
+		frappe.throw(_("Image exceeds the maximum size for resizing."))
 
-	image = ImageOps.exif_transpose(get_local_image(path)[0])
-	image = image.convert("RGBA" if image.has_transparency_data else "RGB")
-	image.thumbnail((width, image.height), Image.Resampling.LANCZOS)
-	os.makedirs(os.path.dirname(target), exist_ok=True)
-	partial_target = f"{target}.{frappe.generate_hash(length=8)}.part"
-	image.save(partial_target, format="WEBP", quality=WEBP_QUALITY)
-	os.replace(partial_target, target)
-	return resized_url
+	lock_key = frappe.cache.make_key(f"commera:resize:{width}:{sha256_hash(path)[:24]}")
+	lock = frappe.cache.lock(lock_key, timeout=RESIZE_LOCK_SECONDS)
+	if not lock.acquire(blocking=True, blocking_timeout=RESIZE_WAIT_SECONDS):
+		if os.path.isfile(target):
+			return resized_url
+		raise ImageResizeBusy
+	try:
+		if os.path.isfile(target):
+			return resized_url
+		resize_source_image(source, path, target, width)
+		return resized_url
+	finally:
+		with suppress(LockError):
+			lock.release()
+
+
+def resize_source_image(source: str, path: str, target: str, width: int):
+	try:
+		with Image.open(source) as opened:
+			if opened.width * opened.height > MAX_SOURCE_IMAGE_PIXELS:
+				frappe.throw(_("Image exceeds the maximum dimensions for resizing."))
+			image = ImageOps.exif_transpose(opened)
+			image = image.convert("RGBA" if image.has_transparency_data else "RGB")
+			image.thumbnail((width, image.height), Image.Resampling.LANCZOS)
+			os.makedirs(os.path.dirname(target), exist_ok=True)
+			partial_target = f"{target}.{frappe.generate_hash(length=8)}.part"
+			try:
+				image.save(partial_target, format="WEBP", quality=WEBP_QUALITY)
+				os.replace(partial_target, target)
+			except Exception:
+				with suppress(OSError):
+					os.remove(partial_target)
+				raise
+	except Image.DecompressionBombError:
+		frappe.throw(_("Image exceeds the maximum dimensions for resizing."))
+	except OSError:
+		frappe.throw(_("Unable to read file format for {0}").format(path))
 
 
 def is_resizable(path: str | None) -> bool:
