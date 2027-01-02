@@ -109,7 +109,7 @@ def check_studio_islands():
 			_(
 				"Custom plugins require a newer version of Frappe with Studio App island support (publish_as_island)."
 			),
-			frappe.ValidationError,
+			frappe.PermissionError,
 		)
 
 
