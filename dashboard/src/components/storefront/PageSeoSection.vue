@@ -3,6 +3,8 @@ import { computed, onUnmounted, ref, useId, watch } from 'vue'
 import { Badge, Button, FormControl, Switch, TextInput, toast, useFileUpload } from 'frappe-ui'
 import FormSection from '../FormSection.vue'
 import { defaultSeoTitleSuffix, shareImageFilename } from '../../data/pages'
+import { errorMessage } from '../../data/errors'
+import { PUBLIC_IMAGE } from '../../data/publicUploads'
 import { __ } from '../../data/translation'
 
 const props = defineProps({
@@ -112,13 +114,13 @@ async function handleImageFile(file) {
   }
   try {
     // Public: social share images are fetched by crawlers without a login.
-    const uploaded = await upload(file, { private: false })
+    const uploaded = await upload(file, PUBLIC_IMAGE)
     if (!active) return
     ogImage.value = uploaded.file_url
     showUrlInput.value = false
     brokenImage.value = false
-  } catch {
-    if (active) toast.error(__('Could not upload {0}', [file.name]))
+  } catch (error) {
+    if (active) toast.error(__('Could not upload {0}', [file.name]), { description: errorMessage(error) })
   }
 }
 

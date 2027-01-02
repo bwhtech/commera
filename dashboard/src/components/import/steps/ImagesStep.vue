@@ -8,6 +8,8 @@ import { storeExamples } from '../../../data/categoryExamples'
 import CoachTip from '../CoachTip.vue'
 import ToneBadge from '../ToneBadge.vue'
 import EmptyState from '../../EmptyState.vue'
+import { errorMessage } from '../../../data/errors'
+import { PUBLIC_IMAGE } from '../../../data/publicUploads'
 import { __ } from '../../../data/translation'
 import { useIsMobile } from '../../../utils/useIsMobile'
 
@@ -99,16 +101,16 @@ async function addFiles(files, groupKey = '') {
   for (const file of files) {
     try {
       // Public: these are storefront product photos, not access-controlled files.
-      const result = await upload(file, { private: false })
+      const result = await upload(file, PUBLIC_IMAGE)
       // The dialog was reset under this loop: the rest of the batch belongs to a flow that is gone.
       if (!isCurrentImport(ticket)) return
       uploadedFiles.push({ file_name: result.file_name, file_url: result.file_url })
       if (groupKey) imp.imageChoices[result.file_url] = groupKey
       // Counted inside the try: a file that failed is not one of "8 of 8 uploaded".
       doneCount.value += 1
-    } catch {
+    } catch (error) {
       if (!isCurrentImport(ticket)) return
-      toast.error(__('Could not upload {0}', [file.name]))
+      toast.error(__('Could not upload {0}', [file.name]), { description: errorMessage(error) })
     }
   }
 

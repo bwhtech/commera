@@ -11,6 +11,7 @@ import SettingsFieldControl from './SettingsFieldControl.vue'
 import StackedSettingsRow from './StackedSettingsRow.vue'
 import IntegrationLogo from '../integrations/IntegrationLogo.vue'
 import { __ } from '../../data/translation'
+import { stripHtmlText } from '../../utils/plainText'
 
 const props = defineProps({
   groups: { type: Array, required: true },
@@ -24,20 +25,10 @@ const props = defineProps({
 // on its own rather than behind a Save button.
 const emit = defineEmits(['update', 'commit'])
 
-// Docfield descriptions are authored as Desk HTML — <b>…</b>, and entities like &gt;. A row
-// interpolates its description as text, so the markup is unwrapped here rather than shown to the
-// owner literally. Parsed in a detached element and read back as text: nothing is ever injected.
-function plainText(html) {
-  if (!html) return undefined
-
-  const element = document.createElement('div')
-  element.innerHTML = html
-  return element.textContent.replace(/\s+/g, ' ').trim()
-}
-
 // A secret already stored is the one thing this screen cannot show, so it says so instead.
 function hint(field) {
-  const description = plainText(__(field.description))
+  // Docfield descriptions are written as Desk HTML, and a row shows its description as text.
+  const description = stripHtmlText(field.description && __(field.description)) || undefined
   if (field.is_secret && field.is_set) {
     const stored = __('Stored. Leave blank to keep it.')
     return description ? `${description} ${stored}` : stored

@@ -11,6 +11,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils.data import cint, cstr, flt, getdate, today
 from frappe.utils.password import check_password
 
+from commera.api.admin.docfields import is_public_file
 from commera.b2b.settings import B2B_SETTINGS_FIELDS
 from commera.catalog.product_taxonomy import CATEGORY_OPTIONS
 from commera.catalog.store_options import add_store_options
@@ -286,6 +287,7 @@ def get_advanced_settings():
 				"options": docfield.options,
 				"description": docfield.description,
 				"value": settings.get(docfield.fieldname),
+				"is_public_file": is_public_file(docfield),
 			}
 		)
 

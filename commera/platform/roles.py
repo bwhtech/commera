@@ -94,6 +94,12 @@ def is_commera_user_only(user: str | None = None) -> bool:
 	return COMMERA_USER in roles and not {COMMERA_ADMIN, "System Manager"} & roles
 
 
+def is_store_staff_only(user: str | None = None) -> bool:
+	"""Staff who run the store but not the site."""
+	roles = set(frappe.get_roles(user))
+	return bool({COMMERA_ADMIN, COMMERA_USER} & roles) and "System Manager" not in roles
+
+
 def save_commera_default_app(login_manager):
 	user = login_manager.user
 	if is_commera_user_only(user) and frappe.db.get_value("User", user, "default_app") != "commera":

@@ -1,7 +1,8 @@
 import { createApp } from 'vue'
-import { FrappeUI, frappeRequest, setConfig, useColorScheme } from 'frappe-ui'
+import { FrappeUI, frappeRequest, setConfig, toast, useColorScheme } from 'frappe-ui'
 import { router } from './router'
 import { applyDocumentDirection } from './data/boot'
+import { showToastsAsText } from './data/plainToasts'
 import { __, translation } from './data/translation'
 import { scrollFade } from './utils/scrollFade'
 import { installTelemetry } from './telemetry'
@@ -21,6 +22,7 @@ applyDocumentDirection()
 setConfig('resourceFetcher', frappeRequest)
 // The shared components translate through Frappe's global `__`, as Desk pages do.
 globalThis.__ = __
+showToastsAsText(toast)
 
 const app = createApp(App)
 app.config.globalProperties.$socket = getSocket()

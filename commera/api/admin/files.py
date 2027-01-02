@@ -1,9 +1,14 @@
 # Copyright (c) 2026, company@bwhstudios.com and contributors
 # For license information, please see license.txt
 
+from collections.abc import Callable
+
 import frappe
+from frappe import _
 from frappe.utils.data import cint
 
+from commera.platform.roles import has_app_permission
+from commera.platform.uploads import validate_image, validate_media, validate_not_a_page
 from commera.sdk.format import image_url
 
 PAGE_LENGTH = 24
@@ -63,3 +68,34 @@ def get_not_a_person_criterion():
 		.where(file.attached_to_doctype.isin(PERSON_DOCTYPES) & file.file_url.isnotnull())
 	)
 	return file.file_url.notin(person_urls)
+
+
+@frappe.whitelist(methods=["POST"])
+def upload_image() -> dict:
+	"""Runs as the `method` of Frappe's upload_file, which reads the request and checks its size."""
+	return save_public_upload(validate_image)
+
+
+@frappe.whitelist(methods=["POST"])
+def upload_media() -> dict:
+	return save_public_upload(validate_media)
+
+
+@frappe.whitelist(methods=["POST"])
+def upload_public_file() -> dict:
+	return save_public_upload(validate_not_a_page)
+
+
+def save_public_upload(validate: Callable[[str, bytes], None]) -> dict:
+	if not has_app_permission():
+		raise frappe.PermissionError
+
+	file_name = getattr(frappe.local, "uploaded_filename", None)
+	content = getattr(frappe.local, "uploaded_file", None)
+	if not file_name or not content:
+		frappe.throw(_("Choose a file to upload"))
+	validate(file_name, content)
+
+	file = frappe.get_doc(doctype="File", file_name=file_name, content=content, is_private=0, folder="Home")
+	file.insert()
+	return {"file_name": file.file_name, "file_url": file.file_url}

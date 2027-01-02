@@ -6,6 +6,7 @@ from frappe.utils.data import cstr, flt, get_datetime, today
 from commera.events.outbox import fire_event
 from commera.sdk import STORE_ORDER_TYPE
 from commera.shipping.exceptions import PartialBookingError
+from commera.shipping.links import get_web_url
 from commera.shipping.providers import get_provider
 from commera.shipping.status import (
 	AWAITING_PICKUP_STATUSES,
@@ -29,6 +30,7 @@ TRACKING_STATUSES = {
 	"Lost": "Lost",
 }
 COMPLETED_STATUSES = ("Delivered", "Lost")
+CARRIER_LINK_FIELDS = ("custom_label_url", "custom_manifest_url")
 
 
 def validate_carrier_cancel(shipment):
@@ -48,6 +50,26 @@ def validate_carrier_cancel(shipment):
 def validate_tracking_url(shipment):
 	if shipment.tracking_url:
 		validate_url(shipment.tracking_url, throw=True, valid_schemes=("http", "https"))
+
+
+def validate_carrier_links(shipment):
+	for fieldname in CARRIER_LINK_FIELDS:
+		url = shipment.get(fieldname)
+		if url and shipment.has_value_changed(fieldname) and not get_web_url(url):
+			frappe.throw(_("{0} must be a web address").format(_(shipment.meta.get_label(fieldname))))
+
+
+def get_carrier_link(shipment, url: str | None) -> str | None:
+	"""A bad link is logged and dropped, never refused: the carrier has already done the work."""
+	web_url = get_web_url(url)
+	if url and not web_url:
+		frappe.log_error(
+			title=f"{shipment.custom_shipping_provider} sent a link that is not a web address",
+			message=cstr(url),
+			reference_doctype=shipment.doctype,
+			reference_name=shipment.name,
+		)
+	return web_url
 
 
 def sync_erpnext_status(shipment):
@@ -229,7 +251,7 @@ def apply_booking_result(shipment, result: dict):
 	shipment.custom_order_ref = result.get("order_ref")
 	shipment.awb_number = result.get("awb")
 	shipment.carrier = result.get("carrier")
-	shipment.custom_label_url = result.get("label_url")
+	shipment.custom_label_url = get_carrier_link(shipment, result.get("label_url"))
 	shipment.custom_cost_currency = result.get("cost_currency")
 	shipment.custom_tracking_ref = result.get("tracking_ref")
 	shipment.custom_provider_status = result.get("status")
@@ -343,9 +365,10 @@ def generate_manifest(shipment: str) -> dict:
 		shipment_doc, _("A manifest can no longer be generated for a shipment in status {0}")
 	)
 
-	result = controller.generate_manifest([shipment_doc.shipment_id])
-	shipment_doc.db_set("custom_manifest_url", (result or {}).get("manifest_url"))
-	return result or {}
+	result = controller.generate_manifest([shipment_doc.shipment_id]) or {}
+	manifest_url = get_carrier_link(shipment_doc, result.get("manifest_url"))
+	shipment_doc.db_set("custom_manifest_url", manifest_url)
+	return {**result, "manifest_url": manifest_url}
 
 
 def validate_awaiting_pickup(shipment, message: str):

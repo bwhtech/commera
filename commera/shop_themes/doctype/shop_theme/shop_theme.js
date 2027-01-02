@@ -32,11 +32,12 @@ function open_theme_files(theme) {
 }
 
 async function add_scaffold_button(frm, settings_doctype) {
+	const doctype_label = frappe.utils.escape_html(settings_doctype);
 	const exists = await frappe.db.exists('DocType', settings_doctype);
 	if (exists) {
 		frm.dashboard.add_comment(
 			__('DocType {0} already exists. Link it in the Theme Settings field.', [
-				settings_doctype,
+				doctype_label,
 			]),
 			'yellow',
 			true,
@@ -47,13 +48,13 @@ async function add_scaffold_button(frm, settings_doctype) {
 	frm.add_custom_button(__('Scaffold Theme Settings'), () => {
 		frappe.confirm(
 			__('This will create a new DocType named {0}. Continue?', [
-				settings_doctype,
+				doctype_label,
 			]),
 			async () => {
 				await frm.call('scaffold_theme_settings');
 				frappe.show_alert({
 					message: __('Creating {0}. This form refreshes when it is ready.', [
-						settings_doctype,
+						doctype_label,
 					]),
 					indicator: 'blue',
 				});

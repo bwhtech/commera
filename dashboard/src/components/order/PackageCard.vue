@@ -5,6 +5,7 @@ import { usePageQuery } from '../../utils/pageWidth'
 import { Badge, Button, Dropdown, Tooltip, toast } from 'frappe-ui'
 import { erpnextLink } from '../../data/erpnext'
 import { __ } from '../../data/translation'
+import { webUrl } from '../../utils/webUrl'
 import FulfilmentItemRow from './FulfilmentItemRow.vue'
 import PackageActionFooter from './PackageActionFooter.vue'
 import SplitFooter from './SplitFooter.vue'
@@ -41,6 +42,7 @@ const buttonSize = computed(() => (isPhone.value ? 'lg' : 'sm'))
 const meta = computed(() => packageStatusMeta(props.pkg, props.isStorePickup))
 const title = computed(() => __('Package {0}', [props.pkg.no]))
 const headingId = computed(() => `package-${props.pkg.no}-title`)
+const trackingUrl = computed(() => webUrl(props.pkg.tracking?.url))
 const pkgUnits = computed(() => sumLinesUnits(props.pkg.lines))
 
 const detail = computed(() => {
@@ -241,8 +243,8 @@ async function copyTracking() {
       </Tooltip>
       <span class="flex-1" />
       <a
-        v-if="pkg.tracking.url"
-        :href="pkg.tracking.url"
+        v-if="trackingUrl"
+        :href="trackingUrl"
         target="_blank"
         rel="noopener"
         class="-me-[3px] inline-flex h-7 shrink-0 items-center gap-1 rounded px-2 text-sm text-ink-gray-8 hover:bg-surface-gray-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"

@@ -210,7 +210,9 @@
 	function remove_variant_image(frm, variant_name, file_url) {
 		if (!variant_name || !file_url) return;
 		frappe.confirm(
-			__('Remove this image from {0}?', [variant_name]),
+			__('Remove this image from {0}?', [
+				frappe.utils.escape_html(variant_name),
+			]),
 			async () => {
 				await frappe.call({
 					method: 'run_doc_method',
@@ -229,7 +231,9 @@
 	function remove_all_variant_images(frm, variant_name) {
 		if (!variant_name) return;
 		frappe.confirm(
-			__('Remove all images from {0}?', [variant_name]),
+			__('Remove all images from {0}?', [
+				frappe.utils.escape_html(variant_name),
+			]),
 			async () => {
 				await frappe.call({
 					method: 'run_doc_method',
@@ -265,7 +269,7 @@
 					{
 						message: __(
 							'{0} could not be published — it needs images and sizes first.',
-							[variant_name],
+							[frappe.utils.escape_html(variant_name)],
 						),
 						indicator: 'orange',
 					},
@@ -686,13 +690,17 @@
 				{
 					fieldname: 'default_rate',
 					fieldtype: 'Currency',
-					label: price_lists.default_price_list || __('Default Price'),
+					label: price_lists.default_price_list
+						? frappe.utils.escape_html(price_lists.default_price_list)
+						: __('Default Price'),
 					description: __('Leave blank to leave this price list alone.'),
 				},
 				{
 					fieldname: 'sale_rate',
 					fieldtype: 'Currency',
-					label: price_lists.sale_price_list || __('Sale Price'),
+					label: price_lists.sale_price_list
+						? frappe.utils.escape_html(price_lists.sale_price_list)
+						: __('Sale Price'),
 					description: __('Leave blank to leave this price list alone.'),
 				},
 				{
@@ -713,7 +721,9 @@
 					get_data: () =>
 						variants.map((variant) => ({
 							value: variant.name,
-							description: variant.display_name || variant.name,
+							description: frappe.utils.escape_html(
+								variant.display_name || variant.name,
+							),
 						})),
 				},
 				{

@@ -5,17 +5,20 @@ from commera.shipping.shipment import (
 	get_erpnext_status,
 	sync_erpnext_status,
 	validate_carrier_cancel,
+	validate_carrier_links,
 	validate_tracking_url,
 )
 
 
 def validate(doc, method=None):
 	validate_tracking_url(doc)
+	validate_carrier_links(doc)
 	sync_erpnext_status(doc)
 
 
 def before_update_after_submit(doc, method=None):
 	validate_tracking_url(doc)
+	validate_carrier_links(doc)
 	sync_erpnext_status(doc)
 
 

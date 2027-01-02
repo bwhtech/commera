@@ -4,6 +4,7 @@ import { Button, FormLabel, ScrollArea } from 'frappe-ui'
 import SettingsFieldControl from '../settings/SettingsFieldControl.vue'
 import { isStorefrontPublished } from '../../data/storefront'
 import { normalize } from '../../data/useSettingsAutosave'
+import { stripHtmlText } from '../../utils/plainText'
 
 const props = defineProps({
   editor: { type: Object, required: true },
@@ -47,13 +48,6 @@ async function save() {
 }
 
 defineExpose({ save })
-
-function plainText(html) {
-  if (!html) return ''
-  const element = document.createElement('div')
-  element.innerHTML = html
-  return element.textContent.replace(/\s+/g, ' ').trim()
-}
 </script>
 
 <template>
@@ -90,8 +84,8 @@ function plainText(html) {
               :field="field"
               :disabled="!state.live || saving"
             />
-            <p v-if="plainText(field.description)" class="w-full text-p-sm text-ink-gray-5">
-              {{ plainText(field.description) }}
+            <p v-if="stripHtmlText(field.description)" class="w-full text-p-sm text-ink-gray-5">
+              {{ stripHtmlText(field.description) }}
             </p>
           </div>
         </section>

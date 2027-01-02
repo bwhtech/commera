@@ -53,14 +53,15 @@ function render_chart_preview(frm) {
 		return;
 	}
 
+	const formatCell = (cell) => frappe.utils.escape_html(String(cell ?? ''));
 	const headerCells = data[0]
-		.map((cell) => `<th scope="col">${cell ?? ''}</th>`)
+		.map((cell) => `<th scope="col">${formatCell(cell)}</th>`)
 		.join('');
 
 	const bodyRows = data
 		.slice(1)
 		.map((row) => {
-			const cells = row.map((cell) => `<td>${cell ?? ''}</td>`).join('');
+			const cells = row.map((cell) => `<td>${formatCell(cell)}</td>`).join('');
 			return `<tr>${cells}</tr>`;
 		})
 		.join('');

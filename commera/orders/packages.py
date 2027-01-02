@@ -18,6 +18,7 @@ from commera.localization.formatter import Formatter
 from commera.orders.pickup import is_store_pickup
 from commera.orders.status import update_sales_order_ecommerce_status
 from commera.platform.db import latest_committed_reads
+from commera.shipping.links import get_web_url
 from commera.shipping.tracking import read_delivered_scans
 
 FULFILMENT_LOG_SUBJECT = "commera_fulfilment"
@@ -232,7 +233,7 @@ def read_order_packages(
 		held = resolve_package_hold(note, shipment)
 		tracking = resolve_package_tracking(note, shipment)
 		lines = items_by_dn.get(dn_name, [])
-		label_url = shipment.custom_label_url if shipment else None
+		label_url = get_web_url(shipment.custom_label_url) if shipment else None
 		booked_cod_amount = (
 			(flt(shipment.custom_cod_amount, 2) if cint(shipment.custom_cod) else 0.0)
 			if shipment and label_url
@@ -399,7 +400,7 @@ def resolve_package_tracking(note, shipment) -> dict | None:
 		or _("Courier")
 	)
 	url = (shipment.tracking_url if shipment else None) or note.custom_tracking_url or ""
-	return {"courier": courier, "number": number, "url": url}
+	return {"courier": courier, "number": number, "url": get_web_url(url) or ""}
 
 
 def build_label_order_context(

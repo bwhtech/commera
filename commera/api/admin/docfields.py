@@ -52,7 +52,18 @@ def build_field(docfield, settings):
 		"value": None if is_secret else stored_value,
 		"is_secret": is_secret,
 		"is_set": stored_value not in (None, ""),
+		"is_public_file": is_public_file(docfield),
 	}
+
+
+def is_public_file(docfield) -> bool:
+	"""Whether anyone may open the field's file. Images go on store pages. Others follow the same
+	"Make Attachment Public" setting as Desk."""
+	return bool(
+		docfield.fieldtype == "Attach Image"
+		or docfield.get("make_attachment_public")
+		or frappe.get_meta(docfield.parent).make_attachments_public
+	)
 
 
 def build_field_groups(settings_doctype, settings, excluded_fieldnames=frozenset()):
